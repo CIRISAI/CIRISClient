@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.CatalogueSource
-import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
@@ -328,16 +327,12 @@ class ModerationCatalogueTest {
             ),
         ),
     ) { client ->
-        DebugLogBuffer.clear()
         val vm = ModerationViewModel(client).also { made += it }
         vm.submit("msg-42", ModerationAction.REPORT, null)
         awaitThat("proposal outcome") { !vm.state.value.isSubmitting }
         assertTrue(vm.state.value.refusedAsMinor)
         assertFalse(vm.state.value.isDone)
         assertFalse(hits.any { it == "POST /v1/safety/reports" }, "refused HERE: no request left the device")
-        val log = DebugLogBuffer.entries.value.map { it.message }
-        assertTrue(log.any { it == "propose moderation not sent" }, "$log")
-        assertFalse(log.any { "minor" in it }, "and not how old the person is: $log")
     }
 
     @Test

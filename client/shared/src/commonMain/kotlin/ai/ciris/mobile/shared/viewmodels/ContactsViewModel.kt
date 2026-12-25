@@ -174,8 +174,7 @@ class ContactsViewModel(
     /**
      * People this node listed as contacts and lists no more: removed here or on another of the person's devices. Their
      * chat goes on without them being a contact (`Capability.CONTACTS_REMOVE_ENDS_CONTACT`), so an open one is a room now
-     * and nothing asks for them again. Only a list that no longer names them says so, or the answer to a removal here,
-     * never a list that is not read yet.
+     * and nothing asks for them again. Only a list that no longer names them says so, never one that is not read yet.
      */
     val endedContacts: StateFlow<Set<String>> = _endedContacts.asStateFlow()
 
@@ -249,7 +248,7 @@ class ContactsViewModel(
      */
     private val _pairInvites = MutableStateFlow<Map<String, InboxInvite>>(emptyMap())
 
-    /** The invitations whose yes went out ([ContactOpens.saidYes]), which [_pairInvites] names until the inbox is read again. */
+    /** The invitations whose yes went out ([ContactOpens.saidYes]). The node goes on listing one for some seconds after it took the yes. */
     private val saidYes: StateFlow<Set<String>> = opens?.saidYes ?: MutableStateFlow(emptySet())
 
     /** [_pairInvites] as the rows offer them: one this person has said yes to offers neither Accept nor Decline, unless the yes failed. */
@@ -535,12 +534,8 @@ class ContactsViewModel(
         return contactsRead
     }
 
-    /**
-     * Pull a fresh contact list (browse mode). Returns the read, which ends once its answer is published. [quiet] is the
-     * read after a removal or a new name: the rows, and the person's place among them, stay while it is out. One that
-     * fails is said, whoever asked it.
-     */
-    fun refreshContacts(quiet: Boolean = false): kotlinx.coroutines.Job {
+    /** Pull a fresh contact list (browse mode). Returns the read, which ends once its answer is published. */
+    fun refreshContacts(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val url = nodeUrl()
         val request = ++contactsRequest
@@ -555,7 +550,7 @@ class ContactsViewModel(
             fun mine() = current(epoch, url) && request == contactsRequest
             if (epoch != sessionEpoch) return@launch
             // [loading] and [error] are the peers picker's, and only the peers read writes them.
-            if (!quiet) _contactsLoading.value = true
+            _contactsLoading.value = true
             try {
                 val resp = readList()
                 // THE gate that matters: the await above is where a logout
@@ -656,7 +651,7 @@ class ContactsViewModel(
         // The add card holds the rows still, and its own line says where the request it just sent stands.
         if (sheetOpen) return opens?.let { o -> viewModelScope.launch { o.readKept(nodeUrl()) }.also { polling = it } }
         if (_listRead.value != ContactsRead.Answered) return null
-        if (newestRead?.isActive == true || _addBusy.value || _declining.value != null || _removing.value != null) return null
+        if (_contactsLoading.value || _addBusy.value || _declining.value != null || _removing.value != null) return null
         val epoch = sessionEpoch
         val url = nodeUrl()
         // A list from another node is the full refresh's to replace (nodeChanged), never a quiet read's.
@@ -670,7 +665,6 @@ class ContactsViewModel(
                 val byKey = list.associateBy { it.keyId }
                 // The inbox is part of the same quiet read: if it does not answer, neither half is published,
                 // so a row is never drawn without the invitation the node holds for it.
-                val inboxShown = opens?.askingInbox()
                 val invites = try {
                     api.pairRoomInvites(url).also { startedOver = it.startedOver() }.pairRooms.mapNotNull { invite ->
                         (byRoom[invite.groupId] ?: invite.chatWith?.let { byKey[it] })?.let { contact -> contact.keyId to invite }
@@ -690,7 +684,6 @@ class ContactsViewModel(
                     applySearch()
                 }
                 if (invites != _pairInvites.value) _pairInvites.value = invites
-                inboxShown?.invoke()
                 opens?.readKept(url)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -711,7 +704,6 @@ class ContactsViewModel(
     private suspend fun refreshPairInvites(epoch: Long, url: String) {
         val request = ++invitesRequest
         val byRoom = _allContacts.value.filter { it.chatCommunityId.isNotBlank() }.associateBy { it.chatCommunityId }
-        val inboxShown = opens?.askingInbox()
         val found = try {
             val byKey = _allContacts.value.associateBy { it.keyId }
             val inbox = api.pairRoomInvites(url)
@@ -731,7 +723,6 @@ class ContactsViewModel(
         }
         if (!current(epoch, url) || request != invitesRequest) return
         _pairInvites.value = found
-        inboxShown?.invoke()
     }
 
     /**
@@ -921,9 +912,8 @@ class ContactsViewModel(
         val epoch = sessionEpoch
         val url = nodeUrl()
         // CIRISClient#406: adding a person by federation ID who is ALREADY a contact is that contact, not a
-        // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key, in a list the
-        // node answered: rows from before a read that failed do not say who is a contact now, and the node does.
-        if (trimmed.startsWith("urn:") && _listRead.value == ContactsRead.Answered) {
+        // second, pending row that never resolves (Windows, 2026-12-11). Matched on the person key.
+        if (trimmed.startsWith("urn:")) {
             contactForPerson(_allContacts.value, trimmed, null)?.let { existing ->
                 PlatformLogger.i(tag, "[addContact] already a contact; no request, no pending row")
                 _addRefusalReasonId.value = null
@@ -1132,7 +1122,7 @@ class ContactsViewModel(
                 api.setContactName(url, r.target, r.draft.trim().takeIf { it.isNotEmpty() })
                 if (epoch != sessionEpoch) return@launch
                 if (v == visit) _rename.value = null
-                refreshContacts(quiet = true)
+                refreshContacts()
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -1349,18 +1339,13 @@ class ContactsViewModel(
                         "everywhere=${resp.withdrawnEverywhere ?: "not said"} signed_by=${resp.withdrawalSignedBy.joinToString(",").ifEmpty { "none" }}" +
                         (resp.withdrawalNotSignedReason?.let { " not signed: $it" } ?: ""),
                 )
-                // The answer took them off the list, whatever the read after it comes to: adding them again is an add.
-                if (did !is ContactRemoval.StillActive && listNodeUrl == url) {
-                    listed(_allContacts.value.filterNot { it.keyId == trimmed })
-                    applySearch()
-                }
-                refreshContacts(quiet = true)
+                refreshContacts()
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
                 // A bare 404 is not an answer either: every node serves this route,
                 // so it is read as "not known" and the list is read again.
                 val met = if (e.isNoAnswer() || e.isRouteMissing()) {
-                    refreshContacts(quiet = true)
+                    refreshContacts()
                     ContactRemoval.NotKnown(trimmed)
                 } else {
                     ContactRemoval.Refused(trimmed, e.reasonId, e.detail)
@@ -1378,7 +1363,7 @@ class ContactsViewModel(
                 if (epoch != sessionEpoch) return@launch
                 if (v == visit) _removal.value = ContactRemoval.NotKnown(trimmed)
                 publishOutcome(PeopleOutcome.RemoveFailed(trimmed, name), v)
-                refreshContacts(quiet = true)
+                refreshContacts()
                 PlatformLogger.e(tag, "[removeContact] ${e.message}", e)
             } finally {
                 if (epoch == sessionEpoch) _removing.value = null

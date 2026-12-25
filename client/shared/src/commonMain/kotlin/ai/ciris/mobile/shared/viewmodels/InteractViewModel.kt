@@ -358,20 +358,6 @@ class InteractViewModel(
         isFirstLoad = true
         pollingJob?.cancel()
         pollingJob = null
-        // These went on asking with nobody signed in, and the next sign-in started a second status and health poll
-        // beside them.
-        statusJob?.cancel()
-        statusJob = null
-        healthJob?.cancel()
-        healthJob = null
-        trustPollJob?.cancel()
-        trustPollJob = null
-        // The detail that was open was asked for again and again as well. Dropped here and not by setSelection, which also
-        // starts such reads: a page that only signs a person out calls none of their routes.
-        selectionPollJob?.cancel()
-        selectionPollJob = null
-        _selectionKind.value = null
-        _selectionDetail.value = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
@@ -1564,7 +1550,6 @@ class InteractViewModel(
                         logDebug(method, "Status poll #$pollCount: connected=${_isConnected.value}, state=${_agentStatus.value}")
                     }
                 } catch (e: Exception) {
-                    if (!isActive) break  // A sign-out cut this read off: it says nothing about the AI assistant.
                     if (_isConnected.value) {
                         logError(method, "Status poll failed: ${e::class.simpleName}: ${e.message}")
                     }

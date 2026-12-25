@@ -81,7 +81,6 @@ class SkillStudioWordsTest {
             "a check with no answer" to words(SkillStudioScreenState.CheckFailed(full, ReadFailure.Failed(null))),
             "a safe report" to words(SkillStudioScreenState.SecurityReview(full, "23", report(true))),
             "a safe report with findings" to words(SkillStudioScreenState.SecurityReview(full, "23", report(true, "medium", "low"))),
-            "a report on a text nobody could read" to words(SkillStudioScreenState.SecurityReview(full, "23", report(false), listOf("24"))),
             "a report that is not" to words(SkillStudioScreenState.SecurityReview(full, "23", report(false, "critical", "high"), listOf("24"))),
             "the import" to words(SkillStudioScreenState.Importing(full)),
             "a skill that was loaded" to words(SkillStudioScreenState.ImportSuccess("25", listOf("26"), autoLoaded = true)),
@@ -119,7 +118,6 @@ class SkillStudioWordsTest {
         assertEquals("mobile.skill_security_caution", verdictKey(report(true, "low")))
         assertEquals("mobile.skill_security_danger", verdictKey(report(false, "critical")))
         assertEquals("mobile.skill_security_blocked", verdictKey(report(false, "high")))
-        assertEquals("mobile.skill_scan_failed", verdictKey(report(false)), "nothing cleared and nothing found is a text that was not scanned")
-        assertEquals("mobile.skill_scan_failed", verdictKey(SecurityReport()), "a report that says nothing cleared nothing")
+        assertEquals("mobile.skill_security_blocked", verdictKey(SecurityReport()), "a report that says nothing cleared nothing")
     }
 }

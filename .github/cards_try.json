@@ -1,6 +1,20 @@
 {
- "state": "rv_xc_use",
+ "state": "x8",
  "tests": [
-  "*ZzCallUseProbe*"
+  "*NodePlanesTest*",
+  "*HonestEmptyVsErrorTest*",
+  "*LogsDownload*",
+  "*LogsOneStreamTest*",
+  "*LogsScreenDrawnTest*",
+  "*LogsShareTest*",
+  "*NetworkOpsModeReadTest*",
+  "*SlowNodeReadsTest*",
+  "*TelemetryHonestStateTest*",
+  "*TelemetryPageTest*",
+  "*NetworkScreensHonestyTest*",
+  "*NetworkHubPageTest*",
+  "*AnsweredNoWireTest*",
+  "*SystemPageTest*",
+  "*RuntimeGroupReviewTest*"
  ]
 }

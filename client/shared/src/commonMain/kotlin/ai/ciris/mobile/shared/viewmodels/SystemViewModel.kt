@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeStateReadout
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.SystemChannelInfo
@@ -31,7 +32,9 @@ import kotlinx.coroutines.launch
  * - Auto-refresh polling
  */
 class SystemViewModel(
-    private val apiClient: CIRISApiClient
+    private val apiClient: CIRISApiClient,
+    /** The node's edition, as last read: what its state answer is depends on it (CSD-025 §2.1). */
+    private val edition: () -> NodeEdition = { NodeEdition.UNKNOWN },
 ) : ViewModel() {
 
     companion object {
@@ -70,8 +73,8 @@ class SystemViewModel(
     // ── The operator surface — GET /v1/node/state (CIRISServer#356/#369/#370) ──
     //
     // Held as its own StateFlow rather than folded into SystemScreenData: this
-    // reading has SIX outcomes (loading / unreachable / refused / failed /
-    // malformed / present) and only the last carries a band. Flattening it into the
+    // reading has SEVEN outcomes (loading / unreachable / refused / failed /
+    // malformed / planes / present) and only the last carries a band. Flattening it into the
     // telemetry blob would give an unreachable node a fabricated healthy zero —
     // the exact collapse FSD/RCA_INGEST_REJECTION_2026-08-05.md is about.
     private val _nodeState = MutableStateFlow<NodeStateReadout>(NodeStateReadout.Loading)
@@ -242,9 +245,10 @@ class SystemViewModel(
 
     private suspend fun readNodeState() {
         val method = "loadNodeState"
-        val readout = apiClient.getNodeOperatorState()
+        val readout = apiClient.getNodeOperatorState(edition = edition())
         _nodeState.value = readout
         when (readout) {
+            is NodeStateReadout.Planes -> logInfo(method, "read in blocks, without facts: ${readout.planes.unread}")
             is NodeStateReadout.Present -> logInfo(
                 method,
                 "band=${readout.state.band} " +

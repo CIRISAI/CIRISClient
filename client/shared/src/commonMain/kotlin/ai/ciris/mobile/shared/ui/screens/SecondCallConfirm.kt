@@ -2,7 +2,7 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.platform.testableClickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -37,13 +37,13 @@ fun SecondCallConfirm(
         confirmButton = {
             Button(
                 onClick = onLeaveAndJoin,
-                modifier = Modifier.testableWithHandler("btn_call_second_confirm") { onLeaveAndJoin() },
+                modifier = Modifier.testableClickable("btn_call_second_confirm") { onLeaveAndJoin() },
             ) { Text(localizedString("mobile.call_second_leave_and_join")) }
         },
         dismissButton = {
             TextButton(
                 onClick = onStay,
-                modifier = Modifier.testableWithHandler("btn_call_second_cancel") { onStay() },
+                modifier = Modifier.testableClickable("btn_call_second_cancel") { onStay() },
             ) { Text(localizedString("mobile.call_second_stay")) }
         },
     )

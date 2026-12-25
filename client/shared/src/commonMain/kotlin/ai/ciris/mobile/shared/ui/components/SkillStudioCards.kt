@@ -45,8 +45,7 @@ fun ExpandableCardHeader(
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             icon()
             Text(
@@ -125,27 +124,33 @@ fun MetadataCard(
                             .testable("input_skill_description", draft.description)
                     )
 
-                    // Version
-                    rememberTextInputDriver("input_skill_version", draft.version, onValueChange = onUpdateVersion)
-                    OutlinedTextField(
-                        value = draft.version,
-                        onValueChange = onUpdateVersion,
-                        label = { Text(localizedString("mobile.skill_field_version")) },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testable("input_skill_version", draft.version)
-                    )
+                    // Version and Category Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Version
+                        rememberTextInputDriver("input_skill_version", draft.version, onValueChange = onUpdateVersion)
+                        OutlinedTextField(
+                            value = draft.version,
+                            onValueChange = onUpdateVersion,
+                            label = { Text(localizedString("mobile.skill_field_version")) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testable("input_skill_version", draft.version)
+                        )
 
-                    // Category, in a row of its own: beside the version a phone cuts its word off
-                    SkillMenuField(
-                        label = localizedString("mobile.skill_tool_category"),
-                        tag = "chip_category",
-                        selected = draft.category.value,
-                        options = SkillCategory.entries.map { it.value to localizedString(it.textKey) },
-                        onPick = { picked -> SkillCategory.entries.find { it.value == picked }?.let(onUpdateCategory) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        // Category
+                        SkillMenuField(
+                            label = localizedString("mobile.skill_tool_category"),
+                            tag = "chip_category",
+                            selected = draft.category.value,
+                            options = SkillCategory.entries.map { it.value to localizedString(it.textKey) },
+                            onPick = { picked -> SkillCategory.entries.find { it.value == picked }?.let(onUpdateCategory) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     // Tags
                     Column {

@@ -404,9 +404,8 @@ enum class PeopleListState { IDLE, LOADING, ERROR, REFUSED, EMPTY, POPULATED }
  * ([loading]) and whether there is a row to draw ([hasRows]: a contact or a held code).
  *
  * A read that is out is [PeopleListState.LOADING], also over rows the app still holds: the last
- * list is not drawn as the answer to a new ask (CSD/5 L3). The list's own quiet reads
- * ([ai.ciris.mobile.shared.viewmodels.ContactsViewModel.poll], and the one after a removal or a
- * new name) set no [loading] and keep them.
+ * list is not drawn as the answer to a new ask (CSD/5 L3). The list's own quiet read
+ * ([ai.ciris.mobile.shared.viewmodels.ContactsViewModel.poll]) sets no [loading] and keeps them.
  * A failed read is [PeopleListState.ERROR] and a refusal [PeopleListState.REFUSED]; neither
  * is ever [PeopleListState.EMPTY], which needs an answer. A bare 404 is a failed read
  * ([ContactsRead.Failed]). Rows are drawn only where the state is [PeopleListState.POPULATED].
