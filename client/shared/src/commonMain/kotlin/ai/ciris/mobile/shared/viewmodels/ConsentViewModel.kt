@@ -21,16 +21,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** What a stream change or a partnership request came to when it was not done (CSD-054). */
 sealed interface ConsentWriteOutcome {
@@ -169,13 +165,9 @@ class ConsentViewModel(
 
     /**
      * The AI assistant's answer to the person's request, heard and not yet drawn. It says an answer once and forgets it
-     * (CIRISAgent `partnership.py`), so the next record that is drawn carries it, over a visit that was left too: a record
-     * that comes in with no page open is drawn for nobody and doesn't use it up.
+     * (CIRISAgent `partnership.py`), so the next record that is drawn carries it, over a visit that was left too.
      */
     private var heard: PartnershipAnswer? = null
-
-    /** The page is open: between [startPolling] and [stopPolling]. */
-    private var open = false
 
     // Partnership polling job
     private var partnershipPollJob: Job? = null
@@ -226,7 +218,6 @@ class ConsentViewModel(
     fun startPolling() {
         val method = "startPolling"
         logInfo(method, "Starting consent data loading")
-        open = true
         sessionJobs.filter { it !== writeJob }.forEach { it.cancel() }
         stopPartnershipPolling()
         forgetTheVisit()
@@ -240,7 +231,6 @@ class ConsentViewModel(
     fun stopPolling() {
         val method = "stopPolling"
         logInfo(method, "Stopping consent polling")
-        open = false
         stopPartnershipPolling()
     }
 
@@ -266,10 +256,9 @@ class ConsentViewModel(
                 ConsentScreenData(readFailure = ReadFailure.of(e))
             }
             if (!current(epoch) || ask != recordAsk) return@launchInSession
-            val said = heard.takeIf { open && record.readFailure == null && !record.partnershipPending }
-            if (open && record.readFailure == null) heard = null
-            // An answer that is known leaves nothing unread about the request.
-            _consentData.value = if (said != null) record.copy(partnership = said, partnershipUnread = null) else record
+            val said = heard.takeIf { record.readFailure == null && !record.partnershipPending }
+            if (record.readFailure == null) heard = null
+            _consentData.value = if (said != null) record.copy(partnership = said) else record
             reading = false
             publishLoading()
             logInfo(method, "Consent data loaded: hasConsent=${record.hasConsent}, " +
@@ -326,6 +315,7 @@ class ConsentViewModel(
         return ConsentScreenData(
             hasConsent = statusResponse != null,
             currentStream = statusResponse?.stream,
+            grantedAt = statusResponse?.grantedAt,
             expiresAt = statusResponse?.expiresAt,
             partnership = partnership.value ?: PartnershipAnswer.NONE,
             partnershipUnread = partnership.failure,
@@ -365,18 +355,10 @@ class ConsentViewModel(
             SideRead(null, ReadFailure.of(e).servedEverywhere())
         }
 
-    /**
-     * The person's own request, as the AI assistant answers it now. An answer that ends it is kept until it is drawn. It is
-     * said once, so an ask on its way is heard to its end, also when the read or the poll that sent it was ended meanwhile.
-     */
+    /** The person's own request, as the AI assistant answers it now. An answer that ends it is kept until it is drawn. */
     private suspend fun askPartnership(): PartnershipAnswer {
-        val epoch = sessionEpoch
-        val said = withContext(NonCancellable) {
-            partnershipAnswerOf(apiClient.getPartnershipStatus().status).also {
-                if (current(epoch) && it != PartnershipAnswer.NONE && it != PartnershipAnswer.PENDING) heard = it
-            }
-        }
-        currentCoroutineContext().ensureActive()
+        val said = partnershipAnswerOf(apiClient.getPartnershipStatus().status)
+        if (said != PartnershipAnswer.NONE && said != PartnershipAnswer.PENDING) heard = said
         return said
     }
 
@@ -451,11 +433,10 @@ class ConsentViewModel(
     }
 
     /**
-     * Start polling for partnership status. Only while the page is open: the next visit reads the record and starts it again.
+     * Start polling for partnership status
      */
     private fun startPartnershipPolling() {
         val method = "startPartnershipPolling"
-        if (!open) return
         if (partnershipPollJob?.isActive == true) {
             logDebug(method, "Partnership polling already active")
             return

@@ -7,7 +7,7 @@
  "card": "CSD-105",
  "surface": "trust_root",
  "registry_draft": 7,
- "distinct_states": 1471736,
+ "distinct_states": 881336,
  "context": [
   "window"
  ],
@@ -29,8 +29,6 @@
    "values": [
     "idle",
     "not_json",
-    "placed",
-    "waiting",
     "accepted",
     "known_only",
     "unread",
@@ -40,16 +38,6 @@
    "lives_while": null
   },
   "untrust_at": {
-   "type": "enum",
-   "values": [
-    "idle",
-    "done",
-    "refused",
-    "failed"
-   ],
-   "lives_while": null
-  },
-  "accept_at": {
    "type": "enum",
    "values": [
     "idle",
@@ -90,10 +78,6 @@
      "type": "bool",
      "facet": "data"
     },
-    "acceptable": {
-     "type": "bool",
-     "facet": "data"
-    },
     "eval_error": {
      "type": "bool",
      "facet": "data"
@@ -113,8 +97,7 @@
    },
    "where": [
     "roots.answer = listed or not (roots.rows or roots.unreadable or roots.banner)",
-    "roots.rows or not (roots.withdrawable or roots.acceptable or roots.eval_error or roots.quorum or roots.drill or roots.holders)",
-    "not (roots.acceptable and (roots.unreadable or roots.eval_error or roots.quorum or roots.drill or roots.holders))"
+    "roots.rows or not (roots.withdrawable or roots.eval_error or roots.quorum or roots.drill or roots.holders)"
    ],
    "via": {
     "verb": "GET",
@@ -133,18 +116,12 @@
      ],
      "keyed_on": "reason_id",
      "served_by": "node"
-    },
-    "head": {
-     "type": "bool",
-     "facet": "data"
     }
    },
-   "where": [
-    "bundle.answer = shown or not bundle.head"
-   ],
+   "where": [],
    "via": {
     "verb": "GET",
-    "path": "/v1/trust-root/lineage-head"
+    "path": "/v1/trust-root/bundle"
    }
   }
  },
@@ -153,8 +130,7 @@
   "listed": "roots = ok and roots.answer = listed",
   "has_rows": "roots = ok and roots.answer = listed and roots.rows",
   "readable": "roots = ok and roots.answer = listed and not roots.unreadable",
-  "seed_card": "roots = ok and roots.answer = listed and bundle = ok",
-  "free": "adopt_seed != pending and withdraw != pending and accept != pending"
+  "seed_card": "roots = ok and roots.answer = listed and bundle = ok"
  },
  "writes": {
   "adopt_seed": {
@@ -192,11 +168,10 @@
       {
        "id": "import_review",
        "present": null,
-       "enabled": "seed != blank and free",
+       "enabled": "seed != blank and adopt_seed != pending",
        "per": null,
        "tags": {
-        "root": "btn_trust_root_import_review",
-        "reason": "btn_trust_root_import_review__reason"
+        "root": "btn_trust_root_import_review"
        }
       }
      ]
@@ -224,13 +199,12 @@
      "id": "untrust",
      "primitive": "Action",
      "tags": {
-      "root": "btn_trust_root_untrust.<root>",
-      "reason": "btn_trust_root_untrust__reason.<root>"
+      "root": "btn_trust_root_untrust.<root>"
      },
      "shows": [],
      "sent_from": "action",
      "present": "has_rows and roots.withdrawable",
-     "enabled": "free",
+     "enabled": null,
      "per": "root"
     }
    ],
@@ -239,39 +213,6 @@
    "via": {
     "verb": "DELETE",
     "path": "/v1/trust-root/{}"
-   },
-   "in_flight": true
-  },
-  "accept": {
-   "family": "trust:{job}:{version}",
-   "verb": "authorize",
-   "scope": "self",
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "accept",
-     "primitive": "Action",
-     "tags": {
-      "root": "btn_trust_root_accept.<root>",
-      "reason": "btn_trust_root_accept__reason.<root>"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "has_rows and roots.acceptable",
-     "enabled": "free",
-     "per": "root"
-    }
-   ],
-   "entered_at": "self",
-   "observed_by": "roots.withdrawable",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/trust-root/{}/accept"
    },
    "in_flight": true
   }
@@ -397,18 +338,6 @@
    "present": "seed_card and bundle.answer = shown",
    "tags": {
     "root": "txt_trust_root_bundle_charter_root"
-   }
-  },
-  {
-   "id": "bundle_head",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "bundle"
-   },
-   "per": null,
-   "present": "seed_card and bundle.answer = shown and bundle.head",
-   "tags": {
-    "root": "txt_trust_root_bundle_head"
    }
   },
   {
@@ -606,38 +535,6 @@
    }
   },
   {
-   "id": "accept_sending",
-   "primitive": "FieldRow",
-   "bound_to": {
-    "read": "accept"
-   },
-   "per": null,
-   "present": "accept = pending",
-   "tags": {
-    "root": "txt_trust_root_accept_sending"
-   }
-  },
-  {
-   "id": "accept_result",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "accept_at = done",
-   "tags": {
-    "root": "txt_trust_root_accept_result"
-   }
-  },
-  {
-   "id": "accept_error",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "accept_at in [refused, failed]",
-   "tags": {
-    "root": "txt_trust_root_accept_error"
-   }
-  },
-  {
    "id": "adopt",
    "primitive": "CardShell",
    "bound_to": null,
@@ -701,26 +598,6 @@
    "present": "adopt_seed = pending",
    "tags": {
     "root": "txt_trust_root_import_sending"
-   }
-  },
-  {
-   "id": "import_placed",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "adopt_at = placed",
-   "tags": {
-    "root": "txt_trust_root_import_placed"
-   }
-  },
-  {
-   "id": "import_waiting",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "adopt_at = waiting",
-   "tags": {
-    "root": "txt_trust_root_import_waiting"
    }
   },
   {

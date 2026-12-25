@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1663250 distinct states with this model; TLC
+   The Python explorer reaches 959150 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,7 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_family(s) == [s EXCEPT !.r_family = "pending", !.c_family_kind = "-"]
 Ask_halt(s) == [s EXCEPT !.r_halt = "pending", !.c_halt_standing = "-"]
 Ask_invocations(s) == [s EXCEPT !.r_invocations = "pending", !.c_invocations_kind = "-", !.c_invocations_pending = "-"]
-Ask_lists(s) == [s EXCEPT !.r_lists = "pending", !.c_lists_kind = "-", !.c_lists_any = "-", !.c_lists_standing = "-"]
+Ask_lists(s) == [s EXCEPT !.r_lists = "pending", !.c_lists_any = "-"]
 Ask_roster(s) == [s EXCEPT !.r_roster = "pending", !.c_roster_kind = "-", !.c_roster_holders = "-"]
 Open_announce(s) == [s EXCEPT !.sheet = "announce"]
 Open_cosign(s) == [s EXCEPT !.sheet = "cosign"]
@@ -95,9 +95,7 @@ Init == st =
          r_halt |-> "idle",
          c_halt_standing |-> "-",
          r_lists |-> "idle",
-         c_lists_kind |-> "-",
          c_lists_any |-> "-",
-         c_lists_standing |-> "-",
          sheet |-> "none"]
 
 Answers_family == {a \in [kind : {"live", "absent", "refused"}] : TRUE}
@@ -128,12 +126,12 @@ Answer_halt ==
     /\ \/ st' = Norm([st EXCEPT !.r_halt = "failed"])
        \/ \E a \in Answers_halt : st' = Norm([st EXCEPT !.r_halt = "ok", !.c_halt_standing = a.standing])
 
-Answers_lists == {a \in [kind : {"listed", "not_mounted", "refused"}, any : {"false", "true"}, standing : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.any = "true"))) /\ ((a.any = "true") \/ (~(a.standing = "true")))}
+Answers_lists == {a \in [any : {"false", "true"}] : TRUE}
 
 Answer_lists ==
     /\ st.r_lists = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_lists = "failed"])
-       \/ \E a \in Answers_lists : st' = Norm([st EXCEPT !.r_lists = "ok", !.c_lists_kind = a.kind, !.c_lists_any = a.any, !.c_lists_standing = a.standing])
+       \/ \E a \in Answers_lists : st' = Norm([st EXCEPT !.r_lists = "ok", !.c_lists_any = a.any])
 
 Confirm_drill ==
     /\ st.sheet = "drill"
@@ -224,7 +222,7 @@ Press_refresh_other ==
     /\ st.sheet = "none"
     /\ (st.l_edition = "other")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_lists(Ask_halt(Ask_invocations(Ask_roster(Ask_family(st)))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_halt(Ask_invocations(Ask_roster(Ask_family(st))))}}
 
 Press_edition_probed_other ==
     /\ st.sheet = "none"
@@ -312,31 +310,31 @@ Press_open_confer ==
 
 Press_drill_submit ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog = "drill") /\ (st.l_edition = "one"))
+    /\ (((st.l_dialog = "drill") /\ (st.l_edition = "one")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ (((((((st.l_dialog = "drill") /\ (st.l_edition = "one")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_key_label # "blank")) /\ (st.l_usb_folder # "blank")) /\ (st.l_drill_id # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_drill(st)}}
 
 Press_drill_node_submit ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog = "drill") /\ (st.l_edition = "other"))
+    /\ (((st.l_dialog = "drill") /\ (st.l_edition = "other")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ ((((((st.l_dialog = "drill") /\ (st.l_edition = "other")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_key_label # "blank")) /\ (st.l_usb_folder # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_drill_node(st)}}
 
 Press_announce_submit ==
     /\ st.sheet = "none"
-    /\ (st.l_dialog = "announce")
+    /\ ((st.l_dialog = "announce") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ (((((st.l_dialog = "announce") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_usb_folder # "blank")) /\ (st.l_announce_text # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_announce(st)}}
 
 Press_halt_submit ==
     /\ st.sheet = "none"
-    /\ (st.l_dialog = "halt")
+    /\ ((st.l_dialog = "halt") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ (((((st.l_dialog = "halt") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_key_label # "blank")) /\ (st.l_usb_folder # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_halt_sheet(st)}}
 
 Press_cosign_submit ==
     /\ st.sheet = "none"
-    /\ (st.l_dialog = "cosign")
+    /\ ((st.l_dialog = "cosign") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ ((((st.l_dialog = "cosign") /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) /\ (st.l_holder = "picked")) /\ (st.l_usb_folder # "blank"))
     /\ st' \in {Norm(t) : t \in {Open_cosign(st)}}
 
@@ -348,7 +346,7 @@ Press_sheet_close ==
 
 Press_cosign_open ==
     /\ st.sheet = "none"
-    /\ (((st.l_edition = "one") /\ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true"))) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
+    /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) /\ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_cosign(st)}}
 
@@ -378,7 +376,7 @@ Press_export_dismiss ==
 
 Press_details_open ==
     /\ st.sheet = "none"
-    /\ (((((st.r_family = "ok") /\ (st.c_family_kind = "live")) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) \/ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ (((((st.r_family = "ok") /\ (st.c_family_kind = "live")) \/ (((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true"))) \/ (((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_dialog_details(st)}}
 
@@ -598,108 +596,67 @@ Inv_L3_pending_honest_zero ==
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
 Inv_L2_canonical_exactly_one_state ==
     (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "pending"))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "pending") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~(((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
 Inv_L3_canonical_honest_zero ==
     (st.l_edition = "one") =>
     /\ ((st.r_lists = "idle") => st.r_lists = "idle")
     /\ ((st.r_lists = "pending") => st.r_lists = "pending")
     /\ ((st.r_lists = "failed") => st.r_lists = "failed")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) => st.r_lists = "ok")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
 Inv_L2_coscrub_exactly_one_state ==
     (st.l_edition = "one") =>
-    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "pending"))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "pending") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~(((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
 Inv_L3_coscrub_honest_zero ==
     (st.l_edition = "one") =>
     /\ ((st.r_lists = "idle") => st.r_lists = "idle")
     /\ ((st.r_lists = "pending") => st.r_lists = "pending")
     /\ ((st.r_lists = "failed") => st.r_lists = "failed")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) => st.r_lists = "ok")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
 Inv_L2_history_exactly_one_state ==
-    TRUE =>
-    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) \/ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) \/ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    (st.l_edition = "one") =>
+    /\ ((st.r_lists = "idle") \/ (st.r_lists = "pending") \/ (st.r_lists = "failed") \/ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) \/ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "pending"))
     /\ ~((st.r_lists = "idle") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "idle") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "idle") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
     /\ ~((st.r_lists = "pending") /\ (st.r_lists = "failed"))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "pending") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")))
-    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~((st.r_lists = "failed") /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ ((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))))
-    /\ ~(((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
-    /\ ~((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "pending") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))))
+    /\ ~((st.r_lists = "failed") /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
+    /\ ~(((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) /\ ((st.r_lists = "ok") /\ (st.c_lists_any = "true")))
 Inv_L3_history_honest_zero ==
-    TRUE =>
+    (st.l_edition = "one") =>
     /\ ((st.r_lists = "idle") => st.r_lists = "idle")
     /\ ((st.r_lists = "pending") => st.r_lists = "pending")
     /\ ((st.r_lists = "failed") => st.r_lists = "failed")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "refused")) => st.r_lists = "ok")
-    /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "not_mounted")) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (~(st.c_lists_any = "true"))) => st.r_lists = "ok")
+    /\ (((st.r_lists = "ok") /\ (st.c_lists_any = "true")) => st.r_lists = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((st.r_halt = "ok") /\ (st.c_halt_standing = "in_force")) => st.r_halt = "ok")
     /\ ((((st.r_roster = "ok") /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_holders = "true")) => st.r_roster = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
     /\ ((((st.r_invocations = "ok") /\ (st.c_invocations_kind = "listed")) /\ (st.c_invocations_pending = "true")) => st.r_invocations = "ok")
-    /\ (((~(st.l_edition = "one")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true"))) => st.r_lists = "ok")
-    /\ ((((~(st.l_edition = "one")) /\ (((st.r_lists = "ok") /\ (st.c_lists_kind = "listed")) /\ (st.c_lists_any = "true"))) /\ (st.c_lists_standing = "true")) => st.r_lists = "ok")
 ================================================================

@@ -7,7 +7,7 @@
  "card": "CSD-030",
  "surface": "telemetry",
  "registry_draft": 7,
- "distinct_states": 375376,
+ "distinct_states": 378736,
  "context": [],
  "locals": {
   "form": {
@@ -153,7 +153,7 @@
   "read_ok": "overview = ok and overview.answer = read",
   "listed": "destinations = ok and destinations.answer = listed",
   "has_rows": "destinations = ok and destinations.answer = listed and destinations.rows",
-  "form_full": "name != blank and endpoint != blank and interval != blank and signals != none and (auth_type != header or header != blank)"
+  "form_full": "name != blank and endpoint != blank and interval != blank and signals != none"
  },
  "writes": {
   "create": {

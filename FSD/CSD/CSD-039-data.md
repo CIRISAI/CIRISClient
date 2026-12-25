@@ -420,7 +420,7 @@ to, which is the same posture as the contacts and delegation cards.
 populated: {tag: data_loaded, renders: "the sharing card, the erasure section, the receipt section (agent attached), and Start over beside Erase everything (section 1.1)"}
 empty:     {tag: "proposed:data_empty", renders: "Nothing has been shared from this node. — for the accord block when `eventsSent == 0`; today the counters render 0, which reads as data. On a build WITHOUT an agent the block is data_accord_not_on_this_node — 'Sharing settings live with an agent, and this node runs without one. Nothing has been shared from here.' — which is that build's true empty, and no Enable button is drawn over it"}
 loading:   {tag: data_loading, renders: "mobile.data_loading beside a progress affordance"}
-error:     {tag: data_error, renders: "the page's read failed — a StateBlock at the top of the card that stays until the next refresh, in words only: the sentence for the reason the device gave, else 'Couldn't read this'. An act that failed is never this line but its own, beside its control: a refused Start over or Erase everything (txt_data_act_refused), a deletion (data_lens_deletion_refused, txt_data_delete_no_answer), Enable and the capture change (txt_data_capture_write). It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place, in words only as well; when the page's own read failed it says the same as data_error"}
+error:     {tag: data_error, renders: "the page's read failed — a StateBlock at the top of the card that stays until the next refresh, in words only: the sentence for the reason the device gave, else 'Couldn't read this'. An act that failed is never this line but its own, beside its control: a refused Start over or Erase everything (txt_data_act_refused), a deletion (data_lens_deletion_refused, txt_data_delete_no_answer), Enable and the capture change (txt_data_capture_write). It was a snackbar until 2026-09-28, an error state with a timer on it. An accord read that failed for a reason other than an absent route is data_accord_error in the sharing card's place"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -541,8 +541,7 @@ local:
 reads:
   # One refresh: GET /v1/my-data/lens-identifier, then (agent) GET /v1/my-data/accord-settings,
   # then, except on edition 2, GET /v1/federation/peers. `failed` is the first one failing. The Kotlin reads them in
-  # one coroutine behind one isLoading flag (DataManagementViewModel.refresh), so they are one read. A no is a failed read
-  # here too (the owner's stop, an ended session, the rate limiter): the error line is then the sentence for its reason.
+  # one coroutine behind one isLoading flag (DataManagementViewModel.refresh), so they are one read.
   #   accord: settings = 2xx; not_loaded = 404 (the adapter is not loaded, or the host has no
   #   route); failed = any other failure, and also the lens read failing before it was asked.
   page:

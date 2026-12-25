@@ -1,6 +1,19 @@
 {
- "state": "rv_d0",
+ "state": "x7",
  "tests": [
-  "*RvD0Test*"
+  "*LayerHubDrawnTest*",
+  "*DestinationsShellTest*",
+  "*ShellDestinationTest*",
+  "*ShellPlacementTest*",
+  "*ScreenToSurfaceTest*",
+  "*ScreenResumeTest*",
+  "*ShellCopyTest*",
+  "*StopOfferedTest*",
+  "*ChatComposerOnPhoneTest*",
+  "*BottomBarNarrowTest*",
+  "*NoticeStopTest*",
+  "*CommunitiesLogicTest*",
+  "*CommunitiesHubDrawnTest*",
+  "*CirisTokensContrastTest*"
  ]
 }
