@@ -91,10 +91,9 @@ says the same before anything is signed, in three facts: *From* (whom it says it
 device can't tell), what the answer does, and *Who signs*. What accepting does is said of the room and
 of this person's own key ("You say yes with your own key. You're in the room once it seats you. …"),
 and nothing on the sheet says it is the contact. Decline is a way out, one step (CC 4.5.13), and whoever
-invited is told of it, so the row says that before the press: "If you decline, they will be told." The two
-answers stand under the row's text, as a request's do, so each is whole on a phone with large text too. A row goes
-with its answer. One that the device lists after that is a new invitation, also where it has the same id (from
-server 0.6 on that is the room's), and is offered like any other. They are answered by
+invited is told of it, so the row says that before the press: "If you decline, they will be told." A node
+goes on listing an invitation for some seconds after it took the answer; one this person has answered is
+not offered again. They are answered by
 `POST /v1/self/invites/{proposal_id}/accept` and `/decline`: never by `POST /v1/chat`, which
 names the person. It stops nothing else: a request to the real person goes out while one waits in
 their name, and leaves it as it is, because a stranger must not be able to keep two people apart
@@ -272,11 +271,6 @@ asks for the same list (CIRISClient#647, `SlowNodeReadsTest`).
   such state; the accept can take several seconds on a 0.6 node
   (`address_to_contact` waits up to six times 700 ms) and nothing is drawn
   while it does.
-* **A Decline on a row that has just moved.** Once an unproven invitation is
-  answered, the next row stands where it stood, and a line that comes above the
-  rows moves them all: a second press meant for the first would decline another
-  person too, for good. So after such a change no row of People takes a Decline
-  for 0.7 s, neither these nor the contacts' under them (`rowsStand`).
 * **People's own list.** An accepted request makes People read its contacts
   again (`onAccepted`); that read is CSD-005's.
 * **The poll's period**, and the wording of every line.
@@ -538,7 +532,7 @@ On one node (`testing/flows/drafts/csd-109-contact-requests.yaml`):
 Across two nodes (`testing/gate/two_node.py`, Ada and Cy, peered), the steps
 CIRISAgent's cross-platform chat stage will drive:
 
-1. **Ada adds Cy by code** (CSD-005 `input_contacts_add_key` → `btn_contacts_add_submit` → `sheet_contacts_add` → `btn_contacts_add_confirm`; nothing is sent before the confirm). Ada's list shows Cy as a contact or a pending row.
+1. **Ada adds Cy by code** (CSD-005 `input_contacts_add_key` → `btn_contacts_add_submit`). Ada's list shows Cy as a contact or a pending row.
 2. **Cy sees the request.** Within 60 s (polling, §2), `row_contact_request_{grant}` is visible on Cy's People. Cy has not added Ada.
 3. **Ignore path (a 0.5.237 node, or one from v0.7.7 on; a 0.6 node up to v0.7.6 refuses the ignore, §3).** Cy taps `btn_contact_request_ignore_{grant}`. The row leaves the requests and appears as `row_contact_request_ignored_{grant}` after opening the Ignored section. **Ada's view is unchanged**: her row for Cy stays `mutual: false`. Cy taps `btn_contact_request_unignore_{grant}`; the row returns.
 4. **Accept path.** Cy taps `btn_contact_request_accept_{grant}` → `sheet_contact_request_accept` with its three facts → `btn_contact_request_accept_confirm`. Cy's list now has `contacts_row_{ada}`; the request row is gone on the re-read.

@@ -398,22 +398,11 @@ class ContactOpens(
     private val _saidYes = MutableStateFlow<Set<String>>(emptySet())
 
     /**
-     * The invitations this person said yes to, by proposal id, from the moment that yes went out until the inbox is read
-     * after the node took it ([askingInbox]). What was read before still names one, and the contact's row must not offer
-     * Accept and Decline for it again (CSD-005). A yes the node refused, or that got no answer, is taken out: the row
-     * offers it while the node lists it.
+     * The invitations this person said yes to, by proposal id, from the moment that yes went out. The node goes on listing
+     * one for some seconds after it took the yes, and the contact's row must not offer Accept and Decline for it again
+     * (CSD-005). A yes the node refused, or that got no answer, is taken out: the row offers it while the node lists it.
      */
     val saidYes: StateFlow<Set<String>> = _saidYes.asStateFlow()
-
-    /**
-     * The inbox is about to be read; whoever reads it calls what this returns once the answer is published. The node drops
-     * an invitation before it says that it took the yes. So a list asked for after that names only a new one, which has
-     * the same id where that id is the room's (server 0.6), and is offered like any other.
-     */
-    fun askingInbox(): () -> Unit {
-        val taken = yeses.filterValues { it.isCompleted }
-        return { _saidYes.update { said -> said - taken.filter { (id, yes) -> yeses[id] === yes }.keys } }
-    }
 
     /** The accept sheet for [proposalId] was confirmed: the next [sayYes] to it is an act of its own, also after one that failed. */
     fun yesConfirmed(proposalId: String) {

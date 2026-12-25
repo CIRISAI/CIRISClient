@@ -231,21 +231,6 @@ class AdapterWizardDrawnTest {
         assertEquals(listOf<Any>("confirm", "apply", "apply", "apply"), pressed)
     }
 
-    /** On the step after it, and in place of what is said once every step was taken. */
-    @Test
-    fun an_answer_that_came_too_late_says_what_counts_and_how_to_change_it() = wizard(PageOnScreen.german) {
-        val confirm = at("confirm", index = 2, collected = mapOf("host" to "db.local", "api_key" to "hunter2"))
-        for (state in listOf(confirm, confirm.on(confirm.session!!.copy(currentStepIndex = 3, currentStep = null)))) {
-            draw(state.copy(note = NotDone.Declined(NotDone.TAKEN_BEFORE)))
-            val line = "Der KI-Assistent hat das nicht angenommen.\nEs gilt weiterhin, was Sie beim ersten Mal angegeben haben. " +
-                "Um etwas anderes anzugeben, gehen Sie zurück und richten Sie den Adapter erneut ein."
-            assertEquals(line, this["txt_adapters_wizard_declined"])
-            assertFalse("txt_adapters_signed_in" in this)
-            press("btn_wizard_back")
-        }
-        assertEquals(listOf<Any>("back", "back"), pressed)
-    }
-
     /** Whatever is out: nothing can be pressed twice meanwhile, and the wizard can be closed. */
     @Test
     fun a_call_that_is_out_leaves_only_the_way_out() = wizard {

@@ -322,10 +322,8 @@ internal fun TrustRootFailureBlock(
     tagPrefix: String,
     failedTitle: String = "mobile.state_read_failed",
     failedBody: String? = null,
-    /** What a device without the route says. The default speaks of the trust root, so a read of anything else brings its own. */
-    notHere: String = "mobile.trust_root_not_reported_yet",
 ) = StateBlock(
-    failure.said(failedTitle, failedBody, notHere),
+    failure.said(failedTitle, failedBody),
     tag = when (failure) {
         is TrustRootFailure.LoopbackOnly -> "${tagPrefix}_loopback_only"
         TrustRootFailure.NotOnThisNode -> "${tagPrefix}_not_on_this_node"
@@ -342,7 +340,7 @@ internal fun TrustRootFailureBlock(
 private fun TrustRootFailure.said(
     failedTitle: String,
     failedBody: String? = null,
-    notHere: String,
+    notHere: String = "mobile.trust_root_not_reported_yet",
 ): ListState = when (this) {
     is TrustRootFailure.LoopbackOnly -> ListState.Error(
         title = localizedString("mobile.trust_root_loopback_only"),

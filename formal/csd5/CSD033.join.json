@@ -7,7 +7,7 @@
  "card": "CSD-033",
  "surface": "network_peers",
  "registry_draft": 7,
- "distinct_states": 942,
+ "distinct_states": 514,
  "context": [],
  "locals": {
   "filter": {
@@ -41,10 +41,6 @@
     "refused",
     "failed"
    ],
-   "lives_while": "adding"
-  },
-  "scan_said": {
-   "type": "bool",
    "lives_while": "adding"
   }
  },
@@ -110,9 +106,7 @@
       "confirm": "sheet_network_peers_add_confirm__confirm",
       "cancel": "sheet_network_peers_add_confirm__cancel"
      },
-     "shows": [
-      "code"
-     ],
+     "shows": [],
      "sent_from": "confirm",
      "while": "adding",
      "opened_by": [
@@ -122,8 +116,7 @@
        "enabled": "code != blank",
        "per": null,
        "tags": {
-        "root": "btn_network_peers_add_submit",
-        "reason": "btn_network_peers_add_submit__reason"
+        "root": "btn_network_peers_add_submit"
        }
       }
      ]
@@ -250,16 +243,6 @@
    "present": "adding and add_error != none",
    "tags": {
     "root": "txt_network_peers_add_error"
-   }
-  },
-  {
-   "id": "scan_unavailable",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "adding and scan_said",
-   "tags": {
-    "root": "txt_network_peers_scan_unavailable"
    }
   }
  ]

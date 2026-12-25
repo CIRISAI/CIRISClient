@@ -126,8 +126,7 @@ it follows" are "This was not provided." "What it is" depends on the node's edit
 (`GET /v1/federation/conformance`, `edition`): on edition 1 a grant-less row names the
 consent rule `ByRule` (`consent:replication:v1`, CC 3.3.7); on any other edition it is
 "This was not provided." with a sentence of the app's own under it, "A contact kept on this device only. Nothing was
-signed." (`mobile.receipt_contact_local`), except on a node with `contacts:remove-ends-contact` (§6, open
-question 3). "Where the bytes are" and "Notes others left"
+signed." (`mobile.receipt_contact_local`). "Where the bytes are" and "Notes others left"
 are "This was not provided." (People hands the sheet no holders, and the route sends no
 notes). The edition and the kind of each fact
 change what a row says, not whether it is drawn, so they are words and not inputs here
@@ -244,8 +243,7 @@ both addressed to the contact (v0.7.5 `add_contact_for_owner`,
 `src/contacts_chat.rs:1167-1186`; `address_to_contact`, `src/rooms.rs:4464-4543`), and
 the list row says nothing of it. "What it is" (`receipt_dimension`), the attester, the
 scope and the rule each read "This was not provided.", and under "What it is" stands "A
-contact kept on this device only. Nothing was signed." (en `mobile.receipt_contact_local`),
-except on a node with `contacts:remove-ends-contact` (0.7.7 on; §6, open question 3).
+contact kept on this device only. Nothing was signed." (en `mobile.receipt_contact_local`).
 The sheet names no consent and guesses no audience. That sentence is this
 client's, not the node's, so it is not drawn as a value the node sent, and it is said
 only when the node answered edition 2. The code breaks the second rule today: it draws
@@ -328,12 +326,6 @@ Each stays open until the one named answers it.
    fixes, or "This was not provided.") "What it is" on a 0.6 contact is not sent. The
    same rule (§1) says a row that carries no signed claim has no hamburger, and a 0.6
    contact row is drawn with one because the sheet holds the contact's acts (CSD-005).
-   From 0.7.7 on (`contacts:remove-ends-contact`) the sentence also contradicts the sheet
-   it stands on. A contact there is a signed row addressed to them, copied to all of this
-   person's devices (v0.7.8 `src/contacts_chat.rs`, above `adopt_contacts_of_owner`), and
-   the sheet says under Remove that they are taken off the contacts on all of those devices
-   and that theirs are told. So until this is answered the app says nothing of its own
-   there: "What it is" reads "This was not provided." alone. Older nodes keep the sentence.
    Whether the receipt says "not provided" there, or a sentence that claims only what
    this node keeps, and whether a 0.6 contact has a receipt at all: CIRISClient (Eric)
    decides. Whether the list row carries what was signed for the contact

@@ -38,7 +38,6 @@ import ai.ciris.mobile.shared.viewmodels.groupRows
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -61,7 +60,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import ai.ciris.mobile.shared.ui.components.refusalSentence
 
@@ -136,9 +134,6 @@ internal fun PeopleDestinationBody(
     val notesRooms by viewModel.notesRooms.collectAsState()
     val outcome by viewModel.outcome.collectAsState()
     val catchingUp by viewModel.catchingUp.collectAsState()
-    // Whatever comes or goes above a contact's row moves it: the outcome line, the requests, the rows before it.
-    var requestsHeight by remember { mutableStateOf(0) }
-    val stand = rowsStand(outcome, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
 
     // The view model is the app's and can hold an answer from before this visit: drawn, a list read empty before
     // someone was added elsewhere is "No contacts yet" and the add card for a moment (the group clip, 2026-12-21).
@@ -261,9 +256,7 @@ internal fun PeopleDestinationBody(
                 Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.dim, modifier = Modifier.testable(PeopleTags.CATCHING_UP, text))
             }
         }
-        if (requests != null) item(key = "contact_requests") {
-            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsSection(requests, above = outcome) }
-        }
+        if (requests != null) item(key = "contact_requests") { ContactRequestsSection(requests) }
         // Rows stand only under an answer that has them: not while the list is asked again, nor under a failed or refused read.
         if (populated) items(pendingContacts, key = { "pending:" + it.code }) { pending ->
             PendingRow(
@@ -284,7 +277,7 @@ internal fun PeopleDestinationBody(
                 onOpenChat = { host.onOpenChat(contact) },
                 onOpenReceipt = host.onOpenReceipt,
                 invited = contact.keyId in pairInvites,
-                declining = !stand || declining == contact.keyId,
+                declining = declining == contact.keyId,
                 request = requestStates[contact.keyId],
                 requestFailed = requestActsFailed[contact.keyId],
                 lookedAt = host.lookedAt,

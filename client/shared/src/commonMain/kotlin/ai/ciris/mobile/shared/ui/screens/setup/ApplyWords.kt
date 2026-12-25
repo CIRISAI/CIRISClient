@@ -110,6 +110,7 @@ private fun anchorReason(item: ApplyItem, id: String?): String? =
 internal fun ownReasonKey(id: String?): String? = when (id) {
     SetupViewModel.NO_OWNER_SESSION -> "mobile.setup_step_reason_no_session"
     SetupViewModel.STEP_TIMED_OUT -> "mobile.setup_step_reason_timed_out"
+    SetupViewModel.CLAIM_SETTLE_TIMEOUT -> "mobile.setup_claim_timed_out"
     SetupViewModel.CLAIM_NOT_KNOWN -> "mobile.setup_claim_not_known_still"
     ClaimPinFile.PIN_FILE_ABSENT -> "mobile.setup_claim_pin_file_absent"
     // The device answered the claim and named no owner's role.

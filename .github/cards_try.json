@@ -1,7 +1,6 @@
 {
- "state": "x8pic",
+ "state": "x8",
  "tests": [
-  "*X8PictureTest*",
   "*NodePlanesTest*",
   "*HonestEmptyVsErrorTest*",
   "*LogsDownload*",
