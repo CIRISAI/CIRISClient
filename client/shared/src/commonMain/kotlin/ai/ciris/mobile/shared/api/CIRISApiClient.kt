@@ -10719,7 +10719,8 @@ class CIRISApiClient internal constructor(
                 dailyFreeUsesRemaining = body.dailyFreeUsesRemaining,
                 totalUses = body.totalUses,
                 planName = body.planName,
-                purchaseRequired = body.purchaseRequired
+                purchaseRequired = body.purchaseRequired,
+                metered = body.metered,
             )
         } catch (e: Exception) {
             logException(method, e)

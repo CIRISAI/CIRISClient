@@ -27,8 +27,8 @@ class BillingScreenDrawnTest {
     private val bought = mutableListOf<String>()
     private var refreshed = 0
 
-    private fun read(paid: Int = 50, free: Int = 10, daily: Int? = 5, plan: String? = "CIRIS Mobile") = BillingAccount.Read(
-        CreditStatusData(hasCredit = true, creditsRemaining = paid, freeUsesRemaining = free, dailyFreeUsesRemaining = daily, totalUses = 0, planName = plan, purchaseRequired = false),
+    private fun read(paid: Int = 50, free: Int = 10, daily: Int? = 5, plan: String? = "CIRIS Mobile", metered: Boolean? = null) = BillingAccount.Read(
+        CreditStatusData(hasCredit = true, creditsRemaining = paid, freeUsesRemaining = free, dailyFreeUsesRemaining = daily, totalUses = 0, planName = plan, purchaseRequired = false, metered = metered),
     )
 
     /** Draws [state] and gives every tag with its words to [look]; the scene is still up, so its controls can be pressed. */
@@ -58,12 +58,17 @@ class BillingScreenDrawnTest {
     }
 
     @Test
-    fun whereNothingIsBilledThereIsNoNumberAndNothingToBuy() =
-        drawn(BillingState(read(paid = 999, free = 999, daily = 0, plan = "unlimited"), StorePackages.Listed(listOf(small)))) { _, tags ->
+    fun whereNothingIsBilledThereIsNoNumberAndNothingToBuy() = listOf(
+        // An assistant before 3.1.3 names the plan; from 3.1.3 on it says whether anything is counted, whatever the plan is called.
+        read(paid = 999, free = 999, daily = 0, plan = "unlimited"),
+        read(paid = 999, free = 999, daily = 0, plan = "own key", metered = false),
+    ).forEach { account ->
+        drawn(BillingState(account, StorePackages.Listed(listOf(small)))) { _, tags ->
             assertTrue(assertNotNull(tags["txt_billing_plan"]).startsWith("Plan: unlimited."))
             assertFalse(tags.values.any { it != null && "999" in it }, "999 is no balance")
             assertEquals(emptyList(), tags.keys.filter { "package" in it || "buy" in it })
         }
+    }
 
     @Test
     fun aBalanceThatWasNotReadIsNoNumber() {

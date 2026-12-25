@@ -133,6 +133,8 @@ data class CreditStatus(
     val dailyFreeUsesRemaining: Int = 0,
     val dailyFreeUsesLimit: Int = 2,
     val planName: String? = null,
+    /** False: nothing is counted here, so no number is shown and nothing is held back for one. */
+    val counted: Boolean = true,
     val isLoaded: Boolean = false
 ) {
     /**
@@ -143,7 +145,7 @@ data class CreditStatus(
     /**
      * Whether user can send a message (has any credits/uses available)
      */
-    val canSendMessage: Boolean get() = hasCredit || totalAvailable > 0
+    val canSendMessage: Boolean get() = !counted || hasCredit || totalAvailable > 0
 
     /**
      * Calculate hours until next midnight UTC (when daily credits renew).
@@ -159,6 +161,26 @@ data class CreditStatus(
      * Whether daily credits will renew (user has used some daily credits)
      */
     val willRenew: Boolean get() = dailyFreeUsesRemaining < dailyFreeUsesLimit
+}
+
+/**
+ * When the chat asks after the credits: only while CIRIS's hosted AI is in use, whose credits they are. And not again once
+ * the AI assistant said that their sign-in has lapsed: every further ask gets the same no, every 30 seconds, until it is
+ * renewed. The Billing page asks for itself, once, when somebody opens it (CSD-056).
+ */
+internal class CreditsAsk {
+    private var lapsed = false
+
+    fun due(hosted: Boolean): Boolean = hosted && !lapsed
+
+    fun refused(e: Throwable) {
+        if (isBillingCredentialRefusal(e)) lapsed = true
+    }
+
+    /** The sign-in was renewed, or somebody opens the chat. */
+    fun again() {
+        lapsed = false
+    }
 }
 
 /**
@@ -619,6 +641,7 @@ class InteractViewModel(
     val llmHealth: StateFlow<LlmHealthStatus> = _llmHealth.asStateFlow()
 
     // Credit status for status bar (only shown when isCirisProxy)
+    private val creditsAsk = CreditsAsk()
     private val _creditStatus = MutableStateFlow(CreditStatus())
     val creditStatus: StateFlow<CreditStatus> = _creditStatus.asStateFlow()
 
@@ -646,6 +669,7 @@ class InteractViewModel(
 
     /** A fresh billing credential arrived. A later successful credit load clears it too. */
     fun onBillingCredentialRefreshed() {
+        creditsAsk.again()
         _creditStatus.value = _creditStatus.value.copy(billingCredentialStale = false)
     }
 
@@ -1587,6 +1611,7 @@ class InteractViewModel(
     private fun startHealthPolling() {
         val method = "startHealthPolling"
         logInfo(method, "Starting health polling (fast until LLM ready)")
+        creditsAsk.again()
 
         healthJob = viewModelScope.launch {
             var llmReady = false  // True once LLM health is loaded successfully
@@ -1699,8 +1724,7 @@ class InteractViewModel(
                 logDebug(method, "LLM health from API: provider=${config.provider}, isCirisProxy=${config.isCirisProxy}")
                 configLoaded = true
 
-                // Only fetch credits if using CIRIS proxy
-                if (config.isCirisProxy) {
+                if (creditsAsk.due(hosted = config.isCirisProxy)) {
                     try {
                         val credits = apiClient.getCredits()
                         _creditStatus.value = CreditStatus(
@@ -1709,10 +1733,12 @@ class InteractViewModel(
                             freeUsesRemaining = credits.freeUsesRemaining,
                             dailyFreeUsesRemaining = credits.dailyFreeUsesRemaining ?: 0,
                             planName = credits.planName,
+                            counted = credits.counted,
                             isLoaded = true
                         )
                         logDebug(method, "Credits: paid=${credits.creditsRemaining}, free=${credits.freeUsesRemaining}, daily=${credits.dailyFreeUsesRemaining}")
                     } catch (e: Exception) {
+                        creditsAsk.refused(e)
                         logWarn(method, "Failed to fetch credits: ${e.message}")
                     }
                 }

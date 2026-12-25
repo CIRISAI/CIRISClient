@@ -1043,7 +1043,7 @@ private fun EnhancedStatusBar(
                     onClick = onTrustShieldClick,
                     theme = theme
                 )
-                if (llmHealth.isCirisProxy && creditStatus.isLoaded) {
+                if (llmHealth.isCirisProxy && creditStatus.isLoaded && creditStatus.counted) {
                     CreditsIndicator(
                         credits = creditStatus,
                         onClick = onCreditsClick,
