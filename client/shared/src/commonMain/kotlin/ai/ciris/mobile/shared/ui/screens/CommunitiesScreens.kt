@@ -1330,6 +1330,9 @@ fun CommunityRosterScreen(
                 val rosterEdition = viewModel.edition.collectAsState().value
                 val goneIds = viewModel.notIn06.collectAsState().value
                 LaunchedEffect(room.communityId, rosterEdition, refreshed) {
+                    viewModel.awaitEdition()
+                    // It has just come: this runs anew with it.
+                    if (viewModel.edition.value != rosterEdition) return@LaunchedEffect
                     viewModel.loadInvites(room.communityId)
                     viewModel.loadDecisions(room.communityId)
                 }
