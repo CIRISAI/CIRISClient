@@ -237,6 +237,12 @@ fun messageTime(
     return if (local.date == now.toLocalDateTime(zone).date) hm else "${local.date} $hm"
 }
 
+/** A moment to the second, local time, `14:05:09`: the steps of one answer lie seconds apart (the timeline of CSD-010). */
+fun momentTime(at: Instant, zone: TimeZone = TimeZone.currentSystemDefault()): String {
+    val local = at.toLocalDateTime(zone)
+    return listOf(local.hour, local.minute, local.second).joinToString(":") { it.toString().padStart(2, '0') }
+}
+
 /** The plain label for a dimension: its gloss key when glossed, else the registry description, else the prefix. */
 fun Dimension.plainLabel(l: LocalizationManager?, binds: Map<String, String> = emptyMap()): String {
     val fromKey = labelKey?.let { l?.getString(it) }

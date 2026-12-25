@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens.federation
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.ceg.messageTime
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.FederationContentResponse
@@ -480,7 +481,7 @@ private fun ResultPanel(res: FederationContentResponse) {
             )
             ResultRow(
                 key = localizedString("network.content.result.fetched_at"),
-                value = res.fetchedAt.toString(),
+                value = messageTime(res.fetchedAt.toString()),
             )
             Spacer(Modifier.height(8.dp))
             Text(

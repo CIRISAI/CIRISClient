@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.net.InetSocketAddress
+import java.util.TimeZone
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -99,6 +100,22 @@ class StorageDrawnTest {
         assertTrue(s.words().none { w -> listOf("node", "cirispersist", "graph store").any { it in w.lowercase() } }, "a word of the system's: ${s.words()}")
         assertEquals(setOf("GET /v1/memory/stats", "GET /v1/system/agent-mode"), asked.toSet(), "each read once: $asked")
         assertEquals(2, asked.size, "each read once: $asked")
+    }
+
+    /** "2025-11-04T08:12:00Z" stood there as the device sent it: another time than the clock beside the page shows. */
+    @Test
+    fun theOldestAndTheNewestAreDatedByThisDevicesClock() {
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
+        try {
+            page(COUNTED, MEASURED) { s ->
+                s.settled()
+                assertEquals(listOf("Oldest (approx.)", "2025-11-04 17:12"), s.words("row_storage_oldest"))
+                assertEquals(listOf("Newest (approx.)", "2026-09-25 15:40"), s.words("row_storage_newest"))
+            }
+        } finally {
+            TimeZone.setDefault(zone)
+        }
     }
 
     @Test
