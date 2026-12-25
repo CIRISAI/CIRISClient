@@ -95,6 +95,9 @@ access is decided by the roster (CC 5.2), so a person seated later gets earlier 
 fact because a ConfirmSheet has three fact slots, and it is said for every room, pair
 rooms excepted (a pair has no invite).
 
+**An invitation that comes while the list is on screen appears without a press:** the inbox is read again every 10 seconds,
+quietly, as the list of chats is. The rows stay while it is asked, and a read that fails changes nothing.
+
 **Who invited is named only where this device can tell** (`inviterOf`, `InvitesScreens.kt`; `InboxInvite.inviter`).
 Server 0.7.9 says it on every row, for groups as well as chats of two (CIRISClient#742): `claims_to_be` is what the
 invitation says of itself, `inviter_proven` whether that is so, and `inviter_person` the person, only once it is proven.

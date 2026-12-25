@@ -87,13 +87,12 @@ fun InvitationsInbox(
     val confirming by viewModel.confirming.collectAsState()
 
     LaunchedEffect(Unit) { viewModel.load() }
-    // Whom an invitation is from can be proven later than it came: while one here isn't known yet, the inbox is read again,
-    // quietly. Nothing of a row changes but what the device has learned.
-    val checking = (inbox as? InboxRead.Loaded)?.let { r -> inboxFor(r.invites, kind, hubTier).any { it.stillChecked } } == true
-    LaunchedEffect(checking) {
+    // The inbox is read again, quietly, while it is on screen: an invitation that comes now appears without a press, and whom
+    // one is from can be proven later than it came.
+    LaunchedEffect(Unit) {
         val pace = ai.ciris.mobile.shared.platform.PollPace()
-        while (checking) {
-            pace.pause(PROOF_AGAIN_MS)
+        while (true) {
+            pace.pause(inboxAgainMs)
             viewModel.recheck().join()
         }
     }
@@ -226,8 +225,8 @@ private fun LateLoading(tag: String) {
 
 private const val LOADING_LINE_AFTER_MS = 300L
 
-/** How often the inbox is read again while the device has not told yet whom an invitation is from. */
-private const val PROOF_AGAIN_MS = 15_000L
+/** How often the inbox is read again while it is on screen, as often as the list of chats is; a test has less time. */
+internal var inboxAgainMs = 10_000L
 
 /** How long the list of invitations has to stand unchanged before it takes a Decline. */
 private const val DECLINE_AFTER_MS = 700L
