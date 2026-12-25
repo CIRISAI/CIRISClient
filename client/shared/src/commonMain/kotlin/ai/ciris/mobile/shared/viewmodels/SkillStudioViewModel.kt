@@ -461,8 +461,9 @@ class SkillStudioViewModel(
     // Dialog Management
     // ========================================================================
 
+    /** Closes the form that is open. A parameter's form goes back to the tool it is for, with all that was typed for it. */
     fun dismissDialog() {
-        _dialogState.value = SkillStudioDialogState.None
+        _dialogState.value = (_dialogState.value as? SkillStudioDialogState.EditParameter)?.of ?: SkillStudioDialogState.None
     }
 
     fun showAddTagDialog() {

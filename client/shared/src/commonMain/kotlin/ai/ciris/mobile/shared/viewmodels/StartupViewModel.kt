@@ -386,15 +386,17 @@ class StartupViewModel(
      *
      * While it waits, [brainWait] is [NodeWait.Waiting], which the splash
      * shows as a line on `/tree`. Past the deadline, [brainWait] is
-     * [NodeWait.TimedOut] carrying the last failure, which the splash shows
-     * as an error with Retry.
+     * [NodeWait.TimedOut], which the splash shows as an error with Retry. The
+     * last failure is the app's own English: it is in the log, and only that
+     * the AI assistant stayed silent ([AssistantSilent]) is said.
      *
      * This does NOT touch the startup timer or the status line. It runs in
      * the background, beside the first-run check, which owns both.
      *
      * @param target the address probed, for the log and the error's body.
      * @param probe one attempt. Returns once the gate is resolved and
-     *   committed. Throws on failure, and the message names what failed.
+     *   committed. Throws on failure, and the message names what failed for
+     *   the log.
      * @return true once resolved, false when the deadline passed.
      */
     suspend fun awaitBrainProbe(
@@ -421,12 +423,14 @@ class StartupViewModel(
         val deadlineMs = deadlineSeconds * 1000L
         var failed = 0
         while (true) {
+            var assistantSilent = false
             val failure: String? = try {
                 probe()
                 null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
+                assistantSilent = e is AssistantSilent
                 e.message?.take(200) ?: e::class.simpleName ?: "unknown failure"
             }
             val elapsed = nowMs() - start
@@ -440,7 +444,7 @@ class StartupViewModel(
             failed++
             if (elapsed >= deadlineMs) {
                 PlatformLogger.e(TAG, "[GATE] $target unresolved after ${deadlineSeconds}s ($failed probes): $failure — error with Retry")
-                _brainWait.value = NodeWait.TimedOut(target, deadlineSeconds, detail = failure)
+                _brainWait.value = NodeWait.TimedOut(target, deadlineSeconds, assistantSilent = assistantSilent)
                 return false
             }
             if (failed == 1) {

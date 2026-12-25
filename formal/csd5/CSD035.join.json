@@ -137,7 +137,8 @@
      "id": "graph_switch",
      "primitive": "Action",
      "tags": {
-      "root": "btn_nodes_graph_switch.<node>"
+      "root": "btn_nodes_graph_switch.<node>",
+      "reason": "btn_nodes_graph_switch__reason.<node>"
      },
      "shows": [],
      "sent_from": "action",
@@ -149,7 +150,8 @@
      "id": "switch",
      "primitive": "Action",
      "tags": {
-      "root": "btn_nodes_switch.<node>"
+      "root": "btn_nodes_switch.<node>",
+      "reason": "btn_nodes_switch__reason.<node>"
      },
      "shows": [],
      "sent_from": "action",
@@ -261,6 +263,16 @@
    }
   },
   {
+   "id": "links_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "view = graph",
+   "tags": {
+    "root": "txt_nodes_links_unread"
+   }
+  },
+  {
    "id": "legend_panel",
    "primitive": "CardShell",
    "bound_to": null,
@@ -305,7 +317,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "view = list and banner",
+   "present": "banner",
    "tags": {
     "root": "card_nodes_banner"
    }
@@ -315,7 +327,7 @@
    "primitive": "CardShell",
    "bound_to": null,
    "per": null,
-   "present": "view = list and notice",
+   "present": "notice",
    "tags": {
     "root": "card_nodes_notice"
    }

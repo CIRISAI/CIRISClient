@@ -1,9 +1,6 @@
 {
- "state": "x11red",
+ "state": "rv_xc_use",
  "tests": [
-  "*GroupPageDrawnTest*",
-  "*CommunitiesHubDrawnTest*",
-  "*ChatScreenDrawnTest*",
-  "*ApproveAgeDrawnTest*"
+  "*ZzCallUseProbe*"
  ]
 }

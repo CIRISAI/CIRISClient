@@ -875,7 +875,7 @@ class WhileTheAppStarts(ProxyCase):
         said = lambda c: {f["what"] for f in act_of(c)["facts"] if f["kind"] == "drawn" and f["expect"] == "absent"}  # noqa: E731
         self.assertNotIn("Metric prep", said(still))
         self.assertLessEqual({"Metric prep", "Metric verify", "Metric services"}, said(self.cases["CSD-080 runtime=ok"]))
-        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known]}", "shares_tag: {prep: {runtime: [nonsense]}"))
+        self.assertRaises(SystemExit, written, "CSD-080", self.text.replace("shares_tag: {prep: {runtime: [loading_known, ", "shares_tag: {prep: {runtime: [nonsense, "))
 
     def test_a_case_of_minutes_runs_by_its_name_only(self) -> None:
         self.assertEqual({c["case_id"] for c in self.cases.values() if cf.slow(c)}, {"CSD-080 runtime=failed"})
@@ -1085,6 +1085,49 @@ class WhatIsThere(unittest.TestCase):
         self.assertEqual([t["card_act"] for t in act["then"]], ["toggle_providers"])
         self.assertTrue(any("state_llm_settings_providers" in t for t in act["then"][-1]["shows"]), act["then"])
         self.assertNotIn("then", docs["CSD-021 config=failed"]["check"]["probes"][-1]["act"])
+
+
+class OnlyWhileItIsSo(unittest.TestCase):
+    """What an overlay says of the app is run by, so it has to be true of the app as it is."""
+
+    def test_a_peer_is_sent_from_the_sheet_that_asks(self) -> None:
+        """Add on Network peers opens a sheet and sends nothing: pressed alone, its cases waited for a request that nobody made."""
+        rows = cf.survey("CSD-033", {**HOPS, card_screen("CSD-033"): ["destination_more"]}, cf.OVERLAYS / "CSD-033.yaml", {"mode": "agent"})[1]
+        plans = {c.id: r.trigger for c, r in rows if c.member == "add_peer"}
+        self.assertEqual(len(plans), 3, sorted(plans))
+        for case, trigger in plans.items():
+            self.assertIn("btn_add_peer_submit", trigger.get("open", []), case)
+            self.assertIn("btn_network_peers_add_confirm_confirm", trigger["press"], case)
+
+    def test_sent_by_goes_when_its_gap_goes(self) -> None:
+        """`sent_by: opener` has a run press the opener and no more. It names the gap that makes it so, on its line or in the comment right
+        above, and the card still has that gap."""
+        import check_csd_code_gaps as gaps  # noqa: PLC0415 — packaging/ is on the path (csd5)
+        left = []
+        for f in sorted(cf.OVERLAYS.glob("CSD-*.yaml")):
+            above, known = "", None
+            for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+                code, _, said = line.partition("#")
+                if not code.strip():
+                    above += " " + said
+                    continue
+                if re.search(r"\bsent_by:", code):
+                    known = known or {g["id"] for g in gaps.parse_card(cf.card_path(f.stem).read_text(encoding="utf-8"), f.stem)}
+                    if not known & set(re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)+", f"{above} {said}")):
+                        left.append(f"{f.name}:{n}: {line.strip()}")
+                above = ""
+        self.assertEqual(left, [])
+
+    def test_a_page_that_asks_nothing_is_not_run_as_if_it_asked(self) -> None:
+        """Manage nodes draws what the app was told as it started or came to its home screen. Opened with an answer armed it asks nothing: the
+        page the run had left to took that answer, and the list from before was judged. So each case says what a run has to do first."""
+        have = {n for n, t in cf.things().items() if not t.get("todo")}
+        rows = cf.survey("CSD-035", {**HOPS, card_screen("CSD-035"): ["destination_more"]}, cf.OVERLAYS / "CSD-035.yaml", {"have": have})[1]
+        owned = {c.id: r for c, r in rows if c.member.split(".")[0] == "owned"}
+        self.assertEqual(len(owned), 8, sorted(owned))
+        for case, r in owned.items():
+            self.assertIsInstance(r, cf.Underivable, case)
+            self.assertIn("`answer_from_the_start`", r.missing, case)
 
 
 class WhatNeverPasses(ProxyCase):

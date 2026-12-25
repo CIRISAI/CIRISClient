@@ -88,7 +88,7 @@ fields:
     use: display-only
     type: string
     example: "CIRIS doesn't answer at http://192.168.50.8:4243. The app keeps trying."
-    renders: "why the last thing here did not go through, in the person's language: nothing answers at the address set (mobile.server_no_answer), until the person closes the line or the node answers; or what a press could not do (mobile.server_not_an_address, server_not_saved, server_left_running, server_still_running, server_start_failed), until they close it or press again"
+    renders: "why the last thing here did not go through, in the person's language: nothing answers at the address set (mobile.server_no_answer), until the person closes the line or the node answers; or what a press could not do (mobile.server_not_an_address, server_not_saved, server_left_running, server_still_running, server_start_failed), until they close it or press again. A line goes too when the next read makes it untrue: that CIRIS still runs, with a silence, which is then said in its place, and that it didn't start again, with an answer"
     tag: txt_server_error
 ```
 
@@ -105,7 +105,7 @@ controls and the Current chip carry tags too.
 populated: {tag: state_server_status, renders: "the node answered: Connected, its own word and its assistant's state as they came; the local controls when this device's own node is the one set, the address field, and the remembered addresses. The block's own tag says it by its value, `populated`"}
 empty:     {tag: txt_server_no_recent, renders: "'No previous connections on this device.', said, not implied by an absent section, and only of a record that was read. One that could not be read draws a line of its own (txt_server_recent_unread) and neither the address set nor a list"}
 loading:   {tag: txt_server_status, renders: "CONNECTING: from the opening of the screen until the first answer, and from a press until its own read lands, with a small spinner before the word; nothing covers the page. The five-second poll draws nothing while it asks"}
-error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's"}
+error:     {tag: txt_server_error, renders: "the line under the title saying why the last thing here did not go through: no answer at the address set, or what a press could not do. It stays until the person closes it, however often the node is asked; an answer takes the silence's own line away, the next press takes a press's. That CIRIS still runs gives way to the silence's line once nothing answers, and that it didn't start again goes with the next answer"}
 ```
 
 `error` collapsing into `empty`/`idle` is the failure CSD/3 §2.2 names.
@@ -145,6 +145,8 @@ local:
   # The line saying what the last press here came to is drawn (`outcome`), until it is closed, a read fails or the next press.
   outcome_shown: {type: bool, lives_while: "health != failed"}
   # The last press's own work did not go through: this device's record was not saved, or the runtime did not stop or start.
+  # One flag for all of them, so it can't say that the line on a node still running ends with a silence, and the one on a
+  # node not started with an answer (`ServerTrouble.isOver`).
   act_failed: {type: bool}
   # The person closed the line that says why (no answer came, or the press did not go through). It stays closed while the
   # node stays silent, however often it is asked; an answer or a press ends that, and the next failure is said again.

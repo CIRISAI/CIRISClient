@@ -952,6 +952,7 @@ private fun historyAttestation(ev: AccordHistoryEventDto, counted: AccordInvocat
         threshold = if (voice) counted?.quorumThreshold ?: 0 else 1,
         hiddenOps = setOf(AttOp.Cosign),
         over = kind == InvocationKind.CONSTITUTIONAL && ev.inForceHere != true,
+        standing = if (kind == InvocationKind.CONSTITUTIONAL) historyStandingText(ev, counted) else null,
     )
 }
 
@@ -2358,17 +2359,18 @@ private fun ColumnScope.HaltBanner(halt: JsonObject?, standing: HaltStanding) {
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             Spacer(Modifier.height(8.dp))
+            val stands = when (standing) {
+                is HaltStanding.Lone -> standing.lapsesAt?.let {
+                    localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
+                } ?: localizedString("mobile.constitutional_halt_lone")
+                else -> localizedString("mobile.constitutional_halt_confirmed")
+            }
             Text(
-                when (standing) {
-                    is HaltStanding.Lone -> standing.lapsesAt?.let {
-                        localizedString("mobile.constitutional_halt_lone_lapses", "time", rosterTimeText(it))
-                    } ?: localizedString("mobile.constitutional_halt_lone")
-                    else -> localizedString("mobile.constitutional_halt_confirmed")
-                },
+                stands,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onErrorContainer,
-                modifier = Modifier.testable("txt_accord_halt_standing"),
+                modifier = Modifier.testable("txt_accord_halt_standing", stands),
             )
             text("invocation_id")?.let { id ->
                 Spacer(Modifier.height(8.dp))
@@ -2550,14 +2552,21 @@ private fun historyStandingText(ev: AccordHistoryEventDto, counted: AccordInvoca
 /** The uniform View-details / History sheet folded into every card's `⋮`. */
 @Composable
 private fun AttestationDetailsDialog(att: Attestation, onDismiss: () -> Unit) {
+    // A halt stands as its card says (CC 3.3.4); where the device didn't say whether it is in force, there is no status line.
+    val word = localizedString(statusWordKey(att.status))
+    val stands = when {
+        att.status == AttStatus.Withdrawn -> word
+        att.over -> att.standing
+        else -> att.standing ?: word
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(localizedString("mobile.accord_op_view_details")) },
         text = {
-            Column(modifier = Modifier.testable("accord_details_${att.id}")) {
+            Column(modifier = Modifier.testable("accord_details_${att.id}", stands)) {
                 DetailRow(localizedString("mobile.accord_detail_id"), att.id)
                 DetailRow(localizedString("mobile.accord_detail_kind"), att.badge)
-                DetailRow(localizedString("mobile.accord_detail_status"), localizedString(statusWordKey(att.status)))
+                stands?.let { DetailRow(localizedString("mobile.accord_detail_status"), it) }
                 att.dimension?.let { DetailRow(localizedString("mobile.accord_detail_dimension"), it) }
                 att.attesterKeyId?.let { DetailRow(localizedString("mobile.accord_detail_attester"), it) }
                 att.timestamp?.let { DetailRow(localizedString("mobile.accord_detail_when"), it) }

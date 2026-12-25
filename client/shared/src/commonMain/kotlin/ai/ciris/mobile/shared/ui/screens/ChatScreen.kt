@@ -208,6 +208,9 @@ fun ChatScreen(
     val timeline by viewModel.timeline.collectAsState()
     val transcriptLoaded by viewModel.transcriptLoaded.collectAsState()
     val loading by viewModel.loading.collectAsState()
+    // Why Refresh and Send wait for a read: "again" only where this visit has read the room before.
+    val readBefore by viewModel.readBefore.collectAsState()
+    val loadingWhy = localizedString(if (readBefore) "mobile.chat_refresh_reason_loading" else "mobile.state_loading")
     val draft by viewModel.draft.collectAsState()
     val sending by viewModel.sending.collectAsState()
     val inviteNotSent by viewModel.inviteNotSent.collectAsState()
@@ -395,19 +398,18 @@ fun ChatScreen(
                         )
                         // Refresh is disabled while the room is being read; say why, only then.
                         if (loading) {
-                            val why = localizedString("mobile.chat_refresh_reason_loading")
                             Text(
-                                why,
+                                loadingWhy,
                                 fontSize = 10.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.testable("txt_chat_refresh_reason", why),
+                                modifier = Modifier.testable("txt_chat_refresh_reason", loadingWhy),
                             )
                         }
                     }
                 },
                 actions = {
                     val callRoom = community?.communityId.orEmpty()
-                    if (onCall != null && community != null) {
+                    if (onCall != null && community != null && chatCallOffered(isRoom, rosterRead)) {
                         TextButton(
                             onClick = { onCall(callRoom) },
                             modifier = Modifier.testableClickable("btn_chat_call") { onCall(callRoom) },
@@ -749,7 +751,7 @@ fun ChatScreen(
             val draftBytes = remember(draft) { draft.utf8Size() }
             // The node answered for this room and it is open: only then is there somewhere to send to. Else why not, in words.
             val openRoom = community != null && !joining && roomGone == null && transcriptLoaded && !readFailed && !loading
-            val notOpenWhy = if (loading) localizedString("mobile.chat_refresh_reason_loading")
+            val notOpenWhy = if (loading) loadingWhy
                 else reasonSentence(roomGone ?: refusalReasonId.takeIf { readFailed }) ?: localizedString("mobile.chat_send_reason_room_not_open")
             // No composer while a pair room is joining: there is nobody seated
             // to carry a message to, and a field that types into nothing says
@@ -1686,3 +1688,14 @@ internal fun inlineFileSize(bytes: Long): String = when {
  */
 internal fun chatLeaveOffered(canLeave: Boolean, roomResolved: Boolean, roomGone: String?): Boolean =
     canLeave && roomResolved && roomGone == null
+
+/**
+ * Whether Call is drawn on the chat of a room on a node with calls (CSD-134 section 3): a public room has none, and the
+ * room's own row says which it is. A room of more than two has its Call once that row is read; where it could not be
+ * read, or the node has no such row, Call is there and the call's page says what the node answers.
+ */
+internal fun chatCallOffered(isRoom: Boolean, roster: RoomRosterRead): Boolean = when (roster) {
+    is RoomRosterRead.Known -> roster.room.isPrivate != false
+    RoomRosterRead.Loading -> !isRoom
+    RoomRosterRead.NotAsked, RoomRosterRead.Failed -> true
+}

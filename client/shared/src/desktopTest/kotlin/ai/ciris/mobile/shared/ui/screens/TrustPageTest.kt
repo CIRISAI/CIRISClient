@@ -3,9 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.ui.primitives.OneThread
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.use
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.util.concurrent.ConcurrentHashMap
@@ -26,7 +24,6 @@ class TrustPageTest {
 
     private val registered: MutableMap<String, String> = ConcurrentHashMap()
     private val seen = CopyOnWriteArrayList<String>()
-    private val main = OneThread()
     @Volatile private var node = ""
     @Volatile private var assistant: String? = null
     /** What the AI assistant's route answers in place of a success. */
@@ -66,13 +63,12 @@ class TrustPageTest {
             onSetScreen = {}, onClear = { registered.clear() }, isEnabled = { true },
         )
         val client = CIRISApiClient("http://127.0.0.1:${server.address.port}", "sess:test").apply { setClientMode(mode) }
-        ImageComposeScene(width = 500, height = 3000, coroutineContext = main) { TrustPage(apiClient = client, onNavigateBack = {}) }.use { scene ->
+        ImageComposeScene(width = 500, height = 3000) { TrustPage(apiClient = client, onNavigateBack = {}) }.use { scene ->
             var frame = 0L
             fun until(ms: Long = 9_000, done: () -> Boolean): Boolean {
                 val end = System.currentTimeMillis() + ms
                 while (System.currentTimeMillis() < end) {
                     frame += 16_000_000L
-                    main.turn()
                     scene.render(frame).close()
                     if (done()) return true
                     Thread.sleep(16)
@@ -294,6 +290,30 @@ class TrustPageTest {
         failing = 401 to """{"detail":"Not signed in"}"""
         page(ClientMode.AGENT) {
             assertEquals("mobile.state_read_failed\nmobile.state_read_failed_body", tag("state_trust_ladder__error"))
+        }
+    }
+
+    /** Every word of the page comes from the bundle: none is written where it draws, speaks or copies one. */
+    @Test
+    fun noWordOfThePageIsWrittenInTheCode() {
+        val page = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/TrustPage.kt").readText().replace(Regex("//[^\n]*"), "")
+        val written = Regex("""(?:\bText\(\s*|\b(?:text|title|label|value|contentDescription) = |\bTier\(\d, |\bDetailRow\(\s*|\?: )"([A-Za-z]{2}[^"]*)"""")
+        assertEquals(emptyList(), written.findAll(page).map { it.groupValues[1] }.toList())
+    }
+
+    /**
+     * An iPhone asks Apple's App Attest as an Android phone asks Play Integrity, and level 2 names both in every language.
+     * Level 5 checks that the audit trail is intact, not that there is one.
+     */
+    @Test
+    fun theExplanationsSayWhatIsChecked() {
+        val bundles = java.io.File("src/desktopMain/resources/localization").listFiles { f -> f.extension == "json" && f.name != "manifest.json" }.orEmpty()
+        assertTrue(bundles.size >= 29, "${bundles.size} bundles")
+        for (bundle in bundles) {
+            fun said(key: String) = Regex(""""$key": "([^"]*)"""").find(bundle.readText())?.groupValues?.get(1).orEmpty()
+            val how = said("trust_l2_how")
+            assertTrue("Play Integrity" in how && "App Attest" in how, "${bundle.name}: $how")
+            if (bundle.name == "en.json") assertTrue("audit trail is intact" in said("trust_l5_what"), said("trust_l5_what"))
         }
     }
 
