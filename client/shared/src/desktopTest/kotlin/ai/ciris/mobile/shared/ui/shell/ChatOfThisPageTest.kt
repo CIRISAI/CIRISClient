@@ -106,10 +106,11 @@ class ChatOfThisPageTest {
             roomRow = { _, room -> rowComes?.await(); row(room) }, contactNames = { emptyMap() },
         ).also { made += it }
         private var screen by mutableStateOf<Screen>(Screen.CommunityChats)
+        private var band by mutableStateOf(LayoutBand.PHONE)
         val toldLeft = mutableListOf<String>()
         val scene = WordScene {
             FirstRunKit.Themed {
-                CompositionLocalProvider(LocalLayoutBand provides LayoutBand.PHONE) {
+                CompositionLocalProvider(LocalLayoutBand provides band) {
                     DestinationsShell(screen = screen, hasAgent = false, hostsComposer = screen is Screen.UserChat, onBack = {}, onDestination = {}, onStop = {}, onOpen = {}) {
                         CompositionLocalProvider(LocalInsideShell provides true) {
                             (screen as? Screen.UserChat)?.let { at ->
@@ -125,6 +126,7 @@ class ChatOfThisPageTest {
         }
 
         fun open(to: Screen.UserChat?) = PageThread.run { screen = to ?: Screen.CommunityChats }
+        fun turn(to: LayoutBand) = PageThread.run { band = to }
         fun at() = screen
         fun press(tag: String) = assertTrue(PageThread.run { TestAutomation.triggerClick(tag) }, "$tag is not there to press: ${FirstRunKit.registered.keys.sorted()}")
         fun line() = scene.words("shell_card_title")
@@ -199,6 +201,22 @@ class ChatOfThisPageTest {
             phone.press("btn_chat_send")
             phone.scene.frames(10)
             assertEquals(listOf(to.communityId to "hello here"), phone.node.sent)
+        }
+    }
+
+    /** The phone turned round, or a window made wide and narrow again: the line goes from the shell to the page and back, and the chat stays. */
+    @Test
+    fun turnedRoundItIsStillTheSameChat() {
+        Phone().use { phone ->
+            phone.open(sam); phone.scene.frames(20); phone.open(garden); phone.scene.frames(20)
+            PageThread.run { phone.vm.setDraft("half a senten") }
+            for (band in listOf(LayoutBand.RAIL, LayoutBand.PHONE, LayoutBand.RAIL)) {
+                phone.turn(band); phone.scene.frames(20)
+                val said = phone.scene.words()
+                assertTrue("Garden" in said && "The tomatoes are ripe." in said && said.none { "Sam Rivera" in it }, "$band: $said")
+                assertTrue(setOf("input_chat_body", "btn_chat_more", "btn_chat_call").all { it in FirstRunKit.registered }, "$band: ${FirstRunKit.registered.keys}")
+                assertEquals("half a senten", phone.vm.draft.value)
+            }
         }
     }
 

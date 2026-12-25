@@ -244,6 +244,8 @@ class InteractScreenDrawnTest {
         say("are you there")
         until("the halt is said") { drawn("txt_interact_halt") }
         assertTrue(assistant.haltReads.get() > read)
+        // What holds the assistant is asked for first, and drawn; the words come back and the line is written after that.
+        until("the send is answered") { vm.messages.value.any { it.type == MessageType.SYSTEM } }
         assertEquals("are you there", vm.inputText.value, "refused: the words are back in the composer")
         assertTrue(vm.messages.value.none { it.type == MessageType.USER })
         assertEquals("mobile.interact_send_held", vm.messages.value.single { it.type == MessageType.SYSTEM }.text)
