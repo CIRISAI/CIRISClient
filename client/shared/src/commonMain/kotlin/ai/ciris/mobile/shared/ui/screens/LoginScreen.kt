@@ -87,7 +87,7 @@ fun LoginScreen(
     onChooseDifferentAccount: () -> Unit = {},
     onResetSetup: () -> Unit = {},
     connectionStatus: ConnectionStatus = ConnectionStatus.DISCONNECTED,
-    // The sign-in or the erase that is out: only its progress is drawn, neither the buttons nor the form. Null: none is.
+    // The sign-in that is out: only its progress is drawn, neither the buttons nor the form. Null: none is.
     progress: LoginProgress? = null,
     // What the last sign-in, or the last erase, left. Null: nothing.
     outcome: LoginOutcome? = null,
@@ -291,9 +291,6 @@ fun LoginScreen(
                         modifier = Modifier.size(48.dp)
                     )
                     val said = progress.words.drawn()
-                    // Which one it is, and not which part of the screen was open: this may be a later visit.
-                    val named = if (progress.erasing) Modifier.testable("txt_login_erasing", said)
-                        else Modifier.testable(if (progress.withPassword) "txt_login_signing_in" else "txt_login_waiting", said)
                     // Where no browser opens, this line is the address to open by hand: it can be selected and copied.
                     SelectionContainer {
                         Text(
@@ -301,7 +298,9 @@ fun LoginScreen(
                             color = LoginColors.White.copy(alpha = 0.9f),
                             fontSize = 14.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.width(280.dp).padding(top = 16.dp).then(named)
+                            // Which sign-in it is, and not which part of the screen was open: this may be a later visit.
+                            modifier = Modifier.width(280.dp).padding(top = 16.dp)
+                                .testable(if (progress.withPassword) "txt_login_signing_in" else "txt_login_waiting", said)
                         )
                     }
                     return@Column
@@ -609,8 +608,8 @@ fun LoginScreen(
                 }
             }
 
-            // Connection status badge (top-right, desktop only). Not over an erase: Server connection can start CIRIS again.
-            if (isDesktopMode && progress?.erasing != true) {
+            // Connection status badge (top-right, desktop only)
+            if (isDesktopMode) {
                 ConnectionStatusBadge(
                     connectionStatus = connectionStatus,
                     onClick = onServerSettings,

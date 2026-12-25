@@ -408,9 +408,7 @@ sends the request, once: while it is out the form takes no other press.
 
 A request that is out when the person leaves the page goes on, and no second one
 is sent beside it. What it came to is said on the page at the next visit, under
-the same two tags, also when a new form is open by then: that form begins without
-it, since nothing was sent from it. The line stays until the next Refresh, the next
-request or until the page is left. The model starts each visit with nothing to say.
+the same two tags; the model starts each visit with nothing to say.
 
 A caller below ADMIN who types another person's user identifier files the
 ticket for their own (`routes/tickets.py:352-354`); the form does not say so.

@@ -160,8 +160,7 @@ reads:
   #     config.not_owner for a session that is not the owner's (:133-136).
   #   unreadable: 503 config.store_unavailable when the node's identity or the session store cannot be read
   #     (:138, :166-172), or 500 config.read_failed when the config plane cannot be listed (:267-270). Both are
-  #     answers with an id: the node says its own store did not read. The first id is a change's as well and its
-  #     sentence is about saving, so both are said in the second one's words, "This device couldn't read its settings."
+  #     answers with an id: the node says its own store did not read.
   #   not_served: a 404 with no reason id, from a node that does not mount /v1/config. v0.7.5 mounts it, so this is a
   #     node older than the route: "This isn't available on this device yet."
   # A 401 (config.missing_bearer, config.invalid_session) is the session layer's (SessionRetry, installed on

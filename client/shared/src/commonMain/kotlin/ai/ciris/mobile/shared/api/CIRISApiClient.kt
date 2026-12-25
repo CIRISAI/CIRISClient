@@ -290,6 +290,11 @@ class CIRISApiClient internal constructor(
     var baseUrl: String = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl)
         private set
 
+    private val _address = kotlinx.coroutines.flow.MutableStateFlow(this.baseUrl)
+
+    /** [baseUrl] for whoever has to hear of a move, by whatever it was moved ([askedElsewhere]). */
+    val address: kotlinx.coroutines.flow.StateFlow<String> get() = _address
+
     // ─── The node-vs-agent gate (see CIRISApiClientProtocol.setClientMode) ────
     // Held here so EVERY poller that shares this client benefits from one gate.
     // null = not probed yet (treated as agent — existing behavior unchanged).
@@ -343,6 +348,7 @@ class CIRISApiClient internal constructor(
             openReads.boundary()
         }
         baseUrl = base
+        _address.value = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
     }
@@ -1456,7 +1462,7 @@ class CIRISApiClient internal constructor(
             when {
                 response.status.isSuccess() -> {
                     val root = Json.parseToJsonElement(body).jsonObject
-                    val status = parseAgentModeStatus(body)
+                    val status = parseAgentModeStatus(body, asked = mode)
                     val requiresRestart = root["requires_restart"]?.jsonPrimitive?.booleanOrNull ?: true
                     AgentModeChangeResult.Success(status, requiresRestart)
                 }
@@ -1479,22 +1485,21 @@ class CIRISApiClient internal constructor(
      * Decode an [AgentModeStatus] from a `{"data": {...}}`-wrapped response.
      * Used by both GET (envelope = SuccessResponse) and PUT (envelope adds
      * `requires_restart`). Tolerates an unwrapped `{...}` body for resilience.
-     * An answer that names none of the three modes is no reading: no mode stands in for it.
+     *
+     * An answer that names no mode this app knows is no reading of the mode, so the GET fails (CSD-036). A PUT that was
+     * accepted set the mode it [asked] for, whatever its answer repeats of it.
      */
-    private fun parseAgentModeStatus(rawBody: String): AgentModeStatus {
+    private fun parseAgentModeStatus(rawBody: String, asked: AgentMode? = null): AgentModeStatus {
         val root = Json.parseToJsonElement(rawBody).jsonObject
         val data = root["data"]?.jsonObject ?: root
-        val modeStr = data["mode"]?.jsonPrimitive?.contentOrNull
-        val available = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val minimum = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull ?: 0L
-        val eligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull ?: false
-        val dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: ""
+        val named = AgentMode.fromWire(data["mode"]?.jsonPrimitive?.contentOrNull) ?: asked
+            ?: throw IllegalStateException("the agent-mode answer names no mode this app knows")
         return AgentModeStatus(
-            mode = AgentMode.fromWire(modeStr) ?: throw IllegalStateException("The answer names no mode"),
-            availableDiskBytes = available,
-            serverMinimumDiskBytes = minimum,
-            serverEligible = eligible,
-            dataDir = dataDir,
+            mode = named,
+            availableDiskBytes = data["available_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverMinimumDiskBytes = data["server_minimum_disk_bytes"]?.jsonPrimitive?.longOrNull,
+            serverEligible = data["server_eligible"]?.jsonPrimitive?.booleanOrNull,
+            dataDir = data["data_dir"]?.jsonPrimitive?.contentOrNull ?: "",
         )
     }
 
@@ -11875,12 +11880,9 @@ class CIRISApiClient internal constructor(
                             description = option.description
                         )
                     } ?: emptyList(),
-                    sensitive = field.sensitive ?: false,
-                    readOnly = field.readonly ?: false,
-                    askedWhile = fieldCondition(field.dependsOn)
+                    sensitive = field.sensitive ?: false
                 )
-            } ?: emptyList(),
-            multiple = step.multiple ?: false
+            } ?: emptyList()
         )
     }
 
@@ -13321,17 +13323,17 @@ class CIRISApiClient internal constructor(
                     "least_loaded" -> ai.ciris.mobile.shared.models.DistributionStrategy.LEAST_LOADED
                     else -> ai.ciris.mobile.shared.models.DistributionStrategy.LATENCY_BASED
                 },
-                totalRequests = data["total_requests"]?.jsonPrimitive?.intOrNull,
-                failedRequests = data["failed_requests"]?.jsonPrimitive?.intOrNull,
-                averageLatencyMs = data["average_latency_ms"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
-                errorRate = data["error_rate"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
-                providersTotal = data["providers_total"]?.jsonPrimitive?.intOrNull,
-                providersAvailable = data["providers_available"]?.jsonPrimitive?.intOrNull,
-                providersRateLimited = data["providers_rate_limited"]?.jsonPrimitive?.intOrNull,
-                circuitBreakersClosed = data["circuit_breakers_closed"]?.jsonPrimitive?.intOrNull,
-                circuitBreakersOpen = data["circuit_breakers_open"]?.jsonPrimitive?.intOrNull,
-                circuitBreakersHalfOpen = data["circuit_breakers_half_open"]?.jsonPrimitive?.intOrNull,
-                uptimeSeconds = data["uptime_seconds"]?.jsonPrimitive?.doubleOrNull?.toFloat(),
+                totalRequests = data["total_requests"]?.jsonPrimitive?.intOrNull ?: 0,
+                failedRequests = data["failed_requests"]?.jsonPrimitive?.intOrNull ?: 0,
+                averageLatencyMs = data["average_latency_ms"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
+                errorRate = data["error_rate"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
+                providersTotal = data["providers_total"]?.jsonPrimitive?.intOrNull ?: 0,
+                providersAvailable = data["providers_available"]?.jsonPrimitive?.intOrNull ?: 0,
+                providersRateLimited = data["providers_rate_limited"]?.jsonPrimitive?.intOrNull ?: 0,
+                circuitBreakersClosed = data["circuit_breakers_closed"]?.jsonPrimitive?.intOrNull ?: 0,
+                circuitBreakersOpen = data["circuit_breakers_open"]?.jsonPrimitive?.intOrNull ?: 0,
+                circuitBreakersHalfOpen = data["circuit_breakers_half_open"]?.jsonPrimitive?.intOrNull ?: 0,
+                uptimeSeconds = data["uptime_seconds"]?.jsonPrimitive?.doubleOrNull?.toFloat() ?: 0.0f,
                 timestamp = data["timestamp"]?.jsonPrimitive?.contentOrNull
             )
         } catch (e: Exception) {

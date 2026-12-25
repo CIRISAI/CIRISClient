@@ -116,7 +116,7 @@ Press_new_request ==
 Press_cancel ==
     /\ st.sheet = "none"
     /\ ((((st.l_unsure = "true") /\ (~((st.r_join = "ok") /\ (st.c_join_kind = "joined")))) /\ (~(((st.r_join = "ok") /\ (st.c_join_kind = "resting")) /\ (st.l_sent = "true")))) \/ (((st.l_result = "none") /\ ((st.r_join = "ok") /\ (st.c_join_kind = "joined"))) /\ (st.c_join_phase \in {"dialling", "waiting"})))
-    /\ (st.l_cancel_line # "unsure")
+    /\ ((st.l_cancel_line # "unsure") \/ (((st.r_join = "ok") /\ (st.c_join_kind = "joined")) /\ (st.c_join_phase \in {"dialling", "waiting", "approved", "joined"})))
     /\ st' \in {Norm(t) : t \in ({Ask_join(Set_cancel_line_unsure(st))} \cup {Ask_join(Set_cancel_line_answered(Set_sent_false(st)))} \cup {Set_cancel_line_refused(st)})}
 
 Press_next ==

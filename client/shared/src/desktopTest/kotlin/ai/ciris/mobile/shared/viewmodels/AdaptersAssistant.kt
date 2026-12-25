@@ -13,9 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** An AI assistant's adapters, its connectors and the setup of one adapter, answered as version 3.1.1 does, on a [StubbedDevice]. */
 internal class AdaptersAssistant : AutoCloseable {
     /** A step of the setup, as an adapter's manifest has it. [fields] is JSON. */
-    data class Step(val type: String, val required: Boolean = false, val fields: String = "[]", val multiple: Boolean = false) {
-        val asked: List<JsonObject> get() = Json.parseToJsonElement(fields).jsonArray.map { it.jsonObject }
-    }
+    data class Step(val type: String, val required: Boolean = false, val fields: String = "[]")
 
     val device = StubbedDevice()
 
@@ -127,7 +125,7 @@ internal class AdaptersAssistant : AutoCloseable {
     private fun adapter(id: String, more: String = "") = """{"adapter_id":"$id","adapter_type":"${id.substringBeforeLast('_')}","is_running":true$more}"""
 
     private fun session(): String {
-        val step = steps.getOrNull(at)?.let { """{"step_id":"${it.type}","step_type":"${it.type}","title":"${it.type}","required":${it.required},"multiple":${it.multiple},"fields":${it.fields}}""" }
+        val step = steps.getOrNull(at)?.let { """{"step_id":"${it.type}","step_type":"${it.type}","title":"${it.type}","required":${it.required},"fields":${it.fields}}""" }
         return """{"session_id":"s1","adapter_type":"home_assistant","status":"$status","current_step_index":$at,"total_steps":${steps.size},"current_step":$step,"collected_config":${JsonObject(collected)}}"""
     }
 
@@ -145,9 +143,7 @@ internal class AdaptersAssistant : AutoCloseable {
         return when (step.type) {
             "discovery" -> (given("selected_url") ?: given("manual_url"))?.let { forward(mapOf("base_url" to JsonPrimitive(it))) }
                 ?: answer(true, """"data":{"discovered_items":$found}""")
-            // A choice is kept under the step's own name, and in the field the step names.
-            "select" -> given("selection")?.let { chosen -> forward((listOf(step.type) + step.asked.map { it.getValue("name").jsonPrimitive.content }).associateWith { JsonPrimitive(chosen) }) }
-                ?: answer(true, """"data":{"options":$options}""")
+            "select" -> given("selection")?.let { forward(mapOf("selection" to JsonPrimitive(it))) } ?: answer(true, """"data":{"options":$options}""")
             "oauth" -> answer(true, """"data":{"oauth_url":"https://sign-in.test/?state=s"},"awaiting_callback":true""")
             "device_auth" -> when {
                 given("poll") == "true" -> if (codeTyped) forward(says = """{"status":"complete"}""") else answer(true, """"data":{"status":"pending"}""")
@@ -155,7 +151,7 @@ internal class AdaptersAssistant : AutoCloseable {
                 else -> answer(true, """"data":{"verification_uri":"https://portal.test/device","user_code":"WXYZ-1234","expires_in":900,"interval":1}""")
             }
             else -> {
-                val wanted = step.asked.filter { (it["required"] as? JsonPrimitive)?.content == "true" }
+                val wanted = Json.parseToJsonElement(step.fields).jsonArray.map { it.jsonObject }.filter { (it["required"] as? JsonPrimitive)?.content == "true" }
                 val missing = wanted.map { it.getValue("name").jsonPrimitive.content }.filter { given(it) in setOf(null, "", "false", "0") }
                 if (missing.isEmpty()) forward(sent) else answer(false, """"error":"Missing required fields: $missing"""")
             }

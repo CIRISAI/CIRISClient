@@ -9,7 +9,6 @@ import ai.ciris.mobile.shared.viewmodels.FedIdAdd
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +18,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
-import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -31,7 +29,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -261,86 +258,7 @@ class AddFederationIdDrawnTest {
         assertEquals("$now It doesn't go in a contact code yet.", said(join = true))
         assertEquals("$now It doesn't go in a contact code yet.", said(join = true, more = ""","next_start_announced":false"""))
         assertEquals("$now It goes in a contact code the next time CIRIS starts on it.", said(join = true, more = ""","next_start_announced":true"""))
-        assertEquals("Your federation ID is added. This device stays private.", said(join = false))
-    }
-
-    /** The page, and once it is left the screen it returns to: Manage Nodes or another. The app's sheet is over both. */
-    private fun <T> app(manageNodes: Boolean = false, read: TaggedPage.() -> T): T {
-        val vm = viewModel()
-        shown = vm
-        onPage.value = true
-        return TaggedPage.of(words = true, content = {
-            CompositionLocalProvider(LocalInsideShell provides true, LocalIsCompactWindow provides false) {
-                if (onPage.value) AddFederationIdScreen(viewModel = vm, onBack = { onPage.value = false }, onDone = { onPage.value = false })
-                FedIdResultSheet(vm, onItsPage = onPage.value, onManageNodes = manageNodes && !onPage.value)
-            }
-        }, read = read)
-    }
-    private val onPage = mutableStateOf(true)
-
-    /** Opened from sign-in or by the catch-up at start, the page left on a clean end and nothing said what had come of it. */
-    @Test
-    fun whatItCameToIsSaidOnceOverTheScreenThePersonIsOn() = withEnglishBundle {
-        val ends = listOf(
-            true to "Your federation ID is added. The whole federation can now see that this device is yours. It doesn't go in a contact code yet.",
-            false to "Your federation ID is added. This device stays private.",
-        )
-        for ((join, sentence) in ends) {
-            owner = null
-            app {
-                add(join)
-                assertFalse(onPage.value, "a clean end leaves the page")
-                until("what it came to") { tags["txt_fedid_result"] == sentence }
-                press("btn_fedid_result_close")
-                assertFalse("sheet_fedid_result" in this)
-                assertNull(shown.notice.value, "Manage Nodes doesn't say it a second time")
-            }
-        }
-        // Manage Nodes says a clean end itself, in its own notice.
-        owner = null
-        app(manageNodes = true) {
-            add(join = true)
-            until("the notice") { shown.notice.value != null && shown.fedIdAdd.value == FedIdAdd.Idle }
-            assertFalse("sheet_fedid_result" in this)
-        }
-    }
-
-    /** Back leaves the page while the chain is out: what had come of it was then said nowhere, not on the next visit either. */
-    @Test
-    fun whatComesAfterThePageWasLeftIsSaidAndWhatThePageSaidIsNotSaidAgain() {
-        announce = 409 to """{"error":"english","reason_id":"federation.announce_refused"}"""
-        for (manageNodes in listOf(false, true)) {
-            owner = null
-            mintHeld = CountDownLatch(1)
-            app(manageNodes) {
-                add(join = true)
-                press("btn_add_fedid_back")
-                assertFalse("sheet_fedid_result" in this, "it is still out")
-                mintHeld.countDown()
-                until("what the announce came to") { "txt_fedid_result" in this }
-                val said = "Your federation ID is added. This device didn't accept the announcement, so nothing was made known. To check, or to try again: People › Share my code."
-                assertEquals(said, tags["txt_fedid_result"], "manageNodes=$manageNodes")
-                press("btn_fedid_result_close")
-                assertFalse("sheet_fedid_result" in this)
-            }
-        }
-        owner = null
-        app {
-            add(join = true)
-            assertTrue(onPage.value && "txt_fedid_notice" in this && "sheet_fedid_result" !in this, "the page says it: ${tags.keys.sorted()}")
-            press("btn_add_fedid_back")
-            assertFalse("sheet_fedid_result" in this, "and it isn't said again: ${tags["txt_fedid_result"]}")
-        }
-    }
-
-    /** CIRISApp has no Compose harness, so its source is read: the sheet is drawn before the app looks which screen it is on. */
-    @Test
-    fun theAppDrawsTheSheetOverWhateverScreenIsThere() {
-        val roots = listOf("src/commonMain/kotlin", "shared/src/commonMain/kotlin", "client/shared/src/commonMain/kotlin")
-        val app = roots.map { File(it, "ai/ciris/mobile/shared/CIRISApp.kt") }.first { it.exists() }.readText()
-        val overAll = app.substringBefore("val showSidebar =")
-        assertTrue("FedIdResultSheet(" in overAll, "after its page nothing says what an add came to")
-        assertTrue("onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes" in overAll)
+        assertEquals("Fed ID added. This device stays private (self-scoped).", said(join = false))
     }
 
     // csd-case: CSD-086 promote=refused

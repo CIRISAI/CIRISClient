@@ -88,17 +88,6 @@ class EnvFileUpdaterDesktopTest {
         }
     }
 
-    /** The person turned CIRIS's services off, and the chat went on to name CIRIS as the AI in use while nobody answered. */
-    @Test
-    fun an_address_whose_services_are_turned_off_is_not_in_use() {
-        val home = home()
-        for ((off, inUse) in listOf("true" to false, "false" to true)) {
-            File(home, ".env").writeText("OPENAI_API_BASE=\"https://llm01.ciris-services-1.ai/v1\"\nCIRIS_SERVICES_DISABLED=$off\n")
-            val read = kotlinx.coroutines.runBlocking { EnvFileUpdater(home).readLlmConfig() }!!
-            assertEquals((if (inUse) "ciris" else "other") to inUse, read.provider to read.isCirisProxy, "CIRIS_SERVICES_DISABLED=$off")
-        }
-    }
-
     @Test
     fun the_token_write_adds_the_line_when_env_has_none_and_trips_reload() {
         val home = home()

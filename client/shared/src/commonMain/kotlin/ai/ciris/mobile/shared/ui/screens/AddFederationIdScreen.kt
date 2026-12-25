@@ -34,7 +34,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,8 +70,8 @@ import kotlinx.coroutines.flow.first
  *     cannot read back (CSD-086 §3).
  *  3. Confirm — three facts, two buttons (CC: re-rooting the node on a new
  *     fed-ID signs an owner binding) — then run the upgrade (mint → re-root →
- *     optional announce). On success the screen leaves via [onDone] and [FedIdResultSheet]
- *     says so, or Manage Nodes; what did not land is said here ([FedIdAdd]).
+ *     optional announce). On success the screen leaves via [onDone] and the
+ *     node-management surface says so; what did not land is said here ([FedIdAdd]).
  *
  * A device that already HAS a fed-ID ([NodeSwitcherViewModel.ownerHasFedId] true)
  * is told so and offered no form: a second mint would collide.
@@ -121,14 +120,8 @@ fun AddFederationIdScreen(
     val leave by rememberUpdatedState(onDone)
     LaunchedEffect(Unit) {
         viewModel.enterAddFedId()
-        viewModel.fedIdAdd.first { it is FedIdAdd.Done }
+        viewModel.fedIdAdd.first { it == FedIdAdd.Done }
         leave()
-    }
-    // What this page said goes with it. What it could not say any more, [FedIdResultSheet] says over the next one. Read here,
-    // with the page: by the time the effect runs a quick answer can be there that no frame has drawn yet.
-    val drawn = add
-    DisposableEffect(drawn) {
-        onDispose { if (drawn is FedIdAdd.NotAdded || drawn is FedIdAdd.NotAnnounced) viewModel.fedIdAddSaid(drawn) }
     }
 
     Scaffold(
@@ -166,7 +159,7 @@ fun AddFederationIdScreen(
             // No answer came to the ID, the list names one now, and the announce
             // that was to follow was never sent.
             if (alreadyHasFedId && (add as? FedIdAdd.NotAdded)?.announceNotSent == true) {
-                Said("txt_fedid_notice", neverSentText(), refused = false)
+                Said("txt_fedid_notice", localizedString("mobile.add_fedid_announce_not_sent") + " " + announceLater(), refused = false)
             }
 
             // ── The EMPTY state: nothing to add ──────────────────────────────
@@ -356,33 +349,14 @@ private fun announceLater(): String = localizedString(
     mapOf("people" to localizedString("nav.tab.people"), "share" to localizedString("mobile.contact_code_open")),
 )
 
-/** The ID is there, and the announcement that was to follow was never sent. */
-@Composable
-private fun neverSentText(): String = localizedString("mobile.add_fedid_announce_not_sent") + " " + announceLater()
-
 /** The ID is there; whether this device is announced is refused or not known. Then where to see it, and to try again. */
 @Composable
-private fun NotAnnounced(refusal: NodeRefusal?) =
-    Said(if (refusal != null) "txt_fedid_notice" else "txt_fedid_notice_unknown", notAnnouncedText(refusal), refused = false)
-
-@Composable
-private fun notAnnouncedText(refusal: NodeRefusal?): String = listOf(
-    localizedString("mobile.add_fedid_added"),
-    if (refusal != null) reachRefusal(refusal.reasonId) else localizedString("mobile.add_fedid_announce_no_answer"),
-    announceLater(),
-).joinToString(" ")
-
-/** What the last confirm came to, in this page's own sentences, for a person who has left it. Null while there is nothing to say. */
-@Composable
-internal fun fedIdAddText(add: FedIdAdd, ownerHasFedId: Boolean?): String? = when (add) {
-    FedIdAdd.Idle, FedIdAdd.Running -> null
-    is FedIdAdd.Done -> add.words.map { localizedString(it) }.joinToString(" ")
-    is FedIdAdd.NotAnnounced -> notAnnouncedText(add.refusal)
-    is FedIdAdd.NotAdded -> when {
-        add.refusal != null -> refusedText(add.refusal)
-        ownerHasFedId != true -> notKnownText(listRead = ownerHasFedId != null, add.announceNotSent)
-        add.announceNotSent -> localizedString("mobile.add_fedid_already") + " " + neverSentText()
-        else -> localizedString("mobile.add_fedid_already")
+private fun NotAnnounced(refusal: NodeRefusal?) {
+    val later = announceLater()
+    if (refusal != null) {
+        Said("txt_fedid_notice", listOf(localizedString("mobile.add_fedid_added"), reachRefusal(refusal.reasonId), later).joinToString(" "), refused = false)
+    } else {
+        Said("txt_fedid_notice_unknown", listOf(localizedString("mobile.add_fedid_added"), localizedString("mobile.add_fedid_announce_no_answer"), later).joinToString(" "), refused = false)
     }
 }
 

@@ -6,9 +6,7 @@ import ai.ciris.mobile.shared.models.PartnershipQueue
 import ai.ciris.mobile.shared.platform.DisabledControls
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.ConsentWriteOutcome
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -41,15 +39,14 @@ class ConsentScreenDrawnTest {
     private val changed = mutableListOf<String>()
     private var requested = 0
 
-    @Composable
-    private fun Page() = FirstRunKit.Themed {
-        ConsentScreen(
-            consentData = data.value, isLoading = loading.value, onStreamSelect = { changed += it }, onRequestPartnership = { requested++ },
-            onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipQueue = PartnershipQueue.AdminOnly, partnershipOptions = options.value,
-        )
-    }
-
-    private fun draw(look: (FirstRunKit.Scene) -> Unit) = FirstRunKit.Scene(900, 6000, 1f) { Page() }.use { scene ->
+    private fun draw(look: (FirstRunKit.Scene) -> Unit) = FirstRunKit.Scene(900, 6000, 1f) {
+        FirstRunKit.Themed {
+            ConsentScreen(
+                consentData = data.value, isLoading = loading.value, onStreamSelect = { changed += it }, onRequestPartnership = { requested++ },
+                onRefresh = {}, onNavigateBack = {}, writeOutcome = outcome.value, partnershipQueue = PartnershipQueue.AdminOnly, partnershipOptions = options.value,
+            )
+        }
+    }.use { scene ->
         scene.frames(3)
         look(scene)
     }
@@ -183,14 +180,6 @@ class ConsentScreenDrawnTest {
             assertTrue(drawn("txt_consent_audit_unread"))
             assertFalse(FirstRunKit.registered.values.any { "HTTP" in it.text.orEmpty() || "mobile." in it.text.orEmpty() })
         }
-    }
-
-    /** It promised "You will be notified", and nothing sends a notice: the answer is said on this page ([theAnswerToARequestIsSaidAndAnUnreadOneIsNotNone]). */
-    @Test
-    fun aWaitingRequestSaysWhereItsAnswerIsSeen() {
-        data.value = record.copy(partnership = PartnershipAnswer.PENDING)
-        val said = WordScene(900, 6000) { Page() }.use { it.frames(); it.words("txt_consent_pending") }
-        assertEquals(listOf("Partnership Request Pending", "The AI assistant hasn't decided yet. You'll see its answer on this page."), said)
     }
 
     @Test

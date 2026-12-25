@@ -587,15 +587,16 @@ another act (§2.3.1).
 
   | Press | Route | Answers |
   |---|---|---|
-  | pause | `POST /v1/system/runtime/pause` `{reason?}` | `processor_state: paused`, `queue_depth`, and what was stopped: `current_step`, `current_step_schema`, `pipeline_state`. Paused already: `success: false`, "Already paused" |
+  | pause | `POST /v1/system/runtime/pause` `{reason?}` | `processor_state: paused`, `queue_depth`, and what was stopped: `current_step`, `current_step_schema`, `pipeline_state`. Paused already: `success: false`, "Already paused"; 3.1.1 answers as it did the first time |
   | resume | `POST /v1/system/runtime/resume` `{reason?}` | `processor_state: active`. Not paused: `success: false`, "Not paused". **Refused with `success: false` while an accord halt stands** |
   | read | `POST /v1/system/runtime/state` | `processor_state: paused \| active \| unknown`, `cognitive_state`. The screen draws from this read: the `cognitive_state` in the pause and resume answers is often "UNKNOWN" |
 
   Neither press writes a row (an in-memory event and a log line), so both are
   `row: null` and take one step, each drawing what it acts on (L12): pause shows
-  the step the agent is held at, by its name, where the answer names one (the code
-  of assistant 3.1.1 leaves `current_step` out), and resume is present only while
-  paused.
+  the step the agent is held at, by its name, where the answer names one, and
+  resume is present only while paused. Assistant 3.1.1 names its first step,
+  `start_round`, in the answer to every pause, whatever it was doing (seen
+  2026-12-24): that says nothing of what is held, so no step is shown for it.
   What a pause does: the processor stops at the next pipeline step boundary and
   holds each thought there; a model call already sent completes and its result
   is held; nothing new is dispatched. A message sent while paused is accepted
@@ -652,7 +653,7 @@ another act (§2.3.1).
   | Held | Drawn |
   |---|---|
   | no answer yet, or `RUNNING` | `btn_emergency_stop`, text `mobile.interact_stop`: the pause (`pauseAgent`). The tag keeps its old name so existing flows still find the brake |
-  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime__populated` with `mobile.interact_paused`: the agent is paused and messages wait until it is resumed; under it the step (`mobile.interact_paused_at_step`), where the pause's answer named one the bundle has a name for |
+  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime__populated` with `mobile.interact_paused`: the agent is paused and messages wait until it is resumed; under it the step (`mobile.interact_paused_at_step`), where the pause's answer named one the bundle has a name for, `start_round` aside |
   | `UNREADABLE` | neither button; the note `state_interact_runtime__refused` with `mobile.interact_runtime_unreadable` |
   | nothing was ever read, and the read failed | the pause; the note `state_interact_runtime__error`: the refusal's own sentence, or `mobile.interact_runtime_unread` |
   | a halt (`halted: true`), over any of these | `txt_interact_halt` with `mobile.interact_halt_held`, the invocation and the time it lapses unconfirmed; or `txt_interact_halt_unread` with `mobile.interact_halt_unread` for any `reading` but `in_effect`. Resume is not drawn; the paused note says that the pause outlives the halt (`mobile.interact_paused_under_halt`) |
@@ -748,10 +749,10 @@ under `ciris_engine/logic/adapters/api/routes/`, node handlers in CIRISServer
 | memory motes / legacy cylinder nodes; the card is CSD-028 | `GET /v1/memory/timeline?hours&include_edges&include_metrics` | CIRISAgent `memory.py:488` | called: `graph/CellVisualization.kt:425`, `graph/LiveGraphBackground.kt:303`. No `nodeSkip` guard: a bare node 404s and the motes stay empty | in the provisional OpenAPI, and the node serves the read itself (`src/memory_api.rs`: `{data: {memories, edges, start_time, end_time, total, buckets}}`, operator-gated: the node's own host or its owner). Writes go to the agent |
 | a tapped memory mote's type, scope, attributes; the card is CSD-027 | `GET /v1/memory/{id}` | CIRISAgent `memory.py:817` | called: `InteractViewModel.kt:2489`. `createdAt` is filled from `updatedAt` (`CIRISApiClient.kt:11059`) | in the provisional OpenAPI, and served by the node (`{data: GraphNode}`, first scope that holds it) |
 | provider + "on the CIRIS proxy?" (decides the credits badge and send-blocking); the card is CSD-021 | `GET /v1/setup/config` | CIRISAgent `setup/config.py:308` | called: `InteractViewModel.kt:1182` via `getLlmConfig` (`CIRISApiClient.kt:7627`). The real fallback is the local `.env` (`InteractViewModel.kt:1215`) | path in the provisional OpenAPI (`GET`, `PUT`); body unverified. The setup 409 (`owner_not_verifiable`, `node_unclaimed`) is the setup cards' (CSD-082) |
-| CIRIS services enabled?; the card is CSD-021 | `GET /v1/system/llm/ciris-services/status` | CIRISAgent `system/llm_routes.py:1121` | called: `CIRISApiClient.getLlmConfig`. Hosted is the address that names `ciris.ai` or `ciris-services`, as the assistant itself tells it (`logic/runtime/billing_helpers.py` `CIRIS_PROXY_DOMAINS`), unless this read says that hosted AI is off; not answered, the address alone decides, and with no configuration read at all the local `.env` does, by the address in it and by its `CIRIS_SERVICES_DISABLED` (`usesCirisHostedAi`, one rule on every platform). A person's own proxy is not CIRIS's: no credits badge, no send held for credits | path and verb in the provisional OpenAPI; body unverified |
+| CIRIS services enabled?; the card is CSD-021 | `GET /v1/system/llm/ciris-services/status` | CIRISAgent `system/llm_routes.py:1121` | called: `CIRISApiClient.getLlmConfig`. Hosted is the address that names `ciris.ai` or `ciris-services`, as the assistant itself tells it (`logic/runtime/billing_helpers.py` `CIRIS_PROXY_DOMAINS`), unless this read says that hosted AI is off; not answered, the address alone decides, and with no configuration read at all the address in the local `.env` does (`CIRISConfig.isCirisProxyUrl`). A person's own proxy is not CIRIS's: no credits badge, no send held for credits | path and verb in the provisional OpenAPI; body unverified |
 | the node list in the node-switcher pill (`btn_node_switcher`); the card is CSD-035 | `GET /v1/setup/owned-nodes` | CIRISServer `auth/bootstrap.rs:1732` (route `:1846`) | called: `NodeSwitcherViewModel.kt:141`, on the NODE URL. `owner`, `nodes[].key_id`, `nodes[].is_self` match | **the node's, loopback only, same route.** `{owner, nodes: [{key_id, is_self, announced, label, roster_member, agents}]}` (`src/auth/bootstrap.rs`, read at eb88049b); not in the agent's OpenAPI. The client reads three of the members |
 | "is this brain still unconfigured?" before promoting a switched node to AGENT; the card is CSD-080 | `GET /v1/setup/status` | CIRISAgent `setup/status.py:45`; node `auth/bootstrap.rs:1845` | called: `NodeSwitcherViewModel.kt:355`. The node answers loopback only, so after switching to a remote node it defaults to "configured" | both serve it: the agent's is in the provisional OpenAPI (and stays answerable while stopped), the node's is loopback only (`src/auth/bootstrap.rs:1845`). Body unverified for the agent |
-| whether the switched node forwards the assistant's routes, which decides where "unconfigured" is read (CIRISClient#605) | `GET /v1/federation/conformance` | CIRISServer | called: `NodeSwitcherViewModel.kt:406` (`getNodeCapabilities`, `node:forwards-agent-routes` in `features`) | served by every 0.6 and later node; the feature from 0.7.4. With it, `cognitive_state` `SETUP` in the folded health is the assistant's first run; without it, the setup status as before |
+| whether the switched node forwards the assistant's routes, which decides where "unconfigured" is read (CIRISClient#605) | `GET /v1/federation/conformance` | CIRISServer | called: `NodeSwitcherViewModel.kt:483` (`getNodeCapabilities`, `node:forwards-agent-routes` in `features`) | served by every 0.6 and later node; the feature from 0.7.4. With it, `cognitive_state` `SETUP` in the folded health is the assistant's first run; without it, the setup status as before. A switch pressed in the pill asks this route first (`:399`): a device too old for the app is not switched to, and the pill's own line says so (`card_nodes_banner`, CSD-035 §2.1) |
 | none: dead branch | `GET /v1/setup/verify-status` | CIRISAgent `setup/attestation.py:292` | **never reached**: the branch at `CIRISApiClient.kt:9553` runs only with a Play Integrity token and no caller passes one. Delete the branch; this row goes with it | in the provisional OpenAPI; still never reached |
 | a tapped adapter port's status and counts; the card is CSD-020 | `GET /v1/system/adapters/{id}` | CIRISAgent `system/adapters.py:807` | called: `InteractViewModel.kt:2394`; a failure is `SelectionDetail.Error` (distinct) | path and verb in the provisional OpenAPI; body unverified |
 | the adapter ports the cell visualisation draws, loaded by the post-login bootstrap; the card is CSD-020 | `GET /v1/system/adapters` | CIRISAgent `system/adapters.py` | called: `InteractViewModel.kt:693` (`listAdapters`) | as the row above |
@@ -770,7 +771,7 @@ AI assistant, streamed, WebSockets included, and the app sends nothing to the
 assistant's `:8080` (CIRISServer#1041; the owner's decision of 2026-12-19;
 `platform/NodeRoutes.kt`). On an install with an AI assistant a node that does
 not name `node:forwards-agent-routes` in `features` is refused before this
-screen is drawn. On a run-without-AI install there is no assistant behind the
+screen is drawn, as one of the 0.5 line is on every install (CSD-080 §2.4). On a run-without-AI install there is no assistant behind the
 node and `/v1/agent/*` answers nothing: which is exactly why `getMessages` is
 `nodeSkip`-guarded and `sendMessage` is not reachable, because the card is
 `agentOnly`.

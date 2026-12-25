@@ -6,9 +6,15 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddDeviceProgress
 import ai.ciris.mobile.shared.models.federation.ClaimedSessionGrant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -30,6 +36,7 @@ import kotlin.test.assertTrue
  * collect the session, then the agent's setup-complete) and the restart-resume.
  * The wire half is `AddDeviceWireTest` (desktopTest, a real socket).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AddDeviceSetupTest {
 
     @BeforeTest fun setUp() { Dispatchers.setMain(Dispatchers.Unconfined) }
@@ -593,7 +600,48 @@ class AddDeviceSetupTest {
         assertEquals(AddDevicePhase.REQUESTED, s.addDevice.phase)
     }
 
+    /**
+     * The wait at Apply: the request has a time limit of its own, so for as long as the node answers that it is out there is
+     * no other. Only when the node says nothing at all does the wait end, and whoever asks again finds out how it stands.
+     */
+    @Test
+    fun theWaitForTheOtherDeviceEndsOnSilenceAndNotOnTheClock() = runTest {
+        val node = ScriptedNode()
+        val state = MutableStateFlow(AddDeviceSetupState(contact = "CIRIS-V4-OTHER"))
+        val flow = AddDeviceFlow(
+            scope = backgroundScope, api = { node }, read = { state.value }, write = { f -> state.update(f) }, changes = state,
+            label = { "Desk" }, deviceClass = { "desktop" }, onResume = {},
+        )
+        flow.send()
+        val waiting = async { flow.awaitSettled(silentMs = 90_000) }
+        advanceTimeBy(15 * 60_000)
+        assertFalse(waiting.isCompleted, "a quarter of an hour, and each time the node said that the request is out")
+        node.statusFallback = { throw RuntimeException("connection reset") }
+        advanceTimeBy(80_000)
+        assertFalse(waiting.isCompleted, "80 s without a word is not yet the time any step may take")
+        advanceTimeBy(20_000)
+        assertTrue(waiting.isCompleted, "and then it is over")
+        assertNull(waiting.await(), "without a word on how the request stands")
+        assertEquals(AddDevicePhase.REQUESTED, state.value.phase, "nothing is made of the silence")
+
+        val again = async { flow.awaitSettled(silentMs = 90_000) }
+        node.statusFallback = { progress("applied", owner = "ada-v1") }
+        assertEquals(AddDevicePhase.APPLIED, again.await())
+        assertEquals(1, node.calls.count { it == "start" }, "one request in all")
+    }
+
     // ── Restart-resume ───────────────────────────────────────────────────────
+
+    @Test
+    fun aRequestThatIsOverWhenTheWizardOpensDoesNotTurnThePersonBackToIt() = runBlocking {
+        for ((state, phase) in listOf("denied" to AddDevicePhase.DENIED, "expired" to AddDevicePhase.EXPIRED, "failed" to AddDevicePhase.FAILED)) {
+            val vm = vm(ScriptedNode().apply { statusFallback = { progress(state) } })
+            vm.probeAddDevice()
+            val s = vm.until(state) { it.addDevice.phase == phase }
+            assertEquals(IdentityPath.NEW, s.changes.path, "$state: a new CIRIS ID is what was chosen, and Apply makes that")
+            assertFalse(s.addDevice.pathLocked, "$state: nothing is out")
+        }
+    }
 
     @Test
     fun aRestartWhileTheOtherDeviceIsSeatingResumesTheAddDevicePath() = runBlocking {

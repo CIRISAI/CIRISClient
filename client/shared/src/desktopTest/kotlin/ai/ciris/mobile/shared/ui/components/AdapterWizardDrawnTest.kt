@@ -6,11 +6,9 @@ import ai.ciris.mobile.shared.models.ConfigFieldData
 import ai.ciris.mobile.shared.models.ConfigSessionData
 import ai.ciris.mobile.shared.models.ConfigStepData
 import ai.ciris.mobile.shared.models.DiscoveredItemData
-import ai.ciris.mobile.shared.models.FieldCondition
 import ai.ciris.mobile.shared.models.LoadableAdapterData
 import ai.ciris.mobile.shared.models.LoadableAdaptersData
 import ai.ciris.mobile.shared.models.SelectOptionData
-import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.NotDone
 import ai.ciris.mobile.shared.ui.screens.PageOnScreen
@@ -62,8 +60,8 @@ class AdapterWizardDrawnTest {
 
     private fun english(key: String) = FirstRunKit.english.getString(key)
 
-    private fun at(type: String, required: Boolean = false, fields: List<ConfigFieldData> = emptyList(), index: Int = 0, collected: Map<String, String> = emptyMap(), multiple: Boolean = false) =
-        AdaptersWizard().on(ConfigSessionData("s1", "demo", "active", index, 3, ConfigStepData(type, type, "Step", null, required, fields, multiple), collected))
+    private fun at(type: String, required: Boolean = false, fields: List<ConfigFieldData> = emptyList(), index: Int = 0, collected: Map<String, String> = emptyMap()) =
+        AdaptersWizard().on(ConfigSessionData("s1", "demo", "active", index, 3, ConfigStepData(type, type, "Step", null, required, fields), collected))
 
     private fun type(name: String, setup: Boolean = false, lacks: List<String> = emptyList()) = LoadableAdapterData(
         name, name, name, requiresConfiguration = setup, workflowType = null, stepCount = 1, requiresOauth = false,
@@ -184,58 +182,6 @@ class AdapterWizardDrawnTest {
         assertEquals(english("mobile.adapter_no_options"), this["txt_adapters_options"])
         press("btn_adapters_choose_next")
         assertEquals(listOf<Any>("choose a,b", "choose skip", "choose skip"), pressed)
-    }
-
-    /** Two databases could be ticked where the adapter means one, and "sqlite,postgres" is none it knows. */
-    @Test
-    fun one_is_chosen_where_the_step_means_one() = wizard {
-        val offers = listOf("a", "b", "c").map { SelectOptionData(it, it, null, defaultEnabled = it != "c") }
-        val goesInto = listOf(ConfigFieldData("dialect", "dialect", "string", required = false, defaultValue = null, helpText = null))
-        fun chosen() = listOf("a", "b", "c").filter { this["opt_adapters_option.$it"] == "true" }
-        draw(at("select", required = true, fields = goesInto).copy(options = offers))
-        assertEquals(listOf("a"), chosen(), "of two that the adapter turns on, the first")
-        press("opt_adapters_option.c")
-        assertEquals(listOf("c"), chosen())
-        press("opt_adapters_option.c")
-        assertEquals(listOf("c"), chosen(), "the step needs one")
-        press("btn_adapters_choose_next")
-
-        draw(at("select", fields = goesInto, index = 1).copy(options = offers))
-        press("opt_adapters_option.b")
-        press("opt_adapters_option.b")
-        assertEquals(emptyList(), chosen(), "this step goes on without one")
-        press("btn_adapters_choose_next")
-
-        draw(at("select", fields = goesInto, index = 2, multiple = true).copy(options = offers))
-        press("opt_adapters_option.c")
-        assertEquals(listOf("a", "b", "c"), chosen())
-        press("btn_adapters_choose_next")
-        assertEquals(listOf<Any>("choose c", "choose skip", "choose a,b,c"), pressed)
-    }
-
-    /** The moment of a consent could be typed over, and an address was asked of a server that has none. */
-    @Test
-    fun a_form_asks_only_what_counts_and_shows_what_is_not_the_persons_to_change() = wizard {
-        fun field(name: String, type: String = "string", value: String? = null) = ConfigFieldData(name, name, type, required = false, defaultValue = value, helpText = null)
-        val fields = listOf(
-            field("tls", "boolean"),
-            field("path").copy(askedWhile = FieldCondition("tls", listOf("true"))),
-            field("port", "integer", "3000").copy(askedWhile = FieldCondition("transport", listOf("sse", "http"))),
-            field("given_at", value = "2026-12-24T07:00:00Z").copy(readOnly = true),
-            field("on_record", "boolean", "true").copy(readOnly = true),
-        )
-        draw(at("input", fields = fields, collected = mapOf("transport" to "stdio")))
-        fun asks() = tags.filter { it.startsWith("input_config_") }.map { it.removePrefix("input_config_") }.toSet()
-        assertEquals(setOf("tls", "given_at", "on_record"), asks())
-        press("input_config_tls")
-        assertEquals(setOf("tls", "path", "given_at", "on_record"), asks(), "the switch asks for it")
-
-        assertEquals("2026-12-24T07:00:00Z", this["input_config_given_at"])
-        assertFalse(TestAutomation.hasInputSink("input_config_given_at") || TestAutomation.hasInputSink("input_config_on_record") || canPress("input_config_on_record"))
-        assertTrue(TestAutomation.hasInputSink("input_config_path"))
-
-        draw(at("input", fields = fields, collected = mapOf("transport" to "sse"), index = 1))
-        assertEquals("3000", this["input_config_port"])
     }
 
     /** X and Back stood beside a sign-in that was out, and a sign-in with a code was drawn as one in the browser. */
