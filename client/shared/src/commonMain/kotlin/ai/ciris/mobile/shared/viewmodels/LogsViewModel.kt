@@ -1,10 +1,14 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LogOrigin
+import ai.ciris.mobile.shared.api.LogsAsk
 import ai.ciris.mobile.shared.api.LogsPageReader
 import ai.ciris.mobile.shared.api.NODE_SERVICE_AT_AGENT
+import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.OriginLine
+import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.api.SystemLogApiData
 import ai.ciris.mobile.shared.api.linesByWriter
 import ai.ciris.mobile.shared.api.logsAsks
@@ -15,6 +19,8 @@ import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.LogEntryData
 import ai.ciris.mobile.shared.ui.screens.LogsFilter
 import ai.ciris.mobile.shared.ui.screens.LogsScreenState
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -75,12 +81,20 @@ val LogsDownloadState.savedWhere: String?
     }
 
 /**
+ * Whether asking again by itself can bring another answer. A stopped AI assistant is resumed, and too many requests pass;
+ * a session that ended, or an account that may not see this, stays what it is until the person signs in.
+ */
+internal fun ReadFailure.Refused.mayPass(): Boolean =
+    textKey == RefusedText.STOPPED || textKey == RefusedText.TOO_MANY_REQUESTS
+
+/**
  * System Logs (CSD-029, CIRISClient#477): **one stream**, and a Download that always writes a file.
  *
  * - The list is every origin's lines in one, ordered by time, each carrying where it came from
  *   ([logsAsks], [mergeLogLines]). When the agent does not answer, this device's lines still show
- *   and the screen says whose are missing. The filter narrows: level (a minimum, INFO by default),
- *   where a line came from, service, search.
+ *   and the screen says whose are missing. An origin that says no keeps its reason (CIRISClient#699):
+ *   the owner's stop, too many requests, an account that may not. The filter narrows: level (a
+ *   minimum, INFO by default), where a line came from, service, search.
  * - Download asks the agent for its zip (agent and node log files) where there is an agent, and
  *   writes this device's own bundle whenever that zip does not come and where there is no agent.
  *
@@ -89,7 +103,8 @@ val LogsDownloadState.savedWhere: String?
  * the default, at most 3 to the node and 4 to the agent. Each asks for [LogsFilter.limit] lines
  * (50, 100 or 200) and the list never holds more than that. It refreshes itself every
  * [POLL_INTERVAL_MS] only while the screen is drawn, the app is in front and no call or ring is
- * live ([AppVisibility.isQuietForeground]); one refresh at a time, never overlapping.
+ * live ([AppVisibility.isQuietForeground]); one refresh at a time, never overlapping. An origin
+ * whose no asking again can't change ([mayPass]) is left alone until the person asks.
  */
 class LogsViewModel(
     private val apiClient: CIRISApiClient,
@@ -156,7 +171,7 @@ class LogsViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            head + "\nnot read: " + ((e as? ai.ciris.mobile.shared.api.NodeRefusal)?.let { "HTTP ${it.statusCode} ${it.reasonId.orEmpty()}".trim() }
+            head + "\nnot read: " + (((e as? AnsweredError)?.refusal ?: e as? NodeRefusal)?.let { "HTTP ${it.statusCode} ${it.reasonId.orEmpty()}".trim() }
                 ?: e::class.simpleName)
         }
     }
@@ -226,9 +241,9 @@ class LogsViewModel(
                     // No answer at all: the same as a silent agent, not a refusal with an exception for its reason.
                     saveLocal(WHY_AGENT_NOT_ANSWERING, LocalCause.AGENT_SILENT) ?: LogsDownloadState.Failed(WHY_AGENT_NOT_ANSWERING)
                 } else {
-                    // The reason id's own sentence, in the reader's language; else the answer's words.
+                    // The reason's own sentence, in the reader's language and without its full stop (the line goes on after it); else the answer's words.
                     val why = got.reasonId?.let { id ->
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(id).takeIf { it != id }?.trimEnd('.')
+                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(id).takeIf { it != id }?.trimEnd('.', '。', '।', '۔', '።', '။')
                     } ?: got.detail ?: "HTTP ${got.status}"
                     saveLocal(why, LocalCause.AGENT_REFUSED, shown = why) ?: LogsDownloadState.Failed(why)
                 }
@@ -266,6 +281,8 @@ class LogsViewModel(
     private val loading = Mutex()
     /** Every line of the last read, before the search narrows it. */
     private var lastLines: List<LogEntryData> = emptyList()
+    /** The routes that said a no that stands ([mayPass]), and why: the timer leaves them alone, and their reason stays drawn. */
+    private val standing = LinkedHashMap<LogsAsk, ReadFailure.Refused>()
 
     /** Refresh pressed: read now, whatever the app is doing, and ask for everything first again. */
     fun refresh() {
@@ -278,7 +295,7 @@ class LogsViewModel(
         logInfo("updateFilter", "level=${newFilter.level} origin=${newFilter.origin} service=${newFilter.service} limit=${newFilter.limit}")
         // The lines on screen answered another question: they go at the press, not when the new ones come.
         lastLines = emptyList()
-        _state.update { it.copy(filter = newFilter, logs = emptyList(), answered = emptyMap(), silent = emptySet(), unread = emptySet()) }
+        _state.update { it.copy(filter = newFilter, logs = emptyList(), answered = emptyMap(), silent = emptySet(), unread = emptySet(), refused = emptyMap()) }
         readNow()
     }
 
@@ -342,24 +359,34 @@ class LogsViewModel(
         val ed = edition()
         val all = logsAsks(hasAgent(), ed)
         val asks = all.filter { filter.origin == null || it.origin == filter.origin }.ifEmpty { all }
-        if (!isAutoRefresh) _state.update {
-            it.copy(isLoading = true, error = null, answered = emptyMap(), silent = emptySet(), unread = emptySet(), origins = all.map { a -> a.origin })
+        if (!isAutoRefresh) {
+            standing.clear()
+            _state.update {
+                it.copy(isLoading = true, error = null, answered = emptyMap(), silent = emptySet(), unread = emptySet(), origins = all.map { a -> a.origin },
+                    refused = emptyMap(), refreshIntervalSeconds = atOpening.refreshIntervalSeconds)
+            }
         }
 
         val pages = LinkedHashMap<LogOrigin, List<SystemLogApiData>>()
-        val failed = LinkedHashMap<LogOrigin, Exception>()
+        val failed = LinkedHashMap<LogOrigin, ReadFailure>()
+        val refused = LinkedHashMap<LogOrigin, ReadFailure.Refused>()
         for (ask in asks) {
+            val no = standing[ask]
+            if (no != null) { refused[ask.origin] = no; continue }
             try {
                 pages[ask.origin] = reader.page(ask, ed, filter.level, filter.service, filter.limit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logError("load", "${ask.origin} lines not read: ${e::class.simpleName}: ${e.message}")
-                failed[ask.origin] = e
+                when (val why = ReadFailure.of(e).servedEverywhere()) {
+                    is ReadFailure.Refused -> { refused[ask.origin] = why; if (!why.mayPass()) standing[ask] = why }
+                    else -> failed[ask.origin] = why
+                }
             }
             // Nothing on screen yet: what came is shown while the next answer is awaited.
             if (!isAutoRefresh && ask != asks.last() && lastLines.isEmpty() && pages.isNotEmpty()) {
-                show(filter, asks.map { it.origin }, pages, pages.mapValues { it.value.size }, failed.keys.toSet(), done = false)
+                show(filter, asks.map { it.origin }, pages, pages.mapValues { it.value.size }, failed.keys.toSet(), refused.toMap(), done = false)
             }
         }
 
@@ -380,24 +407,40 @@ class LogsViewModel(
             logDebug("load", "no device lines from the assistant: ${e::class.simpleName}")
         }
 
+        // "Auto-refreshing" is said only of a list that still has something to ask by itself.
+        val again = atAgent != null || asks.any { it !in standing }
+        _state.update { it.copy(refreshIntervalSeconds = if (again) atOpening.refreshIntervalSeconds else 0) }
+
         if (pages.isEmpty()) {
-            // Nothing answered, and the screen says so, whoever asked. The lines already read stay
-            // under the error: what was logged before the failure is what a person came for.
-            val why = failed.values.firstOrNull()?.let { it.message ?: it::class.simpleName }.orEmpty()
-            _state.update { it.copy(isLoading = false, error = why, answered = emptyMap(), silent = failed.keys.toSet(), unread = emptySet(), origins = all.map { a -> a.origin }) }
+            // No route was listed, and the screen says so, whoever asked. The lines already read stay under a failure:
+            // what was logged before it is what a person came for. An origin that said no has answered: its lines go.
+            lastLines = lastLines.filter { it.origin !in refused }
+            _state.update { current ->
+                current.copy(
+                    logs = filterBySearch(lastLines, current.searchQuery),
+                    isLoading = false,
+                    error = failed.values.firstOrNull(),
+                    answered = emptyMap(),
+                    silent = failed.keys.toSet(),
+                    refused = refused,
+                    unread = (refused.keys + failed.keys).filter { o -> lastLines.none { it.origin == o } }.toSet(),
+                    origins = all.map { a -> a.origin },
+                )
+            }
             return@withLock
         }
-        show(filter, asks.map { it.origin }, pages, ownCounts, failed.keys.toSet(), done = true)
+        show(filter, asks.map { it.origin }, pages, ownCounts, failed.keys.toSet(), refused, done = true)
     }
 
     /**
      * What was read so far, as the one list: [pages] by the route that answered, [counts] how many
-     * lines each asked route itself gave, [silent] the ones that did not answer. [done] is false
-     * while another origin is still awaited: the device's lines do not wait for a slow assistant.
+     * lines each asked route itself gave, [silent] the ones that did not answer, [refused] the ones
+     * that said no. [done] is false while another origin is still awaited: the device's lines do not
+     * wait for a slow assistant.
      */
     private fun show(
         filter: LogsFilter, asked: List<LogOrigin>, pages: Map<LogOrigin, List<SystemLogApiData>>,
-        counts: Map<LogOrigin, Int>, silent: Set<LogOrigin>, done: Boolean,
+        counts: Map<LogOrigin, Int>, silent: Set<LogOrigin>, refused: Map<LogOrigin, ReadFailure.Refused>, done: Boolean,
     ) {
         val byWriter = linesByWriter(pages)
         // Only the lines asked for: the assistant's answer brings the device's along.
@@ -411,7 +454,7 @@ class LogsViewModel(
             display(l, if (before == 0) own else "${own}_$before")
         }
         lastLines = lines
-        logDebug("load", "${lines.size} lines from ${wanted.keys}; not read: $silent")
+        logDebug("load", "${lines.size} lines from ${wanted.keys}; not read: ${silent + refused.keys}")
         _state.update { current ->
             current.copy(
                 logs = filterBySearch(lines, current.searchQuery),
@@ -422,7 +465,8 @@ class LogsViewModel(
                 error = null,
                 answered = counts,
                 silent = silent,
-                unread = if (done) silent.filter { byWriter[it].isNullOrEmpty() }.toSet() else emptySet(),
+                refused = refused,
+                unread = if (done) (silent + refused.keys).filter { byWriter[it].isNullOrEmpty() }.toSet() else emptySet(),
             )
         }
     }

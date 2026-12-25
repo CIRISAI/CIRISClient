@@ -5,13 +5,13 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The 84 glyphs, every path parseable, the four dashed ones dashed. */
+/** The 71 glyphs, every path parseable, the four dashed ones dashed. */
 class CirisGlyphsTest {
 
     @Test
-    fun eightyFourGlyphsEveryOneDrawable() {
-        assertEquals(84, GlyphName.entries.size)
-        assertEquals(84, GLYPH_SEGMENTS.size)
+    fun seventyOneGlyphsEveryOneDrawable() {
+        assertEquals(71, GlyphName.entries.size)
+        assertEquals(71, GLYPH_SEGMENTS.size)
         for (name in GlyphName.entries) {
             val segs = GLYPH_SEGMENTS[name]
             assertTrue(!segs.isNullOrEmpty(), "$name has no segments")

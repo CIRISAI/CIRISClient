@@ -48,19 +48,17 @@ internal class ImageComposeScene(
     width: Int,
     height: Int,
     density: Density = Density(1f),
-    /** What the page's own work runs in. A test with a clock of its own gives its dispatcher here, and turns that clock in [PageThread.run]. */
-    work: CoroutineContext = PageThread,
     content: @Composable () -> Unit = {},
 ) : AutoCloseable {
-    private val scene = PageThread.run { ComposeScene(width, height, density, work, content) }
+    private val scene = PageThread.run { ComposeScene(width, height, density, PageThread, content) }
 
     fun setContent(content: @Composable () -> Unit) = PageThread.run { scene.setContent(content) }
 
     /** One frame, and what it set off: an effect of this frame has begun when this returns. */
     fun render(nanoTime: Long = 0): Image = PageThread.run { scene.render(nanoTime) }.also { PageThread.run {} }
 
-    fun sendPointerEvent(eventType: PointerEventType, position: Offset, type: PointerType = PointerType.Mouse, scrollDelta: Offset = Offset.Zero) =
-        PageThread.run { scene.sendPointerEvent(eventType, position, scrollDelta = scrollDelta, type = type) }
+    fun sendPointerEvent(eventType: PointerEventType, position: Offset, type: PointerType = PointerType.Mouse) =
+        PageThread.run { scene.sendPointerEvent(eventType, position, type = type) }
 
     fun sendPointerEvent(eventType: PointerEventType, pointers: List<ComposeScenePointer>) =
         PageThread.run { scene.sendPointerEvent(eventType, pointers) }

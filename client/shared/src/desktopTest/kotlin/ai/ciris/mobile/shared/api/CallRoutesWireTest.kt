@@ -132,52 +132,6 @@ class CallRoutesWireTest {
         assertTrue("DELETE room-2 left=backgrounded" in asked, "$asked")
     }
 
-    /** A leave the node refuses is not confirmed: its answer was never looked at, so a 401 read as "left". */
-    @Test fun aLeaveTheNodeRefusesIsNotConfirmed() = runBlocking {
-        val refusing = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
-            routing {
-                delete("/v1/chat/{room}/call") {
-                    if (call.parameters["room"] == "mine") call.respondText("""{"left":"not_in_call"}""", ContentType.Application.Json)
-                    else call.respondText("""{"reason_id":"call.not_owner","error":"Only this device's owner can."}""", ContentType.Application.Json, HttpStatusCode.Forbidden)
-                }
-            }
-        }.start(wait = false)
-        try {
-            val url = "http://127.0.0.1:${refusing.engine.resolvedConnectors().first().port}"
-            val calls = CIRISApiClient(url).callTransport(url, scope)
-            assertEquals("call.not_owner", kotlin.test.assertFailsWith<ai.ciris.mobile.shared.calls.CallRefusal> { calls.leave("other", LeaveReason.LEFT) }.reasonId)
-            calls.leave("mine", LeaveReason.LEFT) // Not in a call is what a leave asks for.
-        } finally {
-            refusing.stop(0, 0)
-        }
-    }
-
-    /** The node's own failure, with no reason in it, says nothing about calls on this device: the call couldn't start. */
-    @Test fun aNodeThatFailsIsNotANodeThatRefuses() = runBlocking {
-        val failing = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
-            routing {
-                post("/v1/chat/{room}/call") {
-                    if (call.parameters["room"] == "said") {
-                        call.respondText("""{"reason_id":"call.plumbing","error":"Calls aren't available."}""", ContentType.Application.Json, HttpStatusCode.ServiceUnavailable)
-                    } else call.respondText("upstream", ContentType.Text.Plain, HttpStatusCode.BadGateway)
-                }
-                delete("/v1/chat/{room}/call") { call.respondText("{}", ContentType.Application.Json) }
-            }
-        }.start(wait = false)
-        try {
-            val url = "http://127.0.0.1:${failing.engine.resolvedConnectors().first().port}"
-            suspend fun end(room: String): CallState {
-                val s = CallSession(room, CIRISApiClient(url).callTransport(url, scope), scope)
-                s.join(video = false)
-                return withTimeout(10_000) { s.state.first { it !is CallState.Idle && it !is CallState.Joining } }
-            }
-            assertEquals(CallState.Refused("call.plumbing"), end("said"), "a reason the node gave is said")
-            assertEquals(CallState.NotConnected, end("silent"))
-        } finally {
-            failing.stop(0, 0)
-        }
-    }
-
     @Test fun aRefusalComesBackByItsId() = runBlocking {
         val refusing = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
             routing {

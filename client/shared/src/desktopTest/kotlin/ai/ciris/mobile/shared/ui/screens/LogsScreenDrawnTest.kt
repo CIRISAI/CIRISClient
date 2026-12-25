@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.LogOrigin
+import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.LocalCause
@@ -42,7 +43,10 @@ class LogsScreenDrawnTest {
         logs = listOf(row(LogOrigin.DEVICE, 1, "node one"), row(LogOrigin.AGENT, 2, "agent two")),
         origins = listOf(LogOrigin.DEVICE, LogOrigin.AGENT),
     )
-    private val agentSilent = withAgent.copy(logs = listOf(row(LogOrigin.DEVICE, 1, "node one")), unread = setOf(LogOrigin.AGENT))
+    private val agentSilent = withAgent.copy(
+        logs = listOf(row(LogOrigin.DEVICE, 1, "node one")), unread = setOf(LogOrigin.AGENT), silent = setOf(LogOrigin.AGENT), answered = mapOf(LogOrigin.DEVICE to 1),
+    )
+    private val agentStopped = agentSilent.copy(silent = emptySet(), refused = mapOf(LogOrigin.AGENT to ReadFailure.Refused(RefusedText.STOPPED, "API error: HTTP 423")))
 
     private fun <T> render(
         state: LogsScreenState,
@@ -93,7 +97,8 @@ class LogsScreenDrawnTest {
             "no agent" to deviceOnly,
             "with an agent" to withAgent,
             "agent silent" to agentSilent,
-            "nothing read" to LogsScreenState(error = "Failed to load logs: HTTP 502"),
+            "agent stopped" to agentStopped,
+            "nothing read" to LogsScreenState(error = ReadFailure.Failed("Failed to load logs: HTTP 502")),
             "loading" to LogsScreenState(isLoading = true),
             "filtered to the device" to withAgent.copy(filter = LogsFilter(origin = LogOrigin.DEVICE)),
             "filtered to the agent" to withAgent.copy(filter = LogsFilter(origin = LogOrigin.AGENT, level = "ERROR")),
@@ -147,9 +152,8 @@ class LogsScreenDrawnTest {
         render(deviceOnly.copy(answered = mapOf(LogOrigin.DEVICE to 1))) {
             assertFalse("state_logs_agent" in registered, "no assistant here, so nothing is said about one")
         }
-        render(agentSilent.copy(answered = mapOf(LogOrigin.DEVICE to 1), silent = setOf(LogOrigin.AGENT))) {
-            assertEquals("error", registered["state_logs_agent"])
-        }
+        render(agentSilent) { assertEquals("error", registered["state_logs_agent"]) }
+        render(agentStopped) { assertEquals("refused", registered["state_logs_agent"]) }
     }
 
     @Test
@@ -174,7 +178,35 @@ class LogsScreenDrawnTest {
             assertTrue(LogsTags.UNREAD_AGENT in registered, "${registered.keys}")
             assertTrue(registered.keys.any { it.startsWith("logs_row_msg_") }, "and the device's lines are still drawn")
             assertFalse(LogsTags.UNREAD_DEVICE in registered)
+            assertFalse(LogsTags.MISSING_AGENT in registered || LogsTags.REFUSED_AGENT in registered, "it said nothing, so no no is said of it")
         }
+    }
+
+    /** What is said above the list about an origin without lines, top to bottom. */
+    private fun saidAbout() = registered.filterKeys { it.startsWith("txt_logs_unread") || it.startsWith("txt_logs_missing") || it.endsWith("__refused") || it == "logs_error" }
+
+    /** CIRISClient#699: whose lines are missing, then why, in the bundle's words (the key stands for them here) and never a status. */
+    @Test
+    fun an_origin_that_said_no_has_its_reason_and_the_others_lines_stay() {
+        render(agentStopped) {
+            assertEquals(mapOf<String, String?>(LogsTags.MISSING_AGENT to "mobile.logs_missing_agent", LogsTags.REFUSED_AGENT to RefusedText.STOPPED), saidAbout())
+            assertTrue(registered.keys.any { it.startsWith("logs_row_msg_") }, "and the device's lines are still drawn")
+        }
+        // The one origin of an install: there is nobody else whose lines they could be.
+        val deviceRefused = LogsScreenState(unread = setOf(LogOrigin.DEVICE), refused = mapOf(LogOrigin.DEVICE to ReadFailure.Refused(RefusedText.NOT_THE_OWNER)), refreshIntervalSeconds = 0)
+        render(deviceRefused) {
+            assertEquals(mapOf<String, String?>(LogsTags.REFUSED_DEVICE to RefusedText.NOT_THE_OWNER), saidAbout())
+            assertFalse("logs_empty" in registered)
+            assertFalse("txt_logs_auto_refresh" in registered, "nothing is asked again by itself")
+        }
+        // One said no and the other fell silent: each is said, and the silent one is not "only the other's lines are shown".
+        val both = agentStopped.copy(logs = emptyList(), answered = emptyMap(), silent = setOf(LogOrigin.DEVICE), unread = linkedSetOf(LogOrigin.AGENT, LogOrigin.DEVICE), error = ReadFailure.Failed("API error: HTTP 502"))
+        render(both) {
+            assertEquals(setOf(LogsTags.MISSING_AGENT, LogsTags.REFUSED_AGENT, LogsTags.MISSING_DEVICE, "logs_error"), saidAbout().keys)
+            assertEquals("mobile.state_read_failed\nmobile.state_read_failed_body", registered["logs_error"], "no status, no exception")
+        }
+        // Lines read before the failure are still a reading.
+        render(both.copy(logs = agentStopped.logs)) { assertEquals("mobile.state_read_failed", registered["logs_error"]) }
     }
 
     @Test

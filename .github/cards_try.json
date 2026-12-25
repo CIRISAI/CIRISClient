@@ -1,4 +1,21 @@
 {
- "state": "xc",
- "tests": []
+ "state": "x8pic",
+ "tests": [
+  "*X8PictureTest*",
+  "*NodePlanesTest*",
+  "*HonestEmptyVsErrorTest*",
+  "*LogsDownload*",
+  "*LogsOneStreamTest*",
+  "*LogsScreenDrawnTest*",
+  "*LogsShareTest*",
+  "*NetworkOpsModeReadTest*",
+  "*SlowNodeReadsTest*",
+  "*TelemetryHonestStateTest*",
+  "*TelemetryPageTest*",
+  "*NetworkScreensHonestyTest*",
+  "*NetworkHubPageTest*",
+  "*AnsweredNoWireTest*",
+  "*SystemPageTest*",
+  "*RuntimeGroupReviewTest*"
+ ]
 }
