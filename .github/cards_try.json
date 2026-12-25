@@ -1,4 +1,12 @@
 {
- "state": "CIRISClient",
- "tests": []
+ "state": "agent-aff2ef222cb9e8037",
+ "tests": [
+  "*ChatsScreenDrawnTest",
+  "*ChatScreenDrawnTest",
+  "*ChatLeaveRefused*",
+  "*ChatsViewModel*",
+  "*ConfirmSheetDrawnTest",
+  "*UnfinishedChatTest",
+  "*LogSecretsScanTest"
+ ]
 }
