@@ -89,7 +89,11 @@ data class LlmProviderStatus(
     val enabled: Boolean = true,
     val priority: ProviderPriority = ProviderPriority.NORMAL,
     val metrics: ProviderMetrics = ProviderMetrics(),
-    @SerialName("circuit_breaker") val circuitBreaker: CircuitBreakerStatus = CircuitBreakerStatus()
+    @SerialName("circuit_breaker") val circuitBreaker: CircuitBreakerStatus = CircuitBreakerStatus(),
+    /** From CIRISAgent 3.1.3: it would answer the next message. Null from an older one, which doesn't say. */
+    @SerialName("in_use") val inUse: Boolean? = null,
+    /** From CIRISAgent 3.1.3: CIRIS's hosted AI, told by its address. */
+    val hosted: Boolean? = null,
 ) {
     /**
      * User-friendly status message for display.
@@ -303,3 +307,10 @@ data class SimpleResponse(
     val success: Boolean,
     val message: String? = null
 )
+
+/**
+ * Whether CIRIS's hosted AI would answer the next message, as the AI assistant says it (3.1.3). Null where it doesn't: an
+ * older one, or while no provider can answer.
+ */
+fun hostedInUse(providers: List<LlmProviderStatus>): Boolean? =
+    providers.filter { it.inUse == true }.takeIf { it.isNotEmpty() }?.any { it.hosted == true }

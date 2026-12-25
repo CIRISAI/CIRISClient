@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.models
 import ai.ciris.mobile.shared.platform.SecureStorage
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -18,13 +19,13 @@ object PartnershipRequestOut {
     /** Whether to say now that the owner didn't accept, and what to remember from here on. */
     data class Step(val notAccepted: Boolean, val remember: String?)
 
-    /** [status] and [lastRequest] are the AI assistant's answer, [remembered] is what is kept from before. */
-    fun step(status: String, lastRequest: JsonObject?, remembered: String?): Step = when {
+    /** [status] and [lastRequest] are the AI assistant's answer (null: it doesn't say), [remembered] is what is kept from before. */
+    fun step(status: String, lastRequest: JsonElement?, remembered: String?): Step = when {
         status == "pending" -> Step(false, OUT)
         status != "none" -> Step(false, null)
-        // It says itself how the request ended. Said once: the same end is remembered as said.
+        // It says itself how the request ended, or that there was none. Said once: the same end is remembered as said.
         lastRequest != null -> {
-            val declined = (lastRequest["state"] as? JsonPrimitive)?.content == "declined"
+            val declined = ((lastRequest as? JsonObject)?.get("state") as? JsonPrimitive)?.content == "declined"
             val end = lastRequest.toString()
             if (declined) Step(end != remembered, end) else Step(false, null)
         }

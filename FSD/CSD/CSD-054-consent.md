@@ -675,8 +675,9 @@ request goes to the owner as a deferral like any other, and is answered where th
 (`PartnershipRequestOut`, one mark for each AI assistant and person), and when `pending` has become `none` the page says
 once "The owner didn't accept your request. Nothing has changed for you." in `txt_consent_partnership_answer`. The mark goes
 when the request is accepted, and when the person chooses another stream themselves. A device that never saw the request
-wait can't tell. *Asked of CIRISAgent, not promised:* `last_request: {state: "declined"}` beside `none`; when it is there it
-is taken instead of the mark, also on another device, once for each end, and any other state says nothing.
+wait can't tell. From 3.1.3 on the AI assistant says it itself:
+`last_request: {state: "accepted"|"declined", at}` beside the status, or null for none. It is taken instead of the mark, on
+another device too, once for each end; any other state says nothing. The mark is for the older ones.
 
 **An assistant before 3.1.3 goes on working.** It takes the same request, and its four words are still read. One thing
 stays wrong there: a request it accepted is said to be `pending` for good (`check_partnership_status` never returns

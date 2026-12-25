@@ -12242,7 +12242,7 @@ class CIRISApiClient internal constructor(
                 requestedAt = null,
                 decidedAt = null,
                 reason = body.message,
-                lastRequest = body.lastRequest,
+                lastRequest = body.lastRequest.takeIf { it != ai.ciris.api.models.PartnershipStatusResponse.NOT_SENT },
             )
         } catch (e: Exception) {
             logException(method, e)
@@ -12734,6 +12734,8 @@ class CIRISApiClient internal constructor(
                     name = p["name"]?.jsonPrimitive?.content ?: "Unknown",
                     healthy = p["healthy"]?.jsonPrimitive?.boolean ?: false,
                     enabled = p["enabled"]?.jsonPrimitive?.boolean ?: true,
+                    inUse = p["in_use"]?.jsonPrimitive?.booleanOrNull,
+                    hosted = p["hosted"]?.jsonPrimitive?.booleanOrNull,
                     priority = when (p["priority"]?.jsonPrimitive?.content) {
                         "critical" -> ai.ciris.mobile.shared.models.ProviderPriority.CRITICAL
                         "high" -> ai.ciris.mobile.shared.models.ProviderPriority.HIGH
@@ -17833,8 +17835,8 @@ data class PartnershipStatusData(
     val requestedAt: String?,
     val decidedAt: String?,
     val reason: String?,
-    /** How the last request ended, where the AI assistant says so: `state`. */
-    val lastRequest: JsonObject? = null,
+    /** How the last request ended, where the AI assistant says so (3.1.3): `{state, at}`, or JSON null for no request. Null here: not said. */
+    val lastRequest: JsonElement? = null,
 )
 
 // ===== System Data Models =====

@@ -34,6 +34,8 @@ data class SchedulerScreenState(
     val agent: Reading<String> = Reading.Idle,
     val counts: Reading<SchedulerStatsData> = Reading.Idle,
     val list: Reading<List<ScheduledTaskData>> = Reading.Idle,
+    /** How many there are where the AI assistant counts more than it listed (from 3.1.3 on it counts them all). */
+    val listTotal: Int = 0,
     // Create task dialog state
     val showCreateDialog: Boolean = false,
     val isCreatingTask: Boolean = false,
@@ -227,9 +229,10 @@ class SchedulerViewModel(
             _state.update { it.copy(counts = read) }
         }
         listJob = viewModelScope.launch {
-            val read = readingOf { apiClient.getScheduledTasks().tasks }
-            logInfo(method, "Tasks: ${read.stateWord { "${it.size}" }}")
-            _state.update { it.copy(list = read) }
+            var total = 0
+            val read = readingOf { apiClient.getScheduledTasks().also { total = it.total }.tasks }
+            logInfo(method, "Tasks: ${read.stateWord { "${it.size} of $total" }}")
+            _state.update { it.copy(list = read, listTotal = total) }
         }
     }
 

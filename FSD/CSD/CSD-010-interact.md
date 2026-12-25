@@ -680,19 +680,10 @@ another act (§2.3.1).
   it, which nothing opened any more, said what was tapped; it is gone, with its panel and its reads. What it said
   stands on the pages of the adapters, the AI settings, memory, telemetry and the audit trail.
 
-  **Where the code differs.** In one place: which AI is in use is told by the first address alone
-  (`hosted-told-by-first-address`).
-
-```yaml csd:code_gaps
-- id: hosted-told-by-first-address
-  card: 'the credits are asked for, drawn, and a message held back for want of them, only while the hosted AI is the one in use (section 3)'
-  code: 'the hosted AI counts as in use when the address in the settings of the AI assistant (GET /v1/setup/config, llm_base_url) is CIRIS''s and hosted AI is on. Somebody who adds a provider of their own beside it is still counted as using the hosted one. GET /v1/system/llm/providers lists both and names no address and no provider in use, and its priority is not followed (CSD-021 priority-not-followed), so the client cannot tell. Turning hosted AI off settles it'
-  issue: 'CIRISClient#703'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'val isCirisProxy = cirisServicesEnabled != false && urlIsCirisProxy'
-  decides: 'CIRISAgent: which provider answers'
-  asked: 2026-12-24
-```
+  **Which AI is in use.** From 3.1.3 on the AI assistant says which provider would answer the next message
+  (`GET /v1/system/llm/providers`: `in_use`, and `hosted` for CIRIS's own). The credits, their badge and the held message
+  go by that. Where it says nothing (an older one, a sign-in it refuses, no provider that can answer) the first address
+  in its settings decides, as before.
 
 ## 3. Contracts (who)
 

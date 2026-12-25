@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonElement
 
 /** What a stream change or a partnership request came to when it was not done (CSD-054). */
 sealed interface ConsentWriteOutcome {
@@ -393,7 +393,7 @@ class ConsentViewModel(
     private var who: String? = null
 
     /** Is the request that was out gone, with no yes? Remembers what [status] says for the next time. */
-    private suspend fun notAccepted(status: String, lastRequest: JsonObject?): Boolean {
+    private suspend fun notAccepted(status: String, lastRequest: JsonElement?): Boolean {
         val whose = whose() ?: return false
         val step = PartnershipRequestOut.step(status, lastRequest, requestsOut.read(whose))
         requestsOut.keep(whose, step.remember)

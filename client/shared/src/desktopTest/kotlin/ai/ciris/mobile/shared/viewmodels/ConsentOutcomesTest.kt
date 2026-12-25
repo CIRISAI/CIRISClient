@@ -254,6 +254,11 @@ class ConsentOutcomesTest {
         saysOn(vm, "a third one")
         answers[waiting] = { 200 to ended("withdrawn", 3) }
         assertEquals(PartnershipAnswer.NONE, saysOn(vm, "taken back"))
+        // It says that there was none: its word, and not the device's memory.
+        answers[waiting] = { 200 to request("pending") }
+        saysOn(vm, "a fourth one")
+        answers[waiting] = { 200 to """{"current_stream":"anonymous","partnership_status":"none","message":"-","last_request":null}""" }
+        assertEquals(PartnershipAnswer.NONE, saysOn(vm, "none was asked"))
     }
 
     /** 3.1.3 has none of these routes; on an older assistant they would list who else asked. */

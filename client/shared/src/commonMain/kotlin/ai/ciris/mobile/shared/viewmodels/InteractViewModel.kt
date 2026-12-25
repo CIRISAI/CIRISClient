@@ -15,6 +15,7 @@ import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.api.ReasoningStreamClient
 import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.api.refusedBecause
+import ai.ciris.mobile.shared.models.hostedInUse
 import ai.ciris.mobile.shared.ui.screens.CapacityReading
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.capacityReading
@@ -612,6 +613,9 @@ class InteractViewModel(
 
     // Credit status for status bar (only shown when isCirisProxy)
     private val creditsAsk = CreditsAsk()
+
+    /** Whether the AI assistant is worth asking which provider answers: not one before 3.1.3, nor for somebody it refuses. */
+    private var saysWhoAnswers = true
     private val _creditStatus = MutableStateFlow(CreditStatus())
     val creditStatus: StateFlow<CreditStatus> = _creditStatus.asStateFlow()
 
@@ -1547,6 +1551,7 @@ class InteractViewModel(
         val method = "startHealthPolling"
         logInfo(method, "Starting health polling (fast until LLM ready)")
         creditsAsk.again()
+        saysWhoAnswers = true
 
         healthJob = viewModelScope.launch {
             var llmReady = false  // True once LLM health is loaded successfully
@@ -1639,6 +1644,23 @@ class InteractViewModel(
         }
     }
 
+    /** Whether CIRIS's hosted AI answers, where the AI assistant says so; null leaves it to the address in its settings. */
+    private suspend fun hostedAnswers(): Boolean? {
+        if (!saysWhoAnswers) return null
+        return try {
+            val providers = apiClient.getLlmProviders()
+            // An older assistant names nobody, and will not in the next minute either.
+            if (providers.isNotEmpty() && providers.all { it.inUse == null }) saysWhoAnswers = false
+            hostedInUse(providers)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? AnsweredError)?.status in 400..499) saysWhoAnswers = false
+            logDebug("hostedAnswers", "who answers was not read: ${e::class.simpleName}")
+            null
+        }
+    }
+
     /**
      * Fetch LLM health and credits (trust is [trustPoll]'s)
      */
@@ -1650,16 +1672,17 @@ class InteractViewModel(
             var configLoaded = false
             try {
                 val config = apiClient.getLlmConfig()
+                val hosted = hostedAnswers() ?: config.isCirisProxy
                 _llmHealth.value = LlmHealthStatus(
                     provider = config.provider,
-                    isHealthy = config.apiKeySet || config.isCirisProxy,
+                    isHealthy = config.apiKeySet || hosted,
                     model = config.model,
-                    isCirisProxy = config.isCirisProxy
+                    isCirisProxy = hosted
                 )
-                logDebug(method, "LLM health from API: provider=${config.provider}, isCirisProxy=${config.isCirisProxy}")
+                logDebug(method, "LLM health from API: provider=${config.provider}, hosted=$hosted")
                 configLoaded = true
 
-                if (creditsAsk.due(hosted = config.isCirisProxy)) {
+                if (creditsAsk.due(hosted = hosted)) {
                     try {
                         val credits = apiClient.getCredits()
                         _creditStatus.value = CreditStatus(
