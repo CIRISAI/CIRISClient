@@ -95,15 +95,6 @@ fun brokeBecause(refusal: NodeRefusal, known: (String) -> Boolean = ::bundleHas)
     if (refusal.statusCode >= 500) refusal.reasonId?.takeIf(known) else null
 
 /**
- * A 5xx that says of itself that nothing was done. Any other one is no answer to a write: the AI assistant answers one for
- * a write it did make, too. The store's words are of a store that said no (`routes/memory.py`, 3.1.3); the scheduler that
- * isn't there was never asked (`routes/scheduler.py`). `scheduler.failed` is not among them: it may have failed half way.
- */
-fun saysNotDone(refusal: NodeRefusal): Boolean = refusal.statusCode >= 500 && refusal.reasonId in NOT_DONE
-
-private val NOT_DONE = setOf("scheduler.unavailable", "memory.not_stored", "memory.not_forgotten")
-
-/**
  * Why an ACT was declined, in words to show, or null when the answer gave none. The bundle's sentence for its reason
  * first; else what the AI assistant or the device said itself, in its own language. Never a status: "HTTP 423" is no reason.
  */

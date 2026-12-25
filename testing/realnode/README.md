@@ -43,6 +43,7 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `app_blocks.py` | nodes for `BlockOnRealNodesTest`: the app's own page, view models and client block a person in a group, hide what they wrote, offer Unblock and show it again |
 | `member_known.py` | nodes alone: how long until a member of a group is known to the others, with and without names, with a block made before, and by who came first |
 | `ring_after_restart.py` | nodes alone: a person with two devices, one of them off when the call comes and back while it rings |
+| `call_again.py` | nodes alone: the caller hangs up and calls again 2.0 to 2.9 s later, ten times; a new call each time, both in it, nobody alone in the old one |
 | `mixed_ring.py`, `mixed_group.py` | nodes alone, two versions: a call to a person with two devices, with a no on one of them; a group of three, a flag and a block |
 | `wheel_check.py` | macOS: a server wheel, compared from outside, installed, run once |
 | `assistant.sh fresh`, `assistant.sh again` | macOS: the AI assistant's desktop start, twice, and an older home with a newer build |

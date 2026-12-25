@@ -226,11 +226,8 @@ sentence and no id: 404 `Task not found: <id>` (`routes/scheduler.py:391`) and
 `refused`. Its line says that the agent did not cancel the task, and after that
 why, where the app has a sentence for it: the owner's stop and too many requests
 by their ids, and for a 403 that this act needs the owner's account
-(`auth.not_the_owner`). Since assistant 3.1.3 its refusals have ids
-(`detail.reason_id`, `routes/scheduler.py`, `_REFUSALS`), each with a sentence of the app's: `scheduler.unavailable`,
-`.time_both_given`, `.time_missing`, `.cron_invalid`, `.defer_until_invalid`, `.task_not_found`, `.dream_not_cancellable`,
-`.failed`. An older one's 404 is said without a reason. `scheduler.unavailable` is a 503 and still a no: the scheduler was
-never asked. `scheduler.failed` stays *not known*, because it may have failed half way. The list is read again after a decline too: a 404 means the list that
+(`auth.not_the_owner`). A 404 is said without a reason (§3 carries the ask for
+ids). The list is read again after a decline too: a 404 means the list that
 offered the task is old. Both lines name the task, because its row may be gone
 from the list that is read then.
 

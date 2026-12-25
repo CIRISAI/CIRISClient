@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
-import ai.ciris.mobile.shared.api.saysNotDone
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
@@ -36,7 +35,7 @@ sealed interface EnvironmentWrite {
 internal fun environmentWriteOf(e: Throwable): EnvironmentWrite {
     if (e is RuntimeActionDeclined) return EnvironmentWrite.Declined(null)
     val answer = e as? AnsweredError ?: return EnvironmentWrite.Unknown
-    if (answer.status !in 400..499 && answer.status != 501 && !saysNotDone(answer.refusal)) return EnvironmentWrite.Unknown
+    if (answer.status !in 400..499 && answer.status != 501) return EnvironmentWrite.Unknown
     return EnvironmentWrite.Declined(refusedBecause(answer.refusal, answer.heldKind, answer.carriedSession) ?: brokeBecause(answer.refusal))
 }
 

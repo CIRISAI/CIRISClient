@@ -1,16 +1,17 @@
 {
- "state": "w313",
+ "state": "CIRISClient",
  "tests": [
-  "*HealthWarningWordsTest",
-  "*SchedulerWireTest",
-  "*SchedulerScreenDrawnTest",
-  "*Environment*",
-  "*DataScreenDrawnTest",
-  "*DataNoAnswerTest",
-  "*DataPageVisitTest",
-  "*DataManagement*",
-  "*Interact*",
-  "*LogSecretsScanTest",
-  "*AnsweredError*"
+  "*PlainHttp*",
+  "*ServerConnection*",
+  "*TurnedAway*",
+  "*NodeTooOld*",
+  "*NodeSwitcher*",
+  "*NodeCode*",
+  "*LogSecretsScan*",
+  "*SettingsPageTest",
+  "*GreyedControl*",
+  "*OwnedNodes*",
+  "*Connect*",
+  "*OnePress*"
  ]
 }

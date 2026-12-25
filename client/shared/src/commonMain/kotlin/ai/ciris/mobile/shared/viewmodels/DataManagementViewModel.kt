@@ -485,8 +485,6 @@ class DataManagementViewModel(
                     // the page is read again so what it now says is drawn.
                     logWarn(method, "lens-traces deletion got no answer: not known whether it was filed")
                     refresh()
-                } else if (result.status == ai.ciris.mobile.shared.ui.screens.LENS_NOT_SENT) {
-                    logInfo(method, "Nothing was sent: the AI assistant can't ask other machines")
                 } else {
                     // Said once, on the sharing card, with the answer's own reason (the result carries it).
                     logError(method, "Deletion request refused: ${result.refusal?.let(::errorForLog) ?: answerForLog(result.message)}")

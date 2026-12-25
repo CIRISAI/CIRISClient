@@ -926,6 +926,15 @@ non-founder in a room of three may not be told who the third person is.
   yet); or waiting for their side to start it. The top-bar line follows the same
   phase, never "Not started yet" after the invitation was accepted.
 
+### 2.4 A device that was just added
+
+Adding a device ends here: the first run opens the app on this list. The others' devices learn of a new one only after
+about a minute, and a call in that time rings on the person's other devices and not on this one (seen on servers of 0.7.8
+and 0.7.9: a call 17 s after signing in didn't ring here, one after 90 s did; `testing/realnode/ring_after_restart.py`). So
+for two minutes after this device joined its person's others, one line stands above the invitations: "Calls start ringing
+here in about a minute." (`txt_chats_calls_soon`). It goes by itself, promises no more than "about", and stands only where
+the server names `chat:call:ring` and the person is signed in here. A new CIRIS ID has no other device, and no such line.
+
 ## 3. Contracts (who)
 
 CIRISServer 0.5.217 and 0.6 (edition 2), `src/communities.rs`; node URL only,
