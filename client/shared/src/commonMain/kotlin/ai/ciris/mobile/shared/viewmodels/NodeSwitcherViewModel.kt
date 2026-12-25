@@ -10,7 +10,9 @@ import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
+import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.NodeRoutes
+import ai.ciris.mobile.shared.platform.mayConnect
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -390,6 +392,12 @@ class NodeSwitcherViewModel(
         // URL / NodeCode this session DO carry a baseUrl and remain switchable.
         if (profile.baseUrl.isBlank()) {
             _error.value = said("mobile.manage_nodes_switch_no_address", "name" to shownName(profile))
+            return
+        }
+        // Before the first request: `http://` goes to this device and to addresses at home only (CSD-084).
+        val address = NodeRoutes.baseFor(profile.baseUrl)
+        if (!mayConnect(address)) {
+            _error.value = said("mobile.address_not_encrypted", "address" to address, "example" to HOME_ADDRESS_EXAMPLE)
             return
         }
         _isSwitching.value = true
@@ -788,7 +796,7 @@ class NodeSwitcherViewModel(
         decoded = decoded,
         pinProblem = problem,
         pinAddress = address,
-        error = said(problem.messageKey, "address" to address.orEmpty()),
+        error = said(problem.messageKey, "address" to address.orEmpty(), "example" to HOME_ADDRESS_EXAMPLE),
         phase = if (problem == PinProblem.NO_ADDRESS) BootstrapPhase.NEED_URL else BootstrapPhase.IDLE,
     )
 
@@ -846,6 +854,11 @@ class NodeSwitcherViewModel(
             val baseUrl = baseUrlFor(decoded, overrideUrl)
             if (baseUrl == null) {
                 if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ADDRESS, decoded)
+                return@launch
+            }
+
+            if (!mayConnect(baseUrl)) {
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNENCRYPTED, decoded, baseUrl)
                 return@launch
             }
 
@@ -1244,6 +1257,8 @@ enum class PinProblem(val messageKey: String) {
     NO_ADDRESS("mobile.manage_nodes_pin_no_address"),
     MISMATCH("mobile.manage_nodes_pin_mismatch"),
     NO_ANSWER("mobile.manage_nodes_pin_no_answer"),
+    /** `http://` to an address that isn't at home: nothing was sent there. */
+    UNENCRYPTED("mobile.address_not_encrypted"),
 }
 
 /** Phase of the NodeCode bootstrap, for driving the connect/pin/claim UI. */

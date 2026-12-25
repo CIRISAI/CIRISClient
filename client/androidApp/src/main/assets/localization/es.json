@@ -5560,6 +5560,7 @@
     "version_mismatch_banner": "Este dispositivo ejecuta CIRIS v{server}; la app se compiló para v{client}. Se recomienda actualizar.",
     "node_too_old_for_app": "Esta app necesita una versión más reciente de CIRIS en este dispositivo. Actualiza CIRIS aquí y luego abre la app de nuevo.",
     "device_too_old_for_app": "CIRIS en {name} es demasiado antiguo para esta app. Actualiza CIRIS allí y vuelve a intentarlo.",
+    "address_not_encrypted": "{address} enviaría todo sin cifrar por internet, por eso la app no se conecta. Usa una dirección que empiece por https://. Para un dispositivo en casa, usa su número, por ejemplo {example}.",
     "device_too_old_connect": "Conectarse a otro dispositivo",
     "startup_runtime_ready": "CIRIS está listo",
     "consent_partnership_submitted": "Tu solicitud de relación de asociado se envió para revisión.",
