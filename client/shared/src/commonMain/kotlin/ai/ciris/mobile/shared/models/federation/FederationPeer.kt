@@ -55,13 +55,57 @@ data class EdgePeerReachability(
  *
  * Backend source of truth: ``FederationPeerDetailResponse``.
  *
- * [reachability] is null when the device has no measurement of this peer;
- * ciris-server 0.7.8 always answers null. The page says "Not yet measured".
+ * [reachability] is nullable because the backend reserves the option
+ * of returning local state without Edge data; today the route returns
+ * 503 instead, so when status==200 reachability is always populated.
  */
 @Serializable
 data class FederationPeerDetailResponse(
     val peer: LocalPeerState,
     val reachability: EdgePeerReachability? = null,
+)
+
+/**
+ * Signal-style Short Authentication String for verifying a peer key.
+ *
+ * Both [words] and [digits] are derived deterministically by Edge from
+ * the ``(local_pub, peer_pub, protocol-constant)`` tuple — sorted so
+ * both sides of the call see the same value.
+ *
+ * Backend source of truth: ``FederationPeerSASResponse``.
+ */
+@Serializable
+data class FederationPeerSASResponse(
+    val words: List<String>,
+    val digits: String,
+    @SerialName("key_id")
+    val keyId: String,
+    /**
+     * The owner's recorded comparison outcome (CSD-104) — `true` once they
+     * confirmed a match, `false` after a withdrawal or a mismatch, null when
+     * never recorded. The node has sent it since #261
+     * (`src/federation_peers.rs:930`); it was dropped here until CSD-104.
+     */
+    val verified: Boolean? = null,
+    /** RFC3339 of the `verified: true` write; cleared by a `false` write. */
+    @SerialName("verified_at")
+    val verifiedAt: String? = null,
+)
+
+/** Body for ``PUT /v1/federation/peers/{key_id}/sas`` (CSD-104). */
+@Serializable
+data class FederationPeerSASUpdateRequest(
+    val verified: Boolean,
+)
+
+/** ``PUT /v1/federation/peers/{key_id}/sas`` → `{data: {key_id, verified, verified_at}}`. */
+@Serializable
+data class FederationPeerSASUpdateResponse(
+    @SerialName("key_id")
+    val keyId: String,
+    val verified: Boolean? = null,
+    @SerialName("verified_at")
+    val verifiedAt: String? = null,
 )
 
 /**

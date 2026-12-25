@@ -251,6 +251,10 @@ supports (0.5.168, `compat/matrix.json`). On the 0.6 line it came back at rev
 numbered 0.6. A 404 on it is therefore not a fact about a supported node, and
 this card draws it as a failed read.
 
+The remote-device view reads the same body for another device the person owns,
+over the mesh relay (`RemoteNodeViewModel.kt:69`). That screen is not this
+card's.
+
 ### 3.2 The two shapes of a 200
 
 | member | a 0.5.x node (read at 0.5.217) | a node on 0.6 or later (read at v0.7.5) |

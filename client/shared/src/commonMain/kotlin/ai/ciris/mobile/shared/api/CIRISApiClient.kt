@@ -56,6 +56,7 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
 import ai.ciris.mobile.shared.models.federation.FederationPeerDetailResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
+import ai.ciris.mobile.shared.models.federation.FederationPeerSASResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.NodeCodeAddRequest
 import ai.ciris.mobile.shared.models.federation.NodeCodeAddResponse
@@ -289,6 +290,11 @@ class CIRISApiClient internal constructor(
     var baseUrl: String = ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(baseUrl)
         private set
 
+    private val _address = kotlinx.coroutines.flow.MutableStateFlow(this.baseUrl)
+
+    /** [baseUrl] for whoever has to hear of a move, by whatever it was moved ([askedElsewhere]). */
+    val address: kotlinx.coroutines.flow.StateFlow<String> get() = _address
+
     // ─── The node-vs-agent gate (see CIRISApiClientProtocol.setClientMode) ────
     // Held here so EVERY poller that shares this client benefits from one gate.
     // null = not probed yet (treated as agent — existing behavior unchanged).
@@ -342,6 +348,7 @@ class CIRISApiClient internal constructor(
             openReads.boundary()
         }
         baseUrl = base
+        _address.value = base
         // Recreate all SDK API instances with the new URL
         recreateApiInstances()
     }
@@ -1502,15 +1509,18 @@ class CIRISApiClient internal constructor(
     // duplicate routes on the agent (:8080) were deleted in the 2.9.7 DRY
     // purge. The node exposes: announce, node-code, peering, peers,
     // peers/{key_id}, self-key-record, conformance, adopt-scrubbed — and,
-    // since ciris-server 0.5.115 (CIRISServer#261), the six the purge
-    // deleted from the agent: peers/{key_id}/trust, peers/{key_id}/appearance
+    // since ciris-server 0.5.115 (CIRISServer#261), the seven the purge
+    // deleted from the agent: peers/{key_id}/sas (GET + PUT),
+    // peers/{key_id}/trust, peers/{key_id}/appearance
     // (src/federation_peers.rs router), identity, metrics,
     // content/{content_id} and events/{channel} (src/federation_surface.rs
     // router). Every method below calls the node; none is disabled.
     //
     // What is still missing is narrower than a route (CSD-104 §3b):
-    // appearance cannot set a display name (`alias_override` is always null,
-    // CIRISServer#684).
+    // appearance cannot set a display name (`alias_override` is always null),
+    // there is no distinct SAS-mismatch record, and the peer list carries no
+    // verification state (CIRISServer#684); the SAS for a person is derived
+    // over node × person, not person × person (CIRISServer#683).
 
     /**
      * Short-lived Ktor client for one direct-HTTP request. Mirrors the
@@ -1882,6 +1892,36 @@ class CIRISApiClient internal constructor(
     }
 
     /**
+     * Fetch the Signal-style SAS (5 words + 6 digits) for verifying a
+     * peer's pubkey out-of-band.
+     *
+     * Hits ``GET /v1/federation/peers/{keyId}/sas`` on the LOCAL NODE (:4243) — served natively since ciris-server 0.5.115 (CIRISServer#261/#920)
+     * (GET is byte-identical to Edge PyO3 ``peer_sas``, test-proven upstream).
+     */
+    suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse {
+        val method = "getFederationPeerSAS"
+        logDebug(method, "GET $LOCAL_NODE_URL/v1/federation/peers/$keyId/sas")
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$LOCAL_NODE_URL/v1/federation/peers/$keyId/sas") {
+                authHeader()?.let { header("Authorization", it) }
+            }
+            if (!response.status.isSuccess()) {
+                // CSD-104: keep the node's `error` id — a 404 `PEER_SAS_UNAVAILABLE`
+                // (key not in the directory) and a bare 404 (no route) have
+                // opposite meanings, and a flattened message loses which.
+                throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
+            }
+            decodeFederationEnvelope(response.bodyAsText(), FederationPeerSASResponse.serializer())
+        } catch (e: Exception) {
+            logException(method, e, "keyId=$keyId")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * Update the [PeerTrustState] on a known peer.
      *
      * Hits ``PUT /v1/federation/peers/{keyId}/trust`` on the LOCAL NODE (:4243) — served natively since ciris-server 0.5.115 (CIRISServer#261/#920)
@@ -1908,8 +1948,9 @@ class CIRISApiClient internal constructor(
                 ))
             }
             if (!response.status.isSuccess()) {
-                // CSD-104: a refusal has a remedy (owner / directory) only if the
-                // status and body survive — a flattened message renders as a generic failure.
+                // CSD-104: a mismatch's first write is this one, and its refusal
+                // has a remedy (owner / directory / route) only if the status and
+                // body survive — a flattened message renders as a generic failure.
                 throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
             }
             val body = response.bodyAsText()
@@ -1958,6 +1999,50 @@ class CIRISApiClient internal constructor(
             client.close()
         }
     }
+
+    // ── CSD-104 · Verify someone's key (the peer detail's SAS ceremony) ────
+    /**
+     * Record the outcome of the out-of-band SAS comparison.
+     *
+     * Hits ``PUT /v1/federation/peers/{keyId}/sas`` `{"verified": bool}` on the
+     * LOCAL NODE (CIRISServer `src/federation_peers.rs:784-823`). Owner session
+     * on an owner-bound node; the row is a `config:*` sideband authored at
+     * `cohort_scope: self`, so nobody but this node sees it. `false` clears
+     * `verified_at` — it is what both a withdrawal and a mismatch write
+     * (CSD-104 §3b, issue A). A refusal is thrown as a [NodeRefusal] so the
+     * 403 (not the owner) and the 404 (`PEER_NOT_FOUND`) stay distinguishable.
+     */
+    suspend fun setFederationPeerSASVerified(
+        keyId: String,
+        verified: Boolean,
+    ): ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse {
+        val method = "setFederationPeerSASVerified"
+        logInfo(method, "PUT $LOCAL_NODE_URL/v1/federation/peers/$keyId/sas → verified=$verified")
+        val client = federationHttpClient()
+        return try {
+            val response = client.put("$LOCAL_NODE_URL/v1/federation/peers/$keyId/sas") {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(jsonConfig.encodeToString(
+                    ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateRequest.serializer(),
+                    ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateRequest(verified = verified),
+                ))
+            }
+            if (!response.status.isSuccess()) {
+                throw NodeRefusal.fromBody(response.status.value, response.bodyAsText())
+            }
+            decodeFederationEnvelope(
+                response.bodyAsText(),
+                ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse.serializer(),
+            )
+        } catch (e: Exception) {
+            logException(method, e, "keyId=$keyId, verified=$verified")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+    // ── end CSD-104 ────────────────────────────────────────────────────────
 
     // ═══════════════════════════════════════════════════════════════════════
     // Contacts + user-to-user chat (src/contacts_chat.rs)
@@ -2392,6 +2477,53 @@ class CIRISApiClient internal constructor(
             }
         } catch (e: Exception) {
             logException(method, e, "cohort=$cohort size=${file.sizeBytes}")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * `POST /v1/mesh/relay` on THIS device's own node: one read on another node the
+     * person owns, signed by the node and checked by the target against the owner's
+     * self-key roster (CIRISServer 0.5.245 `src/mesh_relay.rs`). The target's status
+     * and body come back verbatim; the relay's own failures are
+     * `{"error": "<token>: …"}` and become a [RelayRefusal].
+     */
+    suspend fun meshRelay(
+        targetKeyId: String,
+        method: String,
+        path: String,
+        nodeUrl: String = LOCAL_NODE_URL,
+    ): ai.ciris.mobile.shared.viewmodels.RelayAnswer {
+        val method_ = "meshRelay"
+        logInfo(method_, "POST $nodeUrl/v1/mesh/relay $method $path")
+        // The relay waits on the mesh; a slow target is its timeout to name, not ours.
+        val client = federationHttpClient(requestTimeoutMillis = 60_000)
+        return try {
+            val response = client.post("$nodeUrl/v1/mesh/relay") {
+                authHeader()?.let { header("Authorization", it) }
+                contentType(ContentType.Application.Json)
+                setBody(buildJsonObject {
+                    put("target_key_id", targetKeyId)
+                    put("method", method)
+                    put("path", path)
+                }.toString())
+            }
+            val raw = response.bodyAsText()
+            val code = response.status.value
+            val relayError = runCatching {
+                (jsonConfig.parseToJsonElement(raw) as? JsonObject)?.get("error")?.jsonPrimitive?.contentOrNull
+            }.getOrNull()
+            // The relay's own refusals carry {"error": "<token>: …"}; anything else is the target's answer.
+            if (relayError != null && (code == 502 || code == 504 || code == 401 || relayError.contains("relayable"))) {
+                throw ai.ciris.mobile.shared.viewmodels.RelayRefusal(code, relayError.substringBefore(':').trim(), relayError)
+            }
+            ai.ciris.mobile.shared.viewmodels.RelayAnswer(code, raw)
+        } catch (e: ai.ciris.mobile.shared.viewmodels.RelayRefusal) {
+            throw e
+        } catch (e: Exception) {
+            logException(method_, e, "target=$targetKeyId path=$path")
             throw e
         } finally {
             client.close()
@@ -3652,7 +3784,8 @@ class CIRISApiClient internal constructor(
 
     // ─── NodeCode share/add (/v1/system/peers/*) ─────────────────────────────
     //
-    // NodeCode is the BOOTSTRAP UX for adding a peer.
+    // NodeCode is the BOOTSTRAP UX for adding a peer; SAS verification
+    // (above) is the post-add step that promotes UNKNOWN → TRUSTED.
 
     /**
      * Get a shareable NodeCode for the local agent's federation
@@ -5576,19 +5709,20 @@ class CIRISApiClient internal constructor(
     }
 
     // ═══════════════════════════════════════════════════════════════════════
-    //  THE COMMONS SURFACE (CIRISServer #367)
-    //  src/commons_surface.rs
+    //  THE MESH-CONFIG + COMMONS SURFACES (CIRISServer #346/#365 + #367)
+    //  src/mesh_config_surface.rs · src/commons_surface.rs
     //
-    //  The surface answers with a BODY on non-2XX statuses, and the body is
+    //  Both surfaces answer with a BODY on non-2XX statuses, and the body is
     //  the answer rather than an error page:
     //
+    //    GET /v1/mesh-config      503 + {standing:"unreadable", settings:null}
     //    GET /v1/commons/standing 404 + {standing:"action_unknown", fold:null}
     //                             503 + {standing:"unreadable",    fold:null}
     //    POST (any write door)    409 + {refused:true, refusal:"<token>"}
     //
     //  So these calls decode the body FIRST and only throw when it will not
     //  parse. Treating a 404 here as a transport failure would erase the very
-    //  distinction the surface was built to preserve — "we could not
+    //  distinction the two surfaces were built to preserve — "we could not
     //  ask" is a different fact from "nobody objected", and both are 200-shaped
     //  answers arriving on non-200 statuses.
     // ═══════════════════════════════════════════════════════════════════════
@@ -5616,6 +5750,152 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e, "status=$status, answer=${answerForLog(raw)}")
             throw RuntimeException("$method failed: $status: ${raw.take(200)}")
+        }
+    }
+
+    /**
+     * The effective mesh-config values, their provenance, their counting-down
+     * TTLs, the closed key registry and — the point of #365 — each key's
+     * `consumption` label. `GET {nodeUrl}/v1/mesh-config`.
+     *
+     * [now] pins the instant every TTL counts down from (RFC 3339), so a replay
+     * of an incident reads the same numbers twice.
+     */
+    suspend fun getMeshConfig(
+        now: String? = null,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigRead {
+        val method = "getMeshConfig"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/mesh-config") {
+                token?.let { header("Authorization", "Bearer $it") }
+                now?.let { parameter("now", it) }
+            }
+            decodeSurfaceBody(
+                method,
+                response.bodyAsText(),
+                response.status,
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigRead.serializer(),
+            ).also {
+                // Neither a plane nor the surface's own no: an ended session, or an AI assistant that is stopped. It
+                // reads as a plane with nothing in it, and is a read that failed (CSD-023).
+                if (!response.status.isSuccess() && it.standing.isBlank() && !it.refused) {
+                    throw answered(response, "API error: HTTP ${response.status.value}")
+                }
+            }
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Every mesh-config row this node holds, newest first — `GET {nodeUrl}/v1/mesh-config/history`. */
+    suspend fun getMeshConfigHistory(
+        limit: Int? = null,
+        now: String? = null,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory {
+        val method = "getMeshConfigHistory"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/mesh-config/history") {
+                token?.let { header("Authorization", "Bearer $it") }
+                limit?.let { parameter("limit", it) }
+                now?.let { parameter("now", it) }
+            }
+            decodeSurfaceBody(
+                method,
+                response.bodyAsText(),
+                response.status,
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigHistory.serializer(),
+            )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The durable path — `POST {nodeUrl}/v1/mesh-config/durable`. Owner-gated
+     * on the never-delegatable `wipe` verb.
+     *
+     * With `dry_run` the node signs and submits NOTHING and hands back the
+     * canonical envelope + `payload_sha256` a co-signer must sign. Which acts
+     * earn a durable setting is the substrate's ruling, re-read per call.
+     */
+    suspend fun postMeshConfigDurable(
+        request: ai.ciris.mobile.shared.models.surfaces.MeshConfigDurableRequest,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult {
+        val method = "postMeshConfigDurable"
+        logInfo(method, "POST $nodeUrl/v1/mesh-config/durable key=${request.key} dry_run=${request.dryRun}")
+        val client = federationHttpClient()
+        return try {
+            val body = jsonConfig.encodeToString(
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigDurableRequest.serializer(),
+                request,
+            )
+            val response = client.post("$nodeUrl/v1/mesh-config/durable") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            decodeSurfaceBody(
+                method,
+                response.bodyAsText(),
+                response.status,
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult.serializer(),
+            )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl, key=${request.key}")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
+     * The emergency relief path — `POST {nodeUrl}/v1/mesh-config/relief`.
+     * `ttl_hours` is mandatory: relief that does not expire is not relief. The
+     * BOUND is the substrate's (`ttl_too_long`); this client never clamps.
+     */
+    suspend fun postMeshConfigRelief(
+        request: ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest,
+        nodeUrl: String = LOCAL_NODE_URL,
+        token: String? = accessToken,
+    ): ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult {
+        val method = "postMeshConfigRelief"
+        logInfo(method, "POST $nodeUrl/v1/mesh-config/relief key=${request.key} ttl_hours=${request.ttlHours}")
+        val client = federationHttpClient()
+        return try {
+            val body = jsonConfig.encodeToString(
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigReliefRequest.serializer(),
+                request,
+            )
+            val response = client.post("$nodeUrl/v1/mesh-config/relief") {
+                token?.let { header("Authorization", "Bearer $it") }
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            decodeSurfaceBody(
+                method,
+                response.bodyAsText(),
+                response.status,
+                ai.ciris.mobile.shared.models.surfaces.MeshConfigWriteResult.serializer(),
+            )
+        } catch (e: Exception) {
+            logException(method, e, "nodeUrl=$nodeUrl, key=${request.key}")
+            throw e
+        } finally {
+            client.close()
         }
     }
 

@@ -698,6 +698,7 @@ private fun CIRISAppSession(
             // a circle's Chats tab (CSD-091). Never hard-coded to Contacts.
             is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
             is Screen.Call -> (currentScreen as Screen.Call).room
+            is Screen.RemoteNode -> Screen.MyDevices
 
             // Everything the tree places answers for itself, so the button and
             // the shell's arrow cannot drift apart when a card moves.
@@ -1452,23 +1453,18 @@ private fun CIRISAppSession(
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
-    // THE REQUIREMENT, BY FEATURE (CIRISServer#1041; server 0.7.4). Every route goes to the node, so on
-    // an install with an AI assistant the node must forward the assistant's routes. One whose node
-    // does not is refused below, before anything is drawn, rather than half-working.
+    // THE REQUIREMENT, BY THE NODE'S OWN ANSWER (NodeRoutes.gate): it names its `edition`, which a node of the
+    // 0.5 line does not. And every route goes to the node (CIRISServer#1041; server 0.7.4), so on an install with
+    // an AI assistant it must forward the assistant's routes. One that does not is refused below, before anything
+    // is drawn, rather than half-working.
     val agentRoutesGate = ai.ciris.mobile.shared.platform.NodeRoutes.gate(
-        assistantInstalled = (assistantNamed && !switched) || clientMode?.isAgent == true || brainPresent == true,
+        assistantInstalled = ai.ciris.mobile.shared.api.hasAssistant(
+            mode = if (switched) switchedMode else clientMode,
+            foundHere = assistantNamed || brainPresent == true,
+            another = switched && nodeSwitcherViewModel.activeProfile?.isLocal != true,
+        ),
         caps = nodeCapabilities,
     )
-    LaunchedEffect(agentRoutesGate) {
-        if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-            platformLog(
-                TAG,
-                "[WARN][node-too-old] ${nodeRoutes.value} does not name " +
-                    "${ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES} on an install " +
-                    "with an AI assistant: node v${nodeVersion ?: "unknown"}, app v${ai.ciris.mobile.shared.models.CLIENT_VERSION}",
-            )
-        }
-    }
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
         viewModel(key = "setup-$setupHasAgent") {
@@ -1509,7 +1505,7 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.api.NodeReprobe.untilAnswered<ai.ciris.mobile.shared.models.capability.NodeCapabilities>(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
-                nodeCapabilities = caps
+                nodeCapabilities = ai.ciris.mobile.shared.api.knownAfter(caps, nodeCapabilities)
                 capabilitiesAsked = false
                 val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
@@ -1586,6 +1582,12 @@ private fun CIRISAppSession(
     // recourse against an admitted-but-hostile peer. Preview -> commit-with-hash.
     val adminLadderViewModel: ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel(apiClient, edition = { capsNow.value.edition })
+    }
+    // Another owned node, read through this one (CSD-133, POST /v1/mesh/relay).
+    val remoteNodeViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.RemoteNodeViewModel { target, method, path ->
+            apiClient.meshRelay(target, method, path)
+        }
     }
     val identityManagementViewModel: ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel = viewModel {
         // nodeBaseUrl, not the api base: the federation warnings this screen
@@ -1877,6 +1879,11 @@ private fun CIRISAppSession(
     val configViewModel: ConfigViewModel = viewModel {
         ConfigViewModel(apiClient)
     }
+    // CIRISServer #346/#365 — the mesh-config plane, rendered at the head of
+    // the Config screen and kept walled off from the node's own config plane.
+    val meshConfigViewModel: ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel(apiClient)
+    }
     // CIRISServer #367 — the commons (reverse quorum).
     val commonsViewModel: ai.ciris.mobile.shared.viewmodels.CommonsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
@@ -2026,8 +2033,13 @@ private fun CIRISAppSession(
         // assistant's routes the assistant's own SETUP in this same folded health answers; the node's
         // /v1/setup/status there is about the node. Elsewhere the setup status is asked as before.
         // A failed read answers false, i.e. no downgrade. Read on every attempt, inline or retried.
-        val forwards = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
-            .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+        val declared = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
+        // The gate's answer too: the start goes on from here to Setup or Login, and the read above, which waits between
+        // its attempts, could say half a minute later that this device is too old for them.
+        if (!declared.unreachable && ai.ciris.mobile.shared.viewmodels.sameAddress(CIRISApiClient.LOCAL_NODE_URL, effectiveNodeUrl)) {
+            nodeCapabilities = declared
+        }
+        val forwards = declared.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
         brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(
             forwardsAgentRoutes = forwards,
             cognitiveState = nh.cognitiveState,
@@ -2755,10 +2767,27 @@ private fun CIRISAppSession(
             resetCheckResult?.let { checked ->
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
-            if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion) { ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen() }
-                return@CirisTheme
-            }
+            // The gate, for the device in use and for the one Server Connection moved the app to, at this start or an earlier one.
+            if (ai.ciris.mobile.shared.ui.screens.turnedAway(
+                    client = apiClient,
+                    inUse = ai.ciris.mobile.shared.api.DeviceAt(effectiveNodeUrl, nodeCapabilities),
+                    gate = agentRoutesGate,
+                    again = nodeReprobeEpoch,
+                    nodes = nodeSwitcherViewModel,
+                    connection = serverConnectionViewModel,
+                    deviceVersion = nodeVersion,
+                    onLeft = { inUse ->
+                        if (inUse) hasSwitchedNode = true
+                        // The device still set may have been updated meanwhile.
+                        nodeReprobeEpoch++
+                        // The session in hand is the left device's (keepSessionWithCurrentNode): sign in on this one.
+                        if (currentAccessToken != null && apiClient.sessionToSend() == null && isSignedInSurface(currentScreen)) {
+                            currentAccessToken = null
+                            currentScreen = Screen.Login
+                        }
+                    },
+                )
+            ) return@CirisTheme
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
             // Pre-login screens (Startup/Login/Setup/ServerConnection) have no
             // shell and fill the window. After login the destinations shell
@@ -3892,6 +3921,15 @@ private fun CIRISAppSession(
                     onOpenThisDevice = { currentScreen = entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE) },
                 )
             }
+            is Screen.RemoteNode -> {
+                val remote = currentScreen as Screen.RemoteNode
+                ai.ciris.mobile.shared.ui.screens.RemoteNodeScreen(
+                    viewModel = remoteNodeViewModel,
+                    targetKeyId = remote.keyId,
+                    label = remote.label,
+                    onBack = { currentScreen = Screen.MyDevices },
+                )
+            }
             Screen.IdentityManagement -> {
                 // Identity Management (Manage group): my self fed-ID + the roster of
                 // devices (occurrences) bound to it — add / revoke a device, or "log
@@ -4495,6 +4533,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
+                    meshConfigViewModel = meshConfigViewModel,
                 )
             }
 
@@ -6028,6 +6067,7 @@ private fun CIRISAppSession(
                     is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
                     is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
                     is Screen.Call -> (currentScreen as Screen.Call).room
+                    is Screen.RemoteNode -> Screen.MyDevices
                     // EnvironmentInfo and Constitutional USED to hang off a
                     // layer hub; the spine placed them in Decisions and Safety,
                     // and this map wins before the placement rule — so leaving
@@ -6740,6 +6780,9 @@ internal sealed class Screen {
     object ManageNodes : Screen()
     // My devices (CSD-133): the owned nodes that run no agent, each with its release.
     object MyDevices : Screen()
+
+    /** Another node the person owns, as a relayed snapshot (CSD-133). */
+    data class RemoteNode(val keyId: String, val label: String?) : Screen()
     // Agents you own (CSD-132): the owned nodes that run an agent, with
     // rename, announce, verify and release.
     object OwnedAgents : Screen()
@@ -6955,6 +6998,7 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.Delegations -> ai.ciris.mobile.shared.ui.nav.NavSurface.Delegations
     Screen.IdentityManagement -> ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement
     Screen.MyDevices -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
+    is Screen.RemoteNode -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.OwnedAgents -> ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents
     Screen.Accord -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
         Screen.DutyConferral -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord

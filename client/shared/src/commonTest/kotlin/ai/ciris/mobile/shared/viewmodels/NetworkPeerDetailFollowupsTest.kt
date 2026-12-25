@@ -3,8 +3,9 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
-import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.models.federation.FederationPeerDetailResponse
+import ai.ciris.mobile.shared.models.federation.FederationPeerSASResponse
+import ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
@@ -30,10 +31,14 @@ import kotlin.test.assertTrue
 
 /**
  * CSD-104 follow-ups (Codex review of #117), each pinned:
- *  1. one change to the peer at a time;
- *  2. a refresh drops the last answer, and one that fails never leaves the old peer standing;
- *  3. opening the page again is a new visit;
- *  4. a change that did not go through is said by its remedy.
+ *  1. a mismatch on a BLOCKED peer never weakens it to UNTRUSTED;
+ *  2. a refused trust step is classified by remedy, not as a generic failure;
+ *  3. a recorded mismatch's warning survives a later refused outcome and is
+ *     cleared only by a superseding match;
+ *  4. SAS and manual trust writes never overlap;
+ *  5. a refresh drops the last answer, and one that fails never leaves the old peer standing;
+ *  6. opening the page again is a new visit;
+ *  7. a change that did not go through is said by its remedy.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NetworkPeerDetailFollowupsTest {
@@ -53,14 +58,14 @@ class NetworkPeerDetailFollowupsTest {
     )
 
     private class FakePeers(var trust: PeerTrustState = PeerTrustState.TRUSTED) : PeerSidebandApi {
-        /** The trust each write came with. */
-        val writes = mutableListOf<PeerTrustState>()
+        val writes = mutableListOf<PeerWrite>()
         var look: PeerAppearance? = null
         var labelKept = true
         var reads = 0
         var peerThrows: Exception? = null
         /** When set, a read of the peer suspends until completed, and answers what was so when it was asked. */
         var peerGate: CompletableDeferred<Unit>? = null
+        var sasWriteThrows: Exception? = null
         var trustThrows: Exception? = null
         /** When set, the trust write suspends until completed — to hold a write in flight. */
         var trustGate: CompletableDeferred<Unit>? = null
@@ -76,10 +81,20 @@ class NetworkPeerDetailFollowupsTest {
             no?.let { throw it }
             return FederationPeerDetailResponse(peer = now)
         }
+        var codeReads = 0
+        override suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse {
+            codeReads += 1
+            return FederationPeerSASResponse(words = listOf("a", "b", "c", "d", "e"), digits = "123456", keyId = keyId)
+        }
+        override suspend fun setFederationPeerSASVerified(keyId: String, verified: Boolean): FederationPeerSASUpdateResponse {
+            sasWriteThrows?.let { throw it }
+            writes += PeerWrite.Sas(verified)
+            return FederationPeerSASUpdateResponse(keyId = keyId, verified = verified)
+        }
         override suspend fun setFederationPeerTrust(keyId: String, trust: PeerTrustState): PeerTrustAnswer {
             trustGate?.await()
             trustThrows?.let { throw it }
-            writes += trust
+            writes += PeerWrite.Trust(trust)
             if (labelKept) this.trust = trust
             return PeerTrustAnswer(peer(keyId), labelKept)
         }
@@ -92,50 +107,133 @@ class NetworkPeerDetailFollowupsTest {
 
     private fun vm(peers: FakePeers) = NetworkPeerDetailViewModel(CIRISApiClient("http://127.0.0.1:1", null), "k", peers)
 
-    // ── 1. One change at a time ────────────────────────────────────────────
+    // ── 1. BLOCKED is stricter than UNTRUSTED ──────────────────────────────
 
     @Test
-    fun aTrustChangeCannotStartWhileAnotherIsOnItsWay() = runTest(dispatcher) {
+    fun aMismatchOnABlockedPeerDoesNotWeakenItToUntrusted() {
+        assertEquals(listOf<PeerWrite>(PeerWrite.Sas(verified = false)), SasOutcome.MISMATCH.writes(PeerTrustState.BLOCKED))
+        // Every other standing still gets the protective write first.
+        for (t in listOf(PeerTrustState.TRUSTED, PeerTrustState.UNKNOWN, PeerTrustState.UNTRUSTED, null)) {
+            assertEquals(PeerWrite.Trust(PeerTrustState.UNTRUSTED), SasOutcome.MISMATCH.writes(t).first(), "trust=$t")
+        }
+    }
+
+    @Test
+    fun aMismatchOnABlockedPeerLeavesItBlocked() = runTest(dispatcher) {
+        val peers = FakePeers(trust = PeerTrustState.BLOCKED)
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertEquals(listOf<PeerWrite>(PeerWrite.Sas(verified = false)), peers.writes)
+        assertEquals(PeerTrustState.BLOCKED, vm.detail.value?.peer?.trust)
+        assertTrue(vm.recordedMismatch.value)
+    }
+
+    // ── 2. The trust step's refusal keeps its remedy ───────────────────────
+
+    @Test
+    fun aRefusedTrustStepIsClassifiedByRemedy() = runTest(dispatcher) {
+        val peers = FakePeers().apply { trustThrows = NodeRefusal(null, "requires the owner", 403) }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        val r = assertIs<SasOutcomeResult.Refused>(vm.lastOutcome.value)
+        assertEquals(SasWriteRefusal.NOT_OWNER, r.reason)
+        assertEquals(PeerWrite.Trust(PeerTrustState.UNTRUSTED), r.failedAt)
+    }
+
+    // ── 3. The mismatch warning outlives a later refusal ───────────────────
+
+    @Test
+    fun theMismatchWarningIsKeptSeparately() {
+        assertTrue(mismatchWarningAfter(false, SasOutcomeResult.Recorded(SasOutcome.MISMATCH)))
+        val refusedMatch = SasOutcomeResult.Refused(SasOutcome.MATCH, emptyList(), PeerWrite.Sas(true), SasWriteRefusal.NOT_OWNER, null)
+        assertTrue(mismatchWarningAfter(true, refusedMatch), "a refused match landed nothing; the danger stands")
+        assertTrue(mismatchWarningAfter(true, SasOutcomeResult.Recorded(SasOutcome.WITHDRAW)), "withdrawing a check says nothing about the key")
+        assertFalse(mismatchWarningAfter(true, SasOutcomeResult.Recorded(SasOutcome.MATCH)), "a recorded match supersedes")
+        assertFalse(mismatchWarningAfter(false, refusedMatch))
+    }
+
+    @Test
+    fun aRefusedMatchAfterAMismatchKeepsTheWarningOnScreen() = runTest(dispatcher) {
+        val peers = FakePeers()
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(vm.recordedMismatch.value)
+        peers.sasWriteThrows = NodeRefusal(null, "requires the owner", 403)
+        vm.requestOutcome(SasOutcome.MATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertIs<SasOutcomeResult.Refused>(vm.lastOutcome.value)
+        assertTrue(vm.recordedMismatch.value, "nothing corrective landed, so the warning must stay")
+        peers.sasWriteThrows = null
+        vm.requestOutcome(SasOutcome.MATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertFalse(vm.recordedMismatch.value, "a recorded match supersedes the mismatch")
+    }
+
+    // csd-case: CSD-104 record_match=done
+    // csd-case: CSD-104 record_match=refused
+    // csd-case: CSD-104 record_match=failed
+    // csd-case: CSD-104 record_mismatch=done
+    // csd-case: CSD-104 record_mismatch=refused
+    // csd-case: CSD-104 record_mismatch=failed
+    // csd-case: CSD-104 record_withdraw=done
+    // csd-case: CSD-104 record_withdraw=refused
+    // csd-case: CSD-104 record_withdraw=failed
+    @Test
+    fun whateverAnAnswerCameToIsSaidAndTheCodeIsReadAgain() = runTest(dispatcher) {
+        val cameTo = listOf<Pair<Exception?, SasWriteRefusal?>>(
+            null to null,
+            NodeRefusal(null, "requires the owner", 403) to SasWriteRefusal.NOT_OWNER,
+            RuntimeException("timeout") to SasWriteRefusal.FAILED,
+        )
+        for (answer in listOf(SasOutcome.MATCH, SasOutcome.MISMATCH, SasOutcome.WITHDRAW)) for ((no, reason) in cameTo) {
+            val peers = FakePeers()
+            val vm = vm(peers)
+            vm.load(); advanceUntilIdle()
+            vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+            peers.sasWriteThrows = no
+            val codes = peers.codeReads
+            vm.requestOutcome(answer); vm.confirmOutcome(); advanceUntilIdle()
+            val said = "$answer, $reason"
+            if (reason == null) assertEquals<SasOutcomeResult?>(SasOutcomeResult.Recorded(answer), vm.lastOutcome.value, said)
+            else assertEquals(reason, assertIs<SasOutcomeResult.Refused>(vm.lastOutcome.value, said).reason, said)
+            // Only a match that was recorded takes the warning of the mismatch before it away.
+            assertEquals(answer != SasOutcome.MATCH || reason != null, vm.recordedMismatch.value, said)
+            assertEquals(codes + 1, peers.codeReads, said)
+            assertIs<SasRead.Ready>(vm.sasRead.value, said)
+        }
+    }
+
+    // ── 4. One write at a time ─────────────────────────────────────────────
+
+    @Test
+    fun aManualTrustWriteCannotRaceAMismatch() = runTest(dispatcher) {
         val peers = FakePeers().apply { trustGate = CompletableDeferred() }
         val vm = vm(peers)
         vm.load(); advanceUntilIdle()
-        vm.requestTrust(PeerTrustState.UNTRUSTED); advanceUntilIdle()
-        assertTrue(vm.writeInFlight.value)
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(vm.writeInFlight.value, "the mismatch's untrust is held in flight")
         vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
-        vm.requestTrust(PeerTrustState.BLOCKED)
-        assertNull(vm.pendingTrust.value, "no question opens over a change on its way")
         peers.trustGate!!.complete(Unit); advanceUntilIdle()
-        assertEquals(listOf(PeerTrustState.UNTRUSTED), peers.writes)
+        assertEquals(listOf(PeerWrite.Trust(PeerTrustState.UNTRUSTED), PeerWrite.Sas(verified = false)), peers.writes)
         assertEquals(PeerTrustState.UNTRUSTED, vm.detail.value?.peer?.trust)
         assertFalse(vm.writeInFlight.value)
     }
 
     @Test
-    fun anAppearanceSaveMakesNoCallWhileATrustWriteIsInFlight() = runTest(dispatcher) {
+    fun anOutcomeCannotStartWhileAManualTrustWriteIsInFlight() = runTest(dispatcher) {
         val peers = FakePeers().apply { trustGate = CompletableDeferred() }
         val vm = vm(peers)
         vm.load(); advanceUntilIdle()
-        vm.requestTrust(PeerTrustState.UNTRUSTED); advanceUntilIdle()
+        vm.requestTrust(PeerTrustState.UNKNOWN); advanceUntilIdle()
         assertTrue(vm.writeInFlight.value)
-        val writesBefore = peers.writes.size
-        vm.saveAppearance(); advanceUntilIdle()
-        assertFalse(vm.appearanceSaving.value, "the save did not start")
-        assertEquals(writesBefore, peers.writes.size, "no call was made by the blocked save")
+        vm.requestOutcome(SasOutcome.MATCH)
+        assertNull(vm.pendingOutcome.value, "no sheet opens over a write in flight")
         peers.trustGate!!.complete(Unit); advanceUntilIdle()
-        assertEquals(PeerTrustState.UNTRUSTED, peers.trust, "the untrust was not undone by a save")
-        // And a save holds the same flag, so a trust change cannot start under it.
-        peers.trustGate = CompletableDeferred()
-        vm.saveAppearance(); advanceUntilIdle()
-        assertTrue(vm.writeInFlight.value && vm.appearanceSaving.value, "the save holds the write flag")
-        val before = peers.writes.size
-        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
-        peers.trustGate!!.complete(Unit); advanceUntilIdle()
-        assertEquals(before + 1, peers.writes.size, "only the save's own call landed; the trust change was refused")
-        assertEquals(PeerTrustState.UNTRUSTED, peers.trust)
-        assertFalse(vm.writeInFlight.value)
+        assertEquals(listOf<PeerWrite>(PeerWrite.Trust(PeerTrustState.UNKNOWN)), peers.writes)
     }
 
-    // ── 2. A refresh drops the last answer ─────────────────────────────────
+    // ── 5. A refresh drops the last answer ─────────────────────────────────
 
     // csd-case: CSD-104 peer=failed
     @Test
@@ -144,11 +242,13 @@ class NetworkPeerDetailFollowupsTest {
         val vm = vm(peers)
         vm.load(); advanceUntilIdle()
         assertNotNull(vm.detail.value)
+        assertIs<SasRead.Ready>(vm.sasRead.value)
 
         peers.peerGate = CompletableDeferred()
         peers.peerThrows = RuntimeException("store: timeout")
         vm.refresh()
         assertNull(vm.detail.value, "while the read is out, the last answer is not drawn as current")
+        assertIs<SasRead.Loading>(vm.sasRead.value, "nor is the code of it")
         assertTrue(vm.loading.value)
 
         peers.peerGate!!.complete(Unit); advanceUntilIdle()
@@ -160,18 +260,6 @@ class NetworkPeerDetailFollowupsTest {
         vm.refresh(); advanceUntilIdle()
         assertNull(vm.detailFailure.value)
         assertNotNull(vm.detail.value)
-    }
-
-    @Test
-    fun aFailedPeerReadIsNotNotFound() {
-        fun why(status: Int, body: String = "", session: Boolean = true) =
-            peerDetailFailureOf(AnsweredError.of("Federation peer fetch failed: $status for k404", status, body, carriedSession = session))
-        assertEquals(PeerDetailFailure.NotFound, why(404, """{"error":"peer not found"}"""))
-        assertIs<PeerDetailFailure.Failed>(why(503))
-        assertIs<PeerDetailFailure.Failed>(peerDetailFailureOf(RuntimeException("connect to 10.0.4.04:4243 timed out for k404")), "a 404 in the text is not the answer")
-        assertEquals(PeerDetailFailure.Refused(RefusedText.NOT_SIGNED_IN), why(401, """{"detail":"missing bearer session token"}""", session = false))
-        assertEquals(PeerDetailFailure.Refused(RefusedText.SESSION_ENDED), why(401, """{"detail":"invalid session"}"""))
-        assertEquals(PeerDetailFailure.Refused(RefusedText.NOT_THE_OWNER), why(403, """{"detail":"this device has another owner"}"""))
     }
 
     @Test
@@ -203,7 +291,7 @@ class NetworkPeerDetailFollowupsTest {
         assertEquals("leaf", vm.appearanceDraft.value.icon, "a closed editor is what the device has")
     }
 
-    // ── 3. Opening the page again is a new visit (CIRISClient#701) ─────────
+    // ── 6. Opening the page again is a new visit (CIRISClient#701) ─────────
 
     @Test
     fun nothingOfTheLastVisitIsDrawnWhenThePageOpensAgain() = runTest(dispatcher) {
@@ -211,18 +299,21 @@ class NetworkPeerDetailFollowupsTest {
         val vm = vm(peers)
         assertFalse(vm.loading.value || vm.detail.value != null || vm.detailFailure.value != null, "before the peer is asked for nothing is known of it")
         vm.load(); advanceUntilIdle()
-        vm.requestTrust(PeerTrustState.UNTRUSTED); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
         vm.toggleAppearanceExpanded(); vm.setAppearance(PeerAppearance(icon = "boat"))
         peers.trustThrows = NodeRefusal(null, "requires the owner", 403)
         vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
-        vm.requestTrust(PeerTrustState.BLOCKED)
-        assertTrue(vm.writeNote.value != null && vm.pendingTrust.value != null)
+        vm.requestOutcome(SasOutcome.MATCH); vm.requestTrust(PeerTrustState.BLOCKED)
+        assertTrue(vm.recordedMismatch.value && vm.writeNote.value != null && vm.pendingOutcome.value != null && vm.pendingTrust.value != null)
 
         peers.peerGate = CompletableDeferred()
         vm.load()
         assertNull(vm.detail.value)
         assertTrue(vm.loading.value)
-        assertNull(vm.pendingTrust.value, "the question before Block does not open by itself")
+        assertFalse(vm.recordedMismatch.value, "the warning is for the visit it was found on")
+        assertNull(vm.lastOutcome.value)
+        assertNull(vm.pendingOutcome.value, "no sheet opens by itself")
+        assertNull(vm.pendingTrust.value, "nor the question before Block")
         assertNull(vm.writeNote.value)
         assertFalse(vm.appearanceExpanded.value)
         peers.peerGate!!.complete(Unit); advanceUntilIdle()
@@ -256,7 +347,7 @@ class NetworkPeerDetailFollowupsTest {
         assertNull(vm.writeNote.value)
     }
 
-    // ── 4. What is said of a change that did not go through ────────────────
+    // ── 7. What is said of a change that did not go through ────────────────
 
     private fun answered(status: Int, body: String) = AnsweredError.of("API error: HTTP $status", status, body, carriedSession = true)
 
@@ -353,6 +444,88 @@ class NetworkPeerDetailFollowupsTest {
         assertEquals(PeerWriteNote.NO_ANSWER, vm.writeNote.value)
         vm.refresh(); advanceUntilIdle()
         assertNull(vm.writeNote.value, "what the node said now answers it")
+    }
+
+    // ── Batch G: P1–P5 ─────────────────────────────────────────────────────
+
+    @Test
+    fun p1TheStoppedTrustingLineIsDrawnOnlyWhileUntrustedOrBlocked() = runTest(dispatcher) {
+        assertTrue(mismatchUntrustedLineShown(true, PeerTrustState.UNTRUSTED))
+        assertTrue(mismatchUntrustedLineShown(true, PeerTrustState.BLOCKED))
+        assertFalse(mismatchUntrustedLineShown(true, PeerTrustState.TRUSTED))
+        assertFalse(mismatchUntrustedLineShown(true, PeerTrustState.UNKNOWN))
+        assertFalse(mismatchUntrustedLineShown(false, PeerTrustState.UNTRUSTED))
+        val vm = vm(FakePeers())
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(mismatchUntrustedLineShown(vm.recordedMismatch.value, vm.detail.value?.peer?.trust))
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        assertTrue(vm.recordedMismatch.value, "the warning stays")
+        assertFalse(mismatchUntrustedLineShown(vm.recordedMismatch.value, vm.detail.value?.peer?.trust))
+    }
+
+    @Test
+    fun p2ThePartialWriteSentenceGoesOnceTheKeyIsTrustedAgain() = runTest(dispatcher) {
+        val peers = FakePeers().apply { sasWriteThrows = RuntimeException("boom") }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(partialWriteLineShown(vm.lastOutcome.value, vm.detail.value?.peer?.trust))
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        assertFalse(partialWriteLineShown(vm.lastOutcome.value, vm.detail.value?.peer?.trust))
+    }
+
+    @Test
+    fun p3AnAppearanceSaveMakesNoCallWhileATrustWriteIsInFlight() = runTest(dispatcher) {
+        val peers = FakePeers().apply { trustGate = CompletableDeferred() }
+        val vm = vm(peers)
+        vm.load(); advanceUntilIdle()
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertTrue(vm.writeInFlight.value)
+        val writesBefore = peers.writes.size
+        vm.saveAppearance(); advanceUntilIdle()
+        assertFalse(vm.appearanceSaving.value, "the save did not start")
+        assertEquals(writesBefore, peers.writes.size, "no call was made by the blocked save")
+        peers.trustGate!!.complete(Unit); advanceUntilIdle()
+        assertEquals(PeerTrustState.UNTRUSTED, peers.trust, "the untrust was not undone by a save")
+        // And a save holds the same flag, so a trust change cannot start under it.
+        peers.trustGate = CompletableDeferred()
+        vm.saveAppearance(); advanceUntilIdle()
+        assertTrue(vm.writeInFlight.value && vm.appearanceSaving.value, "the save holds the write flag")
+        val before = peers.writes.size
+        vm.requestTrust(PeerTrustState.TRUSTED); advanceUntilIdle()
+        peers.trustGate!!.complete(Unit); advanceUntilIdle()
+        assertEquals(before + 1, peers.writes.size, "only the save's own call landed; the trust change was refused")
+        assertEquals(PeerTrustState.UNTRUSTED, peers.trust)
+        assertFalse(vm.writeInFlight.value)
+    }
+
+    @Test
+    fun p4TheMismatchSheetOnABlockedKeyDoesNotSayUntrusted() {
+        assertTrue(mismatchSheetKeepsBlock(PeerTrustState.BLOCKED))
+        for (t in listOf(PeerTrustState.TRUSTED, PeerTrustState.UNKNOWN, PeerTrustState.UNTRUSTED, null)) {
+            assertFalse(mismatchSheetKeepsBlock(t), "trust=$t")
+        }
+    }
+
+    @Test
+    fun p5TheCheckedAnswerIsNotCurrentWhileTheRereadIsInFlight() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        var gated = false
+        val peers = object : PeerSidebandApi by FakePeers() {
+            override suspend fun getFederationPeerSAS(keyId: String): FederationPeerSASResponse {
+                if (gated) gate.await()
+                return FederationPeerSASResponse(words = listOf("a", "b", "c", "d", "e"), digits = "123456", keyId = keyId, verified = true)
+            }
+        }
+        val vm = NetworkPeerDetailViewModel(CIRISApiClient("http://127.0.0.1:1", null), "k", peers)
+        vm.load(); advanceUntilIdle()
+        assertIs<SasRead.Ready>(vm.sasRead.value)
+        gated = true
+        vm.requestOutcome(SasOutcome.MISMATCH); vm.confirmOutcome(); advanceUntilIdle()
+        assertIs<SasRead.Loading>(vm.sasRead.value)
+        gate.complete(Unit); advanceUntilIdle()
+        assertIs<SasRead.Ready>(vm.sasRead.value)
     }
 
     // ── set_trust / appearance with no answer ─────────────────────────────

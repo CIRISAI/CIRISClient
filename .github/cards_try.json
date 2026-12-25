@@ -1,12 +1,6 @@
 {
- "state": "cT",
+ "state": "rv_d0",
  "tests": [
-  "*NetworkPeerDetail*",
-  "*PeerWritesWire*",
-  "*ScreenResumeTest*",
-  "*ShellDestinationTest*",
-  "*ShellPlacementTest*",
-  "*OwnedAgentsTest*",
-  "*MyDevicesPageTest*"
+  "*RvD0Test*"
  ]
 }

@@ -14,8 +14,8 @@ import kotlinx.coroutines.launch
  * Shared scaffolding for the 10 federation sub-screen ViewModels.
  *
  * Intentionally minimal — the federation sub-screens have very
- * different state shapes (peer list, peer detail, events stream,
- * content fetch, ...), so this base only carries the
+ * different state shapes (peer list, peer detail, SAS verification,
+ * events stream, content fetch, ...), so this base only carries the
  * pieces every screen actually shares:
  *
  *  - the injected [CIRISApiClient]

@@ -2,19 +2,10 @@ package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
-import ai.ciris.mobile.shared.viewmodels.NetworkPeerDetailViewModel
 import ai.ciris.mobile.shared.viewmodels.PeerWriteNote
 import ai.ciris.mobile.shared.viewmodels.peerWriteNoteOf
-import ai.ciris.mobile.shared.viewmodels.stopViewModels
-import androidx.lifecycle.viewModelScope
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.withTimeout
 import java.net.InetSocketAddress
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -24,7 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** The one read and the two changes of the peer page (CSD-104), over a real socket that answers as `ciris-server` 0.7.8 does. */
+/** The two changes the peer page sends (CSD-104), over a real socket that answers as `ciris-server` 0.7.8 does. */
 class PeerWritesWireTest {
 
     private var status = 200
@@ -53,26 +44,6 @@ class PeerWritesWireTest {
     }
 
     private val peer = """{"key_id":"k-1","pubkey_ed25519_base64":"AA==","canonical":false,"trust":"trusted","first_seen":"2026-12-01T10:00:00Z"}"""
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    @Test
-    fun thePageAsksForThePeerAndForNothingElse() = runBlocking {
-        body = """{"peer":$peer,"reachability":null}"""
-        Dispatchers.setMain(Dispatchers.Unconfined)
-        val vm = NetworkPeerDetailViewModel(CIRISApiClient(url, "tok"), "k-1")
-        try {
-            for (opened in 1..2) {
-                asked.clear()
-                vm.load()
-                withTimeout(30_000) { vm.viewModelScope.coroutineContext.job.children.forEach { it.join() } }
-                assertEquals("k-1", vm.detail.value?.peer?.keyId, "visit $opened")
-                assertEquals(listOf("GET /v1/federation/peers/k-1"), asked.map { it.trim() }, "visit $opened")
-            }
-        } finally {
-            stopViewModels(listOf(vm))
-            Dispatchers.resetMain()
-        }
-    }
 
     private fun trustAnswer(answer: String) = runBlocking {
         status = 200; body = answer

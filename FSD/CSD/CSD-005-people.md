@@ -2,7 +2,7 @@
 
 **CSD**: CSD-005 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, wave 0
 **Flow**: `testing/flows/csd-005-people.yaml` (floor `>=0.5.225`)
-**Reads with**: CSD-006 (the receipt it opens), CSD-091 (the chat a row opens), CSD-103 (the page a group's row opens), CSD-110 (Chats, where a chat is also a row), CSD-149 (the shell; People is its second destination), CSD-092 (the code card in its header)
+**Reads with**: CSD-006 (the receipt it opens), CSD-091 (the chat a row opens), CSD-103 (the page a group's row opens), CSD-110 (Chats, where a chat is also a row), CSD-149 (the shell; People is its second destination), CSD-092 (the code card in its header), CSD-104 (the key check a row offers; blocked on CIRISServer#683)
 
 ```yaml csd:stage
 stage: testable
@@ -971,6 +971,7 @@ gate's scan does not read. The model's name for it is `scan_contacts_code_paste_
 | an invitation to talk (0.5.218) | `GET /v1/self/invites` at the node URL — the pair-room rows (`is_pair_room`, `group_id` with the `chat:pair:v1:` prefix) | CIRISServer (`src/membership_invites.rs::inbox`) | **0.5.218, called** — read after every contact list (`ContactsViewModel.refreshPairInvites`), keyed by contact. A node without the route (bare 404) means "no invitations" and the list still shows; any other failure is logged and the rows stay as they are. Read through CSD-106's ONE inbox model and client method (`InviteInbox` / `InboxInvite`, `listMyInvites`), narrowed by `InviteInbox.pairRooms` (`PairRoomInvitationTest`) |
 | accept it | `POST /v1/self/invites/{proposal_id}/accept` (CSD-091 §2.3.1); until client 0.7.2 `POST /v1/chat {key_id}` | CIRISServer (`src/contacts_chat.rs::start_chat`, step 1) | **0.5.218, called** — the person's own `POST /v1/chat` for that contact IS their consent to that pair room (`pair_intents.rs`); it accepts only an invitation whose proposer resolves to that contact. Reached only through the accept ConfirmSheet |
 | decline it | `POST /v1/self/invites/{proposal_id}/decline` at the node URL | CIRISServer (`src/membership_invites.rs::answer`) | **0.5.218, called** — signed with the person's own pen; final for that invitation; the server forgets the person's standing request for that room. **Two doors on purpose, one client method (`declineInvite`):** pair-room invitations (one contact asking to talk) are declined here on that contact's row, beside Accept; group invitations (households, communities) are declined on the hubs' inbox (CSD-106). Recorded as a deliberate duplicate in `packaging/csd_routes_baseline.json`. Refusals by id (`membership.invite_expired`, `membership.already_answered`, …) |
+| check a contact's key in person (CSD-104's ceremony from a People row) | `GET /v1/federation/peers/{key_id}/sas` over (my identity key, their identity key) | CIRISServer | **blocked: CIRISServer#683** (open). The node computes the code over its OWN node key and the other side's PERSON key, so two honest people never see the same code. No control is offered on the row while it is open; the row's control, once offered, sets `Screen.NetworkPeerDetail(contact.keyId)` — one line in `CIRISApp.kt`, no copy of that screen (CSD-104 §2) |
 
 ### 3.1 On 0.6 (edition 2)
 

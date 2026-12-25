@@ -53,7 +53,8 @@
   "local.result"
  ],
  "CSD-104": [
-  "carries.kind"
+  "carries.kind",
+  "local.outcome_error"
  ],
  "CSD-106": [
   "carries.kind",

@@ -19,7 +19,7 @@ node could not measure.**
 
 Serves **Transparency** (CC 3.1.9: a node's operating facts are published as a
 record, not inferred) and **CC 5.4.6**: the node code is a *node*'s reachability,
-and a node code is not a person's contact code (`contacts.unresolvable`, CSD-005). The card says which it is showing.
+and a node code is not a person's contact code (`contacts.unresolvable`, CSD-104). The card says which it is showing.
 
 ## 2. Surface (what)
 

@@ -10,7 +10,7 @@
     python3 packaging/check_csd_routes.py --self-test     # plant a defect in a temp copy; prove it goes red
 
 WHY. Cards were being proposed for things that already existed under another
-name — the trust word already lives on NetworkPeerDetail, erasure on
+name — SAS verification already lives on NetworkPeerDetail, erasure on
 DataManagement (CSD-039), partnership on Consent (CSD-054). A name is a poor
 key for "is this the same card"; the ROUTES a card calls are a good one. Two
 screens that both POST the same route are either the same card twice or one
@@ -406,7 +406,7 @@ def declarations(src: Src) -> list[Sym]:
 
 
 def norm(route: str) -> str:
-    """`/v1/federation/peers/$keyId/trust` and `/v1/federation/peers/{key_id}/trust`
+    """`/v1/federation/peers/$keyId/sas` and `/v1/federation/peers/{key_id}/sas`
     are one route. Query and fragment dropped; any templated segment is `{}`."""
     route = re.split(r"[?#]", route, 1)[0].rstrip("/")
     segs = []

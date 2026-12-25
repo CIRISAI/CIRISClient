@@ -33,7 +33,7 @@ class ShellDestinationTest {
             Screen.Runtime, Screen.Users, Screen.Trust, Screen.NetworkOps, Screen.NodeSelfStanding, Screen.Storage,
             Screen.Tickets, Screen.Scheduler, Screen.Tools, Screen.EnvironmentInfo, Screen.SkillStudio,
             Screen.DataManagement, Screen.LLMSettings, Screen.VizSettings, Screen.Help, Screen.ServerConnection,
-            Screen.ClaimNode, Screen.VerifyAgent, Screen.ManageNodes, Screen.MyDevices,
+            Screen.ClaimNode, Screen.VerifyAgent, Screen.ManageNodes, Screen.MyDevices, Screen.RemoteNode("k2", null),
             Screen.OwnedAgents, Screen.AddFederationId, Screen.ManageConsent, Screen.Contacts, Screen.Files(),
             Screen.Notes, chat, Screen.Call(chat), Screen.Delegations, Screen.IdentityManagement, Screen.Accord,
             Screen.DutyConferral, Screen.TrustRoot, Screen.ProvisionAccordHolder, Screen.AccordCeremony,

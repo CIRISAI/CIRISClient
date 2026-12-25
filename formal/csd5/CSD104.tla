@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 145 distinct states with this model; TLC
+   The Python explorer reaches 5185 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,14 +15,21 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_peer(s) == [s EXCEPT !.r_peer = "pending", !.c_peer_kind = "-", !.c_peer_trust = "-"]
+Ask_sas(s) == [s EXCEPT !.r_sas = "pending", !.c_sas_kind = "-", !.c_sas_verified = "-"]
 Set_appearance_open_false(s) == [s EXCEPT !.l_appearance_open = "false"]
 Set_banner_false(s) == [s EXCEPT !.l_banner = "false"]
 Set_banner_true(s) == [s EXCEPT !.l_banner = "true"]
+Set_mismatch_false(s) == [s EXCEPT !.l_mismatch = "false"]
+Set_mismatch_true(s) == [s EXCEPT !.l_mismatch = "true"]
+Set_outcome_error_failed(s) == [s EXCEPT !.l_outcome_error = "failed"]
+Set_outcome_error_none(s) == [s EXCEPT !.l_outcome_error = "none"]
+Set_outcome_error_refused(s) == [s EXCEPT !.l_outcome_error = "refused"]
 Toggle_appearance_open(s) == [s EXCEPT !.l_appearance_open = IF @ = "true" THEN "false" ELSE "true"]
 Drop_bg(s) == [s EXCEPT !.l_bg = "blank"]
 Drop_fg(s) == [s EXCEPT !.l_fg = "blank"]
 Drop_icon(s) == [s EXCEPT !.l_icon = "blank"]
 Match_peer(s) == TRUE
+Match_sas(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -37,10 +44,15 @@ Init == st =
          l_icon |-> "blank",
          l_fg |-> "blank",
          l_bg |-> "blank",
+         l_outcome_error |-> "none",
+         l_mismatch |-> "false",
          l_banner |-> "false",
          r_peer |-> "idle",
          c_peer_kind |-> "-",
          c_peer_trust |-> "-",
+         r_sas |-> "idle",
+         c_sas_kind |-> "-",
+         c_sas_verified |-> "-",
          sheet |-> "none"]
 
 Answers_peer == {a \in [kind : {"found", "not_found", "refused"}, trust : {"trusted", "untrusted", "blocked", "unknown"}] : ((a.kind = "found") \/ (a.trust = "trusted"))}
@@ -49,6 +61,13 @@ Answer_peer ==
     /\ st.r_peer = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_peer = "failed"])
        \/ \E a \in Answers_peer : st' = Norm([st EXCEPT !.r_peer = "ok", !.c_peer_kind = a.kind, !.c_peer_trust = a.trust])
+
+Answers_sas == {a \in [kind : {"ready", "not_in_directory", "not_mounted"}, verified : {"false", "true"}] : ((a.kind = "ready") \/ (~(a.verified = "true")))}
+
+Answer_sas ==
+    /\ st.r_sas = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_sas = "failed"])
+       \/ \E a \in Answers_sas : st' = Norm([st EXCEPT !.r_sas = "ok", !.c_sas_kind = a.kind, !.c_sas_verified = a.verified])
 
 Edit_icon ==
     /\ st.sheet = "none"
@@ -78,13 +97,31 @@ Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.r_peer # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_peer(Set_banner_false(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_sas(Ask_peer(Set_banner_false(st)))}}
 
 Press_copy_key ==
     /\ st.sheet = "none"
     /\ ((st.r_peer = "ok") /\ (st.c_peer_kind = "found"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
+
+Press_sas_match ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_sas(Set_outcome_error_failed(st))} \cup {Ask_sas(Set_mismatch_false(Set_outcome_error_none(st)))} \cup {Ask_sas(Set_outcome_error_refused(st))})}
+
+Press_sas_mismatch ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_sas(Set_outcome_error_failed(st))} \cup {Ask_sas(Set_mismatch_true(Set_outcome_error_none(st)))} \cup {Ask_sas(Set_outcome_error_refused(st))})}
+
+Press_sas_withdraw ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) /\ (st.c_sas_verified = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_sas(Set_outcome_error_failed(st))} \cup {Ask_sas(Set_outcome_error_none(st))} \cup {Ask_sas(Set_outcome_error_refused(st))})}
 
 Press_trust_set ==
     /\ st.sheet = "none"
@@ -112,11 +149,15 @@ Press_banner_dismiss ==
 
 Next ==
     \/ Answer_peer
+    \/ Answer_sas
     \/ Edit_icon
     \/ Edit_fg
     \/ Edit_bg
     \/ Press_refresh
     \/ Press_copy_key
+    \/ Press_sas_match
+    \/ Press_sas_mismatch
+    \/ Press_sas_withdraw
     \/ Press_trust_set
     \/ Press_appearance_expand
     \/ Press_appearance_save
@@ -125,6 +166,7 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_peer # "idle" => Match_peer(st))
+    /\ (st.r_sas # "idle" => Match_sas(st))
 Inv_L12_save_appearance_from_appearance_save_shown_is_sent ==
     (st.sheet = "none" /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.l_appearance_open = "true")) /\ TRUE) =>
     /\ ((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.l_appearance_open = "true")))
@@ -156,7 +198,32 @@ Inv_L3_peer_honest_zero ==
     /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "refused")) => st.r_peer = "ok")
     /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "not_found")) => st.r_peer = "ok")
     /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) => st.r_peer = "ok")
+Inv_L2_sas_exactly_one_state ==
+    ((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) =>
+    /\ ((st.r_sas = "pending") \/ (st.r_sas = "failed") \/ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")) \/ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")) \/ ((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")))
+    /\ ~((st.r_sas = "pending") /\ (st.r_sas = "failed"))
+    /\ ~((st.r_sas = "pending") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")))
+    /\ ~((st.r_sas = "pending") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")))
+    /\ ~((st.r_sas = "pending") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")))
+    /\ ~((st.r_sas = "failed") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")))
+    /\ ~((st.r_sas = "failed") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")))
+    /\ ~((st.r_sas = "failed") /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")))
+    /\ ~(((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")) /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")))
+    /\ ~(((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")) /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")))
+    /\ ~(((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")) /\ ((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")))
+Inv_L3_sas_honest_zero ==
+    ((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) =>
+    /\ ((st.r_sas = "pending") => st.r_sas = "pending")
+    /\ ((st.r_sas = "failed") => st.r_sas = "failed")
+    /\ (((st.r_sas = "ok") /\ (st.c_sas_kind = "not_mounted")) => st.r_sas = "ok")
+    /\ (((st.r_sas = "ok") /\ (st.c_sas_kind = "not_in_directory")) => st.r_sas = "ok")
+    /\ (((st.r_sas = "ok") /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
 Inv_L3_drawn_only_when_answered ==
     (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) => st.r_peer = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.l_mismatch = "true")) /\ (st.c_peer_trust \in {"untrusted", "blocked"})) => st.r_peer = "ok")
     /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) => st.r_peer = "ok")
 ================================================================

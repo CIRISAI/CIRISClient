@@ -315,7 +315,9 @@ earlier reading at CIRISServer 0.5.217, not read again for this pass.
 The route is the node's on both lines, below the oldest node the app supports;
 on the 0.6 line it came back at rev 22 (the server's FSD, §1-§2), before any
 build numbered 0.6. A 404 is therefore not a fact about a supported node, and
-this card draws it as a failed read.
+this card draws it as a failed read. The remote-device view reads the same body
+for another device the person owns over the mesh relay
+(`RemoteNodeViewModel.kt`); that screen is not this card's.
 
 ### 3.2 What each figure is, on each line
 

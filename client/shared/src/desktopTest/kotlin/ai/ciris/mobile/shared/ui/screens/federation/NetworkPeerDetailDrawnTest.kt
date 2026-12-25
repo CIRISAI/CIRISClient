@@ -5,6 +5,8 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.models.federation.FederationPeerDetailResponse
+import ai.ciris.mobile.shared.models.federation.FederationPeerSASResponse
+import ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse
 import ai.ciris.mobile.shared.models.federation.LocalPeerState
 import ai.ciris.mobile.shared.models.federation.PeerAppearance
 import ai.ciris.mobile.shared.models.federation.PeerTrustAnswer
@@ -50,9 +52,10 @@ class NetworkPeerDetailDrawnTest {
         Dispatchers.resetMain()
     }
 
-    /** A device of 0.7.8: it says how the peer stands, and answers the changes. */
+    /** A device of 0.7.8: it has no code to compare, and answers the changes. */
     private class Device(
         var peerSays: () -> Unit = {},
+        var codeSays: () -> FederationPeerSASResponse = { throw NodeRefusal(null, null, 404) },
         var changeSays: () -> Unit = {},
         var keeps: Boolean = true,
     ) : PeerSidebandApi {
@@ -69,6 +72,9 @@ class NetworkPeerDetailDrawnTest {
             reading?.await(); peerSays()
             return FederationPeerDetailResponse(peer = peer())
         }
+        override suspend fun getFederationPeerSAS(keyId: String) = codeSays()
+        override suspend fun setFederationPeerSASVerified(keyId: String, verified: Boolean) =
+            FederationPeerSASUpdateResponse(keyId = keyId, verified = verified)
         override suspend fun setFederationPeerTrust(keyId: String, trust: PeerTrustState): PeerTrustAnswer {
             sent += trust.wire; writing?.await(); changeSays()
             if (keeps) this.trust = trust
@@ -131,16 +137,19 @@ class NetworkPeerDetailDrawnTest {
         }
     }
 
-    /** Top to bottom, and nothing more: a device has no code to compare two keys by (CSD-104 section 3.2, question 1). */
+    // csd-case: CSD-104 sas=ok
+    // csd-case: CSD-104 sas=failed
     @Test
-    fun thePageIsWhoTrustReachabilityTheLookAndTheNotes() {
+    fun aDeviceWithoutAKeyCheckSaysSoAndNamesNoVersion() {
         page(Device()) { look ->
             look(4)
-            assertEquals(
-                listOf("card_peer_header", "card_section_trust_state_title", "card_section_reachability_title", "card_appearance", "card_section_notes_title"),
-                drawn.entries.filter { it.key.startsWith("card_") }.sortedBy { it.value.y }.map { it.key },
-            )
-            assertTrue("text_peer_detail_key_id" in drawn && "btn_copy_peer_key" in drawn, "the whole id stands there, to copy")
+            assertEquals("This device does not offer a key check, so there is nothing to compare here.", words("sas_not_on_this_node"))
+            assertFalse("btn_sas_match" in drawn || "btn_sas_mismatch" in drawn, "there is nothing to answer")
+        }
+        page(Device(codeSays = { throw NodeRefusal(null, "store: busy", 503) })) { look ->
+            look(4)
+            assertTrue("sas_error" in drawn)
+            assertFalse("sas_not_on_this_node" in drawn)
         }
     }
 

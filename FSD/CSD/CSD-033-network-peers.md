@@ -2,7 +2,7 @@
 
 **CSD**: CSD-033 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the route map
 **Covers**: `Screen.NetworkPeers` (`ui/screens/federation/NetworkPeersScreen.kt` + `viewmodels/NetworkPeersViewModel.kt`)
-**Reads with**: **CSD-104** (a peer row opens `Screen.NetworkPeerDetail`: trust and appearance live there, not here), CSD-046 (the same peer set drawn as a graph), CSD-051 (the hub)
+**Reads with**: **CSD-104** (a peer row opens `Screen.NetworkPeerDetail`: trust, appearance and the short-code ceremony live there, not here), CSD-046 (the same peer set drawn as a graph), CSD-051 (the hub)
 **Flow**: `testing/flows/drafts/csd-033-network-peers.yaml` (floor `>=0.5.225`)
 
 ```yaml csd:stage
@@ -370,7 +370,7 @@ Read from source at CIRISServer v0.7.5 and CIRISAgent v3.0.13 (first written aga
 |---|---|---|---|
 | the peer list | `GET /v1/federation/peers[?canonical_only&trust]` → `{peers: [LocalPeerState…], total}` (`src/federation_peers.rs:752`, handler `list_peers` `:506`, behind the operator gate `:750-760`; the node ignores the two queries and the client filters) | CIRISServer | live — `listFederationPeers` (`CIRISApiClient.kt:1749`, node URL) into `LocalPeerState {key_id, pubkey_ed25519_base64, pubkey_ml_dsa_65_base64?, canonical, trust, first_seen, appearance?, alias_override?, notes?, last_seen?}` |
 | add a peer from a node code | `POST /v1/system/peers/add-from-code {code}` → `{data: {peer, was_already_present}}`; 400 `INVALID_NODE_CODE {subtype}`, 409 `PUBKEY_CONFLICT`, 503 `BOOTSTRAP_SEEDER_UNAVAILABLE` (CIRISAgent `routes/system/peers.py:250`, SYSTEM_ADMIN) | CIRISAgent | live on the agent only — `addPeerFromNodeCode` raises `RouteNotOnThisHost` in `ClientMode.NODE`, so no request is made and the sheet says that only an AI assistant can add a peer from a code. **No node-side equivalent exists**: a bare node cannot add a peer by code from this card |
-| a row's trust and appearance | `PUT /v1/federation/peers/{key_id}/trust`, `…/appearance` | CIRISServer | live — **CSD-104's card**, reached by tapping a row |
+| a row's trust and appearance, the short-code check | `PUT /v1/federation/peers/{key_id}/trust`, `…/appearance` (the `…/sas` pair is retired on v0.7.5, `federation_peers.rs:779-780`) | CIRISServer | live — **CSD-104's card**, reached by tapping a row |
 
 ## 4. Flow (how)
 

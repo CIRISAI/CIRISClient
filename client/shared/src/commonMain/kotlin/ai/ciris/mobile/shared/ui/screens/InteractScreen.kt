@@ -1125,6 +1125,8 @@ private fun NodeSwitcherBadge(
     val activeId by viewModel.activeProfileId.collectAsState()
     val isSwitching by viewModel.isSwitching.collectAsState()
     var expanded by remember { mutableStateOf(false) }
+    // Why a switch pressed here did not go through is said here; what the Devices page was told is not.
+    var pressedHere by remember { mutableStateOf(false) }
 
     val active = profiles.firstOrNull { it.id == activeId }
     // The chip names the device itself ("This device" for the local one, the
@@ -1197,7 +1199,10 @@ private fun NodeSwitcherBadge(
                         },
                         onClick = {
                             expanded = false
-                            if (profile.id != activeId) viewModel.switchTo(profile)
+                            if (profile.id != activeId) {
+                                pressedHere = true
+                                viewModel.switchTo(profile)
+                            }
                         },
                     )
                 }
@@ -1229,6 +1234,7 @@ private fun NodeSwitcherBadge(
             }
         }
     }
+    if (pressedHere) NodesWrongLine(viewModel)
 }
 
 /**

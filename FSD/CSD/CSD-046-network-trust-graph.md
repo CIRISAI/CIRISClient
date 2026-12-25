@@ -23,7 +23,7 @@ this one.
 
 **A person can see, at a glance, how this device's peers stand around it: the
 canonical ones nearest, the ones this device has trusted next, everyone else
-outside; and open any one of them.**
+outside; and reach any one of them to check its key.**
 
 Serves **Integrity**, as CSD-033 does: the tiers are this device's own recorded
 judgements, not a reputation. The graph is a projection of the list; nothing on

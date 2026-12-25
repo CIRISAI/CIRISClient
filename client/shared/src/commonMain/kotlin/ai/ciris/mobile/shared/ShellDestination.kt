@@ -45,7 +45,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     // Me: ID and My devices, preferences, age and safety, privacy and consent, who may act for you, Billing,
     // your data.
-    Screen.IdentityManagement, Screen.MyDevices, Screen.OwnedAgents,
+    Screen.IdentityManagement, Screen.MyDevices, is Screen.RemoteNode, Screen.OwnedAgents,
     Screen.Settings, Screen.VizSettings, Screen.ChildSafety, Screen.ManageConsent, Screen.Consent,
     Screen.Delegations, Screen.Billing, Screen.DataManagement,
     // Me's own rows and an entry's list (CIRISClient#543).
