@@ -157,8 +157,7 @@ private fun ContactsScreenBody(
     onCamera: (ai.ciris.mobile.shared.platform.QrCameraAccess) -> Unit,
 ) {
     val pickerMode = onPeerPicked != null
-    // Who is blocked on this device, and the panel that blocks or unblocks (CSD-152). Null where the device serves no block.
-    ai.ciris.mobile.shared.ui.components.blockedPeople()
+    // The panel that blocks or unblocks (CSD-152); each row asks about its own person as it comes up. Null where the device serves no block.
     val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered().takeIf { !pickerMode }
     val t = CirisTheme.tokens
     val type = CirisTheme.type
@@ -1178,7 +1177,7 @@ internal fun ContactRow(
 ) {
     val t = CirisTheme.tokens
     val (glyph, tone) = (contact.trust ?: PeerTrustState.UNKNOWN).reading()
-    val isBlocked = ai.ciris.mobile.shared.ui.components.blockedHere(contact.keyId)
+    val isBlocked = !contact.deviceOnly && contact.keyId in ai.ciris.mobile.shared.ui.components.blockedPeople(remember(contact.keyId) { setOf(contact.keyId) })
     // Their own invitation is the row's news while it waits. And a row that says they added this person back
     // is newer than "waiting for them to accept".
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(request, contact.knownName())?.takeIf {

@@ -1618,7 +1618,7 @@ class ContactsViewModel(
                 peer.keyId.lowercase().contains(q) ||
                     (peer.aliasOverride?.lowercase()?.contains(q) == true) ||
                     (peer.notes?.lowercase()?.contains(q) == true) ||
-                    peer.trust.wire.contains(q) ||
+                    peer.shownTrust.wire.contains(q) ||
                     peer.pubkeyEd25519Base64.lowercase().contains(q)
             }
         }
@@ -1672,7 +1672,7 @@ class ContactsViewModel(
          * Canonical peers first; within each group sort trusted > unknown >
          * untrusted > blocked, then most-recently-seen first.
          */
-        private fun trustPriority(peer: LocalPeerState): Int = when (peer.trust) {
+        private fun trustPriority(peer: LocalPeerState): Int = when (peer.shownTrust) {
             ai.ciris.mobile.shared.models.federation.PeerTrustState.TRUSTED -> 0
             ai.ciris.mobile.shared.models.federation.PeerTrustState.UNKNOWN -> 1
             ai.ciris.mobile.shared.models.federation.PeerTrustState.UNTRUSTED -> 2

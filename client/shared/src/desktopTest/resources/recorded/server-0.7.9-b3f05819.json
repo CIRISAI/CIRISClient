@@ -1,0 +1,678 @@
+{
+ "recorded": "ciris-server 0.7.9, wheel of b3f05819, 2026-12-24, testing/realnode/block_and_flag.py; ids, keys and names replaced",
+ "answers": {
+  "peer-before": {
+   "peer": {
+    "alias_override": null,
+    "appearance": null,
+    "canonical": false,
+    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+    "last_seen": null,
+    "notes": null,
+    "pubkey_ed25519_base64": "AA==",
+    "pubkey_ml_dsa_65_base64": "AA==",
+    "refused": false,
+    "trust": "trusted"
+   },
+   "reachability": null
+  },
+  "peer-blocked": {
+   "peer": {
+    "alias_override": null,
+    "appearance": null,
+    "canonical": false,
+    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+    "last_seen": null,
+    "notes": null,
+    "pubkey_ed25519_base64": "AA==",
+    "pubkey_ml_dsa_65_base64": "AA==",
+    "refused": true,
+    "trust": "blocked"
+   },
+   "reachability": null
+  },
+  "peers-while-blocked": {
+   "peers": [
+    {
+     "alias_override": null,
+     "appearance": null,
+     "canonical": false,
+     "first_seen": "2026-12-25T02:09:31.446+00:00",
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-1",
+     "last_seen": null,
+     "notes": null,
+     "pubkey_ed25519_base64": "AA==",
+     "pubkey_ml_dsa_65_base64": "AA==",
+     "refused": false,
+     "trust": "trusted"
+    },
+    {
+     "alias_override": null,
+     "appearance": null,
+     "canonical": false,
+     "first_seen": "2026-12-25T02:09:28.520+00:00",
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-2",
+     "last_seen": null,
+     "notes": null,
+     "pubkey_ed25519_base64": "AA==",
+     "pubkey_ml_dsa_65_base64": "AA==",
+     "refused": false,
+     "trust": "trusted"
+    },
+    {
+     "alias_override": null,
+     "appearance": null,
+     "canonical": false,
+     "first_seen": "2026-12-25T02:09:29.996+00:00",
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-3",
+     "last_seen": null,
+     "notes": null,
+     "pubkey_ed25519_base64": "AA==",
+     "pubkey_ml_dsa_65_base64": "AA==",
+     "refused": false,
+     "trust": "trusted"
+    },
+    {
+     "alias_override": null,
+     "appearance": null,
+     "canonical": false,
+     "first_seen": "2026-12-25T02:09:24.763+00:00",
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-4",
+     "last_seen": null,
+     "notes": null,
+     "pubkey_ed25519_base64": "AA==",
+     "pubkey_ml_dsa_65_base64": "AA==",
+     "refused": false,
+     "trust": "trusted"
+    }
+   ],
+   "total": 4
+  },
+  "messages-while-blocked": {
+   "cohort_scope": "community",
+   "community_id": "group-garden",
+   "epoch": 1,
+   "kind": "room",
+   "messages": [
+    {
+     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "attestation_id": "row-5",
+     "attestation_type": "scores",
+     "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "attesting_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author_duties": [],
+     "author_kind": "voice",
+     "author_name": null,
+     "author_person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "body": "words to hold back",
+     "cohort_scope": "community",
+     "community_id": "group-garden",
+     "content_type": "text/plain",
+     "dimension": "chat:message:v1",
+     "edits": null,
+     "file": null,
+     "kind": "message",
+     "mine": false,
+     "reaction": null,
+     "relation": "other",
+     "reply_to": null,
+     "status": "live",
+     "status_attestation_id": null,
+     "subject_key_ids": [],
+     "unopened_reason": null,
+     "viewer_ops": []
+    },
+    {
+     "asserted_at": "2026-12-25T02:11:12.049+00:00",
+     "attestation_id": "row-6",
+     "attestation_type": "scores",
+     "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "attesting_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author_duties": [],
+     "author_kind": "voice",
+     "author_name": null,
+     "author_person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "body": "after the block",
+     "cohort_scope": "community",
+     "community_id": "group-garden",
+     "content_type": "text/plain",
+     "dimension": "chat:message:v1",
+     "edits": null,
+     "file": null,
+     "kind": "message",
+     "mine": false,
+     "reaction": null,
+     "relation": "other",
+     "reply_to": null,
+     "status": "live",
+     "status_attestation_id": null,
+     "subject_key_ids": [],
+     "unopened_reason": null,
+     "viewer_ops": []
+    }
+   ],
+   "ready": true,
+   "total": 2,
+   "withdraw_effect": {
+    "file": "bytes_removed_except_signer",
+    "message": "words_removed_except_signer"
+   }
+  },
+  "block": {
+   "block": {
+    "already_refused": false,
+    "held_invitations": [],
+    "left_rooms": [
+     "group-pair"
+    ],
+    "not_yet": [],
+    "refusal_rows": [
+     "row-7"
+    ],
+    "refused": true,
+    "refuses": [
+     "rows_they_sign_outside_a_shared_room",
+     "rooms_of_two_left"
+    ],
+    "rooms_not_left": [],
+    "still_together": [
+     "group-garden"
+    ]
+   },
+   "data": {
+    "alias_override": null,
+    "appearance": null,
+    "canonical": false,
+    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+    "last_seen": null,
+    "notes": null,
+    "pubkey_ed25519_base64": "AA==",
+    "pubkey_ml_dsa_65_base64": "AA==",
+    "refused": true,
+    "trust": "blocked"
+   }
+  },
+  "group": {
+   "call": null,
+   "chat_ids": null,
+   "chat_with": null,
+   "cohort_scope": "community",
+   "community_id": "group-garden",
+   "consensus_protocol": "majority",
+   "display_name": "Garden",
+   "duty_holders": {
+    "moderate": [
+     "urn:ietf:params:oauth:ckt:sha-256:garden-me"
+    ]
+   },
+   "founded_at": "2026-12-25T02:09:43.216+00:00",
+   "is_notes_room": false,
+   "is_pair_room": false,
+   "kind": "room",
+   "label": null,
+   "max_people": null,
+   "member_count": 3,
+   "members": [
+    {
+     "display_name": null,
+     "is_me": true,
+     "joined_at": null,
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+     "person": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "role": "founder"
+    },
+    {
+     "display_name": null,
+     "is_me": false,
+     "joined_at": null,
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "role": "member"
+    },
+    {
+     "display_name": null,
+     "is_me": false,
+     "joined_at": null,
+     "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+     "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
+     "role": "member"
+    }
+   ],
+   "my_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+   "my_role": "founder",
+   "name": "Garden",
+   "private": true,
+   "removal": {
+    "counted_over": 2,
+    "floor": 2,
+    "voices_needed": 2
+   },
+   "roles": {
+    "founder": [
+     "urn:ietf:params:oauth:ckt:sha-256:garden-me"
+    ],
+    "member": [
+     "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "urn:ietf:params:oauth:ckt:sha-256:garden-bob"
+    ]
+   },
+   "state": null,
+   "tier": "community",
+   "unfinished_chat": false
+  },
+  "communities": {
+   "communities": [
+    {
+     "call": null,
+     "chat_ids": [
+      "group-pair"
+     ],
+     "chat_with": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "cohort_scope": "community",
+     "community_id": "group-pair",
+     "consensus_protocol": "majority",
+     "display_name": null,
+     "duty_holders": {
+      "moderate": [
+       "urn:ietf:params:oauth:ckt:sha-256:key-8"
+      ]
+     },
+     "founded_at": "2026-12-25T02:09:38.824+00:00",
+     "is_notes_room": false,
+     "is_pair_room": true,
+     "kind": "room",
+     "label": null,
+     "max_people": null,
+     "member_count": 2,
+     "members": [
+      {
+       "display_name": null,
+       "is_me": true,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-8",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:me",
+       "role": "founder"
+      },
+      {
+       "display_name": null,
+       "is_me": false,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:key-9",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+       "role": "member"
+      }
+     ],
+     "my_key_id": "urn:ietf:params:oauth:ckt:sha-256:key-8",
+     "my_role": "founder",
+     "name": "chat",
+     "private": true,
+     "removal": {
+      "counted_over": 1,
+      "floor": 2,
+      "voices_needed": null
+     },
+     "roles": {
+      "founder": [
+       "urn:ietf:params:oauth:ckt:sha-256:key-8"
+      ],
+      "member": [
+       "urn:ietf:params:oauth:ckt:sha-256:key-9"
+      ]
+     },
+     "state": "chat",
+     "tier": "community",
+     "unfinished_chat": false
+    },
+    {
+     "call": null,
+     "chat_ids": null,
+     "chat_with": null,
+     "cohort_scope": "community",
+     "community_id": "group-garden",
+     "consensus_protocol": "majority",
+     "display_name": "Garden",
+     "duty_holders": {
+      "moderate": [
+       "urn:ietf:params:oauth:ckt:sha-256:garden-me"
+      ]
+     },
+     "founded_at": "2026-12-25T02:09:43.216+00:00",
+     "is_notes_room": false,
+     "is_pair_room": false,
+     "kind": "room",
+     "label": null,
+     "max_people": null,
+     "member_count": 3,
+     "members": [
+      {
+       "display_name": null,
+       "is_me": true,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:me",
+       "role": "founder"
+      },
+      {
+       "display_name": null,
+       "is_me": false,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+       "role": "member"
+      },
+      {
+       "display_name": null,
+       "is_me": false,
+       "joined_at": null,
+       "key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-bob",
+       "person": "urn:ietf:params:oauth:ckt:sha-256:bob",
+       "role": "member"
+      }
+     ],
+     "my_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+     "my_role": "founder",
+     "name": "Garden",
+     "private": true,
+     "removal": {
+      "counted_over": 2,
+      "floor": 2,
+      "voices_needed": 2
+     },
+     "roles": {
+      "founder": [
+       "urn:ietf:params:oauth:ckt:sha-256:garden-me"
+      ],
+      "member": [
+       "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+       "urn:ietf:params:oauth:ckt:sha-256:garden-bob"
+      ]
+     },
+     "state": null,
+     "tier": "community",
+     "unfinished_chat": false
+    }
+   ],
+   "resume": null,
+   "total": 2
+  },
+  "flags": {
+   "community_id": "group-garden",
+   "hold_served": true,
+   "items": [
+    {
+     "community_id": "group-garden",
+     "flags": [
+      {
+       "asserted_at_ms": 1798164661423,
+       "by_moderator": true,
+       "class": "infohazard",
+       "cleared": false,
+       "flag_attestation_id": "row-10",
+       "flagged_by": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+       "retractions": []
+      }
+     ],
+     "item_attestation_id": "row-5",
+     "waiting": []
+    }
+   ]
+  },
+  "sent-declined": {
+   "community_id": "group-11",
+   "invites": [
+    {
+     "expires_at": "2027-01-01T02:09:53.517+00:00",
+     "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:bob",
+     "proposal_id": "row-12",
+     "proposed_at": "2026-12-25T02:09:53.552+00:00",
+     "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "role": null,
+     "state": "declined"
+    }
+   ]
+  },
+  "sent-joined": {
+   "community_id": "group-garden",
+   "invites": [
+    {
+     "expires_at": "2027-01-01T02:09:48.409+00:00",
+     "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:bob",
+     "proposal_id": "row-13",
+     "proposed_at": "2026-12-25T02:09:48.463+00:00",
+     "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "role": null,
+     "state": "joined"
+    },
+    {
+     "expires_at": "2027-01-01T02:09:43.389+00:00",
+     "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "proposal_id": "row-14",
+     "proposed_at": "2026-12-25T02:09:43.422+00:00",
+     "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "role": null,
+     "state": "joined"
+    }
+   ]
+  },
+  "halt-status": {
+   "armed": true,
+   "error": null,
+   "halt": null,
+   "halted": false,
+   "held_read_age_ms": 462,
+   "holders": 3,
+   "lapsed": false,
+   "latch_path": "/home/HALT",
+   "record": null,
+   "release_token_path": null,
+   "releases": []
+  },
+  "conformance": {
+   "profiles": [
+    "CCP",
+    "CCC",
+    "CCS"
+   ],
+   "build_profiles": [
+    "CCP",
+    "CCC",
+    "CCS"
+   ],
+   "ceg_wire_version": "1.0.0-rc2",
+   "wire_vocabulary_sha256": "c6bd6aa44111b226a6f204801b1afaa7153fb43296652c1f7cbc23228ac9346c",
+   "declared_by_config": false,
+   "capabilities": [],
+   "features": [
+    "chat:call",
+    "chat:call:ring",
+    "chat:call:devices",
+    "node:reset-clears-assistant-files",
+    "node:reset-ends-ownership",
+    "accord:waiting",
+    "accord:history",
+    "accord:canonical:later-root",
+    "contacts:connect-request",
+    "contacts:remove-ends-contact",
+    "chat:one-per-person",
+    "chat:find",
+    "contacts:source",
+    "peer:block",
+    "room:moderation"
+   ],
+   "edition": 2
+  },
+  "self-invites": {
+   "contact_requests": [],
+   "invitee_key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+   "invites": [
+    {
+     "chat_with": null,
+     "claims_to_be": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "expires_at": "2027-01-01T02:09:43.389+00:00",
+     "group_id": "group-garden",
+     "group_kind": "community",
+     "group_name": "Garden",
+     "inviter_person": "urn:ietf:params:oauth:ckt:sha-256:me",
+     "inviter_proven": true,
+     "is_pair_room": false,
+     "private": true,
+     "proposal_id": "group-garden",
+     "proposed_at": "2026-12-25T02:09:43.474+00:00",
+     "proposer_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+     "role": null,
+     "superseded": false
+    }
+   ]
+  },
+  "messages-held": {
+   "cohort_scope": "community",
+   "community_id": "group-garden",
+   "epoch": null,
+   "kind": "room",
+   "messages": [
+    {
+     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "attestation_id": "row-5",
+     "attestation_type": "scores",
+     "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "attesting_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author_duties": [],
+     "author_kind": "voice",
+     "author_name": null,
+     "author_person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "body": null,
+     "cohort_scope": "community",
+     "community_id": "group-garden",
+     "content_type": "text/plain",
+     "dimension": "chat:message:v1",
+     "edits": null,
+     "file": null,
+     "kind": "message",
+     "mine": false,
+     "moderation": {
+      "classes": [
+       "infohazard"
+      ],
+      "flag": "infohazard",
+      "flag_attestation_id": "row-10",
+      "flagged_at_ms": 1798164661423,
+      "flagged_by": "urn:ietf:params:oauth:ckt:sha-256:garden-me",
+      "flags": [
+       {
+        "class": "infohazard",
+        "flag_attestation_id": "row-10",
+        "flagged_at_ms": 1798164661423,
+        "flagged_by": "urn:ietf:params:oauth:ckt:sha-256:garden-me"
+       }
+      ],
+      "held_reason": "flag",
+      "item_attestation_id": "row-5",
+      "may_reveal": true,
+      "revealed": false,
+      "withheld": true
+     },
+     "reaction": null,
+     "relation": "other",
+     "reply_to": null,
+     "status": "live",
+     "status_attestation_id": null,
+     "subject_key_ids": [],
+     "unopened_reason": "withheld_by_moderation",
+     "viewer_ops": []
+    }
+   ],
+   "ready": true,
+   "total": 1,
+   "withdraw_effect": {
+    "file": "bytes_removed_except_signer",
+    "message": "words_removed_except_signer"
+   }
+  },
+  "messages-revealed": {
+   "cohort_scope": "community",
+   "community_id": "group-garden",
+   "epoch": null,
+   "kind": "room",
+   "messages": [
+    {
+     "asserted_at": "2026-12-25T02:11:00.302+00:00",
+     "attestation_id": "row-5",
+     "attestation_type": "scores",
+     "attested_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "attesting_key_id": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author": "urn:ietf:params:oauth:ckt:sha-256:garden-ann",
+     "author_duties": [],
+     "author_kind": "voice",
+     "author_name": null,
+     "author_person": "urn:ietf:params:oauth:ckt:sha-256:ann",
+     "body": "words to hold back",
+     "cohort_scope": "community",
+     "community_id": "group-garden",
+     "content_type": "text/plain",
+     "dimension": "chat:message:v1",
+     "edits": null,
+     "file": null,
+     "kind": "message",
+     "mine": false,
+     "moderation": {
+      "classes": [
+       "infohazard"
+      ],
+      "flag": "infohazard",
+      "flag_attestation_id": null,
+      "flagged_at_ms": null,
+      "flagged_by": null,
+      "flags": [],
+      "held_reason": null,
+      "item_attestation_id": "row-5",
+      "may_reveal": false,
+      "revealed": true,
+      "withheld": false
+     },
+     "reaction": null,
+     "relation": "other",
+     "reply_to": null,
+     "status": "live",
+     "status_attestation_id": null,
+     "subject_key_ids": [],
+     "unopened_reason": null,
+     "viewer_ops": []
+    }
+   ],
+   "ready": true,
+   "total": 1,
+   "withdraw_effect": {
+    "file": "bytes_removed_except_signer",
+    "message": "words_removed_except_signer"
+   }
+  },
+  "unblock": {
+   "block": {
+    "label_kept": false,
+    "refused": false,
+    "withdrawn_rows": [
+     "row-7"
+    ]
+   },
+   "data": {
+    "alias_override": null,
+    "appearance": null,
+    "canonical": false,
+    "first_seen": "2026-12-25T02:09:29.300+00:00",
+    "key_id": "urn:ietf:params:oauth:ckt:sha-256:ann",
+    "last_seen": null,
+    "notes": null,
+    "pubkey_ed25519_base64": "AA==",
+    "pubkey_ml_dsa_65_base64": "AA==",
+    "refused": false,
+    "trust": "trusted"
+   }
+  }
+ }
+}

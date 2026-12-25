@@ -2,7 +2,7 @@
 
 **CSD**: CSD-152 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISClient#512, CIRISClient#736; CIRISServer#1023
 **Pairs with**: CSD-005 (a contact's details), CSD-091 (a chat), CSD-104 (a peer's page), CSD-106 (an invitation to a group), CSD-109 (a contact request). Each opens THIS panel; none builds its own.
-**Flow**: none yet. What it draws and sends is held by `BlockPersonViewModelTest`, `BlockAndFlagDrawnTest` and `Server079WireTest`.
+**Flow**: none yet. What it draws and sends is held by `BlockPersonViewModelTest`, `BlockAndFlagDrawnTest`, `Server079WireTest` and, on real servers, `BlockOnRealNodesTest`.
 **Card**: built — `ui/components/BlockPersonSheet.kt`, `viewmodels/BlockPersonViewModel.kt`, `models/federation/ContactBlock.kt`
 
 ```yaml csd:stage
@@ -11,7 +11,7 @@ day_one: true
 owner: CIRISClient
 ```
 
-`building`, not `testable`: nothing here has run on a real server yet. Server 0.7.9 is not released.
+`building`, not `testable`: no flow drives it yet, and server 0.7.9 is not released.
 
 ## 1. Mission (why)
 
@@ -84,8 +84,17 @@ be left.
 hidden on this device.", with Show and Hide (CSD-091). A file they added
 stands behind the same kind of line, in the chat and in the room's files (CSD-007). It is hidden by this app, on this
 device; the server filters nothing in a larger group, and the message is there. **It can miss:** a member of a private
-group is known by a key of that group, and somebody blocked before both came into it may never be told apart from it.
-Then the group isn't named and what they write is drawn, so the sentence says "where it can tell" and never "all".
+group is known by a key of that group, and the device learns whose it is only after they join.
+
+* A member without a `person` is "not known yet", never "not blocked". The chat reads the group again while it is open, hides
+  what they wrote once it knows, and until then says that it doesn't know everybody yet (CSD-091).
+* **A known limit, measured** on servers of 0.7.9 before its release (2026-12-24, one run each; by the server's session on
+  Linux, and by `testing/realnode/block_and_flag.py` on a Mac). With no block it took up to about 60 s after somebody
+  joined. Blocked inside a shared group, the device goes on knowing which member it is, and `still_together` named the
+  group at once. Blocked BEFORE both came into the group, it had not learned it after 241 s, so what they write there is
+  shown, under the line that says so. After an unblock the server's session saw it known after 20 s; the round on the Mac
+  did not within 121 s. The app doesn't unblock by itself to find out, and the page doesn't suggest it: until the next
+  block the person could reach the owner.
 
 **Unblocking** sends the neutral word, `unknown`: any word but `blocked` lifts the block, and for a person the server
 keeps none, so nothing is said of them that this person didn't choose (`UNBLOCK_WORD`).
@@ -122,9 +131,16 @@ error:     {tag: txt_block_person_outcome, renders: "refused: the device's reaso
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-One panel, two acts, one read. The read is who this device refuses (`refused` on a row of `GET /v1/federation/peers`): it
-decides whether the panel blocks or unblocks. It is asked by the page that opens the panel and after every change; one
-that fails keeps the last answer, so a slow device never brings a hidden message up. The opening press belongs to the
+One panel, two acts, one read. The read is whether this device refuses the person (`refused` of
+`GET /v1/federation/peers/{key_id}`): it decides whether the panel blocks or unblocks. Where the server has
+`GET /v1/self/blocked`, that one list answers for everybody; a server without it (404) is asked about each person a page
+draws, one after another. The list of peers is no source: it holds devices and services and no person, so nobody blocked is
+in it (seen on a server of 0.7.9). It is asked by the page that draws somebody and once more after every block or unblock;
+an answer stands for a minute. **Three things, never two:** blocked, not blocked, and not known. A read that fails keeps
+whoever was blocked, so a slow device never brings a hidden message up, and of everybody else it can't be told: a group
+then says so (`txt_chat_members_unknown`, CSD-091), and the device is asked again. The same goes for somebody the device
+holds no record of. On a server without the list, a group whose members aren't known yet has that line only once somebody
+blocked was drawn since the app started. The opening press belongs to the
 page it is on; the act `ask` below is that press as far as this card is concerned.
 
 ```yaml csd:inputs
@@ -134,10 +150,10 @@ local:
   # What the last act came to (`BlockStage`).
   result: {type: enum, values: [none, blocked, unblocked, refused, failed], keyed_on: reason_id}
 reads:
-  # GET /v1/federation/peers, src/federation_peers.rs: `refused` is a block that stands. The word `blocked` alone is not one.
+  # GET /v1/federation/peers/{key_id}, src/federation_peers.rs: `refused` is a block that stands. The word `blocked` alone is not one.
   peers:
     of: []
-    via: {verb: GET, path: /v1/federation/peers}
+    via: {verb: GET, path: "/v1/federation/peers/{key_id}"}
     carries:
       refused: {type: bool}
 writes:
@@ -203,12 +219,14 @@ view:
 
 ## 3. Contracts (who)
 
-Read from CIRISServer `1a967af6` (`src/peer_block.rs`), next/0.7.9. **None of it was observed on a running server.**
+Read from CIRISServer (`src/peer_block.rs`), and observed on servers of 0.7.9 built from `b3f05819`
+(`testing/realnode/block_and_flag.py`, 2026-12-24): block, unblock, `left_rooms`, `still_together`, `refused` of one person.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
 | whether a block stops anything | `GET /v1/federation/conformance` → `features` has `peer:block` | CIRISServer | in 0.7.9. The word decides, never a version |
-| who is blocked | `GET /v1/federation/peers` → `peers[].refused` | CIRISServer `src/federation_peers.rs` | since 0.7.7. `trust` reads `trusted` for a known key though nobody chose it, so it is never drawn as this person's judgment (`LocalPeerState.shownTrust`) |
+| everybody who is blocked | `GET /v1/self/blocked` → `blocked[].{key_id, display_name, since, refusal_rows}`, `total` | CIRISServer | in 0.7.9 after `b3f05819`; read in its code, not run yet. 503 where the store can't be read, never an empty list |
+| whether one person is, where that route is not served | `GET /v1/federation/peers/{key_id}` → `peer.refused`, for each person a page draws | CIRISServer `src/federation_peers.rs` | since 0.7.7. `trust` reads `trusted` for a known key though nobody chose it, so it is never drawn as this person's judgment (`LocalPeerState.shownTrust`) |
 | block | `PUT /v1/federation/peers/{key_id}/trust {"trust":"blocked","refuse":true}` → `{data, block: {refused, left_rooms, rooms_not_left, still_together, held_invitations, …}}` | CIRISServer `src/peer_block.rs` | without `refuse` it stays the mark it was. A block that is there already writes nothing |
 | unblock | the same route, `{"trust":"unknown"}` → `{data, block: {refused, withdrawn_rows, label_kept}}` | CIRISServer | `label_kept: false` for a person: the word is not kept, and the app says nothing of it |
 | refusals | `peer.block_self`, `peer.block_malformed`, `peer.block_store_unavailable`, `peer.trust_malformed`, `PEER_NOT_FOUND` | CIRISServer | each has its sentence in the bundle |
@@ -225,5 +243,6 @@ unblocking lets a new invitation in and brings no chat back.
 * `BlockPersonViewModelTest`: the panel's stages from the device's answer; no answer is not a block; a block that stands is
   never said to be gone; without the word nothing is asked.
 * `BlockAndFlagDrawnTest`: from a message's menu to the panel and to the line in the group, on the real chat page.
-* `Server079WireTest`: `refuse` goes out with a block and with nothing else.
-* Not tested here: any of it against a server; a call that a blocked person starts in a group, which still rings.
+* `Server079WireTest`: `refuse` goes out with a block and with nothing else; who is blocked, from recorded answers.
+* `BlockOnRealNodesTest` with `testing/realnode/app_blocks.py`: the app's page, view models and client on real servers.
+* Not tested here: a call that a blocked person starts in a group, which still rings.

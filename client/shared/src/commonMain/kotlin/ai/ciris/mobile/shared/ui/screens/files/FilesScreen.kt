@@ -1167,7 +1167,8 @@ internal fun fileActs(
         add(ReceiptAct(localizedString("mobile.files_act_takedown"), "btn_file_act_takedown_$id",
             unavailable = localizedString("mobile.files_act_takedown_unavailable")))
     }
-    if (entry.cohort != FilesCohort.SELF.wire) {
+    // Edition 2 serves no report by a member (`moderation.report_not_served`), and names no word for one: none is drawn, as on a message.
+    if (entry.cohort != FilesCohort.SELF.wire && entry.rowDimension == null) {
         add(ReceiptAct(localizedString("mobile.files_act_report"), "btn_file_act_report_$id",
             unavailable = localizedString("mobile.files_act_report_unavailable")))
     }

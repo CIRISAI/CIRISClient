@@ -124,7 +124,7 @@ class UserChatViewModel(
     val roster: StateFlow<RoomRosterRead> = _roster.asStateFlow()
     private var rosterJob: Job? = null
 
-    private fun loadRoster(node: String, communityId: String, epoch: Long) {
+    private fun loadRoster(node: String, communityId: String, epoch: Long, quiet: Boolean = false) {
         if (!readsRoomRow) return
         if (_roster.value !is RoomRosterRead.Known) _roster.value = RoomRosterRead.Loading
         rosterJob?.cancel()
@@ -142,6 +142,8 @@ class UserChatViewModel(
                 emptyMap()
             }
             if (epoch != entryEpoch) return@launch
+            // A quiet read that failed changes nothing: who is in the room is what was last read of it.
+            if (room == null && quiet && _roster.value is RoomRosterRead.Known) return@launch
             if (room != null) adopt(room.communityId)
             // The contacts' names win; a member the owner has not saved is named by the room's own entry (0.6.7).
             _roster.value = if (room == null) RoomRosterRead.Failed else RoomRosterRead.Known(room, room.memberNames() + aliases)
@@ -1418,7 +1420,7 @@ class UserChatViewModel(
         // same room: its own row is read again now and then, and only its title follows. Never beside a read of it
         // that is out, and part of this quiet read, so the next one waits for it too (CIRISClient#647).
         val row = if (roomContactKeyId == null && ++rowTicks % ROOM_ROW_EVERY == 0 && rosterJob?.isActive != true) {
-            loadRoster(node, id, epoch)
+            loadRoster(node, id, epoch, quiet = true)
             rosterJob
         } else null
         val request = transcriptRequest

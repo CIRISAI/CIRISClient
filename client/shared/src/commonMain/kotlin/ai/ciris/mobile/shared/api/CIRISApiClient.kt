@@ -1820,7 +1820,7 @@ class CIRISApiClient internal constructor(
         // The filters are this app's, so every caller shares the one request (OpenReads) and filters its own copy.
         var peers = openReads.join("GET /v1/federation/peers", LOCAL_NODE_URL, accessToken) { readFederationPeers() }
         if (canonicalOnly == true) peers = peers.filter { it.canonical }
-        if (trust != null) peers = peers.filter { it.trust == trust }
+        if (trust != null) peers = peers.filter { it.shownTrust == trust }
         return FederationPeerListResponse(peers = peers, total = peers.size)
     }
 
@@ -3599,6 +3599,25 @@ class CIRISApiClient internal constructor(
             }
             if (!response.status.isSuccess()) throw answered(response, "Room flags failed: ${response.status}")
             jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.chat.RoomFlags.serializer(), response.bodyAsText())
+        } catch (e: Exception) {
+            logException(method, e, "url=$nodeUrl")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Everybody this device refuses. Hits ``GET /v1/self/blocked``; [RouteNotOnThisHost] on a node without the route. */
+    suspend fun listBlockedPeople(nodeUrl: String = LOCAL_NODE_URL): ai.ciris.mobile.shared.models.federation.BlockedPeople {
+        val method = "listBlockedPeople"
+        val client = federationHttpClient()
+        return try {
+            val response = client.get("$nodeUrl/v1/self/blocked") {
+                authHeader()?.let { header("Authorization", it) }
+            }
+            if (response.status == HttpStatusCode.NotFound) throw RouteNotOnThisHost("/v1/self/blocked")
+            if (!response.status.isSuccess()) throw answered(response, "Blocked people failed: ${response.status}")
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.BlockedPeople.serializer(), response.bodyAsText())
         } catch (e: Exception) {
             logException(method, e, "url=$nodeUrl")
             throw e

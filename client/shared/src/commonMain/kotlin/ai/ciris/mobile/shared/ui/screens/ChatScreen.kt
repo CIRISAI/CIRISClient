@@ -278,12 +278,22 @@ fun ChatScreen(
     // Where the request to the other person stands, in the words their row says it in (CIRISClient#646).
     // Whom this device refuses (CSD-152): what they wrote in a room both are still in stands behind a line, and each
     // message can be opened. Kept by message, so a later read of the room closes none that was opened.
-    val blocked = ai.ciris.mobile.shared.ui.components.blockedPeople()
     val blocking = ai.ciris.mobile.shared.ui.components.blockingOffered()
     var openedAnyway by remember(communityId, contactKeyId) { mutableStateOf(setOf<String>()) }
+    // Who is behind each key of this room, as far as any answer of this visit said it. The device learns it after somebody
+    // joins (a minute, or longer), and a later answer without it, or a read that failed, takes nothing away.
+    val peopleHere = remember(communityId, contactKeyId) { mutableMapOf<String, String>() }
+    (rosterRead as? RoomRosterRead.Known)?.room?.members?.forEach { m -> m.person?.takeIf { it.isNotBlank() && !m.isMe }?.let { peopleHere[m.keyId] = it } }
+    messages.forEach { m -> m.authorPerson?.takeIf { it.isNotBlank() && !m.mine }?.let { peopleHere[m.speakerKeyId] = it } }
+    val personsHere = (peopleHere.values + listOfNotNull(contactKeyId)).toSet()
+    val blocked = ai.ciris.mobile.shared.ui.components.blockedPeople(personsHere)
     val behindBlock: (String, String?, Boolean) -> Boolean = { key, person, mine ->
-        !mine && blocked.isNotEmpty() && rosterRead.personBehind(key, person)?.let { it in blocked } == true
+        !mine && blocked.isNotEmpty() && (person?.takeIf { it.isNotBlank() } ?: peopleHere[key])?.let { it in blocked } == true
     }
+    // Somebody is blocked, and a member here isn't known yet: it could be them, and nothing they write would be hidden.
+    // The same where the device never answered for somebody here: not read is not "not blocked".
+    val somebodyUnknown = isRoom && (ai.ciris.mobile.shared.ui.components.blockNotKnown(personsHere) || blocking?.blocked?.collectAsState()?.value?.isNotEmpty() == true &&
+        (rosterRead as? RoomRosterRead.Known)?.room?.members?.any { !it.isMe && it.keyId !in peopleHere } == true)
     val asked = ai.ciris.mobile.shared.ui.components.requestWords(requestState, pairWho.takeIf { it != ai.ciris.mobile.shared.ceg.unnamedPerson() })
     // A pair room still joining (ciris-server 0.5.218): not an empty room.
     val following by viewModel.following.collectAsState()
@@ -598,6 +608,13 @@ fun ChatScreen(
                 // The rows follow the messages by a moment: a room that has some is never called empty.
                 empty = timeline.isEmpty() && messages.isEmpty(),
             )
+            if (somebodyUnknown && roomState == "populated") {
+                val said = localizedString("mobile.block_members_unknown")
+                Text(
+                    said, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testable("txt_chat_members_unknown", said),
+                )
+            }
             Box(modifier = Modifier.weight(1f).fillMaxWidth().testable("state_chat_room", roomState)) {
                 // A first message that didn't leave stands in a chat that has no other.
                 when (if (roomState == "empty" && unsent.isNotEmpty()) "populated" else roomState) {
@@ -659,7 +676,7 @@ fun ChatScreen(
                     "populated" -> {
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
-                        val places = remember(rows, blocked, rosterRead) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
+                        val places = remember(rows, blocked, personsHere) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
                         val today = remember(rows) { kotlinx.datetime.Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date }
                         val copyAll: () -> Unit = {
                             val tr: (String, Map<String, String>) -> String = { k, p -> localization?.getString(k, p) ?: k }
