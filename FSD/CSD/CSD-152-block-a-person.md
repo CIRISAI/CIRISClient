@@ -41,6 +41,9 @@ Serves **Autonomy** and **Contextual Integrity**: who may reach a person is thei
 ```yaml csd:surface
 surface: null                     # one panel over whichever page opened it, not a place of its own
 screen: MePage                    # the list of section 2.2; the panel itself opens over Contacts, a chat and the others
+flow_only: true
+entry: "Me › Privacy, for the list; Block… or Unblock… wherever a person is met (the table below), for the panel"
+exit: "Close, which leaves the person on the page the panel stood over"
 ```
 
 One panel, a bottom sheet drawn once by the app (`BlockPersonHost`), opened by one act wherever a person is met. It is
