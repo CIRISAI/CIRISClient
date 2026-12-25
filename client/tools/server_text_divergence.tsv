@@ -29,6 +29,7 @@ auth.owner_gate.invalid_session	aa71103f87d66f7bfa8cdbc8924f3061927af8c9441701ad
 auth.owner_gate.missing_bearer	9e23fb434689e8f51d09dc41bd0850af2744c5f5223358308648964810bc3355	the server's sentence is written for a developer; this is for the person
 auth.owner_gate.not_owner	b853f1ffef33a8591262baca4be63287154d7da9191519f377be407d815aeb99	the server's sentence is written for a developer; this is for the person
 chat.no_device_list	118a6320483f81666b873880fac11956534f4c8a520395c900868faa5e5d5682	CIRISServer's own words for 0.7.7 (its final list of messages): any room, not only a public one; its source still has the older sentence
+chat.not_a_member	23027781c2a875e6a6ecb75da4e835f059dc6fc65bac460b9b3ae0b06c13204a	the server's line says that only members can read it; an owner can lend a sign-in that may read chats on their own device, so the bundle promises no more than that this device doesn't show it
 claim.no_identity	a5e2db2e2f72c023a1cb3ddde19be8ee2965a7d96606e77c53dd4e105c4bcfbc	the server's sentence is written for a developer; this is for the person
 connect.blocked	777c606fa6739147e81b53ce59a50e214c353d283b89117920696c147b9e7866	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source says it more briefly
 connect.device_on_hold	ffed12aabd3b0baf651a844a2a1ec412c3cc7b224ab06c1be61ca29da98c2325	the bundle's words are the server's own list of 0.7.7's messages for a person, final; its source says it more briefly
