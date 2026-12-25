@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 881336 distinct states with this model; TLC
+   The Python explorer reaches 1471736 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,24 +15,34 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_bundle(s) == [s EXCEPT !.r_bundle = "pending", !.c_bundle_answer = "-"]
-Ask_roots(s) == [s EXCEPT !.r_roots = "pending", !.c_roots_answer = "-", !.c_roots_rows = "-", !.c_roots_unreadable = "-", !.c_roots_banner = "-", !.c_roots_withdrawable = "-", !.c_roots_eval_error = "-", !.c_roots_quorum = "-", !.c_roots_drill = "-", !.c_roots_holders = "-"]
+Ask_bundle(s) == [s EXCEPT !.r_bundle = "pending", !.c_bundle_answer = "-", !.c_bundle_head = "-"]
+Ask_roots(s) == [s EXCEPT !.r_roots = "pending", !.c_roots_answer = "-", !.c_roots_rows = "-", !.c_roots_unreadable = "-", !.c_roots_banner = "-", !.c_roots_withdrawable = "-", !.c_roots_acceptable = "-", !.c_roots_eval_error = "-", !.c_roots_quorum = "-", !.c_roots_drill = "-", !.c_roots_holders = "-"]
 Open_import(s) == [s EXCEPT !.sheet = "import"]
+Set_accept_at_done(s) == [s EXCEPT !.l_accept_at = "done"]
+Set_accept_at_failed(s) == [s EXCEPT !.l_accept_at = "failed"]
+Set_accept_at_idle(s) == [s EXCEPT !.l_accept_at = "idle"]
+Set_accept_at_refused(s) == [s EXCEPT !.l_accept_at = "refused"]
 Set_adopt_at_accepted(s) == [s EXCEPT !.l_adopt_at = "accepted"]
 Set_adopt_at_failed(s) == [s EXCEPT !.l_adopt_at = "failed"]
 Set_adopt_at_idle(s) == [s EXCEPT !.l_adopt_at = "idle"]
 Set_adopt_at_known_only(s) == [s EXCEPT !.l_adopt_at = "known_only"]
 Set_adopt_at_not_json(s) == [s EXCEPT !.l_adopt_at = "not_json"]
+Set_adopt_at_placed(s) == [s EXCEPT !.l_adopt_at = "placed"]
 Set_adopt_at_refused(s) == [s EXCEPT !.l_adopt_at = "refused"]
 Set_adopt_at_unread(s) == [s EXCEPT !.l_adopt_at = "unread"]
+Set_adopt_at_waiting(s) == [s EXCEPT !.l_adopt_at = "waiting"]
 Set_too_large_false(s) == [s EXCEPT !.l_too_large = "false"]
 Set_too_large_true(s) == [s EXCEPT !.l_too_large = "true"]
 Set_untrust_at_done(s) == [s EXCEPT !.l_untrust_at = "done"]
 Set_untrust_at_failed(s) == [s EXCEPT !.l_untrust_at = "failed"]
 Set_untrust_at_idle(s) == [s EXCEPT !.l_untrust_at = "idle"]
 Set_untrust_at_refused(s) == [s EXCEPT !.l_untrust_at = "refused"]
+Start_accept(s) == [s EXCEPT !.w_accept = "pending"]
 Start_adopt_seed(s) == [s EXCEPT !.w_adopt_seed = "pending"]
 Start_withdraw(s) == [s EXCEPT !.w_withdraw = "pending"]
+Drop_accept(s) == [s EXCEPT !.w_accept = "idle"]
+Drop_adopt_seed(s) == [s EXCEPT !.w_adopt_seed = "idle"]
+Drop_withdraw(s) == [s EXCEPT !.w_withdraw = "idle"]
 Match_roots(s) == TRUE
 Match_bundle(s) == TRUE
 
@@ -49,44 +59,52 @@ Init == st \in {
          l_too_large |-> "false",
          l_adopt_at |-> "idle",
          l_untrust_at |-> "idle",
+         l_accept_at |-> "idle",
          r_roots |-> "idle",
          c_roots_answer |-> "-",
          c_roots_rows |-> "-",
          c_roots_unreadable |-> "-",
          c_roots_banner |-> "-",
          c_roots_withdrawable |-> "-",
+         c_roots_acceptable |-> "-",
          c_roots_eval_error |-> "-",
          c_roots_quorum |-> "-",
          c_roots_drill |-> "-",
          c_roots_holders |-> "-",
          r_bundle |-> "idle",
          c_bundle_answer |-> "-",
+         c_bundle_head |-> "-",
          w_adopt_seed |-> "idle",
          w_withdraw |-> "idle",
+         w_accept |-> "idle",
          sheet |-> "none"] :
         window0 \in {"compact", "wide"}}
 
-Answers_roots == {a \in [answer : {"listed", "refused", "not_here"}, rows : {"false", "true"}, unreadable : {"false", "true"}, banner : {"false", "true"}, withdrawable : {"false", "true"}, eval_error : {"false", "true"}, quorum : {"false", "true"}, drill : {"false", "true"}, holders : {"false", "true"}] : ((a.answer = "listed") \/ (~(((a.rows = "true") \/ (a.unreadable = "true")) \/ (a.banner = "true")))) /\ ((a.rows = "true") \/ (~(((((a.withdrawable = "true") \/ (a.eval_error = "true")) \/ (a.quorum = "true")) \/ (a.drill = "true")) \/ (a.holders = "true"))))}
+Answers_roots == {a \in [answer : {"listed", "refused", "not_here"}, rows : {"false", "true"}, unreadable : {"false", "true"}, banner : {"false", "true"}, withdrawable : {"false", "true"}, acceptable : {"false", "true"}, eval_error : {"false", "true"}, quorum : {"false", "true"}, drill : {"false", "true"}, holders : {"false", "true"}] : ((a.answer = "listed") \/ (~(((a.rows = "true") \/ (a.unreadable = "true")) \/ (a.banner = "true")))) /\ ((a.rows = "true") \/ (~((((((a.withdrawable = "true") \/ (a.acceptable = "true")) \/ (a.eval_error = "true")) \/ (a.quorum = "true")) \/ (a.drill = "true")) \/ (a.holders = "true")))) /\ (~((a.acceptable = "true") /\ (((((a.unreadable = "true") \/ (a.eval_error = "true")) \/ (a.quorum = "true")) \/ (a.drill = "true")) \/ (a.holders = "true"))))}
 
 Answer_roots ==
     /\ st.r_roots = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_roots = "failed"])
-       \/ \E a \in Answers_roots : st' = Norm([st EXCEPT !.r_roots = "ok", !.c_roots_answer = a.answer, !.c_roots_rows = a.rows, !.c_roots_unreadable = a.unreadable, !.c_roots_banner = a.banner, !.c_roots_withdrawable = a.withdrawable, !.c_roots_eval_error = a.eval_error, !.c_roots_quorum = a.quorum, !.c_roots_drill = a.drill, !.c_roots_holders = a.holders])
+       \/ \E a \in Answers_roots : st' = Norm([st EXCEPT !.r_roots = "ok", !.c_roots_answer = a.answer, !.c_roots_rows = a.rows, !.c_roots_unreadable = a.unreadable, !.c_roots_banner = a.banner, !.c_roots_withdrawable = a.withdrawable, !.c_roots_acceptable = a.acceptable, !.c_roots_eval_error = a.eval_error, !.c_roots_quorum = a.quorum, !.c_roots_drill = a.drill, !.c_roots_holders = a.holders])
 
-Answers_bundle == {a \in [answer : {"shown", "not_in_force", "not_here"}] : TRUE}
+Answers_bundle == {a \in [answer : {"shown", "not_in_force", "not_here"}, head : {"false", "true"}] : ((a.answer = "shown") \/ (~(a.head = "true")))}
 
 Answer_bundle ==
     /\ st.r_bundle = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_bundle = "failed"])
-       \/ \E a \in Answers_bundle : st' = Norm([st EXCEPT !.r_bundle = "ok", !.c_bundle_answer = a.answer])
+       \/ \E a \in Answers_bundle : st' = Norm([st EXCEPT !.r_bundle = "ok", !.c_bundle_answer = a.answer, !.c_bundle_head = a.head])
 
 Outcome_adopt_seed ==
     /\ st.w_adopt_seed = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_bundle(Ask_roots(Set_adopt_at_failed([st EXCEPT !.w_adopt_seed = "failed"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_accepted([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_known_only([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_unread([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_refused([st EXCEPT !.w_adopt_seed = "done"])))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_bundle(Ask_roots(Set_adopt_at_failed([st EXCEPT !.w_adopt_seed = "failed"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_placed([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_waiting([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_accepted([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_known_only([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_unread([st EXCEPT !.w_adopt_seed = "done"])))} \cup {Ask_bundle(Ask_roots(Set_adopt_at_refused([st EXCEPT !.w_adopt_seed = "done"])))})}
 
 Outcome_withdraw ==
     /\ st.w_withdraw = "pending"
     /\ st' \in {Norm(t) : t \in ({Ask_bundle(Ask_roots(Set_untrust_at_failed([st EXCEPT !.w_withdraw = "failed"])))} \cup {Ask_bundle(Ask_roots(Set_untrust_at_done([st EXCEPT !.w_withdraw = "done"])))} \cup {Ask_bundle(Ask_roots(Set_untrust_at_refused([st EXCEPT !.w_withdraw = "done"])))})}
+
+Outcome_accept ==
+    /\ st.w_accept = "pending"
+    /\ st' \in {Norm(t) : t \in ({Ask_bundle(Ask_roots(Set_accept_at_failed([st EXCEPT !.w_accept = "failed"])))} \cup {Ask_bundle(Ask_roots(Set_accept_at_done([st EXCEPT !.w_accept = "done"])))} \cup {Ask_bundle(Ask_roots(Set_accept_at_refused([st EXCEPT !.w_accept = "done"])))})}
 
 Confirm_import ==
     /\ st.sheet = "import"
@@ -133,14 +151,20 @@ Press_refresh ==
 Press_untrust ==
     /\ st.sheet = "none"
     /\ ((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) /\ (st.c_roots_withdrawable = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Start_withdraw(Set_untrust_at_idle(st))}}
+    /\ (((st.w_adopt_seed # "pending") /\ (st.w_withdraw # "pending")) /\ (st.w_accept # "pending"))
+    /\ st' \in {Norm(t) : t \in {Start_withdraw(Drop_accept(Set_accept_at_idle(Set_untrust_at_idle(st))))}}
+
+Press_accept ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) /\ (st.c_roots_acceptable = "true"))
+    /\ (((st.w_adopt_seed # "pending") /\ (st.w_withdraw # "pending")) /\ (st.w_accept # "pending"))
+    /\ st' \in {Norm(t) : t \in {Start_accept(Drop_withdraw(Set_untrust_at_idle(Set_accept_at_idle(st))))}}
 
 Press_untrust_dismiss ==
     /\ st.sheet = "none"
     /\ (st.l_untrust_at = "done")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_adopt_at_idle(Set_untrust_at_idle(st))}}
+    /\ st' \in {Norm(t) : t \in {Drop_withdraw(Set_adopt_at_idle(Set_untrust_at_idle(st)))}}
 
 Press_seed_file ==
     /\ st.sheet = "none"
@@ -163,20 +187,21 @@ Press_too_large_dismiss ==
 Press_import_review ==
     /\ st.sheet = "none"
     /\ TRUE
-    /\ ((st.l_seed # "blank") /\ (st.w_adopt_seed # "pending"))
-    /\ st' \in {Norm(t) : t \in {Open_import(Set_adopt_at_idle(st))}}
+    /\ ((st.l_seed # "blank") /\ (((st.w_adopt_seed # "pending") /\ (st.w_withdraw # "pending")) /\ (st.w_accept # "pending")))
+    /\ st' \in {Norm(t) : t \in {Open_import(Drop_adopt_seed(Set_adopt_at_idle(st)))}}
 
 Press_import_review_not_json ==
     /\ st.sheet = "none"
-    /\ ((st.l_seed # "blank") /\ (st.w_adopt_seed # "pending"))
+    /\ ((st.l_seed # "blank") /\ (((st.w_adopt_seed # "pending") /\ (st.w_withdraw # "pending")) /\ (st.w_accept # "pending")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_adopt_at_not_json(st)}}
+    /\ st' \in {Norm(t) : t \in {Drop_adopt_seed(Set_adopt_at_not_json(st))}}
 
 Next ==
     \/ Answer_roots
     \/ Answer_bundle
     \/ Outcome_adopt_seed
     \/ Outcome_withdraw
+    \/ Outcome_accept
     \/ Confirm_import
     \/ Cancel_import
     \/ Edit_seed
@@ -185,6 +210,7 @@ Next ==
     \/ Press_back
     \/ Press_refresh
     \/ Press_untrust
+    \/ Press_accept
     \/ Press_untrust_dismiss
     \/ Press_seed_file
     \/ Press_pick_refused_large
@@ -240,6 +266,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.r_bundle = "ok")) /\ (st.c_bundle_answer = "shown")) => st.r_bundle = "ok")
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.r_bundle = "ok")) /\ (st.c_bundle_answer = "shown")) => st.r_bundle = "ok")
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.r_bundle = "ok")) /\ (st.c_bundle_answer = "shown")) => st.r_bundle = "ok")
+    /\ ((((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.r_bundle = "ok")) /\ (st.c_bundle_answer = "shown")) /\ (st.c_bundle_head = "true")) => st.r_bundle = "ok")
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.r_bundle = "ok")) /\ (st.c_bundle_answer = "not_in_force")) => st.r_bundle = "ok")
     /\ ((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) => st.r_roots = "ok")
     /\ ((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) => st.r_roots = "ok")
@@ -252,5 +279,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) /\ (~(st.c_roots_eval_error = "true"))) => st.r_roots = "ok")
     /\ (((((st.r_roots = "ok") /\ (st.c_roots_answer = "listed")) /\ (st.c_roots_rows = "true")) /\ (st.c_roots_holders = "true")) => st.r_roots = "ok")
     /\ ((st.w_withdraw = "pending") => st.w_withdraw = "pending")
+    /\ ((st.w_accept = "pending") => st.w_accept = "pending")
     /\ ((st.w_adopt_seed = "pending") => st.w_adopt_seed = "pending")
 ================================================================

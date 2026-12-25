@@ -200,7 +200,8 @@
        "enabled": null,
        "per": null,
        "tags": {
-        "root": "btn_child_safety_enable"
+        "root": "btn_child_safety_enable",
+        "reason": "btn_child_safety_enable__reason"
        }
       }
      ]
@@ -248,7 +249,8 @@
        "enabled": null,
        "per": null,
        "tags": {
-        "root": "btn_child_safety_state_adult"
+        "root": "btn_child_safety_state_adult",
+        "reason": "btn_child_safety_state_adult__reason"
        }
       },
       {

@@ -95,9 +95,13 @@ class NameBeforeLineTest {
         }
 
     @Test
-    fun anotherRefusalKeepsItsSentenceAndNoBack() =
-        stopped("self_identity.owner_unreadable", "") { _, _ ->
+    fun anotherRefusalKeepsItsSentenceAndBackLeadsToTheNameToo() =
+        stopped("self_identity.owner_unreadable", "") { r, s ->
             assertNotNull(seen[SetupTags.FINISH_UNCLAIMED])
-            assertNull(seen[back])
+            // CSD-147's `review_back`: nothing was made or claimed, so the way back is open whatever the reason.
+            kotlin.test.assertTrue(ai.ciris.mobile.shared.platform.TestAutomation.triggerClick(back), "no way back: ${seen.keys}")
+            s.frames(40)
+            assertEquals("Anna", seen[SetupTags.NAME]?.text)
+            assertEquals("claim" in r.node.calls, false)
         }
 }

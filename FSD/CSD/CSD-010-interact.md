@@ -45,7 +45,7 @@ fields:
     use: display-only
     type: string
     example: "I can help with that — here is what I found."
-    renders: "an agent bubble in the transcript, oldest first"
+    renders: "an agent bubble in the transcript, oldest first, with its time by this device's clock, and its date where that is another day"
     tag: msg_agent_0
   - ceg: x_private:user_message_text
     use: emit
@@ -58,7 +58,7 @@ fields:
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "the reasoning timeline: one row per pipeline step, named as the emoji legend names it (thought_start ❓, snapshot_and_context ▶, dma_results ≈, conscience_result ◎, action_result ⚠)"
+    renders: "the reasoning timeline: one row per pipeline step, with its time to the second and named as the emoji legend names it (thought_start ❓, snapshot_and_context ▶, dma_results ≈, conscience_result ◎, action_result ⚠)"
     tag: "proposed:interact_timeline_row"
     blocked_by: [CIRISAgent#1210, CIRISConstitution#106]
   - ceg: dma:pdma:*
@@ -406,7 +406,8 @@ acts:
         on_ok: [{set: {input: blank, attached: false, shed: none, added: true}}]
         on_refused: [{set: {shed: gave_up}}]
         on_fail: [{set: {send_failed: true, added: true}}, {ask: history}]
-    was: btn_send
+    slots: [reason]
+    was: {root: btn_send, reason: btn_send__reason}
   - id: shed_retry
     present: "shed = gave_up"
     shows: [attached]
@@ -417,7 +418,7 @@ acts:
         on_fail: [{set: {send_failed: true, added: true}}, {ask: history}]
     was: chat_shed_retry
   - {id: shed_dismiss, present: "shed = gave_up", effect: [{set: {shed: none}}], was: chat_shed_dismiss}
-  - {id: attach, effect: [{set: {attached: true}}], was: btn_attach}
+  - {id: attach, slots: [reason], effect: [{set: {attached: true}}], was: {root: btn_attach, reason: btn_attach__reason}}
   - {id: attach_refused_large, effect: [{set: {pick_refusal: too_large}}]}
   - {id: attach_refused_type, effect: [{set: {pick_refusal: unsupported_type}}]}
   - {id: attach_refused_count, effect: [{set: {pick_refusal: too_many}}]}
@@ -587,15 +588,16 @@ another act (§2.3.1).
 
   | Press | Route | Answers |
   |---|---|---|
-  | pause | `POST /v1/system/runtime/pause` `{reason?}` | `processor_state: paused`, `queue_depth`, and what was stopped: `current_step`, `current_step_schema`, `pipeline_state`. Paused already: `success: false`, "Already paused" |
+  | pause | `POST /v1/system/runtime/pause` `{reason?}` | `processor_state: paused`, `queue_depth`, and what was stopped: `current_step`, `current_step_schema`, `pipeline_state`. Paused already: `success: false`, "Already paused"; 3.1.1 answers as it did the first time |
   | resume | `POST /v1/system/runtime/resume` `{reason?}` | `processor_state: active`. Not paused: `success: false`, "Not paused". **Refused with `success: false` while an accord halt stands** |
   | read | `POST /v1/system/runtime/state` | `processor_state: paused \| active \| unknown`, `cognitive_state`. The screen draws from this read: the `cognitive_state` in the pause and resume answers is often "UNKNOWN" |
 
   Neither press writes a row (an in-memory event and a log line), so both are
   `row: null` and take one step, each drawing what it acts on (L12): pause shows
-  the step the agent is held at, by its name, where the answer names one (the code
-  of assistant 3.1.1 leaves `current_step` out), and resume is present only while
-  paused.
+  the step the agent is held at, by its name, where the answer names one, and
+  resume is present only while paused. Assistant 3.1.1 names its first step,
+  `start_round`, in the answer to every pause, whatever it was doing (seen
+  2026-12-24): that says nothing of what is held, so no step is shown for it.
   What a pause does: the processor stops at the next pipeline step boundary and
   holds each thought there; a model call already sent completes and its result
   is held; nothing new is dispatched. A message sent while paused is accepted
@@ -652,7 +654,7 @@ another act (§2.3.1).
   | Held | Drawn |
   |---|---|
   | no answer yet, or `RUNNING` | `btn_emergency_stop`, text `mobile.interact_stop`: the pause (`pauseAgent`). The tag keeps its old name so existing flows still find the brake |
-  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime__populated` with `mobile.interact_paused`: the agent is paused and messages wait until it is resumed; under it the step (`mobile.interact_paused_at_step`), where the pause's answer named one the bundle has a name for |
+  | `PAUSED` | `btn_interact_resume`, text `mobile.runtime_resume` (`resumeAgent`), in place of the stop; and the note `state_interact_runtime__populated` with `mobile.interact_paused`: the agent is paused and messages wait until it is resumed; under it the step (`mobile.interact_paused_at_step`), where the pause's answer named one the bundle has a name for, `start_round` aside |
   | `UNREADABLE` | neither button; the note `state_interact_runtime__refused` with `mobile.interact_runtime_unreadable` |
   | nothing was ever read, and the read failed | the pause; the note `state_interact_runtime__error`: the refusal's own sentence, or `mobile.interact_runtime_unread` |
   | a halt (`halted: true`), over any of these | `txt_interact_halt` with `mobile.interact_halt_held`, the invocation and the time it lapses unconfirmed; or `txt_interact_halt_unread` with `mobile.interact_halt_unread` for any `reading` but `in_effect`. Resume is not drawn; the paused note says that the pause outlives the halt (`mobile.interact_paused_under_halt`) |

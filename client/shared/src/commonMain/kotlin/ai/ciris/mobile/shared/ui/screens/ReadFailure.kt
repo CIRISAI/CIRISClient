@@ -116,7 +116,7 @@ fun ReadFailure.inWords(): ListState {
  * come, and one that comes all the same is then drawn under `<tagPrefix>_error`.
  * [namedTag] is for a card that keeps a failure whose cause the device named
  * ([ReadFailure.Failed.because]) apart from one without a cause (`…__unknown`).
- * [failedBody] is for a page that can't be refreshed: what a person can do there after a failed read.
+ * A page that can't be refreshed says in [failedBody] what a person can do there after a failed read, or gives them [action] to press.
  */
 @Composable
 fun ReadFailureBlock(
@@ -128,6 +128,7 @@ fun ReadFailureBlock(
     inline: Boolean = false,
     namedTag: String? = null,
     failedBody: String = localizedString("mobile.state_read_failed_body"),
+    action: (@Composable () -> Unit)? = null,
 ) {
     val tag = when (failure) {
         is ReadFailure.NotOnThisNode -> "${tagPrefix}_not_on_this_node"
@@ -145,5 +146,6 @@ fun ReadFailureBlock(
         tag = tag,
         modifier = modifier,
         inline = inline,
+        action = action,
     )
 }

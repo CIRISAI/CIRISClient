@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 514 distinct states with this model; TLC
+   The Python explorer reaches 942 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -21,8 +21,10 @@ Set_add_error_none(s) == [s EXCEPT !.l_add_error = "none"]
 Set_add_error_refused(s) == [s EXCEPT !.l_add_error = "refused"]
 Set_adding_false(s) == [s EXCEPT !.l_adding = "false"]
 Set_adding_true(s) == [s EXCEPT !.l_adding = "true"]
+Set_scan_said_true(s) == [s EXCEPT !.l_scan_said = "true"]
 Drop_add_error(s) == [s EXCEPT !.l_add_error = "none"]
 Drop_code(s) == [s EXCEPT !.l_code = "blank"]
+Drop_scan_said(s) == [s EXCEPT !.l_scan_said = "false"]
 Match_peers(s) == (s.q_peers_filter = s.l_filter)
 
 \* A value that lives only while its part of the screen is drawn returns to its
@@ -30,8 +32,9 @@ Match_peers(s) == (s.q_peers_filter = s.l_filter)
 Norm(s) ==
     LET n1 == IF (s.l_adding = "true") THEN s ELSE Drop_code(s)
         n2 == IF (n1.l_adding = "true") THEN n1 ELSE Drop_add_error(n1)
-        n3 == IF (n2.l_adding = "true") \/ n2.sheet # "add_confirm" THEN n2 ELSE Close(n2)
-    IN  n3
+        n3 == IF (n2.l_adding = "true") THEN n2 ELSE Drop_scan_said(n2)
+        n4 == IF (n3.l_adding = "true") \/ n3.sheet # "add_confirm" THEN n3 ELSE Close(n3)
+    IN  n4
 
 Init == st =
         [l_filter |-> "all",
@@ -39,6 +42,7 @@ Init == st =
          l_adding |-> "false",
          l_code |-> "blank",
          l_add_error |-> "none",
+         l_scan_said |-> "false",
          r_peers |-> "idle",
          c_peers_answer |-> "-",
          c_peers_organic |-> "-",
@@ -123,7 +127,7 @@ Press_scan_qr ==
     /\ st.sheet = "none"
     /\ (st.l_adding = "true")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
+    /\ st' \in {Norm(t) : t \in {Set_scan_said_true(st)}}
 
 Next ==
     \/ Answer_peers
@@ -143,9 +147,6 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_peers # "idle" => Match_peers(st))
-Inv_L12_add_peer_from_add_confirm_shown_is_sent ==
-    st.sheet = "add_confirm" =>
-    /\ ((st.l_adding = "true"))
 Inv_L2_list_exactly_one_state ==
     TRUE =>
     /\ ((st.r_peers = "idle") \/ (st.r_peers = "pending") \/ (st.r_peers = "failed") \/ ((st.r_peers = "ok") /\ (st.c_peers_answer = "declined")) \/ (((st.r_peers = "ok") /\ (st.c_peers_answer = "listed")) /\ (~(((st.r_peers = "ok") /\ (st.c_peers_answer = "listed")) /\ ((st.c_peers_organic = "true") \/ ((st.l_show_infra = "true") /\ (st.c_peers_canonical = "true")))))) \/ (((st.r_peers = "ok") /\ (st.c_peers_answer = "listed")) /\ ((st.c_peers_organic = "true") \/ ((st.l_show_infra = "true") /\ (st.c_peers_canonical = "true")))))

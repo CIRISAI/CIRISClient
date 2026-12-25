@@ -73,7 +73,7 @@ fields:
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "federation"
     renders: "what this circle IS — and nothing on the screen says it"
-    tag: "proposed:txt_layer_hub_scope"
+    tag: "proposed:layer_hub_scope"
 ```
 
 `text_network_identity_key`, `card_network_identity`, `btn_network_identity_copy`,
@@ -82,8 +82,7 @@ attached only), the nine `tile_federation_*` and `screen_network_hub` are real
 tags on `NetworkScreen.kt`, and `federation_id_card` (AI assistant attached
 only) on `FederationIdCard.kt`, which the hub draws. None of them is a rule of
 the widest circle; the last `shows:` row is the one the card was placed here to show, and
-it is `proposed:` because nothing here renders it: the tag is the one the other
-four circles' hubs draw their name under (CSD-050).
+it is `proposed:` because nothing renders it.
 
 **There is no mode selector here.** `PUT /v1/system/agent-mode` is an
 agent-only route and this surface shows on every build, so on a bare node a
@@ -356,7 +355,7 @@ and the cases the gate generates from §2.1 are the hub's as it is today.
   `LayerHubScreen(GLOBAL_COMMONS)` is a navigation change across this card,
   CSD-050, CSD-149 and the nav map, for the client lead to decide.
   `GET /v1/mesh/status` is unread.
-* **Stage**: `building` (`proposed:txt_layer_hub_scope`; no flow).
+* **Stage**: `building` (`proposed:layer_hub_scope`; no flow).
 
 ## 5. QA plan
 

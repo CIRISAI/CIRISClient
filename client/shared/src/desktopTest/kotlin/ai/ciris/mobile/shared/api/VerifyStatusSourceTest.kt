@@ -63,6 +63,7 @@ class VerifyStatusSourceTest {
         val client = CIRISApiClient(node.url, "sess:test").apply { setClientMode(ClientMode.AGENT) }
         val read = client.getVerifyStatus()
         assertEquals(1, read.maxLevel, "the assistant's level, not the node's literal 2")
+        assertFalse(read.deviceAnswer, "the AI assistant answered for itself")
         assertTrue(read.levelPending, "pending the device check, as the assistant says")
         assertEquals(listOf("/v1/agent/verify-status"), node.seen)
 
@@ -92,14 +93,15 @@ class VerifyStatusSourceTest {
         val node = node(agentStatus = 404)
         val client = CIRISApiClient(node.url, "sess:test").apply { setClientMode(ClientMode.AGENT) }
         assertEquals(2, client.getVerifyStatus().maxLevel, "the node's answer, as before 3.1")
+        assertTrue(client.getVerifyStatus().deviceAnswer, "the read says that this device answered for itself")
         assertEquals(2, client.getVerifyStatus().maxLevel)
-        assertEquals(listOf("/v1/agent/verify-status", "/v1/system/verify-status", "/v1/system/verify-status"), node.seen,
+        assertEquals(listOf("/v1/agent/verify-status") + List(3) { "/v1/system/verify-status" }, node.seen,
             "the new path is asked once, then not again for this mode and address")
         // A new mode asks again.
         client.setClientMode(ClientMode.NODE)
         client.setClientMode(ClientMode.AGENT)
         client.getVerifyStatus()
-        assertEquals("/v1/agent/verify-status", node.seen[3])
+        assertEquals("/v1/agent/verify-status", node.seen[4])
     }
 
     @Test
@@ -114,7 +116,9 @@ class VerifyStatusSourceTest {
     fun beforeTheModeIsProbedARefusalIsNotTakenAsTheAnswer() = runBlocking {
         val node = node(agentStatus = 503)
         val client = CIRISApiClient(node.url, "sess:test")
-        assertEquals(2, client.getVerifyStatus().maxLevel)
+        val read = client.getVerifyStatus()
+        assertEquals(2, read.maxLevel)
+        assertTrue(read.deviceAnswer)
         assertEquals(listOf("/v1/agent/verify-status", "/v1/system/verify-status"), node.seen)
     }
 }

@@ -44,12 +44,14 @@ reads or writes names a circle. So the card's `context` holds no `circle`, and
 the circle is a statement of what the list is for, not of where its rows are
 placed.
 
-**The words on the way in.** The row under More › Decisions draws only the
+**The hub's words mislead.** The row under More › Decisions draws only the
 title, `commons.federation.environment_graph.title` ("Environment Graph";
 `ShellParts.kt`, `SurfaceList`). The Local community hub's card for this screen
-(`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds the five
-kinds its items are sorted into: want, need, have, can borrow and can barter. No
-press reaches that hub (CSD-050 §1).
+(`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds
+`commons.federation.environment_graph.description` ("Lens-derived environment
+graph — manifold conformity scores per cohort…"), which describes something
+other than this list. The hub is drawn only under the test-mode grid (§4), and
+the string is CSD-050's to fix.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -112,7 +114,7 @@ configuration; this screen is about a community's things.
 
 ```yaml csd:states
 populated: {tag: state_environment_graph_list, renders: "the chips with their counts, then one card per item. The block's own tag, on the page's scroll list, says it by its value, `populated`"}
-empty:     {tag: state_environment_graph_list__empty, renders: "'This device lists no items.' (mobile.env_none_listed): words that name no control, because a bare node draws no +"}
+empty:     {tag: state_environment_graph_list__empty, renders: "'This device lists no items.' (mobile.env_none_listed): words that name no control, because a bare node draws no +. Where the answer held as much as one can, 'This list may not be complete. This device may hold more items.' (mobile.env_cut) stands in their place"}
 loading:   {tag: state_environment_graph_list__loading, renders: "a spinner in place of the rows, and every number an em dash"}
 error:     {tag: environment_items_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, a 5xx, or a reply that cannot be read, never the exception's text"}
 refused:   {tag: state_environment_graph_list__refused, renders: "the owner's stop (a 423 whose detail.kind says so, notice.stop.text), or, from the node, a session that is not the owner's (a 403, auth.not_the_owner)"}
@@ -160,7 +162,7 @@ local:
   #   unknown: no answer, any other 5xx, or a reply that cannot be read. It is not known whether the item was removed.
   remove_result: {type: enum, values: [none, declined, unknown]}
 reads:
-  # POST /v1/memory/query {scope: environment, limit: 100} (CIRISApiClient.queryEnvironmentItems), sent to the node
+  # POST /v1/memory/query {scope: environment, limit: 500} (CIRISApiClient.queryEnvironmentItems), sent to the node
   # (NodeRoutes). With no AI assistant folded the node answers it itself (CIRISServer v0.7.5, src/memory_api.rs,
   # write_without_brain -> query_memory) behind its operator gate (src/auth/operator_gate.rs, require_operator: the
   # node's own host passes, any other caller needs the owner's session). With one folded, the node forwards it
@@ -185,6 +187,10 @@ reads:
       answer: {type: enum, values: [listed, refused, declined], keyed_on: kind}
       # At least one item is listed.
       rows: {type: bool, facet: data}
+      # The answer holds 500 nodes, the most the node sends (src/memory_api.rs, query_memory: `clamp(1, 500)`; the AI
+      # assistant allows 1,000). Neither host says that an answer was cut, so there may be items that did not fit, and
+      # with 500 other nodes of the scope before them it can be all of them.
+      cut: {type: bool, facet: data}
       # This item has notes.
       noted: {type: bool, facet: data}
       # There is more than one of this item.
@@ -196,6 +202,7 @@ reads:
     where:
       # Only a 200 lists nodes (src/memory_api.rs, query_memory; routes/memory.py:369-438).
       - "items.answer = listed or not items.rows"
+      - "items.answer = listed or not items.cut"
       # Notes, a number and a marking are an item's: with no item, none.
       - "items.rows or (not items.noted and not items.several and not items.generated)"
   # GET /v1/system/adapters/context-enrichment?refresh=true (CIRISApiClient.getContextEnrichment), asked only with an
@@ -261,6 +268,8 @@ instances:
   - {id: count, primitive: Metric, of: items, per: category, shown: listed, was: "stat_environment_graph_count.$category"}
   # The number beside the list's heading ("All Items (N)", "Need (N)").
   - {id: listed, primitive: Metric, of: items, shown: listed}
+  # The device may hold items that are not among these: said above the rows, and in the empty card in place of its words.
+  - {id: cut, primitive: FieldRow, of: items, present: "listed and items.cut"}
   - id: list
     primitive: StateBlock
     of: items
@@ -289,7 +298,7 @@ instances:
   # What the last remove came to.
   - {id: remove_declined, primitive: FieldRow, present: "remove_result = declined"}
   - {id: remove_unknown, primitive: FieldRow, present: "remove_result = unknown"}
-  # The item's name, that the node and its links go, and that it cannot be brought back.
+  # The item's name, its category and its condition, and that it can't be undone.
   - id: remove_item
     primitive: ConfirmSheet
     while: can_remove
@@ -389,6 +398,8 @@ carries none of the five categories is not an item. The AI assistant keeps its
 identity mappings there (`user_identity:<kind>:<value>`, written when an account
 is linked; CIRISAgent `logic/utils/identity_resolution.py`), and a list of the
 circle's things is not the place to draw an e-mail address or an account id.
+They count against the 500 nodes an answer holds, so where as many came the page
+says that the list may not be complete, and never that the device lists none.
 
 *Removing.* A row's remove opens a sheet that names the item and says it cannot
 be brought back. The AI assistant deletes the node and its edges, and nothing
@@ -473,7 +484,7 @@ fallback, `src/compose.rs:1612-1627`).
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the items | `POST /v1/memory/query` `{scope: "environment", limit: 100}` | CIRISServer `src/memory_api.rs` (`write_without_brain`, `query_memory`) with no AI assistant folded · CIRISAgent `routes/memory.py:369` with one | **live on both.** The node serves it behind its operator gate: its own host, or the owner's session (`src/auth/operator_gate.rs`, `require_operator`). Folded, the AI assistant answers any session, and shows an OBSERVER only the nodes it created or took part in. A node on PostgreSQL reads its graph too (`Graph::of`; the file's header: "0.5 answered 503 on postgres") |
+| the items | `POST /v1/memory/query` `{scope: "environment", limit: 500}` | CIRISServer `src/memory_api.rs` (`write_without_brain`, `query_memory`) with no AI assistant folded · CIRISAgent `routes/memory.py:369` with one | **live on both.** The node serves it behind its operator gate: its own host, or the owner's session (`src/auth/operator_gate.rs`, `require_operator`). Folded, the AI assistant answers any session, and shows an OBSERVER only the nodes it created or took part in. A node on PostgreSQL reads its graph too (`Graph::of`; the file's header: "0.5 answered 503 on postgres") |
 | **add an item** | `POST /v1/memory/store` | CIRISAgent `routes/memory.py:328` (ADMIN) | **the AI assistant's.** A bare node answers `501 memory.write_not_on_node`, and the screen does not offer it there. A store that failed is a 200 whose `data.status` is `denied` (`services/graph/memory_service.py:91`) |
 | **remove an item** | `DELETE /v1/memory/{node_id}?scope=environment` | CIRISAgent `routes/memory.py:441` (ADMIN) | **the AI assistant's,** as for add. It deletes the node and its edges, and nothing restores it; a delete that failed is a 200 with `status: denied` (`memory_service.py:235`) |
 | context enrichment | `GET /v1/system/adapters/context-enrichment?refresh=true` | CIRISAgent `routes/system/adapters.py:758` (any session) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.readEnrichment`); a bare node has no such route. `refresh=true` runs every enrichment tool again before it answers (§6, question 2) |
@@ -674,7 +685,5 @@ one that writes.
 
 **Still open**
 - `?refresh=true` runs every enrichment tool on each load (§6, question 2).
-- The list asks for 100 nodes of the scope, and nothing on the page says when
-  there are more.
 
 **Stage:** building → building.

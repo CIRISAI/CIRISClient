@@ -158,13 +158,16 @@ fun ConsentScreen(
             // The current stream, only where there is a record; without one the true empty says so.
             if (consentData.hasConsent) {
                 item {
+                    val stream = streamName(consentData, consentData.currentStream)
+                    val expires = consentData.expiresAt?.let { localizedString("mobile.consent_expires", mapOf("date" to messageTime(it))) }
+                    // No day it is so since: the one the AI assistant sends is the first consent's and stays through a change
+                    // of stream. The history below dates each change.
                     CurrentConsentBanner(
                         currentStream = consentData.currentStream,
-                        streamName = streamName(consentData, consentData.currentStream),
-                        grantedAt = consentData.grantedAt,
-                        expiresAt = consentData.expiresAt,
+                        streamName = stream,
+                        expires = expires,
                         partnershipPending = consentData.partnershipPending,
-                        modifier = Modifier.testable("card_consent_status"),
+                        modifier = Modifier.testable("card_consent_status", listOfNotNull(stream, expires).joinToString("\n")),
                     )
                 }
             } else {
@@ -212,7 +215,7 @@ fun ConsentScreen(
                     stream = stream,
                     name = streamName(consentData, stream.id),
                     isActive = stream.id == consentData.currentStream,
-                    offReason = when {
+                    noRequest = when {
                         !unnamed -> null
                         partnershipOptions == null -> localizedString("mobile.state_loading")
                         else -> localizedString("mobile.consent_partner_unread")
@@ -382,8 +385,7 @@ private fun recordState(data: ConsentScreenData, isLoading: Boolean): String = w
 private fun CurrentConsentBanner(
     currentStream: String?,
     streamName: String,
-    grantedAt: String?,
-    expiresAt: String?,
+    expires: String?,
     partnershipPending: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -425,12 +427,9 @@ private fun CurrentConsentBanner(
                     color = streamColor
                 )
 
-                listOfNotNull(
-                    grantedAt?.let { localizedString("mobile.consent_since", mapOf("date" to messageTime(it))) },
-                    expiresAt?.let { localizedString("mobile.consent_expires", mapOf("date" to messageTime(it))) },
-                ).forEach { line ->
+                if (expires != null) {
                     Text(
-                        text = line,
+                        text = expires,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -543,8 +542,8 @@ private fun StreamCard(
     stream: ConsentStreamInfo,
     name: String,
     isActive: Boolean,
-    /** Why the button is off for a reason other than being the current one; null when it is not. */
-    offReason: String?,
+    /** Why no partnership can be asked for now, on the partnered card; null when it can, and on the other two. */
+    noRequest: String?,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -625,8 +624,8 @@ private fun StreamCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            val on = !isActive && offReason == null
-            OffReason("btn_stream_${stream.id}", off = !isActive && offReason != null, reason = offReason.orEmpty(), maxLines = 4)
+            val on = !isActive && noRequest == null
+            if (noRequest != null) OffReason("btn_stream_partnered", off = !isActive, reason = noRequest, maxLines = 4)
             Button(
                 onClick = onSelect,
                 enabled = on,
@@ -826,7 +825,6 @@ data class ConsentScreenData(
     val readFailure: ReadFailure? = null,
     val hasConsent: Boolean = false,
     val currentStream: String? = null,
-    val grantedAt: String? = null,
     val expiresAt: String? = null,
     val partnership: PartnershipAnswer = PartnershipAnswer.NONE,
     val availableStreams: List<ConsentStreamInfo> = emptyList(),
