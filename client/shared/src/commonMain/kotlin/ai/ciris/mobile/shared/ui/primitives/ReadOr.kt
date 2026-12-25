@@ -10,10 +10,11 @@ import kotlinx.coroutines.flow.StateFlow
  * `pics?.stands.readOr(emptyMap())`, never `pics?.stands?.collectAsState()?.value` (`client/tools/check_safe_call_reads.py`).
  *
  * After `?.` the read runs only where the flow is there, and in some of these expressions the Compose compiler (Kotlin
- * 2.0.21) puts no group around it. When the flow arrives, Compose gives the new read the place of the next read of the
- * page, and every value after it is handed the one before. ChatScreen did that with a room's pictures: on an iPhone the
- * line over the field, a text, was handed kotlin.collections.EmptyMap, and the app ended with a SIGSEGV as soon as the
- * chat's data arrived (2 of 2 times, 2026-12-24, tree 9c5154e0d; both crash reports show the same address in EmptyMap).
+ * 2.0.21) puts no group around it. When the flow arrives, the new read takes the place of the page's next one, that one
+ * the place of the one after it, and so on. A part of the page that is drawn a moment later still holds the old places.
+ * Opening a chat did that with the room's pictures, in ChatScreen. Seen on the iOS simulator, 2026-12-25, tree 9c5154e0d:
+ * the state of the line over the field (a text) got the pictures' `{}`, the page's body still read it, and the app ended
+ * with a SIGSEGV in LocalizationManager.resolveKey. Not each time: 3 of 7 openings. With an unconditional read, 0 of 5.
  *
  * This is always called, so it always has its place, and [key] begins anew where the flow is another one.
  */

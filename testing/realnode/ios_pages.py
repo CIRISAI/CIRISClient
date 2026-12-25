@@ -56,8 +56,9 @@ def entries(destination, prefix):
     for row in like(prefix + r"\w+"):
         home(destination)
         if not press(re.escape(row), row): continue
-        for card in like(r"nav_epistemic_\w+"):
-            press(re.escape(card), f"{row}-{card.removeprefix('nav_epistemic_')}"); press("btn_nav_back", f"{row}-back", must=False)
+        for card in like(r"nav_epistemic_\w+"):                  # each from the bar anew: some pages' back goes to another page
+            if card not in tags(): home(destination); press(re.escape(row), row)
+            press(re.escape(card), f"{row}-{card.removeprefix('nav_epistemic_')}")
 
 
 def chat():
