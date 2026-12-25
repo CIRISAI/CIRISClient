@@ -718,7 +718,9 @@ claim of §3 is read from source.
 **Tests.** `SchedulerWireTest` answers the three reads, the create and the cancel
 over a socket as the sources say the agent does; `SchedulerScreenDrawnTest` draws
 and presses the page and the form for each; `SchedulerTimesTest` pins the words
-for a time and the time that is sent.
+for a time and the time that is sent. `StatusOnAPhoneTest` measures how far each
+status, state and number stands out from its ground, in both brightnesses and
+every palette, and draws the tiles at the width of a phone in every language.
 `HonestStatesTest.scheduler_a_500_is_not_No_Scheduled_Tasks` (a failed list read
 is kept, and the tiles' numbers stay unread) and `RuntimeGroupReviewTest` (the
 create body, the quarantined count) pin parts of it.
