@@ -1838,10 +1838,6 @@ private fun CIRISAppSession(
     val accordViewModel: ai.ciris.mobile.shared.viewmodels.AccordViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.AccordViewModel(apiClient, edition = { capsNow.value.edition })
     }
-    // The final genesis (CIRISServer 0.5.220): the Accord card's re-mint sheet.
-    val finalGenesisViewModel: ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.FinalGenesisViewModel(apiClient)
-    }
     // Trust root (card: Accord › this node's trust root) — CIRISServer#400.
     val trustRootViewModel: ai.ciris.mobile.shared.viewmodels.TrustRootViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TrustRootViewModel(apiClient)
@@ -4631,12 +4627,12 @@ private fun CIRISAppSession(
 
             Screen.Accord -> {
                 // Accord card (Manage group): the HUMANITY_ACCORD constitutional
-                // surface — entrenched family + quorum:2/3 holder roster + pending
-                // invocations (CC 4.2.1 per-kind styling) with owner-gated concur.
+                // surface — the halt in force, the family and its holders, what waits
+                // for another holder (CC 4.2.1 per-kind styling) and the history, with
+                // the two acts a holder signs: a drill and a halt.
                 PlatformLogger.d(TAG, "[Screen.Accord] Rendering accord screen")
                 AccordScreen(
                     viewModel = accordViewModel,
-                    finalGenesis = finalGenesisViewModel,
                     onBack = { currentScreen = Screen.Interact },
                     onOpenTrustRoot = { currentScreen = Screen.TrustRoot },
                     nodeEdition = nodeCapabilities.edition,

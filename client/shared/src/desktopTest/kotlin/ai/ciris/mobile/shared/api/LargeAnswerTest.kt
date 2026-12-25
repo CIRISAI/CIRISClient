@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.models.federation.TrustRootBundleDto
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -7,24 +8,33 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
- * The amend dry run (CIRISServer main ffff40e0, JAR 7f49eaff) failed at FINISH
- * with "Content-Length mismatch: expected 148945 bytes, but received 0 bytes"
- * while the node had finished and a curl repeat returned all 148,945 bytes.
- * A finish body is that large because it carries the whole bundle verbatim.
+ * A very long answer is read whole. A node once answered with 148,945 bytes and the app failed with
+ * "Content-Length mismatch: expected 148945 bytes, but received 0 bytes", while a curl repeat returned them all.
+ * The bundle a device runs on is that long, because it carries every statement of the trust root.
  */
-class LargeFinishBodyTest {
+class LargeAnswerTest {
 
-    private fun finishBody(size: Int): String {
-        val head = """{"mode":"amend","complete":true,"version":4,"bundle_path":"/tmp/canonical_seed.json","bundle_sha256":"ab","bundle_json":""""
-        val tail = """","serve_transport_destinations":["k"],"verified":{"quorum_verified":2}}"""
-        return head + "x".repeat(size - head.length - tail.length) + tail
+    private val head = """{"bundle_fingerprint":"ab","charter_root_key_id":"humanity-accord","community":{"pad":""""
+    private val tail = """"},"served_by":"node-1"}"""
+
+    /** A bundle of [size] bytes, whose last member stands after the long one. */
+    private fun bundle(size: Int): String = head + "x".repeat(size - head.length - tail.length) + tail
+
+    /** The long member came whole, and so did what follows it. */
+    private fun readWhole(dto: TrustRootBundleDto) {
+        assertEquals(SIZE - head.length - tail.length, dto.community?.jsonObject?.get("pad")?.jsonPrimitive?.content?.length)
+        assertEquals("node-1", dto.servedBy)
     }
 
     private fun serve(delayMs: Long, body: String): HttpServer =
@@ -41,21 +51,18 @@ class LargeFinishBodyTest {
         }
 
     private fun roundTrip(delayMs: Long) {
-        val body = finishBody(148_945)
-        val node = serve(delayMs, body)
+        val node = serve(delayMs, bundle(SIZE))
         try {
             val url = "http://127.0.0.1:${node.address.port}"
-            val dto = runBlocking { CIRISApiClient(url, "tok").finishFinalGenesisAmend(url) }
-            assertEquals(4, dto.version)
-            assertEquals(body, dto.bundleText?.let { body }, "decoded")
+            readWhole(runBlocking { CIRISApiClient(url, "tok").getTrustRootBundle(url) })
         } finally {
             node.stop(0)
         }
     }
 
-    @Test fun aLargeFinishBodyIsReadWhole() = roundTrip(0)
+    @Test fun aLargeAnswerIsReadWhole() = roundTrip(0)
 
-    @Test fun aLargeFinishBodyAfterASlowAssembleIsReadWhole() = roundTrip(3_000)
+    @Test fun aLargeAnswerThatIsLongInComingIsReadWhole() = roundTrip(3_000)
 
     /**
      * hyper's framing, by hand: the head written and flushed first, then — after
@@ -89,12 +96,10 @@ class LargeFinishBodyTest {
     }
 
     private fun rawRoundTrip(headDelayMs: Long, bodyDelayMs: Long) {
-        val body = finishBody(148_945)
-        val (ss, _) = rawServe(headDelayMs, bodyDelayMs, body)
+        val (ss, _) = rawServe(headDelayMs, bodyDelayMs, bundle(SIZE))
         try {
             val url = "http://127.0.0.1:${ss.localPort}"
-            val dto = runBlocking { CIRISApiClient(url, "tok").finishFinalGenesisAmend(url) }
-            assertEquals(4, dto.version)
+            readWhole(runBlocking { CIRISApiClient(url, "tok").getTrustRootBundle(url) })
         } finally {
             ss.close()
         }
@@ -105,20 +110,19 @@ class LargeFinishBodyTest {
     @Test fun headThenALateBodyIsReadWhole() = rawRoundTrip(0, 1_900)
 
     /**
-     * The dry run's log: a `GET …/amend` status poll ran WHILE the finish was in
-     * flight, each call on its own client closed in `finally`, and the finish's
-     * save of its body read 0 of 148,945 bytes.
+     * What stood in that node's log: a small read ran again and again WHILE the long answer was in flight, each call
+     * on its own client closed in `finally`, and the long one's save of its body read 0 of 148,945 bytes.
      */
-    @Test fun aStatusPollDuringTheFinishDoesNotEmptyItsBody() {
-        val body = finishBody(148_945)
-        val status = """{"mode":"amend","needed":2,"signed":["a","b"],"status":"2 of 3","complete":true,"serve_transport_destinations":["k"]}"""
+    @Test fun aSmallReadBesideItDoesNotEmptyTheLongAnswer() {
+        val body = bundle(SIZE)
+        val small = """{"halted":false}"""
         val node = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             executor = java.util.concurrent.Executors.newCachedThreadPool()
             createContext("/") { ex ->
                 ex.requestBody.use { it.readBytes() }
-                val finish = ex.requestURI.path.endsWith("/finish")
-                if (finish) Thread.sleep(1_900)
-                val bytes = (if (finish) body else status).toByteArray()
+                val long = ex.requestURI.path == "/v1/trust-root/bundle"
+                if (long) Thread.sleep(1_900)
+                val bytes = (if (long) body else small).toByteArray()
                 ex.responseHeaders.add("Content-Type", "application/json")
                 ex.sendResponseHeaders(200, bytes.size.toLong())
                 ex.responseBody.use { it.write(bytes) }
@@ -129,19 +133,25 @@ class LargeFinishBodyTest {
             val url = "http://127.0.0.1:${node.address.port}"
             val api = CIRISApiClient(url, "tok")
             runBlocking {
-                val finish = async(Dispatchers.Default) { api.finishFinalGenesisAmend(url) }
+                val long = async(Dispatchers.Default) { api.getTrustRootBundle(url) }
+                val polled = AtomicInteger()
                 val polls = launch(Dispatchers.Default) {
                     while (isActive) {
-                        runCatching { api.getFinalGenesisAmendStatus(url) }
+                        runCatching { api.getAccordHaltStatus(url) }.onSuccess { polled.incrementAndGet() }
                         delay(50)
                     }
                 }
-                val dto = finish.await()
+                val dto = long.await()
                 polls.cancel()
-                assertEquals(4, dto.version)
+                assertTrue(polled.get() > 0, "nothing was read beside it")
+                readWhole(dto)
             }
         } finally {
             node.stop(0)
         }
+    }
+
+    private companion object {
+        const val SIZE = 148_945
     }
 }

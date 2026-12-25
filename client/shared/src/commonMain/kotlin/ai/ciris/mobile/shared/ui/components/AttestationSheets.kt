@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.viewmodels.AccordRead
 import androidx.compose.runtime.compositionLocalOf
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.AccordHolderDto
-import ai.ciris.mobile.shared.models.federation.PendingCoscrubDto
 import ai.ciris.mobile.shared.platform.DirectoryPickerDialog
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -21,11 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -46,19 +42,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonElement
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
 
 /**
- * The shared sign / confirm sub-flows for the Trust Root — defined ONCE, opened by
- * any op. This is where the old duplication dies: admit-node, add-canonical,
- * replace, drill, announce all open [HardwareScrubSheet]; Cosign on an invocation
- * uses [CosignSheet]; Withdraw uses [ConfirmDestructive]. Every one wraps an
- * existing `AccordViewModel` method — no server change.
+ * The one form an accord holder signs with, defined ONCE: a drill and a halt both open
+ * [HardwareScrubSheet].
  *
- * The no-crypto posture is a property of these sheets (stated once): the app holds
+ * The no-crypto posture is a property of this form (stated once): the app holds
  * NO keys, the node re-opens the holder's YubiKey + USB-wrapped ML-DSA, and the
  * YubiKey touch is the human consent.
  */
@@ -89,12 +80,9 @@ private fun nobodyToPickKey(read: AccordRead): String = when (read) {
 /** Asks for the roster again; called when the holder picker opens on a roster that was not answered. */
 val LocalAccordRosterReread = compositionLocalOf<() -> Unit> { {} }
 
-/** The holder-picker + USB-picker + PIN inputs every signing sub-flow needs.
- *  Shared beyond this file: the multi-step Re-mint sheet embeds it directly
- *  (its step buttons live inline, so [HardwareScrubSheet]'s single submit
- *  doesn't fit). */
+/** The holder picker, the USB folder and the PIN: what every signature of a holder needs. */
 @Composable
-fun ColumnScope.HolderSignInputs(
+private fun ColumnScope.HolderSignInputs(
     holders: List<AccordHolderDto>,
     holderKeyId: String,
     onHolder: (String) -> Unit,
@@ -104,7 +92,7 @@ fun ColumnScope.HolderSignInputs(
     onPin: (String) -> Unit,
     tagPrefix: String,
     /** The tag of the picker's sentence when it has nobody to offer. */
-    rosterNoteTag: String? = null,
+    rosterNoteTag: String,
 ) {
     val rosterRead = LocalAccordRosterRead.current
     val rosterReread = LocalAccordRosterReread.current
@@ -128,7 +116,7 @@ fun ColumnScope.HolderSignInputs(
                 DropdownMenuItem(
                     text = {
                         val note = localizedString(nobodyToPickKey(rosterRead))
-                        Text(note, modifier = if (rosterNoteTag != null) Modifier.testable(rosterNoteTag, note) else Modifier)
+                        Text(note, modifier = Modifier.testable(rosterNoteTag, note))
                     },
                     onClick = { holderMenu = false },
                 )
@@ -177,8 +165,8 @@ fun ColumnScope.HolderSignInputs(
         onDismiss = { usbPicker = false },
     )
     Spacer(Modifier.height(6.dp))
-    // The PIN takes no `/input`, on purpose. A halt, a drill and an announcement are signed from this form and cannot be
-    // taken back; without the PIN the button stays grey, so a test run cannot raise a real one.
+    // The PIN takes no `/input`, on purpose. A halt and a drill are signed from this form and cannot be taken back;
+    // without the PIN the button stays grey, so a test run cannot raise a real one.
     OutlinedTextField(
         value = pin,
         onValueChange = onPin,
@@ -207,10 +195,9 @@ fun ColumnScope.HolderSignInputs(
 }
 
 /**
- * The one hardware-scrub sheet (§3.2/§3.3). Holder + USB + PIN, plus one optional
- * kind [extras] block (target node picker, canonical IP/transport, announce text).
- * Admit-node, add-canonical, replace, drill, and announce all open THIS — the only
- * difference is the [extras] block and which VM method [onSubmit] calls.
+ * The one hardware-scrub sheet (§3.2/§3.3): holder + USB + PIN, plus one optional
+ * [extras] block over them (a 0.5 node's drill id). A drill and a halt differ in their
+ * words, in that block and in which view-model method [onSubmit] calls.
  */
 @Composable
 fun HardwareScrubSheet(
@@ -221,7 +208,7 @@ fun HardwareScrubSheet(
     submitLabel: String,
     submitBusyLabel: String,
     tagPrefix: String,
-    rosterNoteTag: String? = null,
+    rosterNoteTag: String,
     extraReady: Boolean = true,
     extras: (@Composable ColumnScope.() -> Unit)? = null,
     onSubmit: (holderKeyId: String, usbPath: String, pin: String?, modulePath: String?) -> Unit,
@@ -319,223 +306,6 @@ fun HardwareScrubSheet(
             TextButton(
                 onClick = onDismiss,
                 modifier = Modifier.testableClickable("btn_scrub_cancel_$tagPrefix") { onDismiss() },
-            ) { Text(localizedString("mobile.accord_scrub_cancel")) }
-        },
-    )
-}
-
-/**
- * The m-of-n cosign confirmation (§3.2). Shows the object + current signers, then
- * the same holder-scrub inputs — "your node signs; the app holds no keys". Used by
- * Cosign on an invocation (halt / drill / notify) — maps to `AccordViewModel.concur`.
- */
-@Composable
-fun CosignSheet(
-    invocationId: String,
-    kindLabel: String,
-    signed: Int,
-    threshold: Int,
-    binding: Boolean,
-    holders: List<AccordHolderDto>,
-    busy: Boolean,
-    onSubmit: (holderKeyId: String, usbPath: String, pin: String?, modulePath: String?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    HardwareScrubSheet(
-        title = localizedString("mobile.accord_cosign_title"),
-        subtitle = localizedString("mobile.accord_cosign_desc"),
-        holders = holders,
-        busy = busy,
-        submitLabel = localizedString("mobile.accord_cosign_submit"),
-        submitBusyLabel = localizedString("mobile.accord_cosign_submit_busy"),
-        tagPrefix = "cosign_$invocationId",
-        rosterNoteTag = "txt_accord_holder_roster_note",
-        onSubmit = onSubmit,
-        onDismiss = onDismiss,
-        extras = {
-            Text(
-                "$kindLabel · $invocationId",
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                localizedString("mobile.accord_quorum_short")
-                    .replace("{signed}", signed.toString())
-                    .replace("{threshold}", threshold.toString()),
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (binding) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    localizedString("mobile.accord_cosign_binding_warn"),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        },
-    )
-}
-
-/**
- * The **canonical co-scrub** cosign sheet (CIRISServer#174). Distinct from the
- * invocation [CosignSheet]: it appends THIS holder's scrub to a `SignedKeyRecord`
- * partial (verify's `append_scrub`, byte-identical envelope) toward the family
- * m-of-n. Two ways in:
- *   - [entry] non-null → a "Pending co-signs" row; its `partial` is submitted verbatim.
- *   - [entry] null → the paste fallback (works without gossip): paste the partial JSON.
- *
- * The parse is guarded — malformed JSON calls [onError] and keeps the sheet open.
- * Built on [HardwareScrubSheet] so the holder + USB + PIN inputs are identical.
- */
-@Composable
-fun CanonicalCosignSheet(
-    entry: PendingCoscrubDto?,
-    holders: List<AccordHolderDto>,
-    busy: Boolean,
-    onSubmit: (holderKeyId: String, usbPath: String, pin: String?, modulePath: String?, partial: JsonElement) -> Unit,
-    onError: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var pasted by remember { mutableStateOf("") }
-    val pasteMode = entry == null
-    // Resolve the error string in composable context — the submit lambda isn't @Composable.
-    val invalidJsonMsg = localizedString("mobile.accord_coscrub_paste_invalid")
-    HardwareScrubSheet(
-        title = localizedString("mobile.accord_coscrub_cosign_title"),
-        subtitle = localizedString("mobile.accord_coscrub_cosign_desc"),
-        holders = holders,
-        busy = busy,
-        submitLabel = localizedString("mobile.accord_coscrub_cosign_submit"),
-        submitBusyLabel = localizedString("mobile.accord_coscrub_cosign_submit_busy"),
-        tagPrefix = "coscrub_${entry?.targetKeyId ?: "paste"}",
-        extraReady = !pasteMode || pasted.isNotBlank(),
-        extras = {
-            if (entry != null) {
-                Text(
-                    localizedString("mobile.accord_coscrub_target", "key", entry.targetKeyId),
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    localizedString("mobile.accord_coscrub_badge")
-                        .replace("{signed}", entry.distinctScrubCount.toString())
-                        .replace("{needed}", entry.quorumNeeded.toString()),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (entry.scrubbers.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        localizedString("mobile.accord_coscrub_scrubbers", "scrubbers", entry.scrubbers.joinToString(", ")),
-                        fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            } else {
-                Text(
-                    localizedString("mobile.accord_coscrub_paste_hint"),
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(6.dp))
-                rememberTextInputDriver("input_coscrub_paste", pasted) { pasted = it }
-                OutlinedTextField(
-                    value = pasted,
-                    onValueChange = { pasted = it },
-                    singleLine = false,
-                    label = { Text(localizedString("mobile.accord_cosign_paste_label")) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 96.dp)
-                        .testable("input_coscrub_paste", pasted),
-                )
-            }
-        },
-        onSubmit = { holderKeyId, usbPath, pin, modulePath ->
-            val partial: JsonElement? = if (entry != null) {
-                entry.partial
-            } else {
-                try {
-                    Json.parseToJsonElement(pasted.trim())
-                } catch (e: Exception) {
-                    onError(invalidJsonMsg)
-                    null
-                }
-            }
-            if (partial != null) {
-                onSubmit(holderKeyId, usbPath, pin, modulePath, partial)
-                onDismiss()
-            }
-        },
-        onDismiss = onDismiss,
-    )
-}
-
-/**
- * The destructive confirm (§3.2) — withdraw / recant. Captures the reason and (for
- * an m-of-n op) the proposal digest INLINE, next to the op it authorizes (replacing
- * the old loose `input_canonical_proposal_digest` field). Maps to
- * `AccordViewModel.withdrawCanonical`.
- */
-@Composable
-fun ConfirmDestructive(
-    title: String,
-    message: String,
-    confirmLabel: String,
-    tagPrefix: String,
-    busy: Boolean,
-    showDigest: Boolean = false,
-    digestLabel: String = "",
-    onConfirm: (digest: String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var digest by remember { mutableStateOf("") }
-    val ready = (!showDigest || digest.isNotBlank()) && !busy
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(modifier = Modifier.testable("destructive_sheet_$tagPrefix")) {
-                Text(
-                    message,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                if (showDigest) {
-                    Spacer(Modifier.height(10.dp))
-                    rememberTextInputDriver("input_destructive_digest_$tagPrefix", digest) { digest = it }
-                    OutlinedTextField(
-                        value = digest,
-                        onValueChange = { digest = it },
-                        singleLine = true,
-                        label = { Text(digestLabel) },
-                        modifier = Modifier.fillMaxWidth().testable("input_destructive_digest_$tagPrefix", digest),
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(digest) },
-                enabled = ready,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                ),
-                modifier = Modifier.testableClickable("btn_destructive_confirm_$tagPrefix", enabled = ready) {
-                    onConfirm(digest)
-                },
-            ) { Text(confirmLabel) }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testableClickable("btn_destructive_cancel_$tagPrefix") { onDismiss() },
             ) { Text(localizedString("mobile.accord_scrub_cancel")) }
         },
     )
