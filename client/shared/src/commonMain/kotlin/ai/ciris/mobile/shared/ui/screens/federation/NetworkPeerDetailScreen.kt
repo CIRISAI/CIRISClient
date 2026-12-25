@@ -17,27 +17,10 @@ import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.theme.CIRISColors
 import ai.ciris.mobile.shared.viewmodels.NetworkPeerDetailViewModel
 import ai.ciris.mobile.shared.viewmodels.PeerDetailFailure
-import ai.ciris.mobile.shared.viewmodels.PeerWrite
-import ai.ciris.mobile.shared.viewmodels.SasOutcome
-import ai.ciris.mobile.shared.viewmodels.SasOutcomeResult
-import ai.ciris.mobile.shared.viewmodels.SasRead
-import ai.ciris.mobile.shared.viewmodels.SasWriteRefusal
-import ai.ciris.mobile.shared.viewmodels.mismatchSheetKeepsBlock
-import ai.ciris.mobile.shared.viewmodels.mismatchUntrustedLineShown
-import ai.ciris.mobile.shared.viewmodels.partialWriteLineShown
-import ai.ciris.mobile.shared.viewmodels.sasDigitsGrouped
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
-import ai.ciris.mobile.shared.ui.primitives.CardShell
-import ai.ciris.mobile.shared.ui.primitives.CirisButton
-import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
-import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
-import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
-import ai.ciris.mobile.shared.ui.primitives.FieldRow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
-import ai.ciris.mobile.shared.ui.theme.CirisTheme
-import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,13 +53,10 @@ import kotlinx.datetime.Clock
  *  - Header: trust glyph + alias + full 32-char hex key id with copy
  *  - Trust state segmented control (BLOCKED guarded by confirm dialog)
  *  - Reachability per medium (ratio bar + last-ok-relative timestamp)
- *  - SAS verification ceremony (CSD-104): the code, the recorded outcome,
- *    "they match" / "they don't match" / withdraw, each behind a ConfirmSheet
  *  - Appearance editor (collapsible — icon + fg/bg hex picker)
  *  - Notes (read-only render today)
  *
- * Backend endpoints: getFederationPeer, getFederationPeerSAS, setFederationPeerSASVerified,
- * setFederationPeerTrust, setFederationPeerAppearance.
+ * Backend endpoints: getFederationPeer, setFederationPeerTrust, setFederationPeerAppearance.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,11 +69,7 @@ fun NetworkPeerDetailScreen(
     val loading by viewModel.loading.collectAsState()
     val pendingTrust by viewModel.pendingTrust.collectAsState()
     val detailFailure by viewModel.detailFailure.collectAsState()
-    val sasRead by viewModel.sasRead.collectAsState()
-    val pendingOutcome by viewModel.pendingOutcome.collectAsState()
     val writeInFlight by viewModel.writeInFlight.collectAsState()
-    val recordedMismatch by viewModel.recordedMismatch.collectAsState()
-    val lastOutcome by viewModel.lastOutcome.collectAsState()
     val writeNote by viewModel.writeNote.collectAsState()
     val appearanceExpanded by viewModel.appearanceExpanded.collectAsState()
     val appearanceDraft by viewModel.appearanceDraft.collectAsState()
@@ -129,18 +105,6 @@ fun NetworkPeerDetailScreen(
                     Text(localizedString("network.peer_detail.cancel_button"))
                 }
             },
-        )
-    }
-
-    // CSD-104: every recorded outcome goes behind a ConfirmSheet naming who,
-    // what changes, and who signs / who sees. Dismissing it writes nothing.
-    pendingOutcome?.let { outcome ->
-        SasOutcomeSheet(
-            outcome = outcome,
-            who = detail?.peer?.let { it.aliasOverride ?: it.keyId } ?: keyId,
-            trust = detail?.peer?.trust,
-            onConfirm = { viewModel.confirmOutcome() },
-            onDismiss = { viewModel.cancelOutcome() },
         )
     }
 
@@ -211,21 +175,11 @@ fun NetworkPeerDetailScreen(
                         }
                     }
                     item(key = "peer") { PeerHeader(peer = current.peer) }
-                    item(key = "code") {
-                        SasVerifySection(
-                            read = sasRead,
-                            lastOutcome = lastOutcome,
-                            recordedMismatch = recordedMismatch,
-                            trust = current.peer.trust,
-                            inFlight = writeInFlight,
-                            onOutcome = { viewModel.requestOutcome(it) },
-                        )
-                    }
                     item(key = "trust") {
                         TrustStateSection(
                             currentTrust = current.peer.trust,
-                            // One flag for both groups: a manual trust change must not
-                            // race a mismatch's untrust on the same sideband row.
+                            // One flag for both groups: a trust change and an appearance
+                            // save write the same sideband row.
                             inFlight = writeInFlight,
                             onTrustChange = { viewModel.requestTrust(it) },
                         )
@@ -259,15 +213,6 @@ private fun peerReadState(loading: Boolean, hasPeer: Boolean, failure: PeerDetai
         is PeerDetailFailure.Refused -> "refused"
         PeerDetailFailure.NotFound -> "empty"
     }
-}
-
-/** What the comparison code's read came to, in one word (CSD-104). */
-private fun sasReadState(read: SasRead): String = when (read) {
-    SasRead.Loading -> "loading"
-    SasRead.NotInDirectory -> "empty"
-    is SasRead.RouteAbsent -> "not_on_this_node"
-    is SasRead.Failed -> "error"
-    is SasRead.Ready -> "populated"
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -505,219 +450,6 @@ private fun formatLastOk(lastOkTs: Long): String {
     }
     val days = hours / 24L
     return localizedString("network.peer_detail.last_ok_days_ago", mapOf("n" to days.toString()))
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SAS section + modal
-// ═══════════════════════════════════════════════════════════════════════════
-
-@Composable
-private fun SasVerifySection(
-    read: SasRead,
-    lastOutcome: SasOutcomeResult?,
-    recordedMismatch: Boolean,
-    trust: PeerTrustState?,
-    inFlight: Boolean,
-    onOutcome: (SasOutcome) -> Unit,
-) {
-    val t = CirisTheme.tokens
-    val type = CirisTheme.type
-    // A recorded mismatch is shown ABOVE the code and stays until the screen is
-    // left or a later match supersedes it — a safety event, drawn in the error
-    // tone, never as a closed dialog, and never replaced by a refused write.
-    if (recordedMismatch) {
-        StateBlock(
-            state = ListState.Error(
-                title = localizedString("network.peer_detail.sas_mismatch_title"),
-                body = localizedString("network.peer_detail.sas_mismatch_advice"),
-            ),
-            tag = "sas_result_mismatch",
-            inline = true,
-        )
-        if (mismatchUntrustedLineShown(recordedMismatch, trust)) {
-            FieldRow(
-                label = localizedString("network.peer_detail.sas_mismatch_untrusted_label"),
-                value = localizedString("network.peer_detail.sas_mismatch_untrusted"),
-                tone = Tone.DANGER,
-                tag = "txt_peer_detail_mismatch_untrusted",
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-    if (lastOutcome is SasOutcomeResult.Refused) {
-        StateBlock(
-            state = ListState.Error(
-                title = localizedString(
-                    when (lastOutcome.reason) {
-                        SasWriteRefusal.NOT_OWNER -> "network.peer_detail.sas_write_not_owner"
-                        SasWriteRefusal.NOT_IN_DIRECTORY -> "network.peer_detail.sas_not_in_directory"
-                        SasWriteRefusal.ROUTE_ABSENT -> "network.peer_detail.sas_not_offered"
-                        SasWriteRefusal.FAILED -> "network.peer_detail.sas_write_failed"
-                    },
-                ),
-                // A mismatch whose untrust landed but whose record did not is
-                // still a mismatch: say what did change.
-                body = if (partialWriteLineShown(lastOutcome, trust)) {
-                    localizedString("network.peer_detail.sas_write_partial")
-                } else null,
-                detail = lastOutcome.detail,
-            ),
-            tag = "sas_write_error",
-            inline = true,
-        )
-        Spacer(Modifier.height(12.dp))
-    }
-    CardShell(tag = "card_sas_verify", accent = t.brand) {
-        Text(localizedString("network.peer_detail.sas_ceremony_title"), style = type.title, color = t.ink)
-        Spacer(Modifier.height(8.dp))
-        Column(Modifier.fillMaxWidth().testable("state_peer_detail_sas", sasReadState(read))) {
-        when (read) {
-            SasRead.Loading -> StateBlock(ListState.Loading, tag = "sas_loading", inline = true)
-            SasRead.NotInDirectory -> StateBlock(
-                ListState.Empty(localizedString("network.peer_detail.sas_not_in_directory"), glyph = GlyphName.INFO),
-                tag = "sas_not_in_directory",
-                inline = true,
-            )
-            is SasRead.RouteAbsent -> StateBlock(
-                ListState.Empty(localizedString("network.peer_detail.sas_not_offered"), glyph = GlyphName.INFO),
-                tag = "sas_not_on_this_node",
-                inline = true,
-            )
-            is SasRead.Failed -> StateBlock(
-                ListState.Error(
-                    title = localizedString("mobile.state_read_failed"),
-                    body = localizedString("mobile.state_read_failed_body"),
-                    detail = read.detail,
-                ),
-                tag = "sas_error",
-                inline = true,
-            )
-            is SasRead.Ready -> {
-                Text(localizedString("network.peer_detail.sas_ceremony_instructions"), style = type.body, color = t.dim)
-                Spacer(Modifier.height(10.dp))
-                FieldRow(
-                    label = localizedString("network.peer_detail.sas_words_label"),
-                    value = read.sas.words.joinToString(" · "),
-                    mono = true,
-                    tag = "text_sas_words",
-                )
-                FieldRow(
-                    label = localizedString("network.peer_detail.sas_digits_label"),
-                    value = sasDigitsGrouped(read.sas.digits),
-                    mono = true,
-                    tag = "text_sas_digits",
-                )
-                FieldRow(
-                    label = localizedString("network.peer_detail.sas_state_label"),
-                    value = if (read.verified) {
-                        localizedString(
-                            "network.peer_detail.sas_state_verified",
-                            mapOf("date" to (read.sas.verifiedAt?.take(10) ?: "—")),
-                        )
-                    } else {
-                        localizedString("network.peer_detail.sas_state_not_verified")
-                    },
-                    tone = if (read.verified) Tone.OK else Tone.INK,
-                    tag = "text_sas_state",
-                )
-                FieldRow(
-                    label = localizedString("network.peer_detail.sas_scope_label"),
-                    value = localizedString("network.peer_detail.sas_scope_value"),
-                    gloss = localizedString("network.peer_detail.sas_covers"),
-                    tag = "text_sas_scope",
-                    divider = false,
-                )
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CirisButton(
-                        localizedString("network.peer_detail.sas_match"),
-                        tag = "btn_sas_match",
-                        enabled = !inFlight,
-                        onClick = { onOutcome(SasOutcome.MATCH) },
-                    )
-                    // Its own button, its own sheet, the danger fill: a mismatch
-                    // is a report, and must never read as "cancel".
-                    CirisButton(
-                        localizedString("network.peer_detail.sas_mismatch"),
-                        tag = "btn_sas_mismatch",
-                        enabled = !inFlight,
-                        danger = true,
-                        onClick = { onOutcome(SasOutcome.MISMATCH) },
-                    )
-                }
-                if (read.verified) {
-                    Spacer(Modifier.height(4.dp))
-                    CirisTextButton(
-                        localizedString("network.peer_detail.sas_withdraw"),
-                        tag = "btn_sas_withdraw",
-                        enabled = !inFlight,
-                        onClick = { onOutcome(SasOutcome.WITHDRAW) },
-                    )
-                }
-                if (inFlight) {
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                }
-            }
-        }
-        }
-    }
-}
-
-/** The ConfirmSheet for one outcome: exactly three facts — who, what changes, who signs / who sees. */
-@Composable
-private fun SasOutcomeSheet(
-    outcome: SasOutcome,
-    who: String,
-    trust: PeerTrustState?,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    // Literal keys, one row per outcome, so the localization checks can see every one.
-    val prefix: String
-    val titleKey: String
-    val changesKey: String
-    val buttonKey: String
-    when (outcome) {
-        SasOutcome.MATCH -> {
-            prefix = "sas_match"
-            titleKey = "network.peer_detail.sas_confirm_match_title"
-            changesKey = "network.peer_detail.sas_confirm_match_changes"
-            buttonKey = "network.peer_detail.sas_confirm_match_button"
-        }
-        SasOutcome.MISMATCH -> {
-            prefix = "sas_mismatch"
-            titleKey = "network.peer_detail.sas_confirm_mismatch_title"
-            changesKey = if (mismatchSheetKeepsBlock(trust)) "network.peer_detail.sas_confirm_mismatch_changes_blocked"
-            else "network.peer_detail.sas_confirm_mismatch_changes"
-            buttonKey = "network.peer_detail.sas_confirm_mismatch_button"
-        }
-        SasOutcome.WITHDRAW -> {
-            prefix = "sas_withdraw"
-            titleKey = "network.peer_detail.sas_confirm_withdraw_title"
-            changesKey = "network.peer_detail.sas_confirm_withdraw_changes"
-            buttonKey = "network.peer_detail.sas_confirm_withdraw_button"
-        }
-    }
-    ConfirmSheet(
-        title = localizedString(titleKey),
-        facts = listOf(
-            ConfirmFact(localizedString("network.peer_detail.sas_fact_who"), who, mono = true),
-            ConfirmFact(
-                localizedString("network.peer_detail.sas_fact_changes"),
-                localizedString(changesKey),
-            ),
-            ConfirmFact(
-                localizedString("network.peer_detail.sas_fact_signs"),
-                localizedString("network.peer_detail.sas_fact_signs_value"),
-            ),
-        ),
-        confirmLabel = localizedString(buttonKey),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-        destructive = outcome == SasOutcome.MISMATCH,
-        tagPrefix = prefix,
-    )
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
