@@ -1888,7 +1888,7 @@ private fun CIRISAppSession(
         consentViewModel.sessionChanged(consentSessionAuthenticated(currentAccessToken, isHAAddonMode))
     }
     val systemViewModel: SystemViewModel = viewModel {
-        SystemViewModel(apiClient)
+        SystemViewModel(apiClient, edition = { capsNow.value.edition })
     }
     val runtimeViewModel: RuntimeViewModel = viewModel {
         RuntimeViewModel(apiClient)
@@ -4525,7 +4525,7 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
+                // What the node says of itself (GET /v1/node/state) — CIRISServer#912, and #369/#370 on 0.5.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
                 // The agent half is asked only when an agent is attached (CSD-025).
