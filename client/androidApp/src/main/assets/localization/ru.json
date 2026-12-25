@@ -4418,6 +4418,7 @@
     "group_founded": "создана {date}",
     "files_details_status_own": "Только на ваших устройствах",
     "files_details_status_shared_with": "Доступен группе: {group}",
+    "files_shared_with": "Доступно для",
     "files_remove_explain": "Удалить {name} из списка? Он исчезнет из списка на всех ваших устройствах, и вернуть его будет нельзя.",
     "files_remove_contents_kept": "Содержимое остаётся на ваших устройствах, но приложение не показывает его никому, в том числе вам.",
     "files_act_removed": "Удалён из ваших файлов.",

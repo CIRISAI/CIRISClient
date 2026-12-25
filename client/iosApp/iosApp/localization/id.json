@@ -4309,6 +4309,7 @@
     "group_founded": "dibentuk {date}",
     "files_details_status_own": "Hanya di perangkat Anda",
     "files_details_status_shared_with": "Dibagikan dengan {group}",
+    "files_shared_with": "Dibagikan dengan",
     "files_remove_explain": "Hapus {name} dari daftar? Berkas ini hilang dari daftar di semua perangkat Anda dan tidak dapat dikembalikan.",
     "files_remove_contents_kept": "Perangkat Anda tetap menyimpan isinya, tetapi aplikasi tidak menampilkannya kepada siapa pun, termasuk Anda.",
     "files_act_removed": "Dihapus dari berkas Anda.",

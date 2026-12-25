@@ -2398,6 +2398,7 @@
     "group_founded": "kuruluş: {date}",
     "files_details_status_own": "Yalnızca cihazlarınızda",
     "files_details_status_shared_with": "{group} ile paylaşıldı",
+    "files_shared_with": "Paylaşıldığı yer",
     "files_remove_explain": "{name} kaldırılsın mı? Tüm cihazlarınızdaki listeden çıkar ve geri konamaz.",
     "files_remove_contents_kept": "Cihazlarınız içeriğini saklar, ama uygulama onu kimseye göstermez, size de.",
     "files_act_removed": "Dosyalarınızdan kaldırıldı.",

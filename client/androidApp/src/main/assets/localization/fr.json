@@ -4636,6 +4636,7 @@
     "group_founded": "créé le {date}",
     "files_details_status_own": "Uniquement sur vos appareils",
     "files_details_status_shared_with": "Partagé avec {group}",
+    "files_shared_with": "Partagé avec",
     "files_remove_explain": "Retirer {name} ? Il disparaît de la liste sur tous vos appareils et ne peut pas être remis.",
     "files_remove_contents_kept": "Vos appareils gardent son contenu, mais l'application ne le montre à personne, pas même à vous.",
     "files_act_removed": "Retiré de vos fichiers.",

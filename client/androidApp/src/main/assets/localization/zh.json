@@ -1987,6 +1987,7 @@
     "group_founded": "创建于 {date}",
     "files_details_status_own": "仅在您的设备上",
     "files_details_status_shared_with": "已与 {group} 分享",
+    "files_shared_with": "分享给",
     "files_remove_explain": "移除 {name}？它会从您所有设备的列表中消失，且无法恢复。",
     "files_remove_contents_kept": "您的设备会保留其内容，但应用不会向任何人显示，也包括您。",
     "files_act_removed": "已从您的文件中移除。",

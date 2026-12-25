@@ -4014,6 +4014,7 @@
     "group_founded": "створено {date}",
     "files_details_status_own": "Лише на ваших пристроях",
     "files_details_status_shared_with": "Поширено для: {group}",
+    "files_shared_with": "Поширено для",
     "files_remove_explain": "Прибрати {name}? Він зникне зі списку на всіх ваших пристроях, і повернути його не можна.",
     "files_remove_contents_kept": "Вміст залишається на ваших пристроях, але застосунок не показує його нікому, і вам теж.",
     "files_act_removed": "Прибрано з ваших файлів.",

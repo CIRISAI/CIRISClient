@@ -4109,6 +4109,7 @@
     "group_founded": "{date} তারিখে তৈরি",
     "files_details_status_own": "শুধু আপনার ডিভাইসগুলোতে",
     "files_details_status_shared_with": "{group}-এর সঙ্গে শেয়ার করা",
+    "files_shared_with": "যাদের সঙ্গে শেয়ার করা",
     "files_remove_explain": "{name} সরাবেন? এটি আপনার সব ডিভাইসের তালিকা থেকে চলে যায় এবং ফিরিয়ে আনা যায় না।",
     "files_remove_contents_kept": "আপনার ডিভাইসগুলো এর বিষয়বস্তু রেখে দেয়, কিন্তু অ্যাপ তা কাউকে দেখায় না, আপনাকেও না।",
     "files_act_removed": "আপনার ফাইলগুলো থেকে সরানো হয়েছে।",

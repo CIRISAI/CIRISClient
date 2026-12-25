@@ -3865,6 +3865,7 @@
     "group_founded": "founded {date}",
     "files_details_status_own": "Only on your devices",
     "files_details_status_shared_with": "Shared with {group}",
+    "files_shared_with": "Shared with",
     "files_remove_explain": "Remove {name}? It goes from the list on all your devices and can't be brought back.",
     "files_remove_contents_kept": "Your devices keep its contents, but the app shows them to no one, not to you either.",
     "files_act_removed": "Removed from your files.",

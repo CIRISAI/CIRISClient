@@ -4472,6 +4472,7 @@
     "group_founded": "أُنشئت في {date}",
     "files_details_status_own": "على أجهزتك فقط",
     "files_details_status_shared_with": "تمت مشاركته مع {group}",
+    "files_shared_with": "تمت مشاركته مع",
     "files_remove_explain": "هل تريد إزالة {name}؟ سيختفي من القائمة على كل أجهزتك ولا يمكن إرجاعه.",
     "files_remove_contents_kept": "تحتفظ أجهزتك بمحتواه، لكن التطبيق لا يعرضه على أحد، ولا عليك أنت.",
     "files_act_removed": "أُزيل من ملفاتك.",
