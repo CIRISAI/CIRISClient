@@ -27,7 +27,7 @@ steps:
     requires:
       screen: LayerFamily
     expect:
-      visible: [card_layer_hub_page]
+      visible: [layer_hub_family]
 
   - step_id: no_household_lands_on_forming_one
     title: With no household, the form card is the first thing on the hub

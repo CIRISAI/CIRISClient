@@ -762,7 +762,8 @@ walked blocks leave out, each with why.
 #    reason until the form is complete (L5). The walked blocks draw it only where it can be pressed, because the
 #    English bundle has no key that says why it cannot be, and a card does not invent one. The nearest keys say
 #    something else: `mobile.community_role_blank` ("Type the role first.") is the roster's typed word (CSD-102),
-#    and `mobile.community_add_key_needed` asks for a person's key.
+#    `mobile.community_add_key_needed` asks for a person's key, and `duty.verbs_none` ("No duty selected. A grant
+#    with no scope confers nothing.") names a duty, which the bundle says a role is not (`mobile.community_role_body`).
 #    The missing string, proposed in English, to be added with the screen through the translate lane:
 #      "Pick what this role may do, and say when it ends."
 acts:

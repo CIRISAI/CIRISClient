@@ -270,8 +270,8 @@ have no sentence in the bundle until something sends one.
 | `emergency.resume_needs_target` | 403 | The command didn't say which AI assistant to resume. Nothing changed. |
 
 The other answers to a resume, as the notice draws them (`notResumedKey`): a 401 is
-`auth.session_expired`; `auth.owner_gate.not_owner` is `auth.not_the_owner`, because the
-gate's own sentence speaks of contacts and chats; `community.author_signer_unavailable`,
+`auth.session_expired`; `auth.owner_gate.not_owner` is `auth.not_the_owner`, which says the
+same as the gate's own sentence; `community.author_signer_unavailable`,
 `auth.loopback_only` and `auth.owner_gate.store_unavailable` have a sentence under their
 own id; `auth.owner_gate.node_unowned`, `auth.owner_gate.no_self_identity`, an answer with
 no id and an id nobody has words for are "Your AI assistant was not resumed. Nothing

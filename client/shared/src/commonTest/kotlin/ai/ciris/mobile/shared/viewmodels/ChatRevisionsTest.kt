@@ -113,9 +113,10 @@ class ChatRevisionsTest {
             assertFalse(it.enabledFor(oldNode, viewer))
             assertEquals("mobile.chat_op_no_route", it.disabledReasonKey(oldNode), "said only when the node gives no judgement")
         }
-        // The three are a message's: no other row has them, whatever it is given.
-        val invocation = Attestation(id = "c", kind = AttKind.Invocation, status = AttStatus.Active, badge = "C", allowedOps = setOf(AttOp.Withdraw))
-        listOf(AttOp.Supersede, AttOp.Withdraw, AttOp.Recant).forEach { assertFalse(it.enabledFor(invocation, viewer), "$it on an accord row") }
+        // A canonical's ops are unchanged.
+        val canonical = Attestation(id = "c", kind = AttKind.Canonical, status = AttStatus.Active, badge = "C")
+        assertTrue(AttOp.Withdraw.enabledFor(canonical, viewer))
+        assertFalse(AttOp.Recant.enabledFor(canonical, viewer))
     }
 
     @Test

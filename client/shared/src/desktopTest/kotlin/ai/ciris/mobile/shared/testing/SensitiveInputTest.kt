@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
  *
  * `/input` stored the submitted text with `setInputValue`, answered it back in
  * `text`, and `/tree` / `/element` exposed it as `inputValue` and mirrored it
- * into `text` — so a YubiKey PIN typed into a holder's signing form was
+ * into `text` — so a YubiKey PIN typed into the final-genesis sheet was
  * readable by anything that could reach the automation port. A sensitive sink
  * applies the text and acknowledges it, and nothing else ever holds it.
  *

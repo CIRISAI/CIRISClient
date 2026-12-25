@@ -231,12 +231,40 @@ sealed class NavSurface(
     /**
      * Accord — the HUMANITY_ACCORD constitutional surface (CIRISServer #41). The
      * entrenched accord family + its `quorum:2/3` kill-switch consensus protocol,
-     * the FIPS / hardware-attested holder roster, what waits for another holder
-     * (with the CC 4.2.1 per-kind visual treatment) and the history, with the two
-     * acts a holder signs: a drill and a halt. The app holds no keys. Live (no gate).
+     * the FIPS / hardware-attested holder roster, and the pending invocations
+     * (with the CC 4.2.1 per-kind visual treatment) the local holder may concur
+     * on. Read view + owner-gated concur; the app holds no keys. Live (no gate).
      */
     object Accord : NavSurface("accord", "Trust Root", CIRISIcons.shield,
         labelKey = "nav.surface.accord")
+
+    /**
+     * Provision Accord Holder — the foolproof guided flow (CIRISServer #41, the
+     * safe-mesh custody floor). A would-be accord holder mints their portable-2FA
+     * HUMANITY_ACCORD identity from an already-FIPS-approved FIPS YubiKey + a
+     * chosen ML-DSA USB path, producing the holder record + custody attestation
+     * the node owner then registers. Drives the loopback-only
+     * `POST /v1/accord/provision-holder`; the app holds no keys (the node does the
+     * crypto). Reachable from the Accord screen + the Manage group. Live (no gate).
+     */
+    object ProvisionAccordHolder : NavSurface(
+        id = "provision-accord-holder", label = "Provision Holder", icon = CIRISIcons.keySecure,
+        labelKey = "nav.surface.provision_accord_holder",
+    )
+
+    /**
+     * Accord Genesis Ceremony — the foolproof guided wizard (CIRISServer #41) that
+     * stands up a NEW mesh's 2-of-3 human kill-switch: 3 humans, each a primary
+     * SEAT + a cold SPARE (6 keys). Provisions + registers each key, then the 3
+     * primaries cosign the family envelope and the node assembles the genesis (the
+     * cold-start bake artifact). Reachable from the Accord screen ONLY when no
+     * accord family exists yet. Drives the loopback + owner-gated accord endpoints;
+     * the app holds no keys (the re-inserted YubiKey signs). Live (no gate).
+     */
+    object AccordCeremony : NavSurface(
+        id = "accord-ceremony", label = "Genesis Ceremony", icon = CIRISIcons.shield,
+        labelKey = "nav.surface.accord_ceremony",
+    )
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Safety group — the holistic SAFETY surface (CIRISServer v0.4.6
@@ -402,7 +430,7 @@ internal fun servesCommons(edition: NodeEdition): Boolean = edition == NodeEditi
 
 /**
  * Surfaces NOT placed in any destination (CSD-149 §2.7) — flow-only screens reached
- * by direct app routing (the pre-login flow, the top-bar
+ * by direct app routing (the pre-login flow, ceremonies, the top-bar
  * utilities). Listed here so the nav module has a single authoritative
  * inventory for the no-orphans test in `ShellDestinationTest`.
  *
@@ -413,4 +441,5 @@ val FLOW_ONLY_SURFACES = listOf(
     "login",
     "setup",
     "server-connection",
+    "accord-ceremony",
 )

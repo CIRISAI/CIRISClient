@@ -1,6 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.LocalizationHelper
@@ -10,7 +9,6 @@ import ai.ciris.mobile.shared.ui.primitives.WordScene
 import androidx.compose.runtime.CompositionLocalProvider
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import java.net.InetSocketAddress
@@ -44,8 +42,6 @@ class StorageDrawnTest {
         LocalizationHelper.setManager(savedWords)
         servers.forEach { it.stop(0) }
         threads.shutdownNow()
-        // One 429 and the app holds back what it asks of any server on this computer, in later tests too.
-        runBlocking { AgentRateGovernor.resetForTests() }
         FirstRunKit.disarm()
         Dispatchers.resetMain()
     }

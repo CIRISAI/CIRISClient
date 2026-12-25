@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
  * The Accord screen's reads against a socket shaped as a 0.6 node answers
  * (CSD-067, CSD-003): the halt is asked first and alone; a read the node does
  * not serve is "not on this node", never "none"; a failed read never keeps the
- * last answer.
+ * last answer; the earlier mesh's lists are read on edition 1 only.
  */
 class AccordReadsWireTest {
 
@@ -144,6 +144,37 @@ class AccordReadsWireTest {
             assertEquals(AccordRead.FAILED, vm.rosterRead.value)
             assertEquals(AccordRead.ANSWERED, vm.pendingRead.value)
             assertEquals(AccordRead.ANSWERED, vm.haltRead.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    @Test
+    fun theEarlierMeshListsAreReadOnEditionOneOnly() = runBlocking {
+        val lists = listOf(
+            "/v1/accord/canonical/servers",
+            "/v1/accord/canonical/withdrawals",
+            "/v1/accord/canonical/pending",
+        )
+        val two = Node(mutableMapOf("/v1/accord/halt-status" to (200 to notHalted)))
+        val one = Node(mutableMapOf("/v1/accord/halt-status" to (200 to notHalted)))
+        try {
+            vm(two, NodeEdition.EDITION_2).settled()
+            assertTrue(two.asked.none { it in lists }, "edition 2 asked ${two.asked}")
+            vm(one, NodeEdition.EDITION_1).settled()
+            assertTrue(lists.all { it in one.asked }, "edition 1 asked ${one.asked}")
+        } finally {
+            two.server.stop(0)
+            one.server.stop(0)
+        }
+    }
+
+    @Test
+    fun anUnknownEditionAlsoSkipsTheEarlierMeshLists() = runBlocking {
+        val node = Node(mutableMapOf("/v1/accord/halt-status" to (200 to notHalted)))
+        try {
+            vm(node, NodeEdition.UNKNOWN).settled()
+            assertTrue(node.asked.none { it.startsWith("/v1/accord/canonical/") }, "asked ${node.asked}")
         } finally {
             node.server.stop(0)
         }
@@ -351,7 +382,6 @@ class AccordReadsWireTest {
             vm.initiateHalt("holder-key", "/usb", "dummy-pin", invocationId = "h1")
             vm.idle()
             assertTrue(vm.haltOutcomeUnknown.value)
-            assertEquals(noAnswerHalt, vm.heldBackKey.value, "why nothing is offered")
             assertEquals(AccordRead.FAILED, vm.haltRead.value)
             // Try again is refused while the outcome is unknown, for a halt and for a drill.
             vm.initiateHalt("holder-key", "/usb", "dummy-pin", invocationId = "h2")
@@ -426,6 +456,48 @@ class AccordReadsWireTest {
             vm.idle()
             assertEquals(null, vm.error.value, "an accepted drill is not 'no answer'")
             assertEquals("mobile.accord_drill_sent_notice", vm.notice.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    @Test
+    fun anAnnounceWithNoAnswerRereadsTheLists() = runBlocking {
+        val node = Node(
+            mutableMapOf(
+                "/v1/accord/halt-status" to (200 to notHalted),
+                "/v1/accord/announce" to (504 to ""),
+            ),
+        )
+        try {
+            val vm = vm(node)
+            vm.settled()
+            val before = node.asked.count { it == "/v1/accord/events" }
+            vm.initiateAnnounce("hello", "holder-key", "/usb", "dummy-pin")
+            vm.idle()
+            assertEquals("mobile.accord_announce_no_answer", vm.error.value)
+            assertEquals(before + 1, node.asked.count { it == "/v1/accord/events" })
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    @Test
+    fun aConcurWithNoAnswerRereadsTheRoster() = runBlocking {
+        val node = Node(
+            mutableMapOf(
+                "/v1/accord/halt-status" to (200 to notHalted),
+                "/v1/accord/invocation/concur" to (503 to ""),
+            ),
+        )
+        try {
+            val vm = vm(node)
+            vm.settled()
+            val before = node.asked.count { it == "/v1/accord/invocations" }
+            vm.concur("constitutional", "h1", "holder-key", "/usb", "dummy-pin")
+            vm.idle()
+            assertEquals("mobile.accord_concur_no_answer", vm.error.value)
+            assertEquals(before + 1, node.asked.count { it == "/v1/accord/invocations" })
         } finally {
             node.server.stop(0)
         }
@@ -591,7 +663,6 @@ class AccordReadsWireTest {
                 assertEquals(null, vm.error.value, "$edition: accepted, not 'no answer'")
                 assertEquals("mobile.accord_halt_accepted_reading", vm.notice.value, "$edition")
                 assertTrue(vm.haltOutcomeUnknown.value, "$edition: locked until the halt read answers")
-                assertEquals("mobile.accord_halt_accepted_reading", vm.heldBackKey.value, "$edition: why nothing is offered")
                 assertEquals(before + 1, node.asked.count { it == "/v1/accord/halt-status" }, "$edition")
             } finally {
                 node.server.stop(0)
@@ -721,21 +792,6 @@ class AccordReadsWireTest {
         ),
     )
 
-    /** The halt first, and after it only what the page draws. */
-    @Test
-    fun aLoadAsksForWhatThePageDrawsAndNothingMore() = runBlocking {
-        val node = node78()
-        try {
-            vm(node, NodeEdition.EDITION_2).settled()
-            assertEquals(
-                listOf("/v1/accord/halt-status", "/v1/accord/family", "/v1/accord/holders", "/v1/accord/invocations", "/v1/accord/events"),
-                node.asked.toList(),
-            )
-        } finally {
-            node.server.stop(0)
-        }
-    }
-
     // csd-case: CSD-067 lists=ok
     @Test
     fun theHistoryIsEveryRowTheDeviceListsNewestFirst() = runBlocking {
@@ -852,6 +908,32 @@ class AccordReadsWireTest {
             vm.refresh()
             vm.settled()
             assertEquals("mobile.accord_read_failed", vm.error.value)
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
+    /** The earlier mesh sends two lists and no rows: that is its whole answer, not a failure. */
+    @Test
+    fun theEarlierMeshesListsStayAsTheyAre() = runBlocking {
+        val node = Node(
+            mutableMapOf(
+                "/v1/accord/halt-status" to (200 to notHalted),
+                "/v1/accord-holders" to (200 to "{}"),
+                "/v1/accord/invocations" to (200 to """{"invocations":[]}"""),
+                "/v1/accord/events" to (200 to """{"drills":[{"event_type":"drill","invocation_id":"d1","recorded_at":"2026-09-01T07:00:00Z"}],"announcements":[]}"""),
+            ),
+        )
+        try {
+            val vm = vm(node)
+            vm.settled()
+            assertEquals(listOf("d1"), vm.drills.value.map { it.invocationId })
+            assertNull(vm.error.value)
+            node.answer("/v1/accord/events", 500, "")
+            vm.refresh()
+            vm.settled()
+            assertEquals(listOf("d1"), vm.drills.value.map { it.invocationId })
+            assertNull(vm.error.value)
         } finally {
             node.server.stop(0)
         }

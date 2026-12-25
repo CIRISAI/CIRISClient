@@ -11,6 +11,7 @@ import ai.ciris.mobile.shared.models.AgentRead
 import ai.ciris.mobile.shared.models.PartnershipOptionsDto
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
+import ai.ciris.mobile.shared.models.federation.YubiKeyStatus
 import ai.ciris.mobile.shared.models.safety.AgeBand
 import ai.ciris.mobile.shared.models.safety.ExistenceVerdict
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
@@ -26,13 +27,10 @@ import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.SensitiveInputs
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
-import ai.ciris.mobile.shared.platform.util.NodeCodeCodec
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
-import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
-import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
+import ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel
 import ai.ciris.mobile.shared.viewmodels.SafetyApi
 import ai.ciris.mobile.shared.viewmodels.SafetyViewModel
 import ai.ciris.mobile.shared.viewmodels.ServerConnectionViewModel
@@ -42,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -50,6 +49,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineCapability
@@ -84,7 +84,7 @@ import kotlin.test.assertTrue
  * test's press. One that is on runs its act once for each of them.
  *
  * Real pages, drawn: a report and an identity decision that are on their way are not sent a second time; the consent
- * page's greyed buttons do nothing; and the claim page, whose PIN is never read back, takes nothing while it works.
+ * page's greyed buttons do nothing; and the holder page, whose PIN is never read back, takes nothing while it works.
  */
 @OptIn(ExperimentalComposeUiApi::class, InternalComposeUiApi::class, ExperimentalCoroutinesApi::class)
 class GreyedControlDrawnTest {
@@ -304,32 +304,28 @@ class GreyedControlDrawnTest {
         }
     }
 
-    // ── the claim page: a PIN, and the rows that choose who the device is for ──
+    // ── the holder page: a PIN, and a row that ticks a box ──
 
     @Test
     fun aPinIsNeverReadBackNotEvenWhileItsFieldTakesNothing() {
-        val pin = "input_claim_node_pin"
-        val fields = listOf("input_claim_node_code", "input_claim_node_displayname", pin)
-        val code = NodeCodeCodec.encode(DecodedNodeCode("study", "A".repeat(43) + "=", transportHint = "http://no-node.test:1"))
-        val viewModel = NodeSwitcherViewModel(nodeThatNeverAnswers(), ageBandReader = { "adult" }).also { made += it }
+        val pin = "input_provision_holder_pin"
+        val fields = listOf("input_provision_holder_key_id", "input_provision_holder_usb_path", pin)
+        val viewModel = ProvisionAccordHolderViewModel(nodeThatNeverAnswers(), { YubiKeyStatus(detected = true, ready = true) })
+            .also { made += it }
         fun saysNothing(whenIs: String) {
             assertTrue(SensitiveInputs.isSensitive(pin), "$whenIs: the PIN is marked a secret")
             assertNull(TestAutomation.inputValue(pin), "$whenIs: what the PIN's field holds")
             assertNull(FirstRunKit.registered.getValue(pin).text, "$whenIs: the PIN on the page")
         }
-        draw({ ClaimNodeScreen(viewModel, onBack = {}) }) {
-            fields.zip(listOf(code, "Mira", "1234-5678")).forEach { (tag, text) -> type(tag, text) }
-            assertNull(TestAutomation.textInputRequests.value, "the field took the PIN")
-            assertTrue(server("btn_cohort_advanced"))
+        draw({ ProvisionAccordHolderScreen(viewModel, onBack = {}) }) {
+            fields.zip(listOf("holder-1", "/media/key", "123456")).forEach { (tag, text) -> type(tag, text) }
+            assertEquals("123456", viewModel.userPin.value)
+            assertTrue(server("chk_provision_holder_fips"))
             saysNothing("on")
 
-            viewModel.connectByNodeCode(code)
-            frames()
-            assertTrue(viewModel.bootstrap.value.inProgress, "the device was asked and has not answered")
-            // A press that got through would take one of the two off the page.
-            val choice = listOf("radio_cohort_family", "btn_cohort_advanced")
-            assertEquals(choice, choice.filter { it in FirstRunKit.registered })
-            startNothing("radio_cohort_family", "btn_cohort_advanced") { choice.filter { it in FirstRunKit.registered } }
+            assertTrue(server("btn_provision_holder_submit"))
+            assertTrue(viewModel.busy.value, "the node was asked and has not answered")
+            startNothing("chk_provision_holder_fips") { viewModel.fipsAcknowledged.value }
             for (tag in fields) assertFalse(TestAutomation.hasInputSink(tag), "the greyed $tag still takes text from a test")
             saysNothing("greyed")
         }

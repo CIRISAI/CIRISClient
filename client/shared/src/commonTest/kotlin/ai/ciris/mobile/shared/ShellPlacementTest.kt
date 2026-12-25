@@ -25,7 +25,7 @@ class ShellPlacementTest {
         NavSurface.Users, NavSurface.Adapters, NavSurface.NetworkOps, NavSurface.Storage, NavSurface.Audit,
         NavSurface.Consent, NavSurface.Data, NavSurface.Trust, NavSurface.Nodes, NavSurface.ManageConsent,
         NavSurface.Contacts, NavSurface.Delegations, NavSurface.IdentityManagement, NavSurface.MyDevices,
-        NavSurface.OwnedAgents, NavSurface.Accord,
+        NavSurface.OwnedAgents, NavSurface.Accord, NavSurface.ProvisionAccordHolder, NavSurface.AccordCeremony,
         NavSurface.Moderation, NavSurface.ChildSafety, NavSurface.Billing, NavSurface.LayerAgent,
         NavSurface.EnvironmentGraph, NavSurface.Constitutional, NavSurface.Commons, NavSurface.LayerFamily,
         NavSurface.LayerLocalCommunity, NavSurface.LayerGlobalCommunities, NavSurface.LayerAffiliations,

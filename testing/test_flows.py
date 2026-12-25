@@ -322,7 +322,7 @@ def client_carries(tag: str, literals: set[str], prefixes: set[str]) -> bool:
     ("approve_device_request_abc", True),  # "approve_device_request_$id" AddDeviceScreens.kt
     ("btn_approve_device_abc", True),      # "btn_approve_device_$id"     AddDeviceScreens.kt
     ("radio_cohort_family", True),   # "radio_cohort_$value"  ClaimNodeScreen.kt
-    ("tile_federation_content", True),  # "tile_federation_${spec.tile.name.lowercase()}" NetworkScreen.kt
+    ("chk_duty_box_accept", True),   # "chk_duty_box_$verb"   DutyConferralScreen.kt
     ("opt_setup_you_age", True),     # a whole literal (a `const val` of SetupTags) still matches
     ("contacts_no_such_tag", False),
     ("btn_no_such_button", False),   # a one-segment prefix vouches for nothing

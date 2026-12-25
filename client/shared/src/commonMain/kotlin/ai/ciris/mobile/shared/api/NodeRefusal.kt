@@ -68,8 +68,9 @@ class NodeRefusal(
             // is an id, not a sentence.
             val errorField = obj.str("error")
             // An `error` that repeats `reason_id` is the id too, dotted or not:
-            // the accord routes answer `{error: id, reason_id: id, detail}`, and
-            // reading that `error` as English put the id where the node's
+            // persist's ceremony refusals (`ceremony_incomplete`) pass through
+            // the final-genesis routes as `{error: id, reason_id: id, detail}`,
+            // and reading that `error` as English put the id where the node's
             // sentence belongs.
             val errorIsId = errorField != null &&
                 (ID_TOKEN.matches(errorField) || errorField == obj.str("reason_id"))

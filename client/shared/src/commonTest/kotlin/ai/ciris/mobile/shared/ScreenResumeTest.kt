@@ -105,7 +105,7 @@ class ScreenResumeTest {
         val unknown = listOf(
             Screen.MorePage("wallet"),                  // no such row
             Screen.MePage("wallet"),                    // no such entry
-            Screen.AddFederationId,                     // a page that belongs to no card
+            Screen.AccordCeremony,                      // a card the shell lists nowhere
             Screen.LayerAgent,                          // a card §2.8 gives no row
         )
         for (s in unknown) assertNull(resumeTarget(s, backendAlreadyServing = true), "$s is not a route the shell offers")

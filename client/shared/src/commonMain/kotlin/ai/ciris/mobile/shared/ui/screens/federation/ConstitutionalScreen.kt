@@ -67,8 +67,10 @@ fun ConstitutionalScreen(
     /** How the roster read went; an unread roster is never drawn as "none". */
     rosterRead: AccordRead = AccordRead.ASKING,
     onRefresh: () -> Unit = {},
+    onOpenAccordCeremony: () -> Unit = {},
+    onOpenProvisionHolder: () -> Unit = {},
     onIssueClick: (String) -> Unit = {},
-    /** Which mesh the node is on: what the family chip and the holders' line say of an empty answer, and the note. */
+    /** Which mesh the node is on; the in-app 0.5.x ceremonies are offered only on edition 1. */
     nodeEdition: NodeEdition = NodeEdition.UNKNOWN,
 ) {
     val scroll = rememberTestableScrollState()
@@ -240,7 +242,7 @@ fun ConstitutionalScreen(
                                 fontFamily = if (standingTag == KillSwitchTags.HALTED) FontFamily.Default else FontFamily.Monospace,
                                 modifier = Modifier
                                     .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testable(standingTag, standingKey),
+                                    .testable(standingTag),
                             )
                         }
                         Text(
@@ -285,6 +287,36 @@ fun ConstitutionalScreen(
                                 fontSize = 12.sp,
                                 modifier = Modifier.testable("note_constitutional_edition"),
                             )
+                        }
+                        if (AccordEditionGate.offersInAppCeremony(nodeEdition)) Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Button(
+                                onClick = onOpenAccordCeremony,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testableWithHandler("btn_open_accord_ceremony") { onOpenAccordCeremony() },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                ),
+                            ) {
+                                Text(
+                                    text = localizedString("nav.surface.accord_ceremony"),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenProvisionHolder,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testableWithHandler("btn_open_provision_holder") { onOpenProvisionHolder() },
+                            ) {
+                                Text(
+                                    text = localizedString("nav.surface.provision_accord_holder"),
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
                 }

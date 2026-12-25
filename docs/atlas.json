@@ -3,11 +3,13 @@
   "mode": "AGENT",
   "api": "http://127.0.0.1:8080",
   "jar": "CIRIS-linux-x64-1.5.223.jar",
-  "captured": 47,
-  "total": 47,
+  "captured": 48,
+  "total": 48,
   "flow_only": [
+    "AccordCeremony",
     "AddFederationId",
     "ClaimNode",
+    "DutyConferral",
     "Login",
     "Manage",
     "ServerConnection",
@@ -534,6 +536,19 @@
       "resolved": "Constitutional"
     },
     {
+      "screen": "ProvisionAccordHolder",
+      "chain": [
+        "circle_global_commons",
+        "tab_safety",
+        "nav_epistemic_provision_accord_holder"
+      ],
+      "ok": true,
+      "shot": "ProvisionAccordHolder.png",
+      "detail": "ProvisionAccordHolder",
+      "tags": 32,
+      "resolved": "ProvisionAccordHolder"
+    },
+    {
       "screen": "Users",
       "chain": [
         "circle_global_communities",
@@ -712,6 +727,16 @@
       },
       "Accord": {
         "id": "accord",
+        "tab": "safety",
+        "circles": [
+          "global-commons"
+        ],
+        "agent_only": false,
+        "instrument": null,
+        "has_screen": true
+      },
+      "ProvisionAccordHolder": {
+        "id": "provision-accord-holder",
         "tab": "safety",
         "circles": [
           "global-commons"
@@ -1111,7 +1136,9 @@
         "has_screen": true
       }
     },
-    "unplaced": [],
+    "unplaced": [
+      "AccordCeremony"
+    ],
     "cross_framed": []
   },
   "namespaces": {
@@ -1358,8 +1385,12 @@
       "A surface has a GROUP (the rail section it is filed under) and a PARENT (the chevron that reveals it). They are independent. Config, Runtime and System are filed under <b>node</b> while hanging off AgentSettings, which is filed under <b>agent</b>; GraphMemory is filed under node beneath Memory. The nav calls this deliberate \u2014 the agent framing alongside the node-infra framing \u2014 but a reader expecting one tree mis-reads all four."
     ],
     [
-      "Eleven surfaces have no group",
+      "Twelve surfaces have no group",
       "They reach the rail only through a parent's chevron: Sessions under Interact, Scheduler under Tickets, LLM Settings and Skills under Agent Settings, Audit and Consent under Data, Logs under Telemetry, and the four Layer children. Collapse the parent and they are gone \u2014 which is why they were the last screens the atlas could reach."
+    ],
+    [
+      "One surface has no route at all",
+      "AccordCeremony is in no group and under no parent. Its own declaration says it opens from the Accord screen only while no accord family exists yet, so it is a flow, not a destination."
     ],
     [
       "The row and the chevron are different controls",

@@ -172,9 +172,9 @@ class DebugBundleRedactionTest {
     @Test
     fun the_patterns_construct_without_inline_flags() {
         // `(?i)` is invalid in ECMAScript, so on wasmJs building these threw at
-        // object init — and `environment()` touches the object, so asking for
-        // the build's own rows crashed there (Codex, PR #18). Constructing and
-        // using them is the assertion.
+        // object init — and `environment()` touches the object, so "Open a
+        // GitHub issue" on a failure panel crashed before it could open
+        // (Codex, PR #18). Constructing and using them is the assertion.
         assertTrue(DebugBundle.redactSecrets("API_KEY=sk-abcdef").contains("<redacted>"))
         assertTrue(DebugBundle.redactSecrets("Bearer AbCdEf0123456789").contains("<redacted>"))
     }
