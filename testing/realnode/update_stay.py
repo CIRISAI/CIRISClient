@@ -1,8 +1,8 @@
 """update_stay.py <leg> <ver> <base port> <test port> [cases, by commas]: the app's update on one home and one server (`APPJAR_OLD`, then `APPJAR`). Who has to sign
 in again, what the app says about it, and is everything still there? A home is made with the old app: a contact, a chat with messages, a group, a name, a file.
 Then it is closed as each case says, and opened with the new app:
-  every    "Require sign-in every time" is on, as a computer has it by default: sign in with the name and the password, in the old app as in the new
-  stay     it is off: signed in before the update and after it
+  every    "Require sign-in every time" is on: sign in with the name and the password, in the old app as in the new
+  stay     it is off, as by default where no other account of the computer can read what is kept: signed in before the update and after it
   none     off, but what was kept is gone: sign in again
   spoiled  off, but what is kept can't be read: sign in again, and the sentence that says so
   out      off, and signed out in the old app: sign in again
@@ -11,6 +11,8 @@ import base64, shutil
 from legs import *
 leg, ver, base, tp = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]); cases = (sys.argv[5] if len(sys.argv) > 5 else "every,stay,none,spoiled,out").split(","); OLD = os.environ["APPJAR_OLD"]; NEW = os.environ["APPJAR"]; OK = (200, 201, 202); hub = [f"127.0.0.1:{base}"]; bad = []
 s = Dev(leg, "s", base, ver=ver); a = Dev(leg, "a", base + 4, tp, ver=ver, dial=hub); b = Dev(leg, "b", base + 8, ver=ver, dial=hub)
+CHOSEN = {"ciris_language": "de", "brightness_preference": "DARK", "color_theme": "FOREST", "live_background_enabled": "false"}
+(a.dir / "jhome").mkdir(exist_ok=True); (a.dir / "jhome").chmod(0o700)          # as a person's own folder is: the app keeps a sign-in only where no other account can read it
 
 
 def kept(*how):
@@ -32,10 +34,24 @@ def opened(jar, tag):
         try: tr = a.d.tree(); page = a.d.screen()
         except DriverError: time.sleep(.5); continue
         for e in tr:
-            if e.text and re.search(r"sign.?in|signed", e.text, re.I) and e.text not in said: said.append(e.text)
+            if e.text and re.search(r"sign.?in|signed|anmeld|angemeldet", e.text, re.I) and e.text not in said: said.append(e.text)
         if page not in ("Startup", "", "unknown", None) and time.monotonic() - t > 3: break
         time.sleep(.25)
     time.sleep(3); page = a.d.screen(); a.still(f"{tag}-first-page"); a.say(f"{tag}: opened on {page} after {time.monotonic() - t:.0f} s; said about signing in: {said[:6]}"); return page
+
+
+def lock(on, tag):
+    """"Require sign-in every time" as the case wants it, set in the old app; then the old app's own next start, which has to agree."""
+    a.tap("destination_me"); a.tap("nav_me_preferences"); time.sleep(2)
+    if not a.has("opt_require_sign_in"): a.tap("nav_epistemic_agent_settings"); time.sleep(2)
+    a.d.scroll_to("opt_require_sign_in"); state = lambda: next((e.text for e in a.has("opt_require_sign_in")), None); was = state()
+    if was != str(on).lower():
+        a.tap("opt_require_sign_in"); time.sleep(3); a.still(f"{tag}-lock")
+        if a.has("input_username") or a.has("btn_local_login"): signin(a)
+        until("the switch", lambda: state() == str(on).lower() or None, 20, soft=True)
+    a.say(f"{tag}: 'every time' was {was}, is {state()}"); close_all(a); page = opened(OLD, f"{tag}-old"); a.say(f"{tag}: the old app's own next start: {page}")
+    if (page == "Login") != on: bad.append(f"{tag}: the old app opened on {page}")
+    if page == "Login": signin(a)
 
 
 def there(tag):
@@ -51,16 +67,10 @@ try:
     room = until("the chat", lambda: ([b.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {}, timeout=60) for i in (b.api("GET", "/v1/self/invites")[1] or {}).get("invites", [])], next((c for m, c in members(a) if m == 2 and (m, c) in members(b)), None))[1], 180, 2)
     for i in range(6): until("sent", lambda: (a, b)[i % 2].api("POST", f"/v1/chat/{room}/messages", {"body": f"old message {i}"}, timeout=60)[0] in OK, 90, 2)
     fid = until("the file", lambda: (a.api("POST", f"/v1/chat/{room}/files", {"name": "list.txt", "data_base64": base64.b64encode(b"kept across the update\n" * 40).decode()}, timeout=60)[1] or {}).get("attestation_id"), 60, 2); a.api("POST", "/v1/communities", {"name": "Garden"}); time.sleep(8); before = snap(); a.say(f"before: contacts {len(before['contacts'])}, rooms {len(before['rooms'])}, messages {len(before['messages'])}, file {before['file']}, name {before['name']}")
-    off = False
+    # Settings somebody chose, written as the app writes them: German, dark, another palette, no moving background.
+    close_all(a); [kept("put", k, v) for k, v in CHOSEN.items()]; a.say(f"the old app with them: {opened(OLD, 'chosen')}"); [signin(a) for _ in range(1) if a.d.screen() == "Login"]
     for case in cases:
-        if case != "every" and not off:                                                    # once, in the old app; it stays off for the cases after
-            a.tap("destination_me"); a.tap("nav_me_preferences"); time.sleep(2)
-            if not a.has("opt_require_sign_in"): a.tap("nav_epistemic_agent_settings"); time.sleep(2)
-            a.d.scroll_to("opt_require_sign_in"); a.still("lock-on"); a.tap("opt_require_sign_in"); time.sleep(3); a.still("lock-asked")
-            if a.has("input_username") or a.has("btn_local_login"): signin(a)
-            off = bool(until("the lock is off", lambda: [e for e in a.has("opt_require_sign_in") if e.text == "false"], 20, soft=True)); a.say(f"the old app: 'every time' is off: {off}")
-            close_all(a); page = opened(OLD, f"{case}-old-off"); a.say(f"the old app's own next start: {page}")
-            if page == "Login": signin(a)
+        lock(case == "every", case)
         if case == "out":
             a.tap("destination_me"); a.tap("nav_me_id"); time.sleep(2); a.tap("btn_logout"); time.sleep(1.5); [a.tap(e.test_tag) for e in a.has("btn_sign_out_confirm")]; until("signed out", lambda: a.d.screen() == "Login", 60, soft=True)
         close_all(a); had = kept(); a.say(f"{case}: kept before {sorted(had)}")
@@ -70,6 +80,8 @@ try:
         else: a.say(f"RESULT {case}: opened on {page}, as it should: {'no sign-in' if want != 'Login' else 'sign in again'}")
         if page == "Login": signin(a); time.sleep(4)
         there(case); now = kept(); lost = sorted(k for k in had if k not in now); moved = sorted(k for k in had if k in now and had[k] != now[k]); a.say(f"{case}: settings gone {lost}, changed {moved}, new {sorted(k for k in now if k not in had)}")
+        for k in CHOSEN:
+            if k not in now or had.get(k) != now[k]: bad.append(f"{case}: {k} {'gone' if k not in now else 'written anew'}")
         close_all(a); page = opened(NEW, f"{case}-again"); a.say(f"RESULT {case}: the start after that opens on {page}"); bad.extend([f"{case}: again {page}"] if (page == "Login") != (case == "every") else [])
         if page == "Login": signin(a)
         if case != cases[-1]: close_all(a); opened(OLD, f"{case}-old-again"); [signin(a) for _ in range(1) if a.d.screen() == "Login"]
