@@ -558,6 +558,7 @@ before. The stream sheet's tags (`sheet_stream`, `stream_fact_1..3`,
 
 | value | endpoint | owner | state |
 |---|---|---|---|
+| who is signed in, so that one person's consent is never drawn for another | `GET /v1/auth/me` | CIRISServer | live (`ConsentViewModel`, `getSessionUserId`) |
 | consent status | `GET /v1/consent/status` | **CIRISAgent** (`routes/consent.py:162`) | live on the agent; **404 on a node** — `ReadFailure.NotOnThisNode`, drawn alone as `consent_not_on_this_node` |
 | available streams | `GET /v1/consent/streams` | CIRISAgent (`:379`) | same |
 | change stream | `POST /v1/consent/grant` | CIRISAgent (`:237`) | same |

@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.InitialsCircle
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.ownMessageGround
 import ai.ciris.mobile.shared.ui.theme.warningGround
@@ -403,9 +404,10 @@ private fun Picture(p: PictureLook, tag: String, most: Dp, onOpen: () -> Unit) {
 @Composable
 fun ChatField(
     draft: String, hint: String, canSend: Boolean, off: String?, onDraft: (String) -> Unit, onSend: () -> Unit, sendSays: String,
-    attachSays: String?, onAttach: () -> Unit = {}, enabled: Boolean = true, offTag: String = "txt_chat_send_reason",
+    attachSays: String?, onAttach: () -> Unit = {}, enabled: Boolean = true, replacing: Boolean = false,
 ) {
     val t = CirisTheme.tokens
+    rememberTextInputDriver("input_chat_body", draft, enabled = enabled, onValueChange = onDraft)
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Bottom) {
             if (attachSays != null) {
@@ -416,13 +418,8 @@ fun ChatField(
             BasicTextField(
                 draft, onDraft, enabled = enabled, textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink), cursorBrush = SolidColor(t.brand), maxLines = 6,
                 modifier = Modifier.weight(1f).semantics { contentDescription = hint }.testable("input_chat_body", draft),
-                decorationBox = { field ->
-                    Box(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).clip(RoundedCornerShape(24.dp)).background(t.raised).border(1.dp, t.hairlineStrong, RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 13.dp)) {
-                        // The reason Send is off, where nothing else is wrong.
-                        if (draft.isEmpty()) Text(hint, fontSize = 15.sp, lineHeight = 21.sp, color = t.mute, modifier = if (off == null) Modifier.testable(offTag, hint) else Modifier)
-                        field()
-                    }
-                },
+                // The reason Send is off stands in the empty field, where nothing else is wrong.
+                decorationBox = { field -> FieldFrame(hint.takeIf { draft.isEmpty() }, isTheReason = off == null, replacing, field) },
             )
             Spacer(Modifier.width(8.dp))
             Box(
@@ -432,7 +429,20 @@ fun ChatField(
                 contentAlignment = Alignment.Center,
             ) { Glyph(GlyphName.SEND, Modifier.scale(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, 1f), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
         }
-        if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).testable(offTag, off))
+        if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).whySendIsOff(off, replacing))
+    }
+}
+
+private fun Modifier.whySendIsOff(says: String, replacing: Boolean): Modifier =
+    testable(if (replacing) "txt_chat_save_replace_reason" else "txt_chat_send_reason", says)
+
+@Composable
+private fun FieldFrame(hint: String?, isTheReason: Boolean, replacing: Boolean, field: @Composable () -> Unit) {
+    val t = CirisTheme.tokens
+    val round = RoundedCornerShape(24.dp)
+    Box(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).clip(round).background(t.raised).border(1.dp, t.hairlineStrong, round).padding(horizontal = 16.dp, vertical = 13.dp)) {
+        if (hint != null) Text(hint, fontSize = 15.sp, lineHeight = 21.sp, color = t.mute, modifier = if (isTheReason) Modifier.whySendIsOff(hint, replacing) else Modifier)
+        field()
     }
 }
 

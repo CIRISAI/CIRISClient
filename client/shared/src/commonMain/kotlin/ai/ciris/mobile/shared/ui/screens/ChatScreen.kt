@@ -50,7 +50,6 @@ import ai.ciris.mobile.shared.models.chat.viewerDuties
 import ai.ciris.mobile.shared.models.chat.unopenedText
 import ai.ciris.mobile.shared.models.chat.presentationOf
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.components.AttKind
@@ -906,7 +905,6 @@ fun ChatScreen(
                             unsent.forEach { u -> UnsentRow(u, openRoom, notOpenWhy, roomGone != null, viewModel) }
                         }
                     }
-                    rememberTextInputDriver("input_chat_body", draft, enabled = !sending, onValueChange = viewModel::setDraft)
                     // ONE predicate for the button, the robot and the reason line below the row.
                     val canSend = !sending && openRoom && (draft.isNotBlank() || attached != null) &&
                         draftBytes <= MAX_MESSAGE_BYTES
@@ -925,7 +923,7 @@ fun ChatScreen(
                         attachSays = if (openRoom && acceptsAttachments && roomFiles != null && editing == null) localizedString("mobile.chat_attach") else null,
                         onAttach = { if (!sending) { attaching = true; filesOpen = true } },
                         enabled = !sending,
-                        offTag = if (editing != null) "txt_chat_save_replace_reason" else "txt_chat_send_reason",
+                        replacing = editing != null,
                     )
                     // Say the ceiling BEFORE the node refuses at it — the
                     // refusal is correct but arrives after the writing.
