@@ -38,6 +38,10 @@ interface ChatApi {
     /** `POST {nodeUrl}/v1/chat/{id}/messages`. */
     suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult
 
+    /** The same route, answering the message [replyTo] (0.6: `reply_to`, a row id). */
+    suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String): SendChatMessageResult =
+        throw UnsupportedOperationException("reply")
+
     /** The same route, carrying a file already in this room ([body] is its caption, and may be blank). */
     suspend fun sendAttachment(nodeUrl: String, communityId: String, body: String, attachmentId: String): SendChatMessageResult =
         throw UnsupportedOperationException("sendAttachment")
@@ -101,6 +105,8 @@ class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
         client.listChatMessages(communityId, nodeUrl = nodeUrl)
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult =
         client.sendChatMessage(communityId, body, nodeUrl = nodeUrl)
+    override suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String): SendChatMessageResult =
+        client.sendChatMessage(communityId, body, nodeUrl = nodeUrl, replyTo = replyTo)
     override suspend fun sendAttachment(nodeUrl: String, communityId: String, body: String, attachmentId: String): SendChatMessageResult =
         client.sendChatMessage(communityId, body, attachmentId = attachmentId, nodeUrl = nodeUrl)
     override suspend fun reveal(nodeUrl: String, communityId: String, itemId: String) =

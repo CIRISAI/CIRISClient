@@ -64,12 +64,8 @@ fun ConsentScreen(
     modifier: Modifier = Modifier,
     /** What the last change or request came to when it was not done; null when it was. */
     writeOutcome: ConsentWriteOutcome? = null,
-    // The partnership queue (CSD-054 §7): requests waiting on this agent. Null
-    // hides the section (a caller that has not wired it).
-    partnershipQueue: ai.ciris.mobile.shared.models.PartnershipQueue? = null,
+    /** What a partnership covers, as the AI assistant names it (CSD-054 §7); null while it is being read. */
     partnershipOptions: ai.ciris.mobile.shared.models.AgentRead<ai.ciris.mobile.shared.models.PartnershipOptionsDto>? = null,
-    partnershipHistories: Map<String, ai.ciris.mobile.shared.models.AgentRead<ai.ciris.mobile.shared.models.PartnershipHistoryDto>?> = emptyMap(),
-    onTogglePartnershipHistory: (String) -> Unit = {},
 ) {
     var showStreamConfirmDialog by remember { mutableStateOf<String?>(null) }
 
@@ -189,6 +185,7 @@ fun ConsentScreen(
                 PartnershipAnswer.ACCEPTED -> "mobile.consent_partnership_accepted"
                 PartnershipAnswer.DECLINED -> "mobile.consent_partnership_declined"
                 PartnershipAnswer.UNDECIDED -> "mobile.consent_partnership_undecided"
+                PartnershipAnswer.NOT_ACCEPTED -> "mobile.consent_partnership_not_accepted"
             }?.let { key -> item { OutcomeLine(localizedString(key), "txt_consent_partnership_answer") } }
             if (consentData.partnershipUnread != null) {
                 item { OutcomeLine(localizedString("mobile.consent_partnership_unread"), "txt_consent_partnership_unread") }
@@ -259,18 +256,8 @@ fun ConsentScreen(
                 item { NotReadPart(localizedString("consent_history"), it, "txt_consent_audit_unread") }
             }
 
-            // The partnership queue (CSD-054 §7) — who is waiting on this
-            // agent's answer, and why nobody here gives it for the agent.
-            partnershipQueue?.let { queue ->
-                item {
-                    ConsentPartnershipSection(
-                        options = partnershipOptions,
-                        queue = queue,
-                        histories = partnershipHistories,
-                        onToggleHistory = onTogglePartnershipHistory,
-                    )
-                }
-            }
+            // What a partnership covers, and how it ends (CSD-054 §7).
+            item { ConsentPartnershipSection(options = partnershipOptions) }
 
             // Privacy notice
             item {
@@ -287,7 +274,7 @@ fun ConsentScreen(
     }
 
     // Leaving PARTNERED is not an undo: being partnered again takes a new
-    // request that the agent accepts. The change itself deletes nothing and
+    // request. The change itself deletes nothing and
     // starts no decay; only POST /v1/consent/revoke does, and this page never
     // calls it (CSD-054 §2.1). Three facts, two buttons: who, what changes,
     // who signs — and nobody signs, because the agent files an unsigned
@@ -812,12 +799,15 @@ private fun getStreamIcon(stream: String?): ImageVector {
 
 // Data classes
 
-/** What the AI assistant says of the person's own partnership request. An answer that ends one it says once, and then forgets. */
+/** What the AI assistant says of the person's own partnership request. One before 3.1.3 answers it itself, says so once, and then forgets. */
 enum class PartnershipAnswer {
     NONE, PENDING, ACCEPTED, DECLINED,
 
     /** Put off, or broken off: the request is over and nothing was decided. */
     UNDECIDED,
+
+    /** The owner said no, or never answered: the request is gone and the person is no partner. */
+    NOT_ACCEPTED,
 }
 
 data class ConsentScreenData(

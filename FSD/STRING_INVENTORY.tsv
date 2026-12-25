@@ -1820,7 +1820,6 @@ mobile.add_fedid_private	client	client	literal	-	-	-	-
 mobile.add_fedid_sheet_title	client	client	literal	-	-	-	-
 mobile.add_fedid_title	client	client	literal	-	160	differs:1	-
 mobile.add_fedid_traces_elsewhere	client	client	literal	-	-	-	-
-mobile.address_not_encrypted	client	client	literal	connect	-	-	-
 mobile.adult_steward_refused_title	client	client	literal	-	-	-	-
 mobile.age_range_adult	client	client	literal	-	-	-	-
 mobile.age_range_card_body	client	client	dynamic	-	-	-	-
@@ -2278,7 +2277,6 @@ mobile.chat_withdraw_effect_words_removed	client	client	literal	-	-	-	-
 mobile.chat_you	client	client	literal	-	-	-	-
 mobile.chat_your_agent	client	client	literal	-	190	differs:3	-
 mobile.chats_agent_read_failed	client	client	literal	-	-	-	-
-mobile.chats_calls_soon	client	client	literal	-	-	-	-
 mobile.chats_empty	client	client	literal	-	-	-	-
 mobile.chats_filter_empty	client	client	literal	-	-	-	-
 mobile.chats_getting	client	client	literal	-	-	-	-

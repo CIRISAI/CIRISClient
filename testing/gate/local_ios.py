@@ -41,8 +41,7 @@ THREE DEPARTURES FROM THE ACTION, each for this Mac:
     is tracked, so this module extracts exactly the members that are not on disk first, which is the same set,
     and the tool then finds Resources/ materialised.
 
-Every Gradle and xcodebuild invocation runs under the machine's build lock (/tmp/ciris-gradle.lock, the file that
-`/usr/bin/lockf` holds for a build started by hand):
+Every Gradle and xcodebuild invocation runs under the machine's build lock (/tmp/ciris-gradle.lock, a directory):
 another build may hold it, and this waits; it never breaks it.
 
 Stdlib only: the engine is run as `python -m ciris_harness`, in this interpreter, which must have
@@ -53,7 +52,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
-import fcntl
 import hashlib
 import json
 import os
@@ -332,49 +330,31 @@ def out_of(argv: list, **kw) -> str:
 
 
 class BuildLock:
-    """The machine's build lock: the file /tmp/ciris-gradle.lock, held as lockf(1) holds it (flock), so a build started
-    with `/usr/bin/lockf -t 3600 /tmp/ciris-gradle.lock ./gradlew ...` and this one wait for each other. Another build
-    may hold it; this waits, saying so, and never breaks it. The holder's end gives it back, however it ends.
-
-    lockf(1) removes the file when it is through. Whoever waited on the removed one would hold a lock nobody else sees,
-    so a lock counts only while the path still leads to the file it was taken on."""
+    """The machine's build lock: a directory, made to take it and removed to give it back. Another build may hold
+    it; this waits, saying so, and never breaks it."""
 
     def __init__(self, path: Path = LOCK, poll_s: float = LOCK_POLL_S, sleep: Callable = time.sleep):
         self.path, self.poll_s, self.sleep, self.held = path, poll_s, sleep, False
-        self._fd: Optional[int] = None
-
-    def _take(self) -> bool:
-        try:
-            fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
-        except IsADirectoryError:                       # how an older copy of this module holds it
-            return False
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            if os.path.samestat(os.fstat(fd), os.stat(self.path)):
-                self._fd = fd
-                return True
-        except (BlockingIOError, FileNotFoundError):
-            pass
-        os.close(fd)
-        return False
 
     def __enter__(self):
         waited = 0.0
         while True:
-            if self._take():
+            try:
+                os.mkdir(self.path)
                 self.held = True
                 if waited:
                     say(f"took the build lock {self.path} after {waited:.0f} s")
                 return self
-            if not waited:
-                say(f"the build lock {self.path} is held by another build; waiting (never broken)")
-            self.sleep(self.poll_s)
-            waited += self.poll_s
+            except FileExistsError:
+                if not waited:
+                    say(f"the build lock {self.path} is held by another build; waiting (never broken)")
+                self.sleep(self.poll_s)
+                waited += self.poll_s
 
     def __exit__(self, *exc):
         if self.held:
-            os.close(self._fd)                          # the file stays: removing it could take it from under a waiter
-            self._fd, self.held = None, False
+            os.rmdir(self.path)
+            self.held = False
         return False
 
 

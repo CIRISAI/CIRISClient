@@ -69,7 +69,7 @@ fields:
     use: display-only
     type: string
     example: "ada"
-    renders: "ada — the row's headline, over an avatar of its first two letters (`oauth_picture` is not loaded)"
+    renders: "ada — the row's headline, over an avatar of its first two letters; without one 'No name' and the short id. An address is no name"
     tag: "row_users_user.*"
   - ceg: x_private:oauth_email
     use: display-only
@@ -276,9 +276,12 @@ instances:
   # The count line over the rows: how many accounts the answer counted, and which page this is.
   - {id: total, primitive: Metric, of: roster, present: has_rows, shown: has_rows}
   - {id: page_position, primitive: FieldRow, of: roster, present: has_rows}
-  # One card per account (UserListItem): its name, how it signs in, its API role above OBSERVER, its WA role, and
+  # One card per account (UserListItem): its name, or that it has none and its short id, how it signs in, its API role above OBSERVER, its WA role, and
   # whether it is active.
   - {id: user, primitive: ItemRow, of: roster, per: user, present: has_rows, was: "row_users_user.${user.userId}"}
+  - {id: user_name, primitive: FieldRow, of: roster, per: user, present: has_rows, was: "txt_users_user_name.${user.userId}"}
+  # Only under a row without a name; which rows have one is not followed (section 2.1, the row).
+  - {id: user_id, primitive: FieldRow, of: roster, per: user, present: has_rows, was: "txt_users_user_id.${user.userId}"}
   - {id: user_auth_type, primitive: Chip, of: roster, per: user, present: has_rows, was: "chip_users_user_auth_type.${user.userId}"}
   - {id: user_api_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.granted", was: "chip_users_user_api_role.${user.userId}"}
   - {id: user_wa_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.wa", was: "chip_users_user_wa_role.${user.userId}"}
@@ -353,8 +356,11 @@ carries it and nothing on the screen sets it.
 *A row.* Each listed account is one card, keyed by its `user_id`: its name over
 its initials, how it signs in, its API role where that is above OBSERVER, its WA
 role where it holds one (`WA:AUTHORITY`, `mobile.users_wa_role`), and a dot that
-says whether it is active. Its email is not on the row (CC 2.1, §6); the sheet
-draws it.
+says whether it is active. An account without a name says "No name" and its short
+id; where an older assistant puts an address in place of a name, that is no name.
+The row draws no email, no name of a linked account and no picture (CC 2.1, §6),
+and from CIRISAgent 3.1.3 on the list sends none of the three; the sheet draws
+the email.
 
 *The pages.* The count line says how many accounts the answer counted and which
 page of how many this is (`mobile.users_count`, `mobile.users_page_count`).
@@ -373,7 +379,7 @@ down or a tap outside closes it.
 
 *What the card leaves out.* Who may list whom is the AI assistant's rule (the
 reads above); the model has one caller. A 401 is the session layer's. The
-avatar is the first two letters of the name: `oauth_picture` is not fetched, so
+avatar is the first two letters of the name: `oauth_picture` is not read, so
 no third-party image is drawn, and the model has no Media.
 
 ### 2.2 Where the code is behind the card

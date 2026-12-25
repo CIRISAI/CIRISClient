@@ -2,18 +2,13 @@
 # 2026-12-19), each with the reference it names. A RATCHET: a string not here and not on the technical-detail list
 # (packaging/issue_refs_technical.tsv) fails, and a row whose string no longer names one fails until it is deleted.
 # So this file only shrinks. Never add a row to make a new string pass. Each is a string to reword through the
-# translate lane: say what is so, and leave the number in the card or the code. Two of them
-# (mobile.community_limit_widened_reads, mobile.community_group_book_unavailable) are what today's grid still draws
-# on the roster; the group's page under the destinations shell draws mobile.group_page_late_note and
-# mobile.group_page_history_note in their place.
+# translate lane: say what is so, and leave the number in the card or the code.
 adapters.connector_delegation_none	names CIRISAgent#1211
 adapters.connector_grant_gloss	names CIRISAgent#1211
 adapters.connector_remove_signs	names CIRISAgent#1211
 admin.refuse_writes.not_reached	names CIRISPersist#608
 mobile.adapter_remove_who_signs	names CIRISAgent#1211
 mobile.community_affiliations_terms_unavailable	names CIRISServer#649
-mobile.community_group_book_unavailable	names CIRISServer#650
-mobile.community_limit_widened_reads	names CIRISPersist#907
 mobile.consent_stream_fact_signs_value	names CIRISServer#423
 mobile.data_delete_traces_fact_signs	names CIRISAgent#1212
 mobile.data_lens_deletion_sla_none	names CIRISAgent#1212

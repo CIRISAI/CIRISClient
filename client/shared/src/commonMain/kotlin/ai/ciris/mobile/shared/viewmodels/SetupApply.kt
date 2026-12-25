@@ -142,10 +142,6 @@ fun joinedWithoutSessionNotice(apply: ApplyState, session: OwnerSession?): Strin
     return why?.takeIf { it.startsWith("mobile.add_device_") } ?: SetupApplyRunner.ADD_DEVICE_SIGN_IN_WITH_KEY
 }
 
-/** This device joined its person's others in this run, and they are signed in on it: calls ring here a minute later. */
-fun joinedJustNow(apply: ApplyState, session: OwnerSession?): Boolean =
-    session != null && ApplyItem.JOIN in apply.items && apply.outcome(ApplyItem.JOIN) is ItemOutcome.Done
-
 /** The owner's session, handed to the app at the end. The token is never printed. */
 class OwnerSession(val accessToken: String, val role: String?, val source: SessionSource) {
     override fun toString(): String = "OwnerSession(role=$role, source=$source)"

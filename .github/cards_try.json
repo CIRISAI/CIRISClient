@@ -1,17 +1,10 @@
 {
- "state": "CIRISClient",
+ "state": "agent-aff2ef222cb9e8037",
  "tests": [
-  "*PlainHttp*",
-  "*ServerConnection*",
-  "*TurnedAway*",
-  "*NodeTooOld*",
-  "*NodeSwitcher*",
-  "*NodeCode*",
-  "*LogSecretsScan*",
-  "*SettingsPageTest",
-  "*GreyedControl*",
-  "*OwnedNodes*",
-  "*Connect*",
-  "*OnePress*"
+  "*Glyph*",
+  "*GroupPage*",
+  "*ChatScreenDrawnTest",
+  "*ChatPreviewTest",
+  "*BlockAndFlagDrawnTest"
  ]
 }

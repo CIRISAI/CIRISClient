@@ -57,7 +57,10 @@ data class CreditStatusResponse (
 
     @SerialName(value = "plan_name") val planName: kotlin.String? = null,
 
-    @SerialName(value = "purchase_options") val purchaseOptions: kotlin.collections.Map<kotlin.String, ResponseGetSystemStatusV1TransparencyStatusGetValue>? = null
+    @SerialName(value = "purchase_options") val purchaseOptions: kotlin.collections.Map<kotlin.String, ResponseGetSystemStatusV1TransparencyStatusGetValue>? = null,
+
+    /* From CIRISAgent 3.1.3: false when nothing is counted here, and the counts mean nothing. By hand, not in the OpenAPI yet */
+    @SerialName(value = "metered") val metered: kotlin.Boolean? = null
 
 ) {
 

@@ -9,10 +9,8 @@ def bring(y):
     until(f"A invites {y.name}", lambda: took(a.api("POST", f"/v1/communities/{g}/invites", {"key_id": y.c["person"]}, timeout=60)), 120, 3)
     until(f"{y.name} accepts", lambda: [1 for i in (y.api("GET", "/v1/self/invites")[1] or {}).get("invites", []) if i.get("group_id") == g and y.api("POST", f"/v1/self/invites/{i['proposal_id']}/accept", {}, timeout=60)[0] in OK], 120, 1)
 def rows(x):
-    """The members as x has them. Every member whose voice the rule asks for gives it first: a third person needs the second's as well."""
-    for v in everybody:
-        for p in (v.api("GET", f"/v1/chat/{g}/pending")[1] or {}).get("pending") or []:
-            if p.get("may_voice"): v.api("POST", f"/v1/chat/{g}/pending/{p.get('row')}/voice", {})
+    for p in (x.api("GET", f"/v1/chat/{g}/pending")[1] or {}).get("pending") or []:
+        if p.get("may_voice"): x.api("POST", f"/v1/chat/{g}/pending/{p.get('row')}/voice", {})
     return (x.api("GET", f"/v1/communities/{g}")[1] or {}).get("members", [])
 def msgs(x): return (x.api("GET", f"/v1/chat/{g}/messages")[1] or {}).get("messages", [])
 def one(x, words=None, ident=None): return next((m for m in msgs(x) if (words and m.get("body") == words) or (ident and m.get("attestation_id") == ident)), None)

@@ -4,9 +4,6 @@ and that it still finds the CI action's steps by name (a renamed step must stop 
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
-import time
 from pathlib import Path
 
 import pytest
@@ -130,60 +127,18 @@ def test_find_simulator():
         L.find_simulator("iPhone 99", listing)
 
 
-LOCKF = Path("/usr/bin/lockf")
-
-
-def _free(lock: Path) -> bool:
-    """Whether another process could take [lock] now, as `flock` sees it."""
-    return subprocess.run([sys.executable, "-c", "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR|os.O_CREAT)\n"
-                           "try: fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)\nexcept OSError: sys.exit(1)", str(lock)]).returncode == 0
-
-
-def test_the_build_lock_waits_for_a_holder_and_goes_on_after_it(tmp_path):
-    """The holder is a process of its own, as a build started by hand is; it is waited for and never broken."""
+def test_build_lock_waits_and_never_breaks(tmp_path):
     lock = tmp_path / "ciris-gradle.lock"
-    holder = subprocess.Popen([sys.executable, "-c", "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR|os.O_CREAT)\n"
-                               "fcntl.flock(fd,fcntl.LOCK_EX)\nprint('held',flush=True)\nsys.stdin.read()", str(lock)],
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-    try:
-        assert holder.stdout.readline().strip() == "held"
-        slept = []
-
-        def sleep(s):
-            slept.append(s)
-            assert not _free(lock), "it is waited for, not broken"
-            if len(slept) == 2:
-                holder.communicate("")                                # ... and gives it back
-        with L.BuildLock(lock, poll_s=30, sleep=sleep) as held:
-            assert held.held and slept == [30, 30]
-            assert not _free(lock), "nobody else gets in while this build runs"
-        assert _free(lock) and lock.is_file()
-    finally:
-        if holder.poll() is None:
-            holder.kill()
-
-
-@pytest.mark.skipif(not LOCKF.exists(), reason="lockf(1) is macOS's and the BSDs'")
-def test_a_build_started_with_lockf_and_this_one_wait_for_each_other(tmp_path):
-    lock = tmp_path / "ciris-gradle.lock"
-    there = tmp_path / "running"
-    by_hand = subprocess.Popen([str(LOCKF), "-t", "5", str(lock), "/bin/sh", "-c", f"touch {there}; sleep 1.5"])
-    while not there.exists():
-        time.sleep(.02)
+    lock.mkdir()                                                 # another build holds it
     slept = []
-    with L.BuildLock(lock, poll_s=.1, sleep=lambda s: (slept.append(s), time.sleep(s))):
-        assert by_hand.poll() is not None or by_hand.wait(1) == 0, "the build by hand had ended"
-        assert len(slept) > 3
-        # lockf removes its file at its end; the one held here is the one the next lockf sees.
-        assert subprocess.run([str(LOCKF), "-s", "-t", "0", str(lock), "/usr/bin/true"]).returncode != 0
-    assert subprocess.run([str(LOCKF), "-s", "-t", "0", str(lock), "/usr/bin/true"]).returncode == 0
 
-
-def test_a_lock_taken_the_old_way_is_waited_for(tmp_path):
-    lock = tmp_path / "ciris-gradle.lock"
-    lock.mkdir()
-    with L.BuildLock(lock, poll_s=1, sleep=lambda s: lock.rmdir()) as held:
-        assert held.held and lock.is_file()
+    def sleep(s):
+        slept.append(s)
+        if len(slept) == 2:
+            lock.rmdir()                                         # ... and gives it back
+    with L.BuildLock(lock, poll_s=30, sleep=sleep) as held:
+        assert held.held and lock.is_dir() and slept == [30, 30]
+    assert not lock.exists()
 
 
 def test_materialize_extracts_only_what_is_not_on_disk(tmp_path):

@@ -268,7 +268,6 @@ class HeldByModerationTest {
                 assertNull(seen["btn_receipt_act_open_f1"], "no Open on a held file")
                 assertEquals(opens, "btn_file_act_reveal_f1" in seen, "$words: ${seen.keys.sorted()}")
                 assertFalse(seen.keys.any { it.startsWith("btn_file_act_flag_") || it.startsWith("btn_file_act_appeal_") || it.startsWith("btn_file_act_clear_") }, "nothing new to flag")
-                assertFalse("btn_file_act_report_f1" in seen, "this edition takes no report by a member, so none is offered, not even a greyed one")
             }
         }
     }
