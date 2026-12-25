@@ -219,7 +219,7 @@ class DirectConnectTest {
             assertFalse(h.state.value.saving)
         }
         assertEquals("config.write_failed", DirectConnect.refusalKey("config.write_failed"))
-        assertEquals("config.not_owner", DirectConnect.refusalKey("auth.owner_gate.not_owner"), "the gate's own sentence speaks of contacts")
+        assertEquals("config.not_owner", DirectConnect.refusalKey("auth.owner_gate.not_owner"), "the setting's own sentence, not the gate's")
         assertEquals("config.delegation_denied", DirectConnect.refusalKey("delegation_denied"))
         assertEquals("config.write_failed", DirectConnect.refusalKey("config.something_new"))
     }

@@ -300,7 +300,7 @@ internal fun groupReadFailure(
     val said = failure as? CommunityReadFailure.Refused ?: return ReadFailure.Failed(null)
     val refusal = NodeRefusal(said.reasonId, said.detail, said.statusCode)
     refusedBecause(refusal, known = known)?.let { return ReadFailure.Refused(it, said.detail) }
-    // The bundle's sentence for this id blames a key record; what broke is the device's store of chats.
+    // The bundle's sentence for this id is about opening the chats; what broke is the store they are in.
     val because = if (said.reasonId == "chat.store_unavailable") "mobile.community_list_store_unavailable" else brokeBecause(refusal, known)
     return ReadFailure.Failed(said.detail, because)
 }
@@ -331,7 +331,7 @@ private fun CommunityFailureBlock(failure: CommunityReadFailure, errorTag: Strin
             ListState.Error(
                 title = when (val id = failure.reasonId) {
                     null -> s("community_read_failed")
-                    // The generic sentence blames a key record; this read is the room list.
+                    // The id's own sentence is about opening the chats; this read is the room list.
                     "chat.store_unavailable" -> s("community_list_store_unavailable")
                     // An id newer than this app has no sentence here: what is known is that the read failed.
                     else -> if (bundleHas(id)) localizedString(id) else s("community_read_failed")
