@@ -4,28 +4,27 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.FederationIdentity
 import ai.ciris.mobile.shared.models.federation.FederationIdentityResponse
 import ai.ciris.mobile.shared.models.federation.NodeCodeShareResponse
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Drives the Network → Identity sub-screen.
+ * Drives the Network → Identity sub-screen (CSD-032).
  *
- * State:
- *  - [identity]: federation identity card (signer_key_id, crate, capabilities).
- *  - [nodeCode]: shareable NodeCode for inviting peers.
- *  - [federationId]: persist's full identity aggregate (Federation ID card).
+ * Four reads, one after another, and each has its own state, so one that fails says so in its own place and takes
+ * nothing from the others:
+ *  - [identity]: this device's federation identity (signer_key_id, crate, counts, capabilities);
+ *  - [nodeCode]: this device's own code;
+ *  - [federationId]: the AI assistant's identity aggregate (the Federation ID card);
+ *  - [owner]: the owner this device names.
  *
- * Three round-trips per [load] / [refresh] — each is allowed to fail
- * independently (the others still render).
- *
- * No write actions on this screen: identity is sourced from Edge, NodeCode
- * is a derived view of it; the only user actions are copy-to-clipboard
- * which the screen handles via [LocalClipboardManager] without touching
- * the ViewModel.
+ * No write actions on this screen: the only user actions are copy-to-clipboard,
+ * which the screen handles without touching the ViewModel.
  */
 class NetworkIdentityViewModel(
     apiClient: CIRISApiClient,
@@ -33,21 +32,15 @@ class NetworkIdentityViewModel(
 
     override val tag: String = "NetworkIdentityVM"
 
-    private val _identity = MutableStateFlow<FederationIdentity?>(null)
-    val identity: StateFlow<FederationIdentity?> = _identity.asStateFlow()
+    private val _identity = MutableStateFlow<PageRead<FederationIdentity>>(PageRead.Idle)
+    val identity: StateFlow<PageRead<FederationIdentity>> = _identity.asStateFlow()
 
-    private val _nodeCode = MutableStateFlow<NodeCodeShareResponse?>(null)
-    val nodeCode: StateFlow<NodeCodeShareResponse?> = _nodeCode.asStateFlow()
+    private val _nodeCode = MutableStateFlow<PageRead<NodeCodeShareResponse>>(PageRead.Idle)
+    val nodeCode: StateFlow<PageRead<NodeCodeShareResponse>> = _nodeCode.asStateFlow()
 
-    /**
-     * Persist's full federation identity aggregate (Federation ID card).
-     * Best-effort companion fetch: null while loading OR when the
-     * backend reports 503 (persist identity still initializing) — the
-     * card renders an "initializing" state for both, and failures here
-     * never raise the screen-level error banner.
-     */
-    private val _federationId = MutableStateFlow<FederationIdentityResponse?>(null)
-    val federationId: StateFlow<FederationIdentityResponse?> = _federationId.asStateFlow()
+    /** An answer of null is the AI assistant's 503: its identity isn't ready yet. */
+    private val _federationId = MutableStateFlow<PageRead<FederationIdentityResponse?>>(PageRead.Idle)
+    val federationId: StateFlow<PageRead<FederationIdentityResponse?>> = _federationId.asStateFlow()
 
     /**
      * The bound OWNER's fed-ID key_id (the human's identity, e.g.
@@ -55,80 +48,44 @@ class NetworkIdentityViewModel(
      * `delegates_to(user → node)` owner-binding via `GET /v1/setup/owned-nodes`
      * (`owner` field). This is DISTINCT from [identity]'s `signer_key_id`, which
      * is the NODE's own federation signer key. The Identity header shows this as
-     * the primary "your fed-ID" and falls back to the node key when null (the
-     * node is still unclaimed / pre-claim).
+     * the primary "your fed-ID" and falls back to the node key when there is none:
+     * the node is unclaimed (an answer of null), or the read came to nothing.
      */
-    /** True when this host has no aggregate route (a bare node, CSD-032). */
-    private val _federationIdNotServed = MutableStateFlow(false)
-    val federationIdNotServed: StateFlow<Boolean> = _federationIdNotServed.asStateFlow()
+    private val _owner = MutableStateFlow<PageRead<String?>>(PageRead.Idle)
+    val owner: StateFlow<PageRead<String?>> = _owner.asStateFlow()
 
-    private val _ownerKeyId = MutableStateFlow<String?>(null)
-    val ownerKeyId: StateFlow<String?> = _ownerKeyId.asStateFlow()
+    private var asking: Job? = null
 
-    /** Initial load — call from a LaunchedEffect on first composition. */
-    fun load() {
-        refresh()
-    }
+    /** The page opens: each visit asks for itself, and nothing of the last one is drawn as its answer (CIRISClient#701). */
+    fun load() = askAll()
 
-    /**
-     * Refresh both round-trips. Failures land in [error] (the
-     * BaseFederationViewModel surface) but identity vs nodeCode failures
-     * are independent — we don't blank the visible card when only the
-     * other endpoint flaked.
-     */
-    fun refresh() {
-        viewModelScope.launch {
-            _loading.value = true
-            _error.value = null
-            try {
-                runCatching { apiClient.getFederationIdentity() }
-                    .onSuccess {
-                        _identity.value = it
-                        _readFailure.value = null
-                    }
-                    .onFailure { e ->
-                        PlatformLogger.e(tag, "getFederationIdentity failed: ${e.message}", e)
-                        _error.value = e.message ?: "identity fetch failed"
-                        _readFailure.value = ai.ciris.mobile.shared.ui.screens.ReadFailure.of(e)
-                    }
-                // THIS NODE's own code — `GET {node}/v1/federation/node-code`
-                // (CIRISServer src/federation_nodecode.rs:92), the same key as
-                // the signer key above. It was the agent's
-                // `/v1/system/peers/my-node-code`, which carries the AGENT's
-                // key on a with-AI install and 404s on a bare node (CSD-032).
-                runCatching { apiClient.getNodeCode(CIRISApiClient.LOCAL_NODE_URL) }
-                    .onSuccess { _nodeCode.value = it }
-                    .onFailure { e ->
-                        PlatformLogger.e(tag, "getNodeCode failed: ${e.message}", e)
-                        // Only overwrite error if identity didn't already report one
-                        if (_error.value == null) {
-                            _error.value = e.message ?: "node code fetch failed"
-                        }
-                    }
-                // Best-effort: returns null on 503 (persist identity
-                // still initializing); other failures are logged but
-                // never raise the error banner — the Federation ID card
-                // simply stays in its "initializing" state.
-                runCatching { apiClient.getFederationIdentityAggregate() }
-                    .onSuccess {
-                        _federationId.value = it
-                        _federationIdNotServed.value = false
-                    }
-                    .onFailure { e ->
-                        _federationIdNotServed.value = e is ai.ciris.mobile.shared.api.RouteNotOnThisHost
-                        PlatformLogger.e(tag, "getFederationIdentityAggregate failed: ${e.message}", e)
-                    }
-                // Best-effort: the bound owner's fed-ID key_id (the human). Null
-                // when the node is unclaimed; failures never raise the banner —
-                // the header simply falls back to showing the node key.
-                runCatching { apiClient.getOwnedNodes().owner }
-                    .onSuccess { _ownerKeyId.value = it }
-                    .onFailure { e ->
-                        PlatformLogger.e(tag, "getOwnedNodes (owner) failed: ${e.message}", e)
-                    }
-            } finally {
-                _loading.value = false
-            }
+    /** All four again. The answers drawn so far go at once (CSD/5 L3). */
+    fun refresh() = askAll()
+
+    /** What is still out is stopped, so only the last ask answers. Each read is asked when the one before it has ended, either way. */
+    private fun askAll() {
+        asking?.cancel()
+        _identity.value = PageRead.Loading
+        _nodeCode.value = PageRead.Idle
+        _federationId.value = PageRead.Idle
+        _owner.value = PageRead.Idle
+        asking = viewModelScope.launch {
+            // The two routes of the node itself are served by every node, so a 404 there is a read that failed.
+            val identity = pageReadOf(tag, "getFederationIdentity") { apiClient.getFederationIdentity() }.servedEverywhere()
+            _nodeCode.value = PageRead.Loading
+            _identity.value = identity
+            // THIS NODE's own code — `GET {node}/v1/federation/node-code`
+            // (CIRISServer src/federation_nodecode.rs), the same key as
+            // the signer key above. It was the agent's
+            // `/v1/system/peers/my-node-code`, which carries the AGENT's
+            // key on a with-AI install and 404s on a bare node (CSD-032).
+            val code = pageReadOf(tag, "getNodeCode") { apiClient.getNodeCode(apiClient.baseUrl) }.servedEverywhere()
+            _federationId.value = PageRead.Loading
+            _nodeCode.value = code
+            val aggregate = pageReadOf(tag, "getFederationIdentityAggregate") { apiClient.getFederationIdentityAggregate() }
+            _owner.value = PageRead.Loading
+            _federationId.value = aggregate
+            _owner.value = pageReadOf(tag, "getOwnedNodes (owner)") { apiClient.getOwnedNodes().owner?.takeIf { it.isNotBlank() } }
         }
     }
 }

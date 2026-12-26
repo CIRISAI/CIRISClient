@@ -1,0 +1,30 @@
+# CSD-065 (Moderation): the members the prototype proposes; nothing the card says is changed.
+# The page opens from a group's own page with that group's key in the field already (CIRISApp.kt:3636-3648, 3685-3692), so a run needs a
+# home with a group. This server mounts neither /v1/safety/* nor /v1/admin/*: the app reads `edition: 2` from it and draws no ladder at
+# all, so everything of the ladder needs a server of the 0.5 line. "0.5.255" is the last of those (tag v0.5.255 of CIRISServer).
+# The report and the flag: their forms are drawn on every server, only a 0.5 one has the routes. On that one too a run would first have to
+# fill fields the card does not follow and the app insists on (the allegation, the subject); the allegation's takes no typed words from a test.
+given:
+  /v1/safety/named-moderator/{community_key_id}: group
+merge:
+  inputs:
+    reads:
+      verdict:
+        answers:
+          not_here: {real: group, carries: {kind: not_mounted, candidate: false}}
+          would_appoint:                                    # 0.5.255 safety/named.rs:139-165, 189-194, 405-428: nobody holds the duty and this member would get it
+            status: 200
+            body: {community_key_id: csd-case, existence: {verdict: auto_promote, candidate_key_id: "urn:ietf:params:oauth:ckt:sha-256:csd-case-member-AAAAAAAAAAAAAAAAAAAAAAAAAAA", hard_case: community_moderator_promoted}, fails_secure: true}
+            carries: {kind: verdict, candidate: true}
+      catalogue: {needs: edition_one}
+      delegations: {needs: edition_one}
+      held_rows: {needs: edition_one}
+    writes:
+      file_report: {needs: edition_one}
+      flag_subject: {needs: edition_one}
+      quarantine: {needs: edition_one}
+      descend: {needs: edition_one}
+      deadmit: {needs: edition_one}
+      refuse_writes: {needs: edition_one}
+    local:
+      group_key: {filled_by: group}

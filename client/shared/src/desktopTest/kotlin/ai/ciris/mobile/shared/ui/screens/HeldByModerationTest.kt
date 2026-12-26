@@ -139,7 +139,7 @@ class HeldByModerationTest {
         FirstRunKit.Scene(420, 900, 1f) {
             FirstRunKit.Themed {
                 ChatScreen(
-                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", onBack = {}, memberCount = 3,
+                    viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", memberCount = 3,
                     roomFiles = { FilesViewModel(drive(filesAt ?: none), FilesCohort.COMMUNITY, room = it).also { v -> made += v } },
                     onModerateItem = { _, _ -> },
                 )
@@ -218,6 +218,25 @@ class HeldByModerationTest {
         override suspend fun readFileMeta(attestationId: String): FileDetails = throw NodeRefusal(null, null, 404)
     }
 
+    /** A file from somebody this device refuses (CSD-152): a line in its place, and each can be shown. The server filters none. */
+    @Test
+    fun aBlockedPersonsFileStandsBehindALine() {
+        val row = entryOf(filesVm(fileRow(token = null, moderation = null, leaky = true)))
+        seen.clear()
+        val url = lastUrl()
+        val real = ClientDrive(CIRISApiClient(url, "tok"), { NodeEdition.EDITION_2 }) { url }
+        val vm = FilesViewModel(Read(real, DriveListing(entries = listOf(row))), FilesCohort.COMMUNITY, room = "room-1").also { made += it }
+        FirstRunKit.Scene(420, 900, 1f) {
+            FirstRunKit.Themed { FilesScreen(viewModel = vm, fromBlocked = { it.authorKeyId == "bob-key" }) }
+        }.use { s ->
+            until { s.frames(4); "txt_files_blocked.f1" in seen }
+            assertEquals("A file from someone you blocked, hidden on this device.", seen["txt_files_blocked.f1"]?.text)
+            assertFalse("files_row_f1" in seen || seen.values.any { "secret.png" in it.text.orEmpty() })
+            assertTrue(TestAutomation.triggerClick("btn_files_blocked_show.f1"))
+            until { s.frames(4); "files_row_f1" in seen }
+        }
+    }
+
     private fun filesDrawn(row: DriveEntry, act: (FirstRunKit.Scene) -> Unit = {}) {
         seen.clear()
         val url = lastUrl()
@@ -249,6 +268,7 @@ class HeldByModerationTest {
                 assertNull(seen["btn_receipt_act_open_f1"], "no Open on a held file")
                 assertEquals(opens, "btn_file_act_reveal_f1" in seen, "$words: ${seen.keys.sorted()}")
                 assertFalse(seen.keys.any { it.startsWith("btn_file_act_flag_") || it.startsWith("btn_file_act_appeal_") || it.startsWith("btn_file_act_clear_") }, "nothing new to flag")
+                assertFalse("btn_file_act_report_f1" in seen, "this edition takes no report by a member, so none is offered, not even a greyed one")
             }
         }
     }
@@ -327,7 +347,8 @@ class HeldByModerationTest {
         assertTrue(fileOpens(entryOf(vm)), "an unheld file opens as before")
         vm.openFile(entryOf(vm))
         until { vm.open.value !is OpenState.Opening }
-        val open = assertIs<OpenState.NotOpened>(vm.open.value)
+        val open = assertIs<OpenState.Refused>(vm.open.value)
+        assertNull(open.refusal, "it was answered: the row's own words say why it is held")
         assertNull(open.entry.filename)
         assertFalse(fileOpens(open.entry))
     }

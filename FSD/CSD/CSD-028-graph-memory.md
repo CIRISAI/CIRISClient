@@ -46,43 +46,43 @@ fields:
     type: int
     example: 812
     renders: "812 memories in the picture (graph_nodes): those last changed in the range, as the node listed them, at most 1,000 kept (§2.1)"
-    tag: "proposed:graph_stat_nodes"
+    tag: stat_graph_memory_memory_count
   - ceg: x_private:graph_total_edges
     use: display-only
     type: int
     example: 1930
     renders: "1,930 links between them (graph_edges)"
-    tag: "proposed:graph_stat_edges"
+    tag: stat_graph_memory_link_count
   - ceg: x_private:graph_nodes_by_scope
     use: display-only
     type: "list[string]"
     example: ["local=610", "identity=8", "environment=176", "community=18"]
     renders: "the per-scope breakdown, which is the sentence a person actually needs: 18 of these are filed under community"
-    tag: "proposed:graph_stat_by_scope"
+    tag: "stat_graph_memory_by_scope.*"
   - ceg: x_private:graph_layout
     use: read
     type: "enum[force,timeline,hierarchy,circular,cylinder]"
     example: "cylinder"
     renders: "3D Cylinder — the layout picker (graph_select_layout); the default"
-    tag: "proposed:graph_layout_picker"
+    tag: btn_graph_memory_open_layouts
   - ceg: x_private:graph_time_range_hours
     use: read
     type: int
     example: 168
     renders: "1 week (graph_time_range), the default — the `hours` parameter on the timeline read"
-    tag: "proposed:graph_filter_hours"
+    tag: opt_graph_memory_range.week
   - ceg: x_private:graph_include_metrics
     use: read
     type: bool
     example: false
     renders: "Include telemetry nodes (graph_include_metrics / graph_show_telemetry) — off by default, because TSDB summaries swamp the picture"
-    tag: "proposed:graph_filter_metrics"
+    tag: "opt_graph_memory_telemetry.*"
   - ceg: x_private:graph_selected_node_id
     use: display-only
     type: string
     example: "obs_4a19c2ef01"
     renders: "the selected memory's id and its details panel (graph_node_id)"
-    tag: "proposed:graph_selected_node"
+    tag: txt_graph_memory_opened_id
   - ceg: x_private:graph_simulating
     use: display-only
     type: bool
@@ -94,22 +94,21 @@ fields:
     type: timestamp
     example: "2026-09-25T09:31:29.000Z"
     renders: "Updated: 2026-09-25 09:31:29 (graph_updated) — when the selected memory last changed, the node's updated_at"
-    tag: "proposed:graph_updated"
+    tag: txt_graph_memory_opened_changed
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:graph_canvas"}
-empty:     {tag: "proposed:graph_empty", renders: "graph_no_data + graph_no_data_desc + graph_try_filter — 'No graph data' and a nudge to widen the filter"}
-loading:   {tag: "proposed:graph_loading", renders: "a centred CircularProgressIndicator with no sentence (`graph_loading`)"}
-error:     {tag: "proposed:graph_error", renders: "an errorContainer banner at the top (`graph_memory_error`), alone: the empty card is drawn only after a read that succeeded (`graphBody`). Its words are one English sentence from the view model, whatever the node answered (gap graph-answers-one-error)"}
+populated: {tag: graph_canvas}
+empty:     {tag: graph_memory_empty, renders: "graph_no_data + graph_no_data_desc + graph_try_filter — 'No graph data' and a nudge to widen the filter"}
+loading:   {tag: graph_loading, renders: "a centred CircularProgressIndicator with no sentence (`graph_loading`)"}
+error:     {tag: state_graph_memory_memories__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock, with no picture and an em dash for each count: no answer, or a reply that cannot be read, never the exception's text"}
 ```
 
 **The failure this card was written for is closed**: a failed read is no longer
 drawn under "No graph data — try widening your filter" (`graphBody`,
 GraphMemoryScreen.kt: the empty card needs a read that succeeded and found
-nothing). What is left is that the last picture stays drawn under a failed
-re-read (`graph-stale-picture`), and that every answer that is not a list is the
-same English sentence (`graph-answers-one-error`).
+nothing), no picture stays under it, and each answer that is not a list is a
+state of its own (§2.1).
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
@@ -155,12 +154,13 @@ local:
   selected:     {type: bool, lives_while: drawn}
 reads:
   # GET /v1/memory/timeline?hours=&include_edges=true&include_metrics= (CIRISApiClient.getGraphData; src/memory_api.rs:344,
-  # get_timeline). No scope is sent, so the node reads all four scopes (memory_api.rs:353-359), at most 500 memories
-  # a scope last changed within the range (:363-370), drops tsdb_data unless include_metrics (:375), newest first
+  # get_timeline). No scope is sent, so the node reads all four scopes (memory_api.rs:353-359), at most 1,000 memories
+  # a scope last changed within the range (500 before 0.7.7), without tsdb_data unless include_metrics, newest first
   # (:383), and, with include_edges, every link whose two ends are both listed (:385-400). A memory whose links
   # cannot be read adds none, and nothing says so (`if let Ok(raw)`, :389). The client keeps the newest 1,000 and
   # the links between those (CIRISApiClient.kt, getGraphData: `take(limit)`, limit = 1000).
-  #   listed: 200 {data: {memories: [node], edges: [edge], start_time, end_time, total, buckets: null}} (:401-409).
+  #   listed: 200 {data: {memories: [node], edges: [edge], start_time, end_time, total, buckets: null}} (:401-409), with
+  #     `truncated: true` where the node left some of a scope out (since 0.7.7).
   #   declined: 403 {error: "federation peer sideband writes require the owner (SYSTEM_ADMIN) role"} from the gate
   #     (federation_peers.rs:195-197): signed in, not as the owner. A sentence and no id (section 6 asks CIRISServer
   #     for one, with CSD-027), drawn as auth.not_the_owner.
@@ -177,7 +177,8 @@ reads:
       answer: {type: enum, values: [listed, declined, not_kept, unreadable]}
       # At least one memory is listed.
       rows: {type: bool, facet: data}
-      # The node listed more memories than the client keeps (1,000), so the picture is not all of the range.
+      # The range holds more memories than the picture: the node left some out (`truncated`), or listed more than the
+      # client keeps (1,000).
       over: {type: bool, facet: data}
       # A listed memory is marked as made by the AI assistant (CC 3.4.14 R1, R2). No member of the node's answer
       # carries it today (WireNode, memory_api.rs:149-160: id, type, scope, attributes, version, updated_by,
@@ -196,7 +197,7 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
 instances:
-  # What the read looks like (graphBody: loading, failed, empty, populated).
+  # What the read looks like (graphBody).
   - id: memories
     primitive: StateBlock
     of: graph
@@ -213,23 +214,23 @@ instances:
       # The node answered and nothing in the range was changed: said as that, with the nudge to widen the range.
       empty:            "listed and not graph.rows"
       populated:        drawn
-    was: {loading: graph_loading, error: graph_memory_error, empty: graph_memory_empty}
+    was: {loading: graph_loading, empty: graph_memory_empty}
   # The picture: the memories as points and their links, in the layout picked. Selecting a point is the `select` act.
   - {id: shape, primitive: GraphView, of: graph, present: drawn, was: graph_canvas}
   # The counts, bottom left: the memories in the picture and the links between them. An em dash until the node
   # answered with a list (L4); 0 is drawn only for a list that is empty.
   - {id: memory_count, primitive: Metric, of: graph, shown: listed}
   - {id: link_count, primitive: Metric, of: graph, shown: listed}
-  # How many of them are filed under each scope (GraphStats.nodesByScope, already counted): the line a person needs
-  # to see that some of these are filed under community.
-  - {id: by_scope, primitive: Metric, of: graph, per: scope, present: drawn, shown: listed}
-  # The picture is not the whole range: the node listed more memories than are drawn.
+  # How many of them are filed under each of the four scopes, 0 included (GraphStats.nodesByScope): the line a person
+  # needs to see that some of these are filed under community.
+  - {id: by_scope, primitive: Metric, of: graph, per: scope, present: drawn, shown: listed, was: "stat_graph_memory_by_scope.${scope.value}"}
+  # The picture is not the whole range: the newest of it are drawn, and there are more (CIRISClient#627).
   - {id: cut, primitive: FieldRow, of: graph, present: "drawn and graph.over"}
   # The filter panel (GraphFiltersPanel). A pick takes effect at once: the picture is asked again over it (L11).
-  - {id: range, primitive: Choice, var: range, present: filters_open, on_change: [{ask: graph}]}
+  - {id: range, primitive: Choice, var: range, present: filters_open, on_change: [{ask: graph}], was: {other: [opt_graph_memory_range.6h, opt_graph_memory_range.24h, opt_graph_memory_range.48h]}}
   - {id: telemetry, primitive: Choice, var: telemetry, present: filters_open, on_change: [{ask: graph}]}
   # The layout picker (an AlertDialog of radio rows): a pick closes it.
-  - {id: layout, primitive: Choice, var: layout, present: layout_open, on_change: [{set: {layout_open: false}}]}
+  - {id: layout, primitive: Choice, var: layout, present: layout_open, on_change: [{set: {layout_open: false}}], was: "opt_graph_memory_layout.$layout"}
   # The selected memory (NodeDetailsPanel): its type, its scope, its id, its words and when it last changed.
   - {id: opened_type, primitive: Chip, of: graph, present: "selected and drawn"}
   - {id: opened_scope, primitive: Chip, of: graph, present: "selected and drawn"}
@@ -243,10 +244,10 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks each time it opens (CIRISApp.kt, Screen.GraphMemory -> LaunchedEffect(Unit) ->
-  # loadGraphData).
+  # Not a press: the screen asks each time it opens (CIRISApp.kt, Screen.GraphMemory -> loadGraphData; leaving lets the
+  # picture go, dropPicture).
   - {id: entry, present: "graph = idle", effect: [{ask: graph}]}
-  - {id: refresh, enabled: "graph != pending", reason: mobile.common_loading, effect: [{ask: graph}]}
+  - {id: refresh, slots: [reason], enabled: "graph != pending", reason: mobile.common_loading, effect: [{ask: graph}]}
   - {id: toggle_filters, effect: [{toggle: filters_open}]}
   - {id: close_filters, present: filters_open, effect: [{set: {filters_open: false}}]}
   - {id: open_layouts, effect: [{set: {layout_open: true}}]}
@@ -255,7 +256,7 @@ acts:
   - {id: settle, present: "layout = force", effect: [{toggle: settling}]}
   # A memory of the picture is selected by a tap on its point, and let go by the panel's close (a tap off every
   # point lets it go too: CylinderCanvas and GraphCanvas call onNodeSelected(hitNode?.id), the canvas's gesture).
-  - {id: select, per: memory, present: drawn, effect: [{set: {selected: true}}]}
+  - {id: select, per: memory, present: drawn, effect: [{set: {selected: true}}], was: "btn_graph_memory_select.${node.id}"}
   - {id: close_details, present: selected, effect: [{set: {selected: false}}]}
   # The list view of the same memories (CSD-027).
   - {id: switch_list, effect: [{leave: true}]}
@@ -282,66 +283,12 @@ icon, which follow `settling`; and the settling's own start and stop (§6, 1).
 today, not observed on a node.
 
 ```yaml csd:code_gaps
-- id: graph-answers-one-error
-  card: 'each answer that is not a list is its own state, in the person''s language: signed in but not as the owner (refused, auth.not_the_owner), no memory graph on this device (not_on_this_node, memory.no_graph_backend), the graph could not be read (unknown, memory.graph_unreadable); only a reply that cannot be read is error'
-  code: 'getGraphData throws on any non-2xx (API error: HTTP <status>) and loadGraphData catches it into one English sentence (Failed to load graph: then the exception''s message), drawn in graph_memory_error; the reason id the node sends is not read'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/GraphMemoryViewModel.kt
-  open_while: 'error = "Failed to load graph: \$\{e\.message\}"'
-- id: graph-stale-picture
-  card: 'the picture, its counts and a selected memory are drawn only from an answer to the range and telemetry now picked (L3, L11): not before the first answer, not while a new one is out, not after a read that failed'
-  code: 'loadGraphData keeps the last nodes, edges and stats while a new read is out and after it fails, and the screen draws the canvas whatever the state (no graphBody guard), so a re-read draws the spinner over the old picture and a failed one leaves the old picture, its counts and its selected memory under the error banner, as if current; selectNode is the only thing that sets selectedNodeId, so a memory selected before a re-read stays open after a re-read that succeeds whenever its id is listed again; the view model is the app''s, so the next opening draws the last picture until its read starts'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: '// Main graph canvas - switch based on layout type\n\s*if \(state\.layout == GraphLayout\.CYLINDER\) \{'
-- id: graph-idle-says-empty
-  card: 'before the screen has asked (idle) nothing says the range is empty: the empty card is drawn only for a list that came back with nothing in it'
-  code: 'graphBody calls the body EMPTY on no nodes, no error and no read out, and GraphDisplayState starts with isLoading false, so the frame composed before the entry LaunchedEffect starts the first read draws graph_memory_empty (No graph data, try widening your filter)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'state\.error != null -> GraphBody\.FAILED\n\s*state\.nodes\.isEmpty\(\) -> GraphBody\.EMPTY'
-- id: graph-counts-zero
-  card: 'the counts draw an em dash until the node answered with a list (L4)'
-  code: 'the stats overlay is drawn always, from GraphStats() whose counts start at 0, so before the first answer and after a first read that failed it says Nodes: 0 and Edges: 0'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'localizedString\("graph_nodes"\)\.replace\("\{count\}", stats\.totalNodes\.toString\(\)\)'
-- id: graph-by-scope-not-drawn
-  card: 'the counts include how many memories of the picture are filed under each scope (by_scope)'
-  code: 'loadGraphData counts nodesByScope into GraphStats and the screen never draws it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_until: 'stat_graph_memory_by_scope'
-- id: graph-cut-unsaid
-  card: 'where the node listed more memories than the picture keeps, the screen says the picture is not the whole range (cut)'
-  code: 'getGraphData keeps the first 1,000 memories (take(limit)) and drops the links to the rest, and nothing on the screen says so; the count drawn is the count kept'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'val nodes = timelineData\.memories\.take\(limit\)'
 - id: graph-ai-mark-not-drawn
   card: 'a selected memory whose words are the AI assistant''s carries the AI mark (CC 3.4.14 R1, R2) in its details (opened_origin)'
   code: 'NodeDetailsPanel draws no origin chip, and the client reads no generated marking from the node, which sends none yet (section 6)'
+  issue: 'CIRISClient#741'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
   open_until: 'chip_graph_memory_opened_origin'
-- id: graph-scope-pick-narrows-nothing
-  card: 'the picture is all four scopes at once, told apart by colour and by the per-scope counts; the screen offers no scope pick'
-  code: 'the filter panel draws a chip per GraphScope (LOCAL first, picked); a pick sets GraphFilter.scope and asks again, but loadGraphData sends scope = null, so the picture is the same four scopes whatever is picked'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'GraphScope\.entries\.forEach \{ scope ->'
-- id: graph-refresh-off-no-reason
-  card: 'Refresh is off while the read is out, and says why (mobile.common_loading, L5)'
-  code: 'the IconButton is disabled on isLoading and draws no reason, and it carries no tag'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'IconButton\(onClick = onRefresh, enabled = !state\.isLoading\)'
-- id: graph-own-bar-in-shell
-  card: 'inside the shell the shell''s header names the screen and holds the one back arrow (CSD-149 section 2.1, 1); the screen''s own bar holds only the graph''s controls and the switch to the list'
-  code: 'GraphMemoryScreen draws its own bar with a back arrow (common_back) and the title Memory Graph (graph_title), not through ScreenTopBar, so inside the shell there are two back arrows to Memory and two titles'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'IconButton\(onClick = onNavigateBack\) \{\s*\n\s*Icon\(\s*\n\s*imageVector = CIRISIcons\.arrowBack'
-- id: graph-list-button-says-graph
-  card: 'the switch to the list (switch_list) is labelled as the list'
-  code: 'the list icon''s contentDescription is graph_title (Memory Graph), so a screen reader reads the button that leaves the graph as the graph'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: 'imageVector = CIRISIcons\.log,\s*\n\s*contentDescription = localizedString\("graph_title"\)'
-- id: graph-settle-drawn-off-force
-  card: 'play and pause (settle) are drawn only in the force-directed layout, the one that settles'
-  code: 'the play/pause IconButton is drawn in every layout; outside force-directed a press of play does nothing (startSimulation returns when the layout is not FORCE), and the cylinder, the layout picked at first, is one of those'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/graph/GraphMemoryScreen.kt
-  open_while: '// Play/pause simulation\n\s*IconButton\('
 ```
 
 ## 3. Contracts (who)
@@ -351,7 +298,7 @@ today, not observed on a node.
 | nodes + edges | `GET /v1/memory/timeline?hours={h}&include_edges=true&include_metrics={b}` | **the node** | live on CIRISServer (`src/memory_api.rs:344`); the node answers the GET itself, so CIRISAgent's route of the same path (`routes/memory.py:497`) is not reached from here |
 | a node's edges | `GET /v1/memory/{node_id}/edges` | **both** | live; **not called by this screen** — edges come from the timeline read |
 | a purpose-built graph read | `GET /v1/memory/visualize/graph` | CIRISAgent | live (`memory.py:659`); a node forwards it to a folded AI assistant and otherwise refuses it 501 `memory.visualize_not_on_node` (`memory_api.rs:461-471`); **not called**, and drawn only by the AI assistant, so not calling it is right |
-| per-scope counts | derived client-side | — | `GraphStats.nodesByScope`, computed from the node list, not drawn (`graph-by-scope-not-drawn`) |
+| per-scope counts | derived client-side | — | `GraphStats.nodesByScope`, computed from the node list, drawn under the two counts |
 
 ## 4. Flow (how)
 
@@ -382,11 +329,8 @@ expect:
 ```
 
 The `empty`-never-under-`error` assertion is the one this CSD exists to add.
-Read in source, not observed: the state is right today (`graphBody` draws the
-empty card only after a read that succeeded), and both `absent:
-[canvas_graph_memory_shape]` lines fail, because the canvas is drawn in every
-state, with the last picture held after a re-read that failed
-(`graph-stale-picture`).
+`GraphMemoryDrawnTest` draws each state and `MemoryPicturePageTest` answers the
+read over a socket; none of it was observed on a device.
 
 Select a memory.
 
@@ -395,9 +339,12 @@ expect:
   visible: [txt_graph_memory_opened_id]
 ```
 
-The tags above are the derived ones. Today the Kotlin draws `graph_canvas`,
-`graph_loading`, `graph_memory_empty` and `graph_memory_error` (the `was:`
-entries) and nothing else: no control, count or detail line carries a tag yet.
+The tags above are the derived ones, and the Kotlin draws them, except that the
+picture is `graph_canvas` and two of its states are `graph_loading` and
+`graph_memory_empty` (the `was:` entries). The points
+are drawn on a canvas, so in test mode the app lays a control over each
+(`btn_graph_memory_select.<memory>`, `MemoryPoints`): it draws nothing, and
+pressing it does what a tap on the point does.
 
 ## 5. QA plan
 
@@ -405,11 +352,14 @@ entries) and nothing else: no control, count or detail line carries a tag yet.
 force simulation; the five-platform value here is the gestures, not the
 picture.
 
-**Not tested here.** The rendering itself — node positions, edge routing,
-the cylinder projection. A flow can assert that the canvas composed and that
-the stats are right; it cannot assert that the graph is legible. Also not
-tested: the force simulation's settling, which is time-dependent and would
-make the gate flaky for no assertion gained.
+**Tested by itself.** `FlatPictureTest` taps, drags and pinches the four flat
+layouts with frames between a finger's press and its release.
+`ForceSimulationTest` settles the force-directed layout step by step, by no
+clock, and finds every memory inside the picture.
+
+**Not tested here.** The rendering itself — edge routing, the cylinder
+projection. A flow can assert that the canvas composed and that the stats are
+right; it cannot assert that the graph is legible.
 
 **Observed or read.** Every `where:` and every answer in §2.1 is read from
 source (CIRISServer v0.7.5, the client at this commit); none is observed on a
@@ -417,20 +367,17 @@ node yet.
 
 ## 6. Card vs API vs CC — the delta
 
-1. **Tags — four, not none.** `GraphMemoryScreen.kt` draws `graph_canvas`,
-   `graph_loading`, `graph_memory_empty` and `graph_memory_error`. No control
-   (refresh, filters, the range and telemetry picks, the layout picker, play and
-   pause, the switch to the list), no count and no detail line carries one, so
-   a flow can see the states but cannot press anything.
-2. **Empty and error render together — closed** (`graphBody`), for a first
-   read. A re-read that fails still leaves the last picture under the banner
-   (`graph-stale-picture`).
+1. **Tags — closed.** The controls, the counts, the state of the picture, each
+   memory and the lines of its details carry their tags (§2.1), so a flow can
+   press what a person presses. The AI mark is not drawn yet, so it has none.
+2. **Empty and error render together — closed** (`graphBody`), and a re-read
+   that fails leaves no picture behind.
 3. **Build flag — closed.** Graph and Memory are both offered without an AI
    assistant, under More › This device, and both read `/v1/memory/*` from the
    node.
 4. **CC: the same envelope gap as CSD-027.** The graph colours nodes by
    `GraphScope` (`ColorTheme.kt:183–186`) and knows nothing of `cohort_scope`.
-   The per-scope breakdown (`graph_stat_by_scope`) is the one place in the app
+   The per-scope breakdown (`stat_graph_memory_by_scope`) is the one place in the app
    where a person could learn "18 of your memories are visible to a
    community", and it is computed from the graph axis, not the visibility axis.
    Same ask as CSD-027 §6.4 — the CC 2.1 envelope on the memory reads — and
@@ -441,13 +388,11 @@ node yet.
 5. **A memory whose links cannot be read is silent (CIRISServer).**
    `get_timeline` skips a memory whose edges fail to read
    (`memory_api.rs:389`, `if let Ok(raw)`), so the link count can fall short
-   with nothing said. The node also cuts the list itself without saying so:
-   at most 500 memories a scope (`memory_api.rs:370`), and the telemetry
-   nodes are dropped after that cut (`:375`), so with telemetry out a scope
-   busy with metrics can list far fewer than 500 of what was remembered;
-   `total` is the length of what is sent (`:401`), so the client cannot see
-   either cut (`cut` covers only the client's own 1,000). Read from source;
-   not observed.
+   with nothing said. The node also cuts the list itself: at most 1,000
+   memories a scope, and since CIRISServer 0.7.7 the answer says so
+   (`truncated: true`), with the telemetry nodes left out before the cut.
+   The screen says it for that cut and for the client's own 1,000 (`cut`).
+   Read from source; not observed.
 6. **Recommended placement: unchanged.** Graph and Memory sit next to each
    other under This device, and they do.
 

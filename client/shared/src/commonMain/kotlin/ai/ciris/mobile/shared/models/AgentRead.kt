@@ -1,5 +1,9 @@
 package ai.ciris.mobile.shared.models
 
+import ai.ciris.mobile.shared.api.AnsweredError
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.heldKindOf
+import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
@@ -21,7 +25,8 @@ sealed interface AgentRead<out T> {
     /** 403 — this signed-in person is not one of the agent's administrators. */
     data object AdminOnly : AgentRead<Nothing>
 
-    data class Failed(val failure: ReadFailure) : AgentRead<Nothing>
+    /** [said] is the answer, where there was one. An act on these routes tells a no from no answer by it. */
+    data class Failed(val failure: ReadFailure, val said: AnsweredError? = null) : AgentRead<Nothing>
 }
 
 private val agentJson = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -32,7 +37,10 @@ private val agentJson = Json { ignoreUnknownKeys = true; isLenient = true }
  *  * 2xx → decode the `StandardResponse` envelope's `data` with [serializer];
  *    a body that does not decode is a FAILED read, never an empty one.
  *  * 403 → [AgentRead.AdminOnly].
- *  * 404 → the route is not on this host ([ReadFailure.NotOnThisNode]).
+ *  * 404 → the route is not on this host ([ReadFailure.NotOnThisNode]). For an act on one connector its words tell
+ *    more: a connector that left is said by name, and that is a no ([AgentRead.Failed.said]).
+ *  * any other no the app has a sentence for (the owner stopped the assistant, the session
+ *    ended, too many requests) → [ReadFailure.Refused].
  *  * anything else → [ReadFailure.Failed] carrying the status.
  */
 fun <T> agentReadOf(status: Int, body: String, serializer: KSerializer<T>): AgentRead<T> = when {
@@ -42,8 +50,14 @@ fun <T> agentReadOf(status: Int, body: String, serializer: KSerializer<T>): Agen
         AgentRead.Failed(ReadFailure.Failed("${e::class.simpleName}: ${e.message}"))
     }
     status == 403 -> AgentRead.AdminOnly
-    status == 404 -> AgentRead.Failed(ReadFailure.NotOnThisNode("HTTP 404"))
-    else -> AgentRead.Failed(ReadFailure.Failed("HTTP $status: ${body.take(200)}"))
+    else -> AgentRead.Failed(
+        when {
+            status == 404 -> ReadFailure.NotOnThisNode("HTTP 404")
+            else -> refusedBecause(NodeRefusal.fromBody(status, body), heldKindOf(status, body))?.let { ReadFailure.Refused(it, "HTTP $status") }
+                ?: ReadFailure.Failed("HTTP $status: ${body.take(200)}")
+        },
+        said = AnsweredError.of("HTTP $status", status, body, carriedSession = true),
+    )
 }
 
 /** The agent's `StandardResponse` wraps its payload in `data`; tolerate a bare payload. */

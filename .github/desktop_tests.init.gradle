@@ -1,0 +1,2 @@
+// The desktop tests in fresh JVMs, one after another: native memory (Skia, codecs) that a test leaves behind goes with its JVM.
+allprojects { tasks.withType(Test).configureEach { maxParallelForks = 1; forkEvery = 60 } }

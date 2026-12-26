@@ -7,7 +7,7 @@ def tell(x, y, r, body, secs=60):
     st = x.api("POST", f"/v1/chat/{r}/messages", {"body": body}); g = until("arrives", lambda: body in json.dumps(y.api("GET", f"/v1/chat/{r}/messages")[1]), secs, 1, soft=True) if st[0] in (200, 201) else None; x.say(f"'{body}': sent {st[0]}; arrives at {y.name}={bool(g)}")
 time.sleep(10); M = "btn_community_chats_open_pair." + room
 b.tap("destination_chats"); time.sleep(3); said(b, "w1-b-chats"); b.tap(M if b.has(re.escape(M)) else b.has(r"btn_community_chats_open_pair\..*")[0].test_tag); until("chat", lambda: b.has("input_chat_body"), 40); b.d.input("input_chat_body", "are you there?"); b.tap("btn_chat_send"); time.sleep(15); said(b, "w2-b-old-chat-after-writing")
-b.tap("btn_chat_leave"); time.sleep(2); said(b, "w3-b-pressed-leave"); time.sleep(8); said(b, "w3-b-after-leave"); b.say(f"B's rooms after leaving {members(b)}")
+b.tap("btn_chat_more"); b.tap("btn_chat_leave"); time.sleep(2); said(b, "w3-b-pressed-leave"); time.sleep(8); said(b, "w3-b-after-leave"); b.say(f"B's rooms after leaving {members(b)}")
 b.tap("destination_people"); time.sleep(4); said(b, "w4-b-people")
 a.tap("destination_people"); time.sleep(4); said(a, "w5-a-people"); add_by_code(a, code_of(b)["code"], "w5"); time.sleep(6); said(a, "w5-a-after-add"); a.say(f"A's rooms {members(a)}")
 got = until("something to accept", lambda: b.has(ACCEPT), 60, soft=True); b.say(f"B is asked={bool(got)}"); b.tap("destination_chats"); time.sleep(4); said(b, "w6-b-chats"); b.tap("destination_people"); time.sleep(4); said(b, "w6-b-people")

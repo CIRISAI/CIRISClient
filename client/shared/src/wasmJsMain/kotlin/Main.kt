@@ -1,6 +1,9 @@
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.CanvasBasedWindow
 import ai.ciris.mobile.shared.CIRISApp
+import ai.ciris.mobile.shared.platform.openedByHomeAssistant
+import ai.ciris.mobile.shared.platform.pageDevice
+import ai.ciris.mobile.shared.platform.platformLog
 import kotlinx.browser.window
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -8,10 +11,7 @@ fun main() {
     // Note: Loading overlay is hidden by timeout in index.html
     // Compose-ready event would require WASM-specific JS interop
 
-    // Detect HA addon mode from URL path or query param
-    // HA embeds the app via ingress which adds X-Ingress-Path header
-    // and typically uses /api/hassio_ingress/<token>/ path pattern
-    val isHAMode = detectHAAddonMode()
+    val isHAMode = openedByHomeAssistant(window.location.host, window.location.pathname, window.location.search)
 
     CanvasBasedWindow(
         canvasElementId = "ComposeTarget",
@@ -24,59 +24,17 @@ fun main() {
             // the same origin (the HA ingress / static host proxies them), so
             // brain and node share one base URL rather than the :8080 / :4243
             // split.
-            apiBaseUrl = getBaseUrl(),
-            nodeBaseUrl = getBaseUrl(),
+            apiBaseUrl = firstDevice,
+            nodeBaseUrl = firstDevice,
             googleSignInCallback = null,
             isHAAddonMode = isHAMode
         )
     }
 }
 
-/**
- * Detect if running as HA addon (embedded via ingress).
- * Checks for:
- * - URL path containing /api/hassio_ingress/
- * - Query param ?ha=1 or ?addon=1
- * - Referrer from Home Assistant
- */
-private fun detectHAAddonMode(): Boolean {
-    val path = window.location.pathname
-    val search = window.location.search
-    val referrer = try { window.document.referrer } catch (_: Exception) { "" }
-
-    // Check for HA ingress path pattern
-    if (path.contains("/api/hassio_ingress/") ||
-        path.contains("/hassio/ingress/")) {
-        return true
-    }
-
-    // Check for explicit query params
-    if (search.contains("ha=1") ||
-        search.contains("addon=1") ||
-        search.contains("ingress=1")) {
-        return true
-    }
-
-    // Check if referred from Home Assistant
-    if (referrer.contains("homeassistant") ||
-        referrer.contains(":8123")) {
-        return true
-    }
-
-    return false
-}
-
-/**
- * Get the API base URL from the current window location
- * For production: same origin
- * For development: can be overridden via query param
- */
-private fun getBaseUrl(): String {
-    val params = window.location.search
-    val urlParam = params.substringAfter("api=", "").substringBefore("&")
-    return if (urlParam.isNotEmpty()) {
-        urlParam
-    } else {
-        "${window.location.protocol}//${window.location.host}"
-    }
+/** The device that served this page; what a link may add to that is [pageDevice]'s to say. Asked once. */
+private val firstDevice: String by lazy {
+    val page = pageDevice(window.location.protocol, window.location.host, window.location.search)
+    if (page.leftAlone) platformLog("Main", "[WARN] the page's address names another device (api): left alone")
+    page.address
 }

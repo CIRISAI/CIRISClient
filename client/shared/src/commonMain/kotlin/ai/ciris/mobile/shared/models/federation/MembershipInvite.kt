@@ -137,7 +137,7 @@ data class InboxInvite(
     @SerialName("proposed_at") val proposedAt: String? = null,
     @SerialName("expires_at") val expiresAt: String? = null,
     /**
-     * Did the node prove that the person this invitation names sent it? (0.7.7: pending, CIRISServer; CIRISClient#646.)
+     * Did the node prove that the person this invitation names sent it? (from CIRISServer 0.7.7; CIRISClient#646.)
      * Absent on every node before it, which is read as today: true. An explicit null and false are one answer, "not
      * proven": the node does not say why it is null, so nothing here does. Read [proven], never this.
      */
@@ -145,11 +145,22 @@ data class InboxInvite(
     /** 0.7.7: whom an UNPROVEN invitation says it is from (`chat_with` is sent only once it is proven). A claim, for its words alone. */
     @SerialName("claims_to_be") val claimsToBe: String? = null,
     /**
+     * 0.7.9: the person who invites, to a group as well, once it is proven to be from them, else null. A server before it
+     * sends no such member ([PERSON_NOT_SENT]). Read [inviter], never this.
+     */
+    @SerialName("inviter_person") val sentInviterPerson: String? = PERSON_NOT_SENT,
+    /**
      * `community` or `affiliations` — the room's audience tier (0.5.219+; null
      * for a household, a pair room, and on 0.5.218, which does not send it).
      * When present, each community hub shows only its own tier's invitations.
      */
     val tier: String? = null,
+    /**
+     * Whether the group is a private room, as every group is that this app founds. A node from 0.6 on says it on every
+     * row; null is a node that doesn't. In a private room everybody has a key of that room alone, so the key that
+     * invited names nobody.
+     */
+    @SerialName("private") val privateRoom: Boolean? = null,
 ) {
     /** Proven, or a node that does not say. Null and false are alike. */
     val proven: Boolean get() = inviterProven == true
@@ -157,16 +168,38 @@ data class InboxInvite(
     /**
      * **THE PERSON, ONLY WHERE THE NODE PROVED THEM.** Anybody can write another person's key into an invitation, so
      * what an unproven one says ([claimsToBe]) is a CLAIM and these two are null: no
-     * path that matches an invitation to a contact, or names its sender, can take the claim for the person.
+     * path that matches an invitation to a contact, or names its sender, can take the claim for the person. The key that
+     * invited is a person's only outside a private room ([privateRoom]).
      */
     val chatWith: String? get() = claimedChatWith.takeIf { proven }
-    val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && it.isNotBlank() }
+    val proposerKeyId: String? get() = claimedProposerKeyId.takeIf { proven && privateRoom != true && it.isNotBlank() }
+
+    /** The person who invites, where the device proved it: its own word for them, else the key that invited where that is a person's. */
+    val inviter: String? get() =
+        sentInviterPerson?.takeIf { proven && it.isNotBlank() && it != PERSON_NOT_SENT } ?: proposerKeyId
+
+    /**
+     * The device found no proof that it is from the person it names (`inviter_proven: false`: its rows say otherwise, or
+     * nothing vouches for the claim, and the server doesn't say which). Null is "not known yet", which is another answer; and where it names nobody there is nobody to deny: then it can't be told who sent it.
+     */
+    val notFromThem: Boolean get() = inviterProven == false && !claimsToBe.isNullOrBlank()
+
+    /** Not known yet: rows that decide it have not come, so a later read can say more. */
+    val stillChecked: Boolean get() = inviterProven == null
+
+    /**
+     * After a no, a new invitation by the same person into the same group is shown again (server 0.7.9). No word names it,
+     * so it goes by the member the same server began to send on every row.
+     */
+    val asksAgain: Boolean get() = sentInviterPerson != PERSON_NOT_SENT
 
     companion object {
         const val KIND_FAMILY = "family"
         const val KIND_COMMUNITY = "community"
         /** An affiliation's invitation (CIRISServer 0.5.222+); see `hubKindOf`. */
         const val KIND_AFFILIATIONS = "affiliations"
+        /** Stands for an `inviter_person` that was not sent; no key is empty. */
+        const val PERSON_NOT_SENT = ""
     }
 }
 
@@ -180,7 +213,8 @@ data class InviteInbox(
 /**
  * `POST /v1/self/invites/{proposal_id}/{accept,decline}` → `{state, proposal_id,
  * reply_id, group_kind, group_id, awaiting}`. `awaiting` is set on an accept:
- * the group's widening still has to seat them.
+ * the group's widening still has to seat them. [state] is `accepted`, `declined`
+ * or [DECLINED_HERE].
  */
 @Serializable
 data class InviteAnswer(
@@ -190,7 +224,12 @@ data class InviteAnswer(
     @SerialName("group_kind") val groupKind: String? = null,
     @SerialName("group_id") val groupId: String? = null,
     val awaiting: String? = null,
-)
+) {
+    companion object {
+        /** The invitation is dropped on this device and nobody was told: the person had no key to answer with. */
+        const val DECLINED_HERE = "declined_here"
+    }
+}
 
 /** `DELETE …/invites/{proposal_id}` → `{state: "withdrawn", proposal_id, withdrawal_id}`. */
 @Serializable

@@ -73,9 +73,12 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                 println("[PythonRuntime.iOS] Server is healthy after ${answer.attempt} attempts")
                 Result.success(serverUrl)
             }
-            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Result.failure(Exception(answer.why))
-            ai.ciris.mobile.shared.backend.FirstAnswer.Silent ->
-                Result.failure(Exception("Server not responding at $serverUrl after ${ai.ciris.mobile.shared.backend.FirstStart.LIMIT_SECONDS}s"))
+            // An API that answered and was never ready has not ended: its services did not come up.
+            is ai.ciris.mobile.shared.backend.FirstAnswer.Ended -> Result.failure(
+                if (hostEnded() == null) ai.ciris.mobile.shared.backend.StartFailure.NeverReady(answer.why)
+                else ai.ciris.mobile.shared.backend.StartFailure.Ended(answer.why),
+            )
+            ai.ciris.mobile.shared.backend.FirstAnswer.Silent -> Result.failure(ai.ciris.mobile.shared.backend.silent(serverUrl))
         }
     }
 
@@ -165,7 +168,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
 
             val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->
                 if (error != null) {
-                    println("[PythonRuntime.iOS] checkHealth error: ${error.localizedDescription}")
+                    println("[PythonRuntime.iOS] checkHealth error: ${error.domain} ${error.code}")
                     continuation.resume(Result.success(false))
                     return@dataTaskWithRequest
                 }
@@ -207,7 +210,7 @@ actual class PythonRuntime : PythonRuntimeProtocol {
                     }
                     continuation.resume(Result.success(isReady))
                 } catch (e: Exception) {
-                    println("[PythonRuntime.iOS] checkHealth parse error: ${e.message}")
+                    println("[PythonRuntime.iOS] checkHealth parse error: ${errorForLog(e)}")
                     continuation.resume(Result.success(false))
                 }
             }
@@ -300,15 +303,13 @@ actual class PythonRuntime : PythonRuntimeProtocol {
             println("[PythonRuntime.iOS] Read service status from file: $online/$total")
             return online to total
         } catch (e: Exception) {
-            println("[PythonRuntime.iOS] Error reading service status file: ${e.message}")
+            println("[PythonRuntime.iOS] Error reading service status file: ${errorForLog(e)}")
             return null
         }
     }
 
-    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> {
-        // iOS doesn't track prep steps separately - assume complete when server starts
-        return Result.success(Pair(8, 8))
-    }
+    /** None: Swift starts Python, and no step of it is reported here. */
+    actual override suspend fun getPrepStatus(): Result<Pair<Int, Int>> = Result.success(0 to 0)
 
     override fun setOutputLineCallback(callback: ((String) -> Unit)?) {
         _outputLineCallback = callback
@@ -340,6 +341,8 @@ actual class PythonRuntime : PythonRuntimeProtocol {
         _serverStarted = false
         _initialized = false
     }
+
+    override val closesBy: String get() = "mobile.server_closes_iphone"
 
     actual override fun isInitialized(): Boolean = _initialized
 

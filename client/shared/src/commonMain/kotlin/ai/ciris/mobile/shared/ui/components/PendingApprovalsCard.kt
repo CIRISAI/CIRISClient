@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.approvals.TicketBudgetState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +51,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.ui.primitives.saysTicked
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -74,6 +78,8 @@ fun PendingApprovalsCard(
     if (approvals.isEmpty()) return
 
     val budgetCount = approvals.count { it.needsBudgetDecision }
+    // One that somebody else asks for holds up no AI assistant: the card says so of none, and each row says whose it is.
+    val outside = approvals.any { it.fromOutside }
     val accent = if (approvals.any { it.isHighPriority } || budgetCount > 0) {
         SemanticColors.Default.warning
     } else {
@@ -98,7 +104,7 @@ fun PendingApprovalsCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = localizedString("approval_blocked_on_you"),
+                    text = localizedString(if (outside) "mobile.approval_waiting" else "approval_blocked_on_you"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -109,11 +115,11 @@ fun PendingApprovalsCard(
 
             Spacer(Modifier.height(4.dp))
 
-            Text(
-                text = if (budgetCount > 0) {
-                    localizedString("approval_summary_with_budget", "count", budgetCount.toString())
-                } else {
-                    localizedString("approval_summary")
+            if (budgetCount > 0 || !outside) Text(
+                text = when {
+                    budgetCount == 1 -> localizedString("approval_summary_with_budget_one")
+                    budgetCount > 1 -> localizedString("approval_summary_with_budget", "count", budgetCount.toString())
+                    else -> localizedString("approval_summary")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -146,21 +152,24 @@ private fun ApprovalRow(
     approval: PendingApproval,
     onClick: () -> Unit,
 ) {
-    val shortId = approval.id.take(8)
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .testableClickable("item_approval_$shortId") { onClick() },
+            .testableClickable(
+                if (approval.kind == ApprovalKind.DEFERRAL) "btn_wise_authority_open_approval_deferral.${approval.id}"
+                else "btn_wise_authority_open_approval_proposal.${approval.id}",
+            ) { onClick() }
+            .testable("row_wise_authority_approval.${approval.id}"),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = approval.title,
+                    text = asksFor(approval),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 2,
+                    maxLines = if (approval.fromOutside) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -182,7 +191,7 @@ private fun ApprovalRow(
                     BudgetChip(
                         amount = amount,
                         currency = currency,
-                        tag = "chip_budget_$shortId",
+                        tag = "chip_wise_authority_approval_budget.${approval.id}",
                     )
                 }
             }
@@ -196,11 +205,25 @@ private fun ApprovalRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            approval.dataRequest?.from?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(localizedString("mobile.wa_from", "user", it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (approval.fromUnknownSender) {
+                Spacer(Modifier.height(4.dp))
+                Unproven("txt_approval_unproven.${approval.id}")
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = when (approval.kind) {
                     ApprovalKind.DEFERRAL -> localizedString("approval_kind_deferral")
-                    ApprovalKind.TICKET_PROPOSAL -> localizedString("approval_kind_proposal")
+                    ApprovalKind.TICKET_PROPOSAL -> localizedString(
+                        when {
+                            approval.fromUnknownSender -> "mobile.approval_kind_outside"
+                            approval.fromOutside -> "mobile.approval_kind_other"
+                            else -> "approval_kind_proposal"
+                        },
+                    )
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -209,12 +232,24 @@ private fun ApprovalRow(
     }
 }
 
+/** What is asked for: a request about personal data in the person's language, anything else in the words that came. */
+@Composable
+private fun asksFor(approval: PendingApproval): String =
+    approval.dataRequest?.let { localizedString(it.key, "who", it.who) } ?: approval.title
+
+/** Whoever asks said themselves who they are. Before a yes this is the sentence that counts. */
+@Composable
+private fun Unproven(tag: String) {
+    val says = localizedString("mobile.approval_outside_unproven")
+    Text(says, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testable(tag, says))
+}
+
 @Composable
 private fun BudgetChip(amount: String, currency: String, tag: String) {
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = SemanticColors.Default.warning.copy(alpha = 0.18f),
-        modifier = Modifier.testable(tag),
+        modifier = Modifier.testableResting(tag, "$amount $currency"),
     ) {
         Text(
             text = "$amount $currency",
@@ -348,6 +383,7 @@ fun ProposalApprovalDialog(
                 modifier = Modifier.testableVerticalScroll().fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (approval.fromUnknownSender) Unproven("txt_proposal_unproven")
                 // ─── What the agent asked for ───────────────────────────────
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -378,7 +414,13 @@ fun ProposalApprovalDialog(
                                 LabelledLine(localizedString("approval_budget_justification"), it)
                             }
                         }
-                        approval.proposal?.goalDescription?.takeIf { it.isNotBlank() }?.let {
+                        if (approval.fromOutside) {
+                            LabelledLine(localizedString("mobile.approval_outside_wants"), asksFor(approval))
+                            approval.dataRequest?.from?.let {
+                                Spacer(Modifier.height(4.dp))
+                                Text(localizedString("mobile.wa_from", "user", it), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else approval.proposal?.goalDescription?.takeIf { it.isNotBlank() }?.let {
                             Spacer(Modifier.height(4.dp))
                             LabelledLine(localizedString("approval_budget_intent"), it)
                         }
@@ -520,6 +562,7 @@ fun ProposalApprovalDialog(
                         fontWeight = FontWeight.Bold,
                     )
 
+                    rememberTextInputDriver("input_budget_amount", amount, enabled = !isSubmitting && !unavailable) { amount = it }
                     OutlinedTextField(
                         value = amount,
                         onValueChange = { amount = it },
@@ -529,24 +572,26 @@ fun ProposalApprovalDialog(
                         singleLine = true,
                         isError = validation?.ok == false && amount.isNotBlank(),
                         enabled = !isSubmitting && !unavailable,
-                        modifier = Modifier.fillMaxWidth().testable("input_budget_amount"),
+                        modifier = Modifier.fillMaxWidth().testable("input_budget_amount", amount),
                     )
 
+                    rememberTextInputDriver("input_budget_expiry", expiryText, enabled = !isSubmitting && !unavailable) { expiryText = it }
                     OutlinedTextField(
                         value = expiryText,
                         onValueChange = { expiryText = it },
                         label = { Text(localizedString("approval_budget_expiry_hours")) },
                         singleLine = true,
                         enabled = !isSubmitting && !unavailable,
-                        modifier = Modifier.fillMaxWidth().testable("input_budget_expiry"),
+                        modifier = Modifier.fillMaxWidth().testable("input_budget_expiry", expiryText),
                     )
 
-                    validation?.takeIf { !it.ok }?.message?.let { msg ->
+                    validation?.takeIf { !it.ok }?.reason?.let { why ->
+                        val said = localizedString(why, validation.reasonArgs)
                         Text(
-                            text = msg,
+                            text = said,
                             style = MaterialTheme.typography.bodySmall,
                             color = SemanticColors.Default.error,
-                            modifier = Modifier.testable("txt_budget_validation_error"),
+                            modifier = Modifier.testable("txt_budget_validation_error", said),
                         )
                     }
 
@@ -595,7 +640,8 @@ fun ProposalApprovalDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testableClickable("chk_over_grant_confirm") {
+                                    .saysTicked(overGrantConfirmed)
+                                    .testableClickable("chk_over_grant_confirm", enabled = !isSubmitting && !unavailable) {
                                         overGrantConfirmed = !overGrantConfirmed
                                     }
                                     .padding(10.dp),
@@ -603,7 +649,8 @@ fun ProposalApprovalDialog(
                             ) {
                                 Checkbox(
                                     checked = overGrantConfirmed,
-                                    onCheckedChange = { overGrantConfirmed = it },
+                                    onCheckedChange = null, // The row is the button.
+                                    modifier = Modifier.minimumInteractiveComponentSize(),
                                     enabled = !isSubmitting && !unavailable,
                                 )
                                 Spacer(Modifier.width(4.dp))
@@ -650,6 +697,7 @@ fun ProposalApprovalDialog(
                     }
                 }
 
+                rememberTextInputDriver("input_budget_reason", reason, enabled = !isSubmitting) { reason = it }
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { reason = it },
@@ -657,7 +705,7 @@ fun ProposalApprovalDialog(
                     minLines = 2,
                     maxLines = 4,
                     enabled = !isSubmitting,
-                    modifier = Modifier.fillMaxWidth().testable("input_budget_reason"),
+                    modifier = Modifier.fillMaxWidth().testable("input_budget_reason", reason),
                 )
 
                 HorizontalDivider()
@@ -673,8 +721,8 @@ fun ProposalApprovalDialog(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testableClickable("btn_budget_approve") {
-                                    if (canApprove) onApprove(amount, expiryHours, reason, false, overGrantConfirmed)
+                                .testableClickable("btn_budget_approve", enabled = canApprove) {
+                                    onApprove(amount, expiryHours, reason, false, overGrantConfirmed)
                                 },
                         ) {
                             Text(localizedString("approval_budget_approve"))
@@ -691,10 +739,8 @@ fun ProposalApprovalDialog(
                         enabled = canApprove,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testableClickable("btn_budget_approve_start") {
-                                if (canApprove) {
-                                    onApprove(amount.takeIf { requested != null }, expiryHours, reason, true, overGrantConfirmed)
-                                }
+                            .testableClickable("btn_budget_approve_start", enabled = canApprove) {
+                                onApprove(amount.takeIf { requested != null }, expiryHours, reason, true, overGrantConfirmed)
                             },
                     ) {
                         Text(startLabel)
@@ -706,9 +752,7 @@ fun ProposalApprovalDialog(
                             enabled = !isSubmitting,
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_budget_reject") {
-                                    if (!isSubmitting) onReject(reason)
-                                },
+                                .testableClickable("btn_budget_reject", enabled = !isSubmitting) { onReject(reason) },
                         ) {
                             Text(localizedString("wa_reject"))
                         }
@@ -717,9 +761,7 @@ fun ProposalApprovalDialog(
                             enabled = !isSubmitting,
                             modifier = Modifier
                                 .weight(1f)
-                                .testableClickable("btn_budget_defer") {
-                                    if (!isSubmitting) onDefer(reason)
-                                },
+                                .testableClickable("btn_budget_defer", enabled = !isSubmitting) { onDefer(reason) },
                         ) {
                             Text(localizedString("approval_not_now"))
                         }
@@ -738,7 +780,7 @@ fun ProposalApprovalDialog(
             TextButton(
                 onClick = onDismiss,
                 enabled = !isSubmitting,
-                modifier = Modifier.testableClickable("btn_budget_cancel") { onDismiss() },
+                modifier = Modifier.testableClickable("btn_budget_cancel", enabled = !isSubmitting) { onDismiss() },
             ) {
                 Text(localizedString("mobile.common_cancel"))
             }

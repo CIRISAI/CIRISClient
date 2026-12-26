@@ -6,13 +6,12 @@ import ai.ciris.mobile.shared.auth.SignOut
 import ai.ciris.mobile.shared.auth.clearSession
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.test.AfterTest
@@ -148,7 +147,7 @@ class SignOutOnEveryInstallTest {
         val src = app()
         assertEquals(1, Regex("""ai\.ciris\.mobile\.shared\.auth\.SignOut\(""").findAll(src).count(), "more than one SignOut in CIRISApp")
         assertTrue("logout = { done -> settingsViewModel.logout(done) }" in src, "the SignOut is not over SettingsViewModel.logout")
-        assertTrue("SignOutConfirm(signOut)" in src, "the confirm is not hosted over the one sign-out")
+        assertTrue("SignOutConfirm(signOut, elsewhere = elsewhere || awayFromOwn)" in src, "the confirm is not hosted over the one sign-out")
         val callbacks = Regex("""(onLogout|onLogoutClick) = \{([\s\S]*?)\n\s*\},""").findAll(src).toList()
         assertTrue(callbacks.size >= 3, "expected Settings', My Identity's and the menu's logout callbacks; parsed ${callbacks.size}")
         for (m in callbacks) {

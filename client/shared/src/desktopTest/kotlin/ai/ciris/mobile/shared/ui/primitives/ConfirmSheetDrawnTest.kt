@@ -18,9 +18,11 @@ import ai.ciris.mobile.shared.models.federation.InboxInvite
 import ai.ciris.mobile.shared.models.federation.RemoveContactResponse
 import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.QrCameraAccess
+import ai.ciris.mobile.shared.platform.RestingElements
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.screens.ChatsScreen
 import ai.ciris.mobile.shared.ui.screens.ContactRequestsSection
+import ai.ciris.mobile.shared.ui.screens.ContactRequestsVisit
 import ai.ciris.mobile.shared.ui.screens.ContactsScreen
 import ai.ciris.mobile.shared.ui.screens.PeopleDestination
 import ai.ciris.mobile.shared.ui.screens.RevealConfirm
@@ -31,9 +33,7 @@ import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -86,7 +86,8 @@ class ConfirmSheetDrawnTest {
             val on = draw { ConfirmSheet("Sure of what?", List(n) { ConfirmFact("What", "$it") }, "Go", {}, {}, tagPrefix = "wrong$n") }
             assertTrue("sheet_wrong$n" in on && "btn_wrong${n}_confirm" in on && "btn_wrong${n}_cancel" in on, "$n facts: ${on.keys}")
             assertEquals(n, facts(on, "wrong$n").size)
-            assertTrue(DebugLogBuffer.entries.value.any { "got $n: Sure of what?" in it.message }, "$n facts: not logged")
+            assertTrue(DebugLogBuffer.entries.value.any { "got $n, sheet wrong$n" in it.message }, "$n facts: not logged")
+            assertTrue(DebugLogBuffer.entries.value.none { "Sure of what?" in it.message }, "a question can name a person, so it stays out of the log")
         }
     }
 
@@ -98,15 +99,18 @@ class ConfirmSheetDrawnTest {
             fun frames() = repeat(10) { scene.render(at).close(); at += 100_000_000L }
             frames()
             steps { tag ->
+                // A Decline takes no press before its row has stood for a moment.
+                val end = System.nanoTime() + 20_000_000_000L
+                while (RestingElements.isResting(tag) && System.nanoTime() < end) { Thread.sleep(20); frames() }
                 assertTrue(TestAutomation.triggerClick(tag), "$tag is not there to press: ${drawn.keys}")
                 frames()
             }
         }
     }
 
-    /** Remove threw on every node but edition 1, since client 0.6.0: the sheet had two facts there. */
+    /** Remove threw on every node but edition 1, since client 0.6.0: a sheet with two facts. It is a way out, so there is none (CC 4.5.13). */
     @Test
-    fun removeOnAContactGoesThroughItsConfirmToTheCallOnEveryEdition() {
+    fun removeOnAContactIsOneStepOnEveryEditionAndTheReceiptSaysWhatItDoes() {
         for ((edition, ends) in NodeEdition.entries.map { it to false } + (NodeEdition.EDITION_2 to true)) {
             val removed = mutableListOf<String>()
             val vm = ContactsViewModel(
@@ -127,13 +131,16 @@ class ConfirmSheetDrawnTest {
             ).also { made += it }
             walk({ ContactsScreen(vm, onBack = {}) }) { press ->
                 press("btn_receipt_k-ann")
-                press("btn_receipt_act_remove_k-ann")
-                assertEquals(3, facts(drawn, "contacts_remove").size, "$edition: ${drawn.keys}")
                 // What it says before the act is what this node does: only one that ends the contact says so.
-                assertEquals(ends, drawn.values.any { "mobile.contacts_remove_ends_value" in it.orEmpty() }, "$edition ends=$ends: $drawn")
-                assertEquals(!ends && edition != NodeEdition.EDITION_1, drawn.values.any { "mobile.contacts_remove_fact_local_value" in it.orEmpty() })
-                assertTrue(removed.isEmpty(), "$edition: nothing goes before the confirm")
-                press("btn_contacts_remove_confirm")
+                val said = drawn["txt_contacts_remove_means"].orEmpty()
+                assertEquals(ends, "mobile.contacts_remove_ends_value" in said, "$edition ends=$ends: $said")
+                assertEquals(!ends && edition != NodeEdition.EDITION_1, "mobile.contacts_remove_fact_local_value" in said, "$edition ends=$ends: $said")
+                assertTrue(removed.isEmpty(), "$edition: opening the receipt sends nothing")
+                press("btn_receipt_act_remove_k-ann")
+                assertEquals(listOf("k-ann"), removed, "$edition: one press, one removal")
+                assertTrue(drawn.keys.none { it.startsWith("sheet_") }, "$edition: ${drawn.keys}")
+                press("btn_contacts_add_again")
+                assertTrue("input_contacts_add_key" in drawn, "$edition: the way back opens the add card")
             }
             assertEquals(listOf("k-ann"), removed, "$edition")
         }
@@ -157,7 +164,7 @@ class ConfirmSheetDrawnTest {
     }
 
     @Test
-    fun removingAnUnfinishedChatAsksFirst() {
+    fun removingAnUnfinishedChatIsOneStep() {
         val left = mutableListOf<String>()
         val vm = ChatsViewModel(object : ChatsApi {
             override suspend fun rooms() = listOf(CommunityRoom(communityId = "chat:room:v1:left", name = "chat", memberCount = 1, isPairRoom = true, unfinishedChat = true))
@@ -172,12 +179,7 @@ class ConfirmSheetDrawnTest {
         walk({ ChatsScreen(vm, founding, hasAgent = false, onOpenPairChat = { _, _ -> }, onOpenRoom = {}, onOpenNotes = {}, onOpenAgent = {}, onStarted = { _, _ -> }) }) { press ->
             val remove = drawn.keys.single { it.startsWith("btn_community_chats_unfinished_remove.") }
             press(remove)
-            assertEquals(3, facts(drawn, "community_chats_leave_unfinished").size)
-            assertTrue(left.isEmpty(), "one press sends nothing")
-            press("btn_community_chats_leave_unfinished_cancel")
-            assertTrue(left.isEmpty())
-            press(remove)
-            press("btn_community_chats_leave_unfinished_confirm")
+            assertTrue(drawn.keys.none { it.startsWith("sheet_") }, "a way out asks nothing first (CC 4.5.13): ${drawn.keys}")
         }
         assertEquals(listOf("chat:room:v1:left"), left)
     }
@@ -204,22 +206,30 @@ class ConfirmSheetDrawnTest {
     }
 
     @Test
-    fun answeringAnInvitationNobodyProvedNamesThreeFactsEitherWay() {
+    fun aYesToAnInvitationNobodyProvedNamesThreeFactsAndANoIsOneStep() {
         val inv = InboxInvite(proposalId = "p", isPairRoom = true, inviterProven = null, claimsToBe = "nobody-known")
+        val answers = mutableListOf<Boolean>()
         val vm = ContactRequestsViewModel(object : ContactRequestsApi {
             override suspend fun list(nodeUrl: String) = ContactRequestList()
             override suspend fun accept(nodeUrl: String, request: ContactRequest) = throw UnsupportedOperationException()
             override suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer = throw UnsupportedOperationException()
             override suspend fun unignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer = throw UnsupportedOperationException()
             override suspend fun unproven(nodeUrl: String) = listOf(inv)
+            override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) { answers += accept }
         }, { "http://node.invalid" }).also { made += it }
-        for ((accept, prefix) in listOf(true to "contacts_unproven_accept", false to "contacts_unproven_decline")) {
-            vm.requestUnproven(inv, accept)
-            val on = draw { ContactRequestsSection(vm) }
-            assertTrue("btn_${prefix}_confirm" in on, "accept=$accept draws no confirm: ${on.keys}")
-            assertEquals(listOf("${prefix}_fact_1", "${prefix}_fact_2", "${prefix}_fact_3"), facts(on, prefix))
+        val prefix = "contacts_unproven_accept"
+        walk({ androidx.compose.foundation.layout.Column { ContactRequestsVisit(vm); ContactRequestsSection(vm) } }) { press ->
+            press("btn_contacts_unproven_accept_open.p")
+            assertTrue("btn_${prefix}_confirm" in drawn, "no confirm: ${drawn.keys}")
+            assertEquals(listOf("${prefix}_fact_1", "${prefix}_fact_2", "${prefix}_fact_3"), facts(drawn, prefix))
             // No name is known for whom it says it is from: it reads as nobody's, never as a contact with no name.
-            assertEquals("mobile.contact_requests_title_someone", on["sheet_$prefix"])
+            assertEquals("mobile.contact_requests_title_someone", drawn["sheet_$prefix"])
+            press("btn_${prefix}_cancel")
+            assertTrue(answers.isEmpty(), "a sheet that is put away answers nothing")
+            assertEquals("mobile.invite_decline_tells", drawn["txt_contacts_unproven_decline_told.p"])
+            press("btn_contacts_unproven_decline_open.p")
+            assertEquals(listOf(false), answers)
+            assertTrue(drawn.keys.none { it.startsWith("sheet_") }, "${drawn.keys}")
         }
     }
 

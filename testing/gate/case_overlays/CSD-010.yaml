@@ -1,0 +1,30 @@
+# CSD-010, the chat with one's own AI assistant: the members the prototype proposes; nothing the card says is changed.
+# Left out: the refusals of `send`, `pause` and `resume`. The assistant's no to a message is nested ({detail: {reason: RESOURCE_SHED}},
+# {detail: {kind}}) and its no to a pause is a 200 with `success: false`; the generator sends a write's refusal flat, with its status.
+# `runtime` is a POST on the wire, so no case of the read itself can be derived; what a press asks again after it is judged.
+given:
+  /v1/system/runtime/{action}: assistant
+tags:                                           # built from the row's role and a count (ChatTranscriptTags.kt), which no `was:` can say
+  row:        ["msg_user_$n", "msg_agent_$n"]
+  added_row:  ["msg_user_$n"]                   # the person's own bubble
+  system_row: ["msg_system_$n"]
+merge:
+  inputs:
+    local:
+      input:    {example: "Hello"}              # routes/agent.py: any text; the test home's assistant answers with a stand-in inside the home
+      attached: {example: false}                # sent without a file
+    reads:
+      history:
+        only_with: agent
+        answers:
+          empty:     {absent: spoken, carries: {any: false}}
+          # routes/agent.py:198-216 (ConversationMessage, ConversationHistory); a reply's id is its message's with `_response`
+          populated: {status: 200, carries: {any: true},
+                      body: {data: {total_count: 2, has_more: false, messages: [
+                        {id: 3b0c5a1e-6d2f-4c8a-9e57-1f2d3c4b5a60, author: a, content: "Hello", timestamp: "2026-12-24T07:20:00Z", is_agent: false, message_type: user},
+                        {id: 3b0c5a1e-6d2f-4c8a-9e57-1f2d3c4b5a60_response, author: Ally, content: "Hello. How can I help?", timestamp: "2026-12-24T07:20:05Z", is_agent: true, message_type: agent}]}}}
+      runtime: {only_with: agent}
+    writes:
+      send:   {only_with: agent}
+      pause:  {only_with: agent}
+      resume: {only_with: agent}

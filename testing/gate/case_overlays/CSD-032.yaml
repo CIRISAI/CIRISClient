@@ -1,0 +1,36 @@
+# This device's identity page: three reads of the node, one of the assistant, asked one after the other each time it opens.
+# Each of the three parts says what its own read came to, under a tag of its own (`state_network_identity_identity`, `_code_read`,
+# `_federation_id`). The federation id's card (`federation_id_card`, ui/components/FederationIdCard.kt) stands only beside an answer.
+merge:
+  inputs:
+    reads:
+      identity:
+        answers:
+          keyed:    {real: device, carries: {key: true, counts: measured, caps: true}}
+          keyless:                              # federation_surface.rs:126-160 with no mesh and a key that can't be read (mesh_runtime.rs:192: no keys either)
+            status: 200
+            body: {data: {signer_key_id: null, crate_version: "47.7.1", server_version: "0.7.8", capabilities: [metrics], keys_in_use: null,
+                          peer_count_total: 0, peer_count_canonical: 0, peer_counts_standing: mesh_not_running}}
+            carries: {key: false, counts: mesh_not_running, caps: true}
+      code:
+        answers:
+          read:     {real: device, carries: {}}
+      aggregate:
+        only_with: agent                        # without the assistant the app answers itself and asks nothing (CIRISApiClient.kt:3780)
+        answers:
+          held:     {real: assistant, carries: {kind: held}}
+          initializing: {status: 503, body: {error: FEDERATION_IDENTITY_UNAVAILABLE, detail: "persist local_identity_aggregate unavailable: RuntimeError"}, carries: {kind: initializing}}   # peers.py:219
+          stopped:                              # held_allowlist.py:77; the id is one step down, under `detail`
+            status: 423
+            keyed_on: detail.kind
+            reasons: [stopped_by_owner]
+            words: Your AI assistant on this device is stopped      # notice.stop.text, which the card names for it, as auth.session_expired below
+            body: {detail: {kind: stopped_by_owner, message: This agent was stopped by its owner and stays stopped until the owner resumes it, since: "2026-12-01T09:00:00Z"}}
+            carries: {kind: refused}
+          no_session: {status: 401, keyed_on: none, words: Your session is no longer valid, body: {detail: Invalid session token}, carries: {kind: declined}}      # dependencies/auth.py:338
+          limited:                              # rate_limiter.py:311
+            status: 429
+            body: {detail: Too many requests. Please wait 12 seconds before trying again., error: rate_limit_exceeded, retry_after: 12, message: "You're sending requests too quickly. The system will be ready again shortly."}
+            carries: {kind: limited}
+          no_route: {status: 404, carries: {kind: not_here}}                                               # a node without an assistant, asked before the app knows that
+# `owner` (GET /v1/setup/owned-nodes) decides nothing on the page by itself: the second key needs the identity too.

@@ -1,0 +1,30 @@
+# CSD-024, the assistant paused, stepped and resumed. Lines are ciris_agent 3.1.1's (the assistant of the test home), in
+# ciris_engine/logic/adapters/api/routes/. The node serves none of these routes and passes them on (srv078 src/proxy.rs).
+given:
+  # The route of the state read, of Pause and of Resume. The two that press for real run last, Pause before Resume (the order of the
+  # card's writes), so the assistant runs again after them. One of them run alone leaves it paused, over a restart too.
+  /v1/system/runtime/{action}: assistant
+merge:
+  inputs:
+    reads:
+      # A read on a POST route: case_flows.py derives no trigger for one yet, so these answers wait for it (`refresh` asks it).
+      runtime:
+        only_with: agent
+        answers:
+          running: {real: assistant, carries: {answer: running}}   # system/runtime.py:82-120, system/helpers.py:618-632
+          # The same answer from a paused assistant. The state arrives as the word None (control_service/service.py:1356).
+          paused: {status: 200, body: {data: {success: true, message: "Current runtime state retrieved", processor_state: paused, cognitive_state: "None", queue_depth: 0, current_step: null, current_step_schema: null, pipeline_state: null}}, carries: {answer: paused}}
+          forbidden: {status: 403, body: {detail: "Insufficient permissions. Requires ADMIN role or higher."}, carries: {answer: forbidden}}   # dependencies/auth.py:806-807
+          signed_out: {status: 401, body: {detail: "Invalid session token"}, carries: {answer: signed_out}}   # dependencies/auth.py:338
+          # The owner's stop: every route but a few answers 423 (middleware/held_allowlist.py:76-81, the sentence of logic/utils/agent_conditions.py:41).
+          held: {status: 423, body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:40:00Z"}}, carries: {answer: held}}
+          throttled: {status: 429, body: {detail: "Too many requests. Please wait 5 seconds before trying again.", error: rate_limit_exceeded, retry_after: 5, message: "You're sending requests too quickly. The system will be ready again shortly."}, carries: {answer: throttled}}   # middleware/rate_limiter.py:309
+          # A node whose assistant does not serve the route (srv078 src/proxy.rs:128, plain text).
+          not_here: {status: 404, body: "no such route on this node or its brain", carries: {answer: not_here}}
+    writes:
+      # No `refused:` on the four: a "no" here is a sentence without an id (403, 401, or a 200 with `success: false`,
+      # system/helpers.py:577, :611), or the owner's stop, whose id sits inside `detail`.
+      pause: {only_with: agent}
+      resume: {only_with: agent}
+      step: {only_with: agent}
+      step_dispatch: {only_with: agent}

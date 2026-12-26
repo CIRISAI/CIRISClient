@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared
 
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.nav.NavSurface
+import ai.ciris.mobile.shared.ui.nav.servesCommons
 
 /**
  * THE FIVE DESTINATIONS OF THE SHELL (CSD-149 §2.2), in the frame's order.
@@ -20,7 +22,7 @@ internal enum class ShellDestination { CHATS, PEOPLE, FILES, ME, MORE }
  * one room's chat gives way to another's.
  *
  * A screen with no row of its own follows the card it opens from (§2.7, "Not in the map"), as [screenToSurface]
- * keeps that card lit: the Network tiles follow their hub, the trust root, duty conferral and the ceremony the Accord,
+ * keeps that card lit: the Network tiles follow their hub, the trust root the Accord,
  * claiming and verifying a node the node list, another device of yours My devices, and a call its room. Null is a
  * screen before the shell (startup, sign-in, first run) and the screens §2.7 gives no row: the self hub, the Local
  * community hub, and adding a federation ID, which has no one card to follow.
@@ -36,7 +38,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
 
     // People: contacts, and each group's page with its members and its moderation.
     Screen.Contacts, Screen.LayerFamily, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
-    Screen.HouseholdMembers, Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.Moderation,
+    Screen.HouseholdMembers, is Screen.CommunityRoster, is Screen.AffiliationsRoster, Screen.Moderation,
     -> ShellDestination.PEOPLE
 
     is Screen.Files -> ShellDestination.FILES
@@ -61,8 +63,7 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     Screen.Transport, Screen.NetworkOps, Screen.Config, Screen.Logs, Screen.System, Screen.Memory,
     Screen.GraphMemory, Screen.NodeSelfStanding,
     // More, rules.
-    Screen.Accord, Screen.TrustRoot, Screen.DutyConferral, Screen.AccordCeremony,
-    Screen.ProvisionAccordHolder, Screen.Constitutional,
+    Screen.Accord, Screen.TrustRoot, Screen.Constitutional,
     // More, decisions; the record; help.
     Screen.HealthReputation, Screen.EnvironmentInfo, Screen.Commons, Screen.WiseAuthority,
     Screen.Audit, Screen.Help,
@@ -96,12 +97,14 @@ internal enum class ShellEntry(
      * Null is every card of the entry (More's agent row).
      */
     val agentOnly: Set<NavSurface>? = emptySet(),
+    /** Its page draws something besides the rows (who is blocked, on Privacy), so it is opened also where it holds one card. */
+    val pageOfItsOwn: Boolean = false,
 ) {
     ME_ID(ShellDestination.ME, "nav_me_id", "nav.surface.identity_management", listOf(NavSurface.IdentityManagement)),
     ME_DEVICES(ShellDestination.ME, "nav_me_devices", "nav.surface.my_devices", listOf(NavSurface.MyDevices, NavSurface.OwnedAgents), opensOn = NavSurface.MyDevices),
     // "sign-in and lock" (nav_me_sign_in): §2.7 places no card under it, so it is not drawn (the client lead, 2026-12-19).
     ME_SAFETY(ShellDestination.ME, "nav_me_safety", "nav.tab.safety", listOf(NavSurface.ChildSafety)),
-    ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "nav.surface.consent", listOf(NavSurface.ManageConsent, NavSurface.Consent)),
+    ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "mobile.chat_reason_privacy", listOf(NavSurface.ManageConsent, NavSurface.Consent), agentOnly = setOf(NavSurface.Consent), pageOfItsOwn = true),
     ME_DATA(ShellDestination.ME, "nav_me_data", "nav.surface.data", listOf(NavSurface.Data)),
     ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
     ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
@@ -118,7 +121,7 @@ internal enum class ShellEntry(
             NavSurface.Logs, NavSurface.System, NavSurface.Memory, NavSurface.GraphMemory, NavSurface.NodeSelf,
         ),
     ),
-    MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.ProvisionAccordHolder, NavSurface.Constitutional)),
+    MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.Constitutional)),
     MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
     MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
     MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
@@ -126,9 +129,12 @@ internal enum class ShellEntry(
     /** The entry's id in [Screen.MePage] and [Screen.MorePage]: its tag without `nav_me_` / `nav_more_`. */
     val id: String get() = tag.substringAfter("nav_${destination.id}_")
 
-    /** Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3). */
-    fun cards(hasAgent: Boolean): List<NavSurface> =
-        surfaces.filter { hasAgent || !isAgentOnly(it) }
+    /**
+     * Its cards on this build: an agent-only card only where an AI assistant is attached (§2.11, rule 3), and Commons only
+     * on a device of an [edition] that serves its routes (CSD-070 §3).
+     */
+    fun cards(hasAgent: Boolean, edition: NodeEdition = NodeEdition.UNKNOWN): List<NavSurface> =
+        surfaces.filter { (hasAgent || !isAgentOnly(it)) && (it != NavSurface.Commons || servesCommons(edition)) }
 
     /** Is [surface] drawn here only where an AI assistant is attached? */
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)
@@ -170,7 +176,7 @@ internal fun entryPage(entry: ShellEntry?, destination: ShellDestination): Scree
 internal fun openEntry(entry: ShellEntry, hasAgent: Boolean): Screen {
     entry.opensOn?.let { return surfaceToScreen(it) }
     val cards = entry.cards(hasAgent)
-    return if (cards.size == 1) surfaceToScreen(cards[0]) else entryPage(entry, entry.destination)
+    return if (cards.size == 1 && !entry.pageOfItsOwn) surfaceToScreen(cards[0]) else entryPage(entry, entry.destination)
 }
 
 /**
@@ -191,6 +197,35 @@ internal fun destinationsBack(screen: Screen, hasAgent: Boolean): Screen? {
     val opened = openEntry(entry, hasAgent)
     return if (opened == screen) firstPage(destination) else opened
 }
+
+/**
+ * Where back goes from the connection screen, by its arrow and by the system's alike (CSD-084): to where a person can
+ * act. Without a session that is Login, whose chip opened it; with one, [home], never the AI assistant's conversation.
+ */
+internal fun serverConnectionBack(hasSession: Boolean, home: Screen): Screen = if (hasSession) home else Screen.Login
+
+/**
+ * The page a person opened Interface from (CSD-026). Two doors lead there, its row on Me › Preferences and the
+ * Visualization card on Settings, and back goes through the one that was used. Held by the process, as the route itself
+ * is ([ScreenResume]): a recreated screen goes back there too.
+ */
+internal object InterfaceDoor {
+    var from: Screen? = null
+        private set
+
+    /** Told every screen shown. Interface itself opened nothing, nor did the Startup every composition begins on. */
+    fun shown(screen: Screen) {
+        if (screen != Screen.VizSettings && screen != Screen.Startup) from = screen
+    }
+}
+
+/**
+ * Where back goes from Interface, by the shell's arrow and by the system's alike (CSD-026): to Settings where its card
+ * opened the page, else to the page the shell draws its row on ([destinationsBack]).
+ */
+internal fun interfaceBack(openedFrom: Screen?, hasAgent: Boolean): Screen =
+    if (openedFrom == Screen.Settings) Screen.Settings
+    else destinationsBack(Screen.VizSettings, hasAgent) ?: firstPage(ShellDestination.ME)
 
 /**
  * The rows [screen] draws as its last when it is the page an entry opens on (§2.11, "An entry that opens on one card's

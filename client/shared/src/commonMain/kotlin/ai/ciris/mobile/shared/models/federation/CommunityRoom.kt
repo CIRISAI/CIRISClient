@@ -88,6 +88,9 @@ data class CommunityRoom(
      */
     @SerialName("duty_holders")
     val dutyHolders: Map<String, List<String>>? = null,
+    /** 0.6: false for a public room, which has no call (CSD-134). Null on a node that does not say. */
+    @SerialName("private")
+    val isPrivate: Boolean? = null,
     /** 0.6: true for a two-person chat room, whose roster is fixed. */
     @SerialName("is_pair_room")
     val isPairRoom: Boolean = false,
@@ -102,11 +105,17 @@ data class CommunityRoom(
     @SerialName("inviter_proven")
     val inviterProven: Boolean? = true,
     /**
-     * Left over from an attempt to start a chat that never came to anything (0.7.7: pending, CIRISServer;
+     * Left over from an attempt to start a chat that never came to anything (from CIRISServer 0.7.7;
      * CIRISClient#646). The app offers to remove it, and never does so by itself. It is nobody's chat and no group.
      */
     @SerialName("unfinished_chat")
     val unfinishedChat: Boolean = false,
+    /**
+     * The room the device keeps this person's own notes in (server 0.7.9): nobody's group. Null on a server that doesn't
+     * say; there the notes' own answer names it.
+     */
+    @SerialName("is_notes_room")
+    val isNotesRoom: Boolean? = null,
     /** 0.6: what a removal needs here, as the node counted it. Null on a node that sends none. */
     val removal: CommunityRemoval? = null,
     @SerialName("moderators_readable")
@@ -178,6 +187,9 @@ data class CommunityRoomMember(
     val contactKey: String get() = person ?: keyId
 }
 
+/** Every row says whether it is the notes' room, so the notes needn't be asked for it. */
+fun List<CommunityRoom>.sayWhichIsNotes(): Boolean = isNotEmpty() && all { it.isNotesRoom != null }
+
 /** `GET /v1/communities` — `{communities, total, resume}`. */
 /** The room called by the node's served name where it sent one (a pair room's stays the other person's). */
 fun CommunityRoom.withServedName(): CommunityRoom = if (inviterProven != true) {
@@ -235,6 +247,10 @@ data class CommunityChangeApplied(
     @SerialName("key_id")
     val keyId: String? = null,
     val members: List<CommunityRoomMember> = emptyList(),
+    /** What a leave came to (0.6): `left`, `left_here`, `declined`, `invitation_dropped`, or `own_notes`, where nothing changed. */
+    val state: String? = null,
+    /** False: the leave is made on this device, and the others see it when it can reach them (0.6). */
+    val everywhere: Boolean = true,
 )
 
 /**

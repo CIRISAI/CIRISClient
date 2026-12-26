@@ -1,0 +1,34 @@
+# 0.6 took the operator's admin routes away: 0.7.8 answers GET /v1/admin/self with a bare 404. The other two answers are an
+# older server's, 0.5.255 admin_ops.rs (git 120d4ac6^), which every 0.5 node still gives.
+tags:
+  declare_compelled: [btn_self_declare_legal_compulsion]     # the third axis's own "declare": SelfReaderOpsSection.kt:451 builds it from the axis
+merge:
+  inputs:
+    reads:
+      standings:
+        answers:
+          not_mounted: {real: device, carries: {kind: not_mounted, partial: false, authority: not_supplied, standing: never_declared, record: false, notes: false}}
+          read:                              # admin_ops.rs:3380-3427 `self_standing`, :3332 `self_fold_json`, :3575 the delegation
+            status: 200
+            body:
+              source_locale: en
+              tier: S
+              node_key_id: node-9f3c2a71
+              owner_delegations: [{delegation_id: att-owner-serve-1, issuer_key_id: owner-51d2, subject_key_id: node-9f3c2a71, scope: "infra:serve", owner_binding: true, cohort_scope: self, asserted_at: "2026-11-02T08:00:00+00:00"}]
+              owner_delegations_error: null
+              standings:
+                load_shed: {axis: load_shed, standing: in_force, message: {id: admin.self.standing.in_force, text: This node declared this and has not lifted it.}, since: "2026-11-20T14:02:00+00:00", event_id: evt-7a10, delegation_id: att-owner-serve-1, reason: planned migration, counts: {declarations: 1, lifts: 0}}
+                accepting: {axis: accepting, standing: lifted, message: {id: admin.self.standing.lifted, text: This node declared this and lifted it again. That is not the same fact as never having declared it.}, since: "2026-11-21T09:30:00+00:00", event_id: evt-7a11, delegation_id: att-owner-serve-1, reason: migration done, counts: {declarations: 1, lifts: 1}}
+                legal_compulsion: {axis: legal_compulsion, standing: never_declared, message: {id: admin.self.standing.never_declared, text: "This node has never declared this. That is not the same fact as having declared and lifted it, and not the same fact as being unable to read."}, since: null, event_id: null, delegation_id: null, reason: null, counts: {declarations: 0, lifts: 0}}
+              partition: {id: admin.self.partition, text: "Every act on this rung is local: the owner-binding walk, the ledger write and this read all touch this node's own database and nothing else. It is the only rung available while partitioned — every other rung has to reach someone."}
+              distinct_zeroes: {id: admin.self.distinct_zeroes, text: "Three of the four standings are zeroes and they mean different things: never declared, declared and lifted, and could not be read. Render them differently."}
+            carries: {kind: read, partial: false, authority: one, standing: in_force, record: true, notes: true}
+          node_unowned:                      # admin_ops.rs:474; the token is under `refusal`, beside `refused: true`, without which the app takes no reason
+            status: 403
+            keyed_on: refusal
+            reasons: [node_unowned]
+            words: "so it performs no graded admin operation on anyone's behalf. Claim ownership first."      # the end of admin.refusal.node_unowned, which the app has in its own words too
+            body: {refused: true, refusal: node_unowned, source_locale: en, message: {id: admin.refusal.node_unowned, text: "This node has no responsible party (owner-binding), so it performs no graded admin operation on anyone's behalf. Claim ownership first."}}
+            carries: {kind: refused, partial: false, authority: not_supplied, standing: never_declared, record: false, notes: false}
+# The write `act` stands for six routes (POST /v1/admin/self/{shed,resume-load,stop-accepting,resume-accepting,compelled,compulsion-lifted}),
+# none of them on 0.7.8, and its controls come only with a 0.5 node's standings: no `via:` for it.

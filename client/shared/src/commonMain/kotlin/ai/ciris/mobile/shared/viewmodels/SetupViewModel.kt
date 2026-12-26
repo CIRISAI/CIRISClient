@@ -15,6 +15,7 @@ import ai.ciris.mobile.shared.models.ToolDisclosureReport
 import ai.ciris.mobile.shared.models.ValidateLlmRequest
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.getPlatform
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -56,9 +58,8 @@ data class SetupReads(
     val keysetDir: String? = null,
     val keysetRead: ReadStatus = ReadStatus.IDLE,
     val keyset: KeysetInspection? = null,
-    val locationQuery: String = "",
-    val locationResults: List<LocationSearchResult> = emptyList(),
-    val locationLoading: Boolean = false,
+    /** This device's former owner released it, and it erased itself (CSD-080 §3). */
+    val released: Boolean = false,
     val llmValidating: Boolean = false,
     val llmValidation: LlmValidationResult? = null,
     /** The bound the running check is drawn with, in seconds (CSD-083 `agent_check_wait`; [llmCheckBoundSeconds]). */
@@ -257,9 +258,7 @@ class SetupViewModel(
 
     private val node: SetupNode = nodeOverride ?: ClientSetupNode(apiClient, nodeEditionProvider)
 
-    private fun update(f: (SetupUiState) -> SetupUiState) {
-        _state.value = f(_state.value)
-    }
+    private fun update(f: (SetupUiState) -> SetupUiState) = _state.update(f)
 
     // ═════════════════════════════════════ Editing ═════════════════════════════════════════════
 
@@ -320,7 +319,7 @@ class SetupViewModel(
         val url = node.heldSignInUrl(provider, nonce)
         update { it.copy(held = HeldSignInState(HeldSignInPhase.WAITING, provider, url)) }
         val opened = try { openBrowser(url) } catch (e: Exception) { false }
-        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"}, url=$url)")
+        PlatformLogger.i(TAG, "held sign-in started (provider=$provider, browser=${if (opened) "opened" else "not opened"})")
         if (!opened) update { it.copy(held = it.held.copy(browserOpened = false)) }
         heldJob = viewModelScope.launch {
             val result = ai.ciris.mobile.shared.auth.collectBrowserSignIn(
@@ -471,10 +470,11 @@ class SetupViewModel(
     fun back() {
         val s = _state.value
         if (s.apply.phase == ApplyPhase.RUNNING) return
-        // From a stopped Apply only to the name, and only where another name is the answer. Every answer stays; the next
-        // Apply is a first one, because this one did nothing on the node.
-        if (s.apply.nameTaken) {
-            PlatformLogger.i(TAG, "the name is taken on this device; back to step 1")
+        // From a stopped Apply only to step 1, and only where the CIRIS ID was refused (its name) or the request to the
+        // other device ended without joining (its code). Every answer stays; the next Apply is a first one, because this
+        // one did nothing on the node.
+        if (s.apply.identityRefused || s.apply.joinEnded) {
+            PlatformLogger.i(TAG, "${if (s.apply.joinEnded) "the join ended" else "the CIRIS ID was refused on this device"}; back to step 1")
             update { it.copy(step = WizardStep.YOU, markMissing = false, apply = ApplyState()) }
             return
         }
@@ -495,6 +495,14 @@ class SetupViewModel(
     // ═════════════════════════════════════ Reads ═══════════════════════════════════════════════
 
     private fun reads(f: (SetupReads) -> SetupReads) = update { it.copy(reads = f(it.reads)) }
+
+    /** Whether this device comes from somebody who released it. No answer says nothing. */
+    fun loadReleased() {
+        viewModelScope.launch {
+            val released = try { node.wasReleased() } catch (e: CancellationException) { throw e } catch (e: Exception) { false }
+            reads { it.copy(released = released) }
+        }
+    }
 
     /** `GET /v1/auth/signin-state`: which providers this node offers. */
     fun loadSigninState() {
@@ -567,7 +575,7 @@ class SetupViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "templates read failed: ${e.message}")
+            PlatformLogger.w(TAG, "templates read failed: ${errorForLog(e)}")
             reads { it.copy(templatesRead = ReadStatus.FAILED) }
         }
     }
@@ -587,7 +595,7 @@ class SetupViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "adapters read failed: ${e.message}")
+            PlatformLogger.w(TAG, "adapters read failed: ${errorForLog(e)}")
             reads { it.copy(adaptersRead = ReadStatus.FAILED) }
         }
     }
@@ -621,40 +629,6 @@ class SetupViewModel(
         edit { c -> c.copy(agent = c.agent.copy(enabledAdapterIds = if (enabled) c.agent.enabledAdapterIds + adapterId else c.agent.enabledAdapterIds - adapterId)) }
     }
 
-    private var locationJob: Job? = null
-
-    /** Place search for "rough location" (a read, debounced 300 ms, two characters at least). */
-    fun searchLocations(query: String) {
-        reads { it.copy(locationQuery = query) }
-        locationJob?.cancel()
-        if (query.length < 2) return reads { it.copy(locationResults = emptyList(), locationLoading = false) }
-        locationJob = viewModelScope.launch {
-            reads { it.copy(locationLoading = true) }
-            delay(300)
-            val results = try {
-                apiClient.searchLocations(query = query, limit = 10).results.map { r ->
-                    LocationSearchResult(r.city, r.region, r.country, r.countryCode, r.latitude, r.longitude, r.population, r.timezone, r.displayName)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            }
-            reads { it.copy(locationResults = results, locationLoading = false) }
-        }
-    }
-
-    fun selectLocation(location: LocationSearchResult) {
-        edit { c -> c.copy(privacy = c.privacy.copy(location = location)) }
-        reads { it.copy(locationQuery = location.displayName, locationResults = emptyList()) }
-    }
-
-    fun clearLocation() {
-        locationJob?.cancel()
-        edit { c -> c.copy(privacy = c.privacy.copy(location = null)) }
-        reads { it.copy(locationQuery = "", locationResults = emptyList(), locationLoading = false) }
-    }
-
     /**
      * Look at a keyset folder WITHOUT importing it (CIRISServer#404): "we could not look" and "we looked and it
      * is empty" are kept apart. Choosing it for Apply is [edit] of `hardware.importDir`.
@@ -665,7 +639,8 @@ class SetupViewModel(
         reads { it.copy(keysetDir = src, keysetRead = ReadStatus.LOADING, keyset = null) }
         viewModelScope.launch {
             val v = try { node.inspectKeyset(src) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-            reads { it.copy(keyset = v, keysetRead = if (v == null) ReadStatus.FAILED else ReadStatus.OK) }
+            // Another folder was named while this one was looked at: its answer would read as that folder's.
+            reads { if (it.keysetDir != src) it else it.copy(keyset = v, keysetRead = if (v == null) ReadStatus.FAILED else ReadStatus.OK) }
         }
     }
 
@@ -713,6 +688,8 @@ class SetupViewModel(
         listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)? = null,
     ) {
         if (_state.value.reads.llmValidating) return
+        // Nobody said where the provider is: the field says so, and nothing is sent.
+        if (_state.value.changes.agent.llm.address == null) return update { it.copy(markMissing = true) }
         reads { it.copy(llmNextAsked = false) }
         startLlmCheck(validate, listModels)
     }
@@ -735,15 +712,15 @@ class SetupViewModel(
 
     private fun llmRequest(llm: LlmAnswers) = ValidateLlmRequest(
         provider = canonicalProviderId(llm.provider),
-        api_key = llm.apiKey,
-        base_url = llm.baseUrl.takeIf { it.isNotEmpty() },
+        api_key = if (llm.keyless) "" else llm.apiKey,
+        base_url = llm.address,
         model = llm.model.takeIf { it.isNotEmpty() },
     )
 
     /**
-     * `POST /v1/setup/validate-llm` for the answers as they stand. The agent bounds it (10 s hosted, 30 s for a server
-     * the person runs); the client waits [LLM_CHECK_MARGIN_S] more before it says no answer came. On-device inference
-     * has no endpoint and passes (gap `on-device-test-sends-nothing`).
+     * `POST /v1/setup/validate-llm` for the answers as they stand, the model on this device included: what it says is the
+     * agent's answer, never ours. The agent bounds it (10 s hosted, 30 s for a server the person runs); the client waits
+     * [LLM_CHECK_MARGIN_S] more before it says no answer came.
      */
     private fun startLlmCheck(
         validate: suspend (ValidateLlmRequest) -> LlmValidationResult,
@@ -751,10 +728,6 @@ class SetupViewModel(
     ) {
         llmCheckJob?.cancel()
         val llm = _state.value.changes.agent.llm
-        if (llm.provider.lowercase() == LOCAL_ON_DEVICE_PROVIDER_ID || llm.provider.lowercase().startsWith("mobile local")) {
-            onLlmChecked(LlmValidationResult(valid = true, message = "On-device inference — no remote endpoint to validate"), llm, null)
-            return
-        }
         // The agent says its own bound (`bound_s`, CIRISClient#600) on every answer: the last one it gave for this kind
         // of provider is drawn; before any, the agreed 10 s or 30 s.
         val bound = agentBoundS[ownServerCheck(llm)] ?: llmCheckBoundSeconds(llm)
@@ -767,7 +740,8 @@ class SetupViewModel(
             } ?: LlmValidationResult(valid = false, message = "no answer in ${bound + LLM_CHECK_MARGIN_S} s", answered = false)
             // The answers changed while it ran: this answer is about answers no longer on the step.
             if (_state.value.changes.agent.llm != llm) return@launch
-            onLlmChecked(result, llm, listModels)
+            // The model on this device has no list to pick from: the step draws no model field for it.
+            onLlmChecked(result, llm, listModels.takeIf { llm.needsModel })
         }
     }
 
@@ -818,29 +792,16 @@ class SetupViewModel(
 
     /**
      * The provider's models, read as soon as the step can ask for them (CIRISClient#600, the client lead's ruling):
-     * a provider with a key once the key is typed, a server the person runs at its address. `POST /v1/setup/list-models`
+     * a provider with a key once the key is typed, a server the person runs at its address. A key never goes to an address
+     * by itself while that may be half typed: where both are typed, Test asks for the list too. `POST /v1/setup/list-models`
      * spends no tokens; it is bounded at [LLM_MODELS_BOUND_S], and the model field stays editable while it loads.
      */
     fun readProviderModels(listModels: (suspend (ValidateLlmRequest) -> CIRISApiClient.ModelListResult)?) {
         val s = _state.value
         val llm = s.changes.agent.llm
         if (listModels == null || !needsLlmCheck(s) || !llm.needsModel) return
-        if (if (llm.keyless) llm.baseUrl.isBlank() else llm.apiKey.isBlank()) return
-        // An endpoint the person names is read at its address, never at OpenAI's default.
-        if (llm.needsBaseUrl && llm.baseUrl.isBlank()) return
+        if (if (llm.keyless) llm.address == null else llm.apiKey.isBlank() || llm.needsBaseUrl) return
         loadModelsOnce(llm, listModels)
-    }
-
-    /** An adapter's own setup wizard (agent step, Advanced). Its collected configuration lands in the change set. */
-    val adapterWizard = AdapterSetupWizard(viewModelScope) { type, config ->
-        edit { c ->
-            c.copy(
-                agent = c.agent.copy(
-                    configuredAdapterData = c.agent.configuredAdapterData + (type to config),
-                    enabledAdapterIds = c.agent.enabledAdapterIds + type,
-                )
-            )
-        }
     }
 
     // ═══════════════════════ Allowed before Apply: adding this device ═════════════════════════
@@ -942,7 +903,8 @@ class SetupViewModel(
         }
         val lock = requireSignInEffective(s.build, s.changes)
         applyJob = viewModelScope.launch {
-            try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            // Not asked of an owner who sets up the assistant: what they chose stands.
+            if (s.changes.path != IdentityPath.OWNER) try { signInLockChooser?.invoke(lock) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "sign-in lock not kept: ${e::class.simpleName}")
             }
             runner.start(claimPin, nodeCode)
@@ -1012,23 +974,37 @@ class SetupViewModel(
         heldJob?.cancel()
         heldJob = null
         addDeviceFlow.stop()
-        adapterWizard.close()
-        _state.value = SetupUiState(build = _state.value.build)
+        _state.value = SetupUiState(build = _state.value.build.copy(hasAgent = build0.hasAgent))
+    }
+
+    /**
+     * The signed-in owner of this device sets up its AI assistant (CIRISClient#743): the wizard opens on the assistant's own
+     * step, with nothing of an earlier run. That they want one is what opened it.
+     */
+    fun beginForOwner() {
+        val language = _state.value.changes.agent.preferredLanguage
+        resetState()
+        update {
+            it.copy(
+                build = it.build.copy(hasAgent = true),
+                step = WizardStep.AGENT,
+                changes = SetupChanges(
+                    path = IdentityPath.OWNER,
+                    agent = AgentAnswers(wantsAssistant = true, llm = LlmAnswers(mode = LlmMode.OWN), preferredLanguage = language),
+                ),
+            )
+        }
     }
 
     companion object {
         /** POST /v1/self/identity: this home already holds a key under that name (0.6 rev 17). */
         const val ALIAS_HELD = "self_identity.alias_held"
-        /** POST /v1/self/age on a 0.6 node before its producer lands: 501, not recorded yet (CIRISPersist#1307). */
-        const val AGE_AWAITS_PERSIST = "self.age_awaits_persist"
         /** A held sign-in was asked for where none is offered (the client's own reason id; no browser was opened). */
         const val HELD_NOT_OFFERED = "auth.browser_signin.not_offered"
         /** Where the device name is kept on this device. */
         const val PREF_DEVICE_NAME = "device_friendly_name"
         /** A claim got no answer and the owner read got none either. */
         const val CLAIM_NOT_KNOWN = "claim.not_known"
-        /** The claim did not settle within the item's wait. */
-        const val CLAIM_SETTLE_TIMEOUT = "claim.settle_timeout"
         /** An item not sent for want of an owner session. */
         const val NO_OWNER_SESSION = "setup.no_owner_session"
         /** A follow-up that did not answer within the item's wait. */
@@ -1037,10 +1013,11 @@ class SetupViewModel(
         const val OWNER_STANDING_UNREADABLE = "owner_standing_unreadable"
         const val OWNER_STANDING_UNAVAILABLE = "owner_standing_unavailable"
         const val NO_NODE = "no_node"
-        const val ADD_DEVICE_CANCEL_REREADS = 3
         const val ADD_DEVICE_JOIN_IN_FLIGHT = "add_device.join_in_flight"
         const val ADD_DEVICE_UNREACHABLE = "add_device.unreachable"
         const val ADD_DEVICE_OWNER_ROUTE_PENDING = "add_device.owner_route_pending"
+        /** This device runs without its mesh, so it can hold no request. */
+        const val ADD_DEVICE_NO_TRANSPORT = "add_device.no_transport"
         // The held sign-in's ends (CIRISServer#980). The node's ids are English on the wire (KNOWN_UNLOCALIZED), so
         // each has the client's own sentence under `mobile.auth_oauth_*`.
         const val HOLD_EXPIRED = "auth.oauth.hold_expired"

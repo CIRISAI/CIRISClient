@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 123201 distinct states with this model; TLC
+   The Python explorer reaches 3151 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,22 +14,13 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_history(s) == [s EXCEPT !.r_history = "pending", !.c_history_answer = "-", !.c_history_outcomes = "-"]
 Ask_options(s) == [s EXCEPT !.r_options = "pending", !.c_options_answer = "-"]
-Ask_queue(s) == [s EXCEPT !.r_queue = "pending", !.c_queue_answer = "-", !.c_queue_rows = "-", !.c_queue_metrics = "-"]
-Ask_record(s) == [s EXCEPT !.r_record = "pending", !.c_record_answer = "-", !.c_record_stream = "-", !.c_record_pending = "-", !.c_record_impact = "-", !.c_record_audit = "-"]
-Set_history_open_false(s) == [s EXCEPT !.l_history_open = "false"]
-Set_history_open_true(s) == [s EXCEPT !.l_history_open = "true"]
-Set_requested_false(s) == [s EXCEPT !.l_requested = "false"]
-Set_requested_true(s) == [s EXCEPT !.l_requested = "true"]
+Ask_record(s) == [s EXCEPT !.r_record = "pending", !.c_record_answer = "-", !.c_record_stream = "-", !.c_record_pending = "-", !.c_record_said = "-", !.c_record_pending_unread = "-", !.c_record_impact = "-", !.c_record_impact_unread = "-", !.c_record_audit = "-", !.c_record_audit_unread = "-"]
 Set_write_result_declined(s) == [s EXCEPT !.l_write_result = "declined"]
 Set_write_result_failed(s) == [s EXCEPT !.l_write_result = "failed"]
 Set_write_result_none(s) == [s EXCEPT !.l_write_result = "none"]
-Drop_history(s) == [s EXCEPT !.r_history = "idle", !.c_history_answer = "-", !.c_history_outcomes = "-"]
 Match_record(s) == TRUE
 Match_options(s) == TRUE
-Match_queue(s) == TRUE
-Match_history(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -37,31 +28,26 @@ Norm(s) == s
 
 Init == st =
         [l_write_result |-> "none",
-         l_requested |-> "false",
-         l_history_open |-> "false",
          r_record |-> "idle",
          c_record_answer |-> "-",
          c_record_stream |-> "-",
          c_record_pending |-> "-",
+         c_record_said |-> "-",
+         c_record_pending_unread |-> "-",
          c_record_impact |-> "-",
+         c_record_impact_unread |-> "-",
          c_record_audit |-> "-",
+         c_record_audit_unread |-> "-",
          r_options |-> "idle",
          c_options_answer |-> "-",
-         r_queue |-> "idle",
-         c_queue_answer |-> "-",
-         c_queue_rows |-> "-",
-         c_queue_metrics |-> "-",
-         r_history |-> "idle",
-         c_history_answer |-> "-",
-         c_history_outcomes |-> "-",
          sheet |-> "none"]
 
-Answers_record == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}, stream : {"none", "temporary", "partnered", "anonymous"}, pending : {"false", "true"}, impact : {"false", "true"}, audit : {"false", "true"}] : ((a.answer = "answered") \/ ((((a.stream = "none") /\ (~(a.pending = "true"))) /\ (~(a.impact = "true"))) /\ (~(a.audit = "true")))) /\ ((a.stream \in {"partnered", "anonymous"}) \/ (~(a.impact = "true")))}
+Answers_record == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}, stream : {"none", "temporary", "partnered", "anonymous"}, pending : {"false", "true"}, said : {"none", "accepted", "declined", "undecided"}, pending_unread : {"false", "true"}, impact : {"false", "true"}, impact_unread : {"false", "true"}, audit : {"false", "true"}, audit_unread : {"false", "true"}] : ((a.answer = "answered") \/ (((((a.stream = "none") /\ (a.said = "none")) /\ (~(a.pending = "true"))) /\ (~(a.impact = "true"))) /\ (~(a.audit = "true")))) /\ ((a.answer = "answered") \/ (((~(a.pending_unread = "true")) /\ (~(a.impact_unread = "true"))) /\ (~(a.audit_unread = "true")))) /\ ((a.said = "none") \/ (~(a.pending = "true"))) /\ ((~(a.pending_unread = "true")) \/ ((a.said = "none") /\ (~(a.pending = "true")))) /\ ((~(a.impact_unread = "true")) \/ (~(a.impact = "true"))) /\ ((~(a.audit_unread = "true")) \/ (~(a.audit = "true"))) /\ ((a.stream \in {"partnered", "anonymous"}) \/ ((~(a.impact = "true")) /\ (~(a.impact_unread = "true"))))}
 
 Answer_record ==
     /\ st.r_record = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_record = "failed"])
-       \/ \E a \in Answers_record : st' = Norm([st EXCEPT !.r_record = "ok", !.c_record_answer = a.answer, !.c_record_stream = a.stream, !.c_record_pending = a.pending, !.c_record_impact = a.impact, !.c_record_audit = a.audit])
+       \/ \E a \in Answers_record : st' = Norm([st EXCEPT !.r_record = "ok", !.c_record_answer = a.answer, !.c_record_stream = a.stream, !.c_record_pending = a.pending, !.c_record_said = a.said, !.c_record_pending_unread = a.pending_unread, !.c_record_impact = a.impact, !.c_record_impact_unread = a.impact_unread, !.c_record_audit = a.audit, !.c_record_audit_unread = a.audit_unread])
 
 Answers_options == {a \in [answer : {"answered", "refused", "declined", "limited", "not_here"}] : TRUE}
 
@@ -70,88 +56,56 @@ Answer_options ==
     /\ \/ st' = Norm([st EXCEPT !.r_options = "failed"])
        \/ \E a \in Answers_options : st' = Norm([st EXCEPT !.r_options = "ok", !.c_options_answer = a.answer])
 
-Answers_queue == {a \in [answer : {"answered", "admin_only", "refused", "declined", "limited", "not_here"}, rows : {"false", "true"}, metrics : {"false", "true"}] : ((a.answer = "answered") \/ ((~(a.rows = "true")) /\ (~(a.metrics = "true"))))}
-
-Answer_queue ==
-    /\ st.r_queue = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_queue = "failed"])
-       \/ \E a \in Answers_queue : st' = Norm([st EXCEPT !.r_queue = "ok", !.c_queue_answer = a.answer, !.c_queue_rows = a.rows, !.c_queue_metrics = a.metrics])
-
-Answers_history == {a \in [answer : {"answered", "admin_only", "refused", "declined", "limited", "not_here"}, outcomes : {"false", "true"}] : ((a.answer = "answered") \/ (~(a.outcomes = "true")))}
-
-Answer_history ==
-    /\ st.r_history = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_history = "failed"])
-       \/ \E a \in Answers_history : st' = Norm([st EXCEPT !.r_history = "ok", !.c_history_answer = a.answer, !.c_history_outcomes = a.outcomes])
-
 Press_entry ==
     /\ st.sheet = "none"
     /\ (st.r_record = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_queue(Ask_options(Ask_record(st)))}}
+    /\ st' \in {Norm(t) : t \in {Ask_options(Ask_record(st))}}
 
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ (st.r_record # "pending")
-    /\ st' \in {Norm(t) : t \in {Ask_queue(Ask_options(Ask_record(Set_requested_false(Set_write_result_none(st)))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_options(Ask_record(Set_write_result_none(st)))}}
 
 Press_poll ==
     /\ st.sheet = "none"
-    /\ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.l_requested = "true") \/ (st.c_record_pending = "true")))
+    /\ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_pending = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_record(Set_requested_false(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_record(st)}}
 
 Press_to_temporary ==
     /\ st.sheet = "none"
     /\ ((st.r_record = "ok") /\ (st.c_record_answer = "answered"))
     /\ (st.c_record_stream # "temporary")
-    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Ask_record(Set_requested_false(Set_write_result_none(st)))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Ask_record(Set_write_result_none(st))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
 
 Press_to_anonymous ==
     /\ st.sheet = "none"
     /\ ((st.r_record = "ok") /\ (st.c_record_answer = "answered"))
     /\ (st.c_record_stream # "anonymous")
-    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Ask_record(Set_requested_false(Set_write_result_none(st)))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Ask_record(Set_write_result_none(st))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
 
 Press_partner ==
     /\ st.sheet = "none"
     /\ ((st.r_record = "ok") /\ (st.c_record_answer = "answered"))
-    /\ (st.c_record_stream # "partnered")
-    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Set_requested_true(Set_write_result_none(st))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
-
-Press_open_history ==
-    /\ st.sheet = "none"
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (~(st.l_history_open = "true")))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_history(Set_history_open_true(st))}}
-
-Press_close_history ==
-    /\ st.sheet = "none"
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (st.l_history_open = "true"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Drop_history(Set_history_open_false(st))}}
+    /\ ((st.c_record_stream # "partnered") /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered")))
+    /\ st' \in {Norm(t) : t \in ({Ask_record(Set_write_result_failed(Set_write_result_none(st)))} \cup {Ask_record(Set_write_result_none(st))} \cup {Set_write_result_declined(Set_write_result_none(st))})}
 
 Next ==
     \/ Answer_record
     \/ Answer_options
-    \/ Answer_queue
-    \/ Answer_history
     \/ Press_entry
     \/ Press_refresh
     \/ Press_poll
     \/ Press_to_temporary
     \/ Press_to_anonymous
     \/ Press_partner
-    \/ Press_open_history
-    \/ Press_close_history
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_record # "idle" => Match_record(st))
     /\ (st.r_options # "idle" => Match_options(st))
-    /\ (st.r_queue # "idle" => Match_queue(st))
-    /\ (st.r_history # "idle" => Match_history(st))
 Inv_L2_record_exactly_one_state ==
     TRUE =>
     /\ ((st.r_record = "idle") \/ (st.r_record = "pending") \/ (st.r_record = "failed") \/ ((st.r_record = "ok") /\ (st.c_record_answer \in {"refused", "declined", "limited"})) \/ ((st.r_record = "ok") /\ (st.c_record_answer = "not_here")) \/ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream = "none")) \/ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream # "none")))
@@ -213,70 +167,17 @@ Inv_L3_options_honest_zero ==
     /\ (((st.r_options = "ok") /\ (st.c_options_answer \in {"refused", "declined", "limited"})) => st.r_options = "ok")
     /\ (((st.r_options = "ok") /\ (st.c_options_answer = "not_here")) => st.r_options = "ok")
     /\ (((st.r_options = "ok") /\ (st.c_options_answer = "answered")) => st.r_options = "ok")
-Inv_L2_queue_exactly_one_state ==
-    ((st.r_record = "ok") /\ (st.c_record_answer = "answered")) =>
-    /\ ((st.r_queue = "pending") \/ (st.r_queue = "failed") \/ ((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})) \/ ((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")) \/ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))) \/ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-    /\ ~((st.r_queue = "pending") /\ (st.r_queue = "failed"))
-    /\ ~((st.r_queue = "pending") /\ ((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})))
-    /\ ~((st.r_queue = "pending") /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")))
-    /\ ~((st.r_queue = "pending") /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))))
-    /\ ~((st.r_queue = "pending") /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-    /\ ~((st.r_queue = "failed") /\ ((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})))
-    /\ ~((st.r_queue = "failed") /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")))
-    /\ ~((st.r_queue = "failed") /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))))
-    /\ ~((st.r_queue = "failed") /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-    /\ ~(((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")))
-    /\ ~(((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})) /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))))
-    /\ ~(((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})) /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-    /\ ~(((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")) /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))))
-    /\ ~(((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")) /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-    /\ ~((((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))) /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")))
-Inv_L3_queue_honest_zero ==
-    ((st.r_record = "ok") /\ (st.c_record_answer = "answered")) =>
-    /\ ((st.r_queue = "pending") => st.r_queue = "pending")
-    /\ ((st.r_queue = "failed") => st.r_queue = "failed")
-    /\ (((st.r_queue = "ok") /\ (st.c_queue_answer \in {"admin_only", "refused", "declined", "limited"})) => st.r_queue = "ok")
-    /\ (((st.r_queue = "ok") /\ (st.c_queue_answer = "not_here")) => st.r_queue = "ok")
-    /\ ((((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (~(st.c_queue_rows = "true"))) => st.r_queue = "ok")
-    /\ ((((st.r_queue = "ok") /\ (st.c_queue_answer = "answered")) /\ (st.c_queue_rows = "true")) => st.r_queue = "ok")
-Inv_L4_metrics_honest_number ==
-    ((((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (st.c_queue_metrics = "true")) /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (st.c_queue_metrics = "true"))) => (st.r_queue = "ok" /\ st.c_queue_metrics = "true")
-Inv_L2_history_exactly_one_state ==
-    (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (st.l_history_open = "true")) =>
-    /\ ((st.r_history = "pending") \/ (st.r_history = "failed") \/ ((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})) \/ ((st.r_history = "ok") /\ (st.c_history_answer = "not_here")) \/ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))) \/ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-    /\ ~((st.r_history = "pending") /\ (st.r_history = "failed"))
-    /\ ~((st.r_history = "pending") /\ ((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})))
-    /\ ~((st.r_history = "pending") /\ ((st.r_history = "ok") /\ (st.c_history_answer = "not_here")))
-    /\ ~((st.r_history = "pending") /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))))
-    /\ ~((st.r_history = "pending") /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-    /\ ~((st.r_history = "failed") /\ ((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})))
-    /\ ~((st.r_history = "failed") /\ ((st.r_history = "ok") /\ (st.c_history_answer = "not_here")))
-    /\ ~((st.r_history = "failed") /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))))
-    /\ ~((st.r_history = "failed") /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-    /\ ~(((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})) /\ ((st.r_history = "ok") /\ (st.c_history_answer = "not_here")))
-    /\ ~(((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})) /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))))
-    /\ ~(((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})) /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-    /\ ~(((st.r_history = "ok") /\ (st.c_history_answer = "not_here")) /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))))
-    /\ ~(((st.r_history = "ok") /\ (st.c_history_answer = "not_here")) /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-    /\ ~((((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))) /\ (((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")))
-Inv_L3_history_honest_zero ==
-    (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) /\ (st.l_history_open = "true")) =>
-    /\ ((st.r_history = "pending") => st.r_history = "pending")
-    /\ ((st.r_history = "failed") => st.r_history = "failed")
-    /\ (((st.r_history = "ok") /\ (st.c_history_answer \in {"admin_only", "refused", "declined", "limited"})) => st.r_history = "ok")
-    /\ (((st.r_history = "ok") /\ (st.c_history_answer = "not_here")) => st.r_history = "ok")
-    /\ ((((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (~(st.c_history_outcomes = "true"))) => st.r_history = "ok")
-    /\ ((((st.r_history = "ok") /\ (st.c_history_answer = "answered")) /\ (st.c_history_outcomes = "true")) => st.r_history = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream # "none")) => st.r_record = "ok")
-    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.l_requested = "true") \/ (st.c_record_pending = "true"))) => st.r_record = "ok")
+    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_pending = "true")) => st.r_record = "ok")
+    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_said # "none")) => st.r_record = "ok")
+    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_pending_unread = "true")) => st.r_record = "ok")
     /\ (((st.r_record = "ok") /\ (st.c_record_answer = "answered")) => st.r_record = "ok")
     /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_stream \in {"partnered", "anonymous"})) /\ (st.c_record_impact = "true")) => st.r_record = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_audit = "true")) => st.r_record = "ok")
+    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_impact_unread = "true")) => st.r_record = "ok")
+    /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ (st.c_record_audit_unread = "true")) => st.r_record = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")
     /\ ((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_options = "ok") /\ (st.c_options_answer = "answered"))) => st.r_options = "ok")
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) => st.r_queue = "ok")
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) => st.r_queue = "ok")
-    /\ (((((st.r_record = "ok") /\ (st.c_record_answer = "answered")) /\ ((st.r_queue = "ok") /\ (st.c_queue_answer = "answered"))) /\ (st.c_queue_rows = "true")) => st.r_queue = "ok")
 ================================================================

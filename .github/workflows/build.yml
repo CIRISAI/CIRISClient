@@ -237,7 +237,14 @@ jobs:
             testing/test_ux_variants_hook.py testing/test_flow_stills.py testing/test_cards_bundle.py \
             testing/test_ci_scope.py testing/test_test_mode_gate.py testing/test_call_wire.py \
             testing/test_journeys.py testing/test_gate_state_assertions.py \
-            testing/test_check_csd5_drafts.py testing/test_marketing_media.py testing/test_realnode_tools.py -q
+            testing/test_check_csd5_drafts.py testing/test_marketing_media.py testing/test_realnode_tools.py \
+            testing/test_case_proxy.py testing/test_case_proxy_queue.py testing/test_cases_registration.py \
+            testing/test_call_matrix.py testing/test_console.py testing/test_csd4.py testing/test_csd_topology.py \
+            testing/test_first_run_lands.py testing/test_first_run_observe.py testing/test_flow_attach.py \
+            testing/test_flow_fixtures.py testing/test_flow_helper.py testing/test_harness.py testing/test_local_ios.py \
+            testing/test_mode_reads_are_live.py testing/test_nav_map.py testing/test_node_connect_strings.py \
+            testing/test_node_env.py testing/test_node_guard.py testing/test_platform_automation_wiring.py \
+            testing/test_server_version.py testing/test_store_redeem.py testing/test_two_node.py testing/test_vendor_csd4.py -q
           # The planted defects of the destination check (CIRISClient#641): the whole file is too slow for a runner,
           # and these are the ones that show the check can go red.
           python3 -m pytest testing/test_card_runner.py -k "PlantedDestinations or RouterQuestionAfterSetup" -q
@@ -316,6 +323,29 @@ jobs:
           python3 client/tools/check_poll_overlap.py --self-test
           python3 client/tools/check_poll_overlap.py
 
+      - name: A flow that may be missing is read with readOr, never through `?.`
+        # HEURISTIC (a reading of the Kotlin), with no baseline. Opening a chat ended the app on an iPhone: the facts are
+        # in ui/primitives/ReadOr.kt. --self-test plants it first.
+        run: |
+          python3 client/tools/check_safe_call_reads.py --self-test
+          python3 client/tools/check_safe_call_reads.py
+
+      - name: A control that is off is off for the keyboard, the mouse and a test too
+        # HEURISTIC (a reading of the Kotlin), with no baseline. CIRISClient#629: `testableClickable` adds a press of
+        # its own, and 121 grey buttons did not hand it their `enabled`, so Tab and Enter started them (a decision
+        # could go out twice) and /click passed a test on what a person cannot press. --self-test plants it first.
+        run: |
+          python3 client/tools/check_disabled_press.py --self-test
+          python3 client/tools/check_disabled_press.py
+
+      - name: A value the code fills into a sentence has a place in it
+        # HEURISTIC (a reading of the Kotlin against the English bundle), with no baseline. 3.1.2 gave seventeen
+        # sentences a value they had no place for: "Updated" without a date, "Nodes" without a number, in every
+        # language and without a word. The reverse shows a person "{count}". --self-test plants each first.
+        run: |
+          python3 client/tools/check_string_values.py --self-test
+          python3 client/tools/check_string_values.py
+
       - name: Every screen scrolls, on every branch, in a container the harness can drive
         # HEURISTIC (a reading of the Kotlin, not a layout). 0.6.15, Android: over an empty contact
         # list People drew the forced add card and the contact requests into a plain Column, and a
@@ -338,6 +368,24 @@ jobs:
         run: |
           python3 client/tools/check_test_vm_stop.py --self-test
           python3 client/tools/check_test_vm_stop.py
+
+      - name: A test whose server answers 429 lets the app forget it
+        # The app keeps one request budget per host for the whole process, and
+        # every test server is on 127.0.0.1: after one 429 each later test in
+        # that process was held to one request a second. An innocent test timed
+        # out and another took 466 seconds (2026-12-24).
+        run: |
+          python3 client/tools/check_test_rate_reset.py --self-test
+          python3 client/tools/check_test_rate_reset.py
+
+      - name: A test draws a page on the thread the app draws it on
+        # Compose announces every change on Swing's thread. A page that a test
+        # drew on its own thread missed one now and then, for good: a typed
+        # word that never arrived, a page that said "loading" for ever. One or
+        # two of 5,000 tests failed for it in each whole run (2026-12-24).
+        run: |
+          python3 client/tools/check_test_page_thread.py --self-test
+          python3 client/tools/check_test_page_thread.py
 
       - name: No colour literal outside the theme file
         # The sixteen tokens are resolved per ground and read by name; a
@@ -526,7 +574,7 @@ jobs:
     needs: [scope]
     if: needs.scope.outputs.gradle == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -650,7 +698,9 @@ jobs:
           ./gradlew --stop || true
           ( while true; do echo "[mem] $(date -u +%T) $(free -m | awk 'NR==2{print "used="$3"MB avail="$7"MB"} NR==3{print "swap="$3"MB"}' | tr '\n' ' ') top: $(ps -eo rss,comm --sort=-rss | sed -n 2,4p | awk '{printf "%s:%dMB ", $2, $1/1024}')"; sleep 20; done ) &
           MON=$!
-          ./gradlew --no-daemon --max-workers=2 :shared:desktopTest \
+          # A fresh JVM for every 60 test classes: one JVM for all 5,700 tests passed the 4 GB the watchdog allows,
+          # halfway through (2026-12-25). An init script, because client/shared/build.gradle.kts is in the iOS framework's key.
+          ./gradlew --no-daemon --max-workers=2 -I ../.github/desktop_tests.init.gradle :shared:desktopTest \
             -Dorg.gradle.jvmargs=-Xmx3g -Pkotlin.compiler.execution.strategy=in-process
           rc=$?
           kill $MON 2>/dev/null || true

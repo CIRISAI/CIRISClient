@@ -387,6 +387,20 @@ def test_the_cheap_checks_run_on_every_event():
     assert "testing/test_ci_scope.py" in runs, "the checks job no longer runs this file"
 
 
+#: Test files no job of build.yml runs, each with the reason. Nothing else may be missing there.
+NOT_IN_CI = {
+    "test_csd083_on_device_provider.py": "two minutes of state exploration: run it by hand when CSD-083 changes",
+}
+
+
+def test_every_python_test_file_is_run_by_the_checks_job():
+    """24 of the 52 files ran nowhere on 2026-12-24, and one of them was red: its example card had become another kind of card."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    files = {p.name for p in (ROOT / "testing").glob("test_*.py")}
+    missing = {f for f in files if f"testing/{f}" not in text}
+    assert missing == set(NOT_IN_CI), f"in no job: {sorted(missing - set(NOT_IN_CI))}; listed but run: {sorted(set(NOT_IN_CI) - missing)}"
+
+
 def test_the_scope_job_calls_the_script_and_records_the_tree():
     job = workflow()["jobs"]["scope"]
     decide = next(s for s in job["steps"] if s.get("id") == "decide")

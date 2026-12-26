@@ -15,7 +15,7 @@ import androidx.compose.runtime.getValue
  * [SignOut.confirm], which is the same sign-out every other control runs.
  */
 @Composable
-fun SignOutConfirm(signOut: SignOut) {
+fun SignOutConfirm(signOut: SignOut, /** The app is at another device, whose Login erases nothing. */ elsewhere: Boolean = false) {
     val open by signOut.confirming.collectAsState()
     if (!open) return
     ConfirmSheet(
@@ -23,7 +23,7 @@ fun SignOutConfirm(signOut: SignOut) {
         facts = listOf(
             ConfirmFact(localizedString("mobile.sign_out_fact_ends"), localizedString("mobile.sign_out_ends")),
             ConfirmFact(localizedString("mobile.sign_out_fact_stays"), localizedString("mobile.sign_out_stays")),
-            ConfirmFact(localizedString("mobile.sign_out_fact_back"), localizedString("mobile.sign_out_fact_back_how")),
+            ConfirmFact(localizedString("mobile.sign_out_fact_back"), localizedString(if (elsewhere) "mobile.login_device_account" else "mobile.sign_out_fact_back_how")),
         ),
         confirmLabel = localizedString("mobile.identity_sign_out"),
         onConfirm = { signOut.confirm() },

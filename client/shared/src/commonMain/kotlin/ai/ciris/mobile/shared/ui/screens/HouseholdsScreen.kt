@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.ceg.formatDate
 import ai.ciris.mobile.shared.ceg.shortKey
@@ -108,14 +109,19 @@ fun HouseholdPanel(
     // persist seats only who signed the founding record). Read off the inbox,
     // which is the one read every hub makes, so a person with no household
     // yet still gets the right founding card.
-    val founding = invitations?.support?.collectAsState()?.value ?: InviteSupport.UNKNOWN
+    val founding = invitations?.support.readOr(InviteSupport.UNKNOWN)
 
     LaunchedEffect(viewModel.edition()) { viewModel.load() }
     var creating by remember { mutableStateOf(false) }
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
     val names = rememberNames(contacts, me)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().testable(
+            if (asksHouseholds(viewModel)) HouseholdTags.HOUSEHOLDS_STATE else HouseholdTags.DOOR_STATE, householdsState(load),
+        ),
+    ) {
         invitations?.let { InvitationsInbox(it, InboxInvite.KIND_FAMILY, nameOf = names) }
         when (val l = load) {
             HouseholdsLoad.Loading -> StateBlock(ListState.Loading, tag = HouseholdTags.LOADING, inline = true)
@@ -170,7 +176,10 @@ fun HouseholdPanel(
     confirming?.let { act ->
         if (family != null) HouseholdConfirm(act, family, viewModel.governance(family), viewModel::confirmHouseholdAct, viewModel::cancelConfirm)
     }
-    receiptFor?.let { ReceiptSheet(receipt = it, onDismiss = { receiptFor = null }) }
+    receiptFor?.let { r ->
+        val of = (viewModel.load.value as? HouseholdsLoad.Loaded)?.families?.firstOrNull { HouseholdTags.slug(it.familyId) == r.id }
+        ReceiptSheet(receipt = r, title = of?.name?.takeIf { it.isNotBlank() } ?: localizedString("households.field_name"), onDismiss = { receiptFor = null })
+    }
 }
 
 /**
@@ -209,6 +218,10 @@ fun HouseholdMembersScreen(
 
     Column(
         modifier = Modifier.fillMaxSize()
+            .testable(
+                if (asksHouseholds(viewModel)) HouseholdTags.MEMBERS_ROSTER_STATE else HouseholdTags.MEMBERS_DOOR_STATE,
+                householdsState(load),
+            )
             .verticalScroll(rememberTestableScrollState(name = "household_members"))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -223,7 +236,7 @@ fun HouseholdMembersScreen(
                         ListState.Empty(localizedString("households.no_household"), glyph = GlyphName.HOME),
                         tag = HouseholdTags.MEMBERS_NO_HOUSEHOLD,
                         action = {
-                            CirisTextButton(localizedString("households.go_rules"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
+                            CirisTextButton(localizedString("households.create_title"), tag = HouseholdTags.MEMBERS_GO_RULES, onClick = onOpenHousehold)
                         },
                     )
                     return@Column
@@ -241,6 +254,8 @@ fun HouseholdMembersScreen(
                 HouseholdMessages(refusal, notice)
                 if (!canChange) GovernanceNote(governance)
 
+                // The members and, under them, the invitations: one container that says where the invitations' read stands.
+                Column(Modifier.fillMaxWidth().rosterInvitesRoot(invites), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(
                     modifier = Modifier.fillMaxWidth().testable(HouseholdTags.MEMBERS_LIST, family.members.size.toString()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -277,6 +292,7 @@ fun HouseholdMembersScreen(
                         { inv -> viewModel.request(HouseholdAct.Add(inv.inviteeKeyId, names(inv.inviteeKeyId))) }
                     } else null,
                 )
+                }
 
                 if (canChange) {
                     // The node decides the door: Invite on 0.5.218+, today's
@@ -316,6 +332,21 @@ fun HouseholdMembersScreen(
 // ═════════════════════════════════════════════════════════════════════════════
 // Pieces
 // ═════════════════════════════════════════════════════════════════════════════
+
+/** Only an edition 1 node is asked for households; on any other the page says what the edition answered (its door). */
+private fun asksHouseholds(viewModel: HouseholdsViewModel): Boolean =
+    viewModel.edition() == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1
+
+/** What the page draws in one word, by the branches it draws from. No answer is a failure, not a refusal. */
+private fun householdsState(load: HouseholdsLoad): String = when (load) {
+    HouseholdsLoad.Loading -> "loading"
+    is HouseholdsLoad.Failed -> when {
+        load.refusal != null -> if (load.refusal.isNoAnswer()) "error" else "refused"
+        load.failure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+        else -> "error"
+    }
+    is HouseholdsLoad.Loaded -> if (load.families.isEmpty()) "empty" else "populated"
+}
 
 /** Which household you are looking at. One chip per household; the selected one is marked. */
 @Composable
@@ -593,7 +624,8 @@ private fun CreateHouseholdCard(
             }
         }
         if (protocol != ProtocolChoice.FOUNDER_ONLY) {
-            Text(localizedString("households.create_quorum_note"), style = type.body, color = t.dim)
+            val note = localizedString("households.create_quorum_note")
+            Text(note, style = type.body, color = t.dim, modifier = Modifier.testable(HouseholdTags.QUORUM_NOTE, note))
         }
         Spacer(Modifier.height(10.dp))
         Text(localizedString("households.create_founding_label").uppercase(), style = type.label, color = t.mute)
@@ -691,21 +723,24 @@ private fun AddMemberCard(
     CardShell(tag = HouseholdTags.ADD_CARD) {
         Text(title, style = CirisTheme.type.title, color = t.ink)
         Spacer(Modifier.height(8.dp))
-        when {
-            contactsFailed -> StateBlock(
-                ListState.Error(title = localizedString("households.add_contacts_failed")),
-                tag = HouseholdTags.ADD_NO_CONTACTS, inline = true,
-            )
-            contacts.isEmpty() -> StateBlock(
-                ListState.Empty(localizedString("households.add_no_contacts"), glyph = GlyphName.PERSON),
-                tag = HouseholdTags.ADD_NO_CONTACTS, inline = true,
-            )
-            else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (c in contacts) {
-                    Chip(ChipSpec(
-                        label = names(c.keyId), tag = HouseholdTags.pick(c.keyId),
-                        kind = ChipKind.CHOICE, glyph = GlyphName.INVITE, onClick = { onPick(c) },
-                    ))
+        val state = if (contactsFailed) "error" else if (contacts.isEmpty()) "empty" else "populated"
+        Column(Modifier.fillMaxWidth().testable(HouseholdTags.MEMBERS_CANDIDATES_STATE, state)) {
+            when {
+                contactsFailed -> StateBlock(
+                    ListState.Error(title = localizedString("households.add_contacts_failed")),
+                    tag = HouseholdTags.ADD_NO_CONTACTS, inline = true,
+                )
+                contacts.isEmpty() -> StateBlock(
+                    ListState.Empty(localizedString("households.add_no_contacts"), glyph = GlyphName.PERSON),
+                    tag = HouseholdTags.ADD_NO_CONTACTS, inline = true,
+                )
+                else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (c in contacts) {
+                        Chip(ChipSpec(
+                            label = names(c.keyId), tag = HouseholdTags.pick(c.keyId),
+                            kind = ChipKind.CHOICE, glyph = GlyphName.INVITE, onClick = { onPick(c) },
+                        ))
+                    }
                 }
             }
         }

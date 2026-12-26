@@ -19,6 +19,7 @@ class ConfirmFactsCountTest {
     /** The sheets that may name two, each with why. Every other confirm keeps three. */
     private val mayNameTwo = mapOf(
         "StopSheet.kt" to "Stop everything: what is asked and what stays",
+        "OneDevice.kt" to "a switch to another device: what it ends, only where it ends something, and what happens next",
         "ResetSheets.kt" to "the answer to a start over or an erase, after it was sent",
     )
 

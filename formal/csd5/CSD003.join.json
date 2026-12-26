@@ -7,10 +7,8 @@
  "card": "CSD-003",
  "surface": "constitutional",
  "registry_draft": 7,
- "distinct_states": 2802,
- "context": [
-  "window"
- ],
+ "distinct_states": 4401,
+ "context": [],
  "locals": {},
  "reads": {
   "edition": {
@@ -39,7 +37,11 @@
      ]
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/family"
+   }
   },
   "holders": {
    "of": [],
@@ -61,7 +63,11 @@
    },
    "where": [
     "holders.kind = listed or (not holders.any and not holders.m)"
-   ]
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/holders"
+   }
   },
   "halt": {
    "of": [],
@@ -75,9 +81,23 @@
       "lapsed",
       "unreadable"
      ]
+    },
+    "armed": {
+     "type": "enum",
+     "values": [
+      "armed",
+      "not_armed",
+      "unread",
+      "unsaid"
+     ],
+     "facet": "data"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/halt-status"
+   }
   }
  },
  "previews": {},
@@ -174,11 +194,71 @@
    }
   },
   {
+   "id": "armed_yes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.armed = armed",
+   "tags": {
+    "root": "txt_constitutional_armed_yes"
+   }
+  },
+  {
+   "id": "armed_holders",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.armed = armed",
+   "tags": {
+    "root": "txt_constitutional_armed_holders"
+   }
+  },
+  {
+   "id": "armed_no",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.armed = not_armed",
+   "tags": {
+    "root": "txt_constitutional_armed_no"
+   }
+  },
+  {
+   "id": "armed_reading",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.armed = unread",
+   "tags": {
+    "root": "txt_constitutional_armed_reading"
+   }
+  },
+  {
+   "id": "armed_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "halt"
+   },
+   "per": null,
+   "present": "halt = ok and halt.armed = unread",
+   "tags": {
+    "root": "txt_constitutional_armed_unread"
+   }
+  },
+  {
    "id": "armed_unknown",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": null,
+   "present": "halt != ok or halt.armed = unsaid",
    "tags": {
     "root": "txt_constitutional_armed_unknown"
    }

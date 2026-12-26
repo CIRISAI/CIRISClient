@@ -70,14 +70,19 @@ class ContactOpensWireTest {
 
     @Test
     fun aRefusalIsNotSentWithTheNodesReasonAndNoAnswerIsNotKnown() = runBlocking {
-        node.answer = { c, _ -> if (c == "ann") 403 to """{"error":"no","reason_id":"chat.not_a_contact"}""" else 502 to "" }
+        // Each answer waits until the chat is open and waits for it. A line under the chat comes a moment after the state.
+        val annIsOpen = CountDownLatch(1)
+        val bobIsOpen = CountDownLatch(1)
+        node.answer = { c, _ ->
+            if (c == "ann") { annIsOpen.hold(); 403 to """{"error":"no","reason_id":"chat.not_a_contact"}""" } else { bobIsOpen.hold(); 502 to "" }
+        }
         val chat = chat()
-        start("ann"); chat.enter("room-ann", "ann")
-        awaitThat("the refusal") { state("ann")?.stage == RequestStage.NOT_SENT }
+        start("ann"); chat.enter("room-ann", "ann"); annIsOpen.countDown()
+        awaitThat("the refusal") { state("ann")?.stage == RequestStage.NOT_SENT && chat.refusalReasonId.value != null }
         assertEquals("chat.not_a_contact", state("ann")?.reasonId)
         assertEquals("chat.not_a_contact", chat.refusalReasonId.value)
-        start("bob"); chat.enter("room-bob", "bob")
-        awaitThat("no answer") { state("bob")?.stage == RequestStage.NOT_KNOWN }
+        start("bob"); chat.enter("room-bob", "bob"); bobIsOpen.countDown()
+        awaitThat("no answer") { state("bob")?.stage == RequestStage.NOT_KNOWN && chat.refusalReasonId.value != null }
         assertNull(state("bob")?.reasonId)
         // Try again, and the node answers: the line goes and the room is there.
         node.answer = { c, _ -> 200 to room(c) }
@@ -108,8 +113,8 @@ class ContactOpensWireTest {
         assertEquals(RequestStage.NOT_KNOWN, state("ann")?.stage)
         // It had arrived after all: the look finds the chat, and still nothing is sent.
         node.rooms = """{"communities":[{"community_id":"room-ann","is_pair_room":true,"chat_with":"ann","member_count":2,"inviter_proven":true}],"total":1}"""
-        opens.onAppForeground()
-        awaitThat("the look") { state("ann")?.stage == RequestStage.OPEN }
+        // One that begins while an earlier look is still out joins it, and that one may have read the list before: come back until it is seen.
+        awaitThat("the look") { opens.onAppForeground(); state("ann")?.stage == RequestStage.OPEN }
         assertEquals(1, node.chats.size)
     }
 

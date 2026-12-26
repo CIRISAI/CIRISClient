@@ -44,37 +44,43 @@ fields:
     use: display-only
     type: string
     example: "7f2c91ab"
-    renders: "one row per pending deferral, keyed on the first eight characters"
-    tag: "item_deferral_{first8}"
+    renders: "one row per pending deferral, keyed on its whole id (every id begins `defer_`)"
+    tag: "row_wise_authority_deferral.*"
   - ceg: x_private:deferral_question
     use: display-only
     type: string
     example: "Should I post the draft to #general before Ada reviews it?"
     renders: "the question, falling back to `reason` when the agent sent none"
-    tag: "proposed:txt_wise_authority_question"
+    tag: "txt_wise_authority_question.*"
   - ceg: x_private:deferral_priority
     use: display-only
-    type: "enum[low,normal,high,critical]"
+    type: "enum[low,medium,high]"
     example: "high"
-    renders: "a HIGH badge, amber; critical is red"
-    tag: "proposed:chip_wise_authority_priority"
+    renders: "a badge with the word: high is red, medium amber, low green"
+    tag: "chip_wise_authority_priority.*"
   - ceg: x_private:deferred_by
     use: display-only
     type: string
     example: "datum-v1"
-    renders: "wa_from — 'from datum-v1'"
-    tag: "proposed:row_wise_authority_deferral"
+    renders: "mobile.wa_from — 'From: datum-v1', as the AI assistant names itself"
+    tag: "row_wise_authority_deferral.*"
+  - ceg: x_private:deferral_created_at
+    use: display-only
+    type: timestamp
+    example: "2026-09-24T19:03:00Z"
+    renders: "2026-09-24 19:03 by this device's own clock, and the time alone on the day itself"
+    tag: "row_wise_authority_deferral.*"
   - ceg: x_private:pending_deferrals
     use: display-only
     type: int
     example: 3
-    renders: "Pending — 3 (amber when > 0), drawn only from an answer of GET /v1/wa/status (gap status-drawn-without-answer)"
-    tag: "proposed:stat_wise_authority_pending"
+    renders: "Pending — 3 (amber when > 0), drawn only from an answer of GET /v1/wa/status"
+    tag: stat_wise_authority_pending
   - ceg: x_private:deferrals_24h
     use: display-only
     type: unconfirmed
     example: "unconfirmed"
-    renders: "NOT DRAWN by the card (§2.2). THE NUMBER IS NOT A 24-HOUR WINDOW: CIRISAgent v3.0.13 returns `deferrals_24h = len(pending)` (routes/wa.py:785). The Kotlin still draws it as '24h Total' (gap deferrals-24h-fabricated)."
+    renders: "NOT DRAWN (§2.2). THE NUMBER IS NOT A 24-HOUR WINDOW: CIRISAgent v3.0.13 returns `deferrals_24h = len(pending)` (routes/wa.py:785), and 3.1.1 still does."
     tag: "proposed:stat_wise_authority_deferrals_24h"
     blocked_by: CIRISAgent#1206
   - ceg: x_private:notifications_blocked
@@ -108,18 +114,18 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:state_wise_authority_deferrals__populated", renders: "one card per pending deferral, its priority and its question (falling back to `reason`), under the status card. Nothing marks this state today: wa_deferrals_list is the scroll list of the whole page (card_wise_authority_page)"}
-empty:     {tag: wa_deferrals_empty, renders: "the surfaceVariant card at WiseAuthorityScreen.kt:273-294, 'No pending deferrals' (mobile.wa_no_pending): a list read that answered and listed none"}
-loading:   {tag: wa_loading, renders: "a 20dp progress affordance beside the 'Pending Deferrals' heading (:263-268). Drawn today only while a press of Refresh is out (gap loading-not-drawn)"}
-error:     {tag: "proposed:state_wise_authority_deferrals__error", renders: "the list could not be read: no answer, a 5xx, the AI assistant's 503 when it has no Wise Authority service (CC 4.3: it is frozen), the node's 502. Not built: a failure keeps the last list, or the empty card, drawn (gap list-outcomes-not-drawn)"}
-refused:   {tag: "proposed:state_wise_authority_deferrals__refused", renders: "the AI assistant answered no: its owner's stop (423, detail.kind), a 401, its rate limiter's 429. Not built (gap list-outcomes-not-drawn)"}
-not_on_this_node: {tag: "proposed:state_wise_authority_deferrals__not_on_this_node", renders: "this device cannot answer the question: a bare 404 from a device with no AI assistant. DRAWN TODAY AS THE EMPTY CARD (gap unserved-drawn-as-empty), so 'nobody needs you' and 'this device cannot answer the question' are the same picture"}
+populated: {tag: "proposed:state_wise_authority_deferrals__populated", renders: "one card per pending deferral, its priority and its question (falling back to `reason`), under the status card. state_wise_authority_deferrals says it by its value; wa_deferrals_list is the scroll list of the whole page (card_wise_authority_page)"}
+empty:     {tag: wa_deferrals_empty, renders: "the surfaceVariant card, 'No pending deferrals' (mobile.wa_no_pending): a list read that answered and listed none. It speaks of the deferrals only: a proposal may be waiting above it"}
+loading:   {tag: wa_loading, renders: "a 20dp progress affordance beside the 'Pending Deferrals' heading (mobile.wa_pending), while the list read is out, whoever asked it"}
+error:     {tag: state_wise_authority_deferrals__error, renders: "the list could not be read: no answer, a 5xx, the AI assistant's 503 when it has no Wise Authority service (CC 4.3: it is frozen), the node's 502. No row and no empty card is drawn under it"}
+refused:   {tag: state_wise_authority_deferrals__refused, renders: "the AI assistant answered no: its owner's stop (423, detail.kind), a 401, its rate limiter's 429"}
+not_on_this_node: {tag: state_wise_authority_deferrals__not_on_this_node, renders: "this device cannot answer the question: a bare 404 from a device with no AI assistant. Never the empty card: 'nobody needs you' and 'this device cannot answer the question' are two pictures"}
 ```
 
 That last line is the CSD-003 principle applied here: a safety surface that
 silently fails to render is worse than one that is absent, because absence is at
 least visible. On a bare node **every** route this screen calls is missing (§3),
-and the screen draws the calm empty state.
+and the screen says that this device cannot answer.
 
 ### 2.1 Identity changes (CIRISAgent v2.23.1-stable; Eric 2026-11-20)
 
@@ -145,16 +151,9 @@ it keeps the plain dialog below, unchanged.
   list leaves it out (`ClaimAnchor.shown`, `WiseAuthorityViewModelTest.refresh_neverShowsAShippedTemplatesPreApprovedBaseLink`),
   and while it is the profile's only reason to be unanchored the banner is not
   drawn. A custom template (`pre_approved: false`) is listed and reviewed as before.
-  The Interact banner's count is the agent's own (`GET /v1/wa/status`
-  `pending_deferrals`) and counts it until the approval lands (gap below).
-
-```yaml csd:code_gaps
-- id: wa-count-includes-silent-base-link
-  card: 'a shipped template''s pre-approved base link is never shown to the person as a pending deferral'
-  code: 'the Interact banner''s pending count is the agent''s pending_deferrals from GET /v1/wa/status, which counts that deferral until the silent approval lands (one owner session at most)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
-  open_while: '_pendingDeferrals\.value = waStatus\.pendingDeferrals'
-```
+  The Interact banner counts the deferrals of this list, not the agent's own
+  `pending_deferrals` (`GET /v1/wa/status`), which holds that one until the
+  approval lands (`InteractPendingCountTest`).
 - **One dialog per kind** (`IdentityChangeDialog.kt`), titled by kind
   (`txt_identity_change_title`):
   - *amendment*: "Request to change this AI assistant's identity". The text sits in a
@@ -172,10 +171,11 @@ it keeps the plain dialog below, unchanged.
     whole context, read-only, and never approvable.
 - **Actions.** Approve (`btn_identity_approve`) sends `amendment_text` (the stored
   proposal, byte for byte) or `base_link_digest`, never both. Guidance is optional
-  for approve and is sent as "" when blank. Reject (`btn_identity_reject`) needs
-  the "why", so the agent can propose again. **Modify is not offered**: the agent
-  records it as a rejection and creates no guidance task (Eric: no
-  edit-and-approve). `identityApproval()` turns Approve off, with the reason
+  for approve and is sent as "" when blank. Reject (`btn_identity_reject`) takes no
+  words and says above it that the AI assistant isn't told
+  (`txt_identity_no_untold`): the agent makes no guidance task of a rejection, so it
+  would read none (gap `no-reaches-nobody`). **Modify is not offered**: the agent
+  records it as a rejection (Eric: no edit-and-approve). `identityApproval()` turns Approve off, with the reason
   (`note_identity_approve_blocked`), when:
   - the profile is not anchored (an approved amendment would fail with
     `profile_unanchored` and the WA would see nothing happen);
@@ -188,8 +188,17 @@ it keeps the plain dialog below, unchanged.
   `response_attestation_id`) are shown when sent. A refusal shows its reason id's
   text: `wa.resolve_one_subject`, `wa.base_link_digest_requires_approve`,
   `wa.base_link_digest_mismatch`, `wa.amendment_text_requires_approve`,
-  `wa.no_signed_request_row`, `deferral.unknown_request`, else the agent's own
-  English.
+  `wa.no_signed_request_row`, `deferral.unknown_request`, `deferral.no_identity`
+  (the owner's federation ID isn't on this device), `deferral.refused` (this device
+  didn't accept the signed decision), `deferral.store` (it couldn't sign or save it),
+  else the agent's own English. Of a 403 only `deferral.resolver_has_no_key` and
+  `deferral.delegated` say "not as this device's owner": the owner's own decision can be
+  refused too (`deferral.refused`). The plain dialog's decision is said in the same line,
+  in its own words (`mobile.wa_approved`, `mobile.wa_rejected`), and one without an answer
+  is said as not known (`mobile.wa_decision_not_known`), never as a no. So is
+  `deferral.timeout`, in a sentence of its own: the assistant answers "not recorded" after
+  15 seconds without stopping the signing, so the decision may still land (CIRISAgent
+  v3.1.1, `deferral_rows._call_raw`).
 
 ### 2.2 The screen as a function of its inputs (CSD/5)
 
@@ -213,7 +222,7 @@ local:
   deferral_open:   {type: bool}
   # The proposal dialog is open (`selectedProposal`, :131, :347-386).
   proposal_open:   {type: bool}
-  # What the person types in the deferral dialog: the plain dialog's guidance (input_wisdom_guidance, :718-726) or the
+  # What the person types in the deferral dialog, for a yes: the plain dialog's guidance (input_wisdom_guidance) or the
   # identity dialog's (input_identity_guidance, IdentityChangeDialog.kt:109-116). Both are `remember`ed inside the
   # dialog, so closing it forgets them.
   guidance:        {type: text, lives_while: deferral_open}
@@ -224,9 +233,12 @@ local:
   expiry:          {type: text, lives_while: proposal_open}
   reason:          {type: text, lives_while: proposal_open}
   # What the last resolve came to, from either dialog, drawn above the list until dismissed (note_identity_outcome):
-  # approved, rejected (a modify is recorded as a rejection, wa.py:557-562), refused (the AI assistant answered no,
-  # drawn with its reason id), unknown (no answer, a 5xx). The identity dialog sets it today (IdentityResolveOutcome,
-  # WiseAuthorityViewModel.kt:956-965); the plain dialog sets nothing anyone sees (gap resolve-outcome-not-drawn).
+  # approved, rejected, refused (the AI assistant answered no,
+  # drawn with its reason id), unknown (no answer, a 5xx; the device's own 502 when it lost its AI assistant names a
+  # reason, `proxy.*`, and is no answer either, CIRISServer v0.7.8 src/proxy.rs:287-306; nor is deferral.timeout, with
+  # which the assistant only stopped waiting for the signing; only a 5xx in which the AI assistant itself says why,
+  # deferral.store, is a refusal: it recorded nothing). Both dialogs set it
+  # (IdentityResolveOutcome).
   # `NotResolved` (a 200 whose success is false) is left out: at v3.0.13 the route never answers it (wa.py:669-675
   # raises a 400 instead, and :677-692 answers success true).
   # A refusal is keyed on error.details.reason_id (wa.py:224-247, :373-382); the 400 "may have already been resolved"
@@ -234,7 +246,7 @@ local:
   result:          {type: enum, values: [none, approved, rejected, refused, unknown], keyed_on: reason_id}
   # What the last decision on a proposal came to when it did not land: declined (the AI assistant answered no, in a
   # sentence with no id: 403, 409, 404, 422, the owner's stop; or the client's own re-read found it no longer
-  # waiting) or unknown (no answer, a 5xx). Not built: gap proposal-outcome-not-drawn.
+  # waiting) or unknown (no answer, a 5xx).
   decision_result: {type: enum, values: [none, declined, unknown]}
 reads:
   # Whether this device lets the app notify (ApprovalNotifier.notificationsBlocked, re-exposed by the view model,
@@ -257,7 +269,7 @@ reads:
   #   not_here: a bare 404 from a node with no AI assistant: with no brain upstream no fallback is set
   #     (src/compose.rs:1619-1626, `None => r`), so the router's own 404 answers. (src/proxy.rs:126-129 is a different
   #     404, a request the proxy has already forwarded once.) While the probed mode is NODE the client asks nothing
-  #     and draws a made-up answer instead (gap status-zeros-in-node-mode).
+  #     and takes it as this answer (RouteNotOnThisHost).
   # `failed`: 503 when the AI assistant has no Wise Authority service (wa.py:61-85; CC 4.3: that AI assistant is
   # frozen), 500 str(e) (:793-795), the node's 502 when its AI assistant does not answer (src/proxy.rs:281-284), a
   # timeout, a body that does not decode.
@@ -320,7 +332,11 @@ reads:
   #   `failed`: 500, the node's 502, a timeout.
   # Carried: `rows`, a proposal is waiting; of the modelled proposal, `asks`, it carries a requested budget (the money
   # section of the dialog), and, drawn only, `issued` (a budget was granted), `exceeded` (that grant is above the
-  # request, the agent's own marking), `unsigned` (the grant carries no signature).
+  # request, the agent's own marking), `unsigned` (the grant carries no signature), `outside` (`proposed_by` is
+  # `unknown_sender`: somebody without a session asks, by `POST /v1/dsar`, CIRISAgent 3.1.3). It is read by its value,
+  # never by a version. The assistant's own say `agent`, and an older one without a value is its own. Of any other value
+  # nothing is claimed about who asks ("Request, not opened by the AI assistant"). Only the assistant asks for a budget:
+  # one on any other ticket is not drawn and can't be granted here.
   proposals:
     via: {verb: GET, path: /v1/tickets}
     of: []
@@ -331,8 +347,10 @@ reads:
       issued:   {type: bool, facet: data}
       exceeded: {type: bool, facet: data}
       unsigned: {type: bool, facet: data}
+      outside:  {type: bool, facet: data}
     where:
       - "proposals.answer = listed or not proposals.rows"
+      - "not proposals.outside or (proposals.rows and not proposals.asks and not proposals.issued)"
       - "proposals.rows or (not proposals.asks and not proposals.issued)"
       - "proposals.issued or (not proposals.exceeded and not proposals.unsigned)"
   # GET /v1/tickets/{ticket_id}/budget (tickets.py:846-893; any signed-in session), asked when a proposal's dialog
@@ -357,7 +375,7 @@ writes:
   # 403 "Insufficient permissions. Requires AUTHORITY role or higher." below it, dependencies/auth.py:791-821). The AI
   # assistant signs the decision with the node's persist key (:650-660) and has the node sign the Wise Authority's
   # own answer row before anything is recorded (_sign_response_row, :321-382): `deferral:response:approved:v1` for
-  # approve, `deferral:response:rejected:v1` for reject AND for modify (:557-562), signed by the node owner's key
+  # approve, `deferral:response:rejected:v1` for reject (:557-562), signed by the node owner's key
   # through the owner's session and refused for anyone else (CIRISServer v0.7.5, src/agent_deferral.rs:299-327:
   # ResolverHasNoKey, deferral.resolver_has_no_key). The row's `sub` is the agent and it answers the agent's
   # deferral:request row (src/agent_deferral.rs:243-296). Its scope is stated on the row: every deferral-plane row
@@ -373,8 +391,10 @@ writes:
   # Refusals: 400 with error.details.reason_id (wa.resolve_one_subject, wa.*_requires_approve,
   # wa.base_link_digest_mismatch, :571-629), 409 wa.no_signed_request_row (:343-353), the node's refusal of the row
   # with its reason_id and kind (403/409/400, :308-318, :364-382), 403 for a deferral outside the resolver's
-  # jurisdiction (:512-529), 400 "it may have already been resolved" (:669-675), the owner's stop. Unknown: the 503s
-  # (no rows :336-341, signing :650-660, jurisdiction lookup :475-488), 500 (:694-701), no answer.
+  # jurisdiction (:512-529), 400 "it may have already been resolved" (:669-675), the owner's stop. From 3.1.1 also 401
+  # deferral.not_signed_in: the session ended between the AI assistant's own check and the node's, and the app signs in
+  # again and sends once more (_row_refusal_status, wa.py:309-315). Unknown: the 503s
+  # (no rows :336-341, signing :650-660, jurisdiction lookup :475-488, deferral.timeout), 500 (:694-701), no answer.
   approve:
     via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
     sends: [guidance]
@@ -382,19 +402,11 @@ writes:
     entered_at: self
     confirm: false
     observed_by: deferrals
+  # A no is sent with `guidance: ""`: what is written there is kept with the decision and read by nobody
+  # (`resolve_deferral` makes no guidance task of a rejection, CIRISAgent v3.1.2 wa.py:563-564).
   reject:
     via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
-    sends: [guidance]
-    row: {family: "deferral:response:{outcome}", verb: attest, scope: self}
-    entered_at: self
-    confirm: false
-    observed_by: deferrals
-  # Modify: the same call with resolution "modify". The AI assistant records it as a rejection and creates no guidance
-  # task for it (wa.py:557-562); the row is deferral:response:rejected:v1. Section 6 asks CIRISAgent to give it its own
-  # outcome or the client to remove the button.
-  modify:
-    via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
-    sends: [guidance]
+    sends: []
     row: {family: "deferral:response:{outcome}", verb: attest, scope: self}
     entered_at: self
     confirm: false
@@ -412,7 +424,7 @@ writes:
     observed_by: deferrals
   identity_reject:
     via: {verb: POST, path: "/v1/wa/deferrals/{deferral_id}/resolve"}
-    sends: [guidance]
+    sends: []
     row: {family: "deferral:response:{outcome}", verb: attest, scope: self}
     entered_at: self
     confirm: false
@@ -457,7 +469,7 @@ writes:
     row: null
     confirm: false
     observed_by: proposals
-  #   decline: status `rejected`; nothing is issued and the work never starts.
+  #   decline: status `cancelled`; nothing is issued and the work never starts.
   decline:
     via: {verb: PATCH, path: "/v1/tickets/{ticket_id}"}
     sends: [reason]
@@ -494,22 +506,41 @@ instances:
   - {id: page, primitive: CardShell, was: wa_deferrals_list}
   # This device does not let the app notify, so this screen is the only way to learn the AI assistant is blocked.
   - {id: alerts_off, primitive: FieldRow, of: alerts, present: "alerts = ok and alerts.blocked", was: wa_alerts_blocked}
-  # "The AI assistant is blocked waiting on you", first on the page (PendingApprovalsCard): every pending deferral and
-  # every waiting proposal, with their count, drawn when there is at least one. The list is the two answers together.
+  # "The AI assistant is blocked waiting on you", above the status and the list (PendingApprovalsCard): every pending
+  # deferral and every waiting proposal, with their count, drawn when there is at least one. The list is the two
+  # answers together. Where one of them is from outside the card is headed "Waiting for your decision" and doesn't say
+  # that they hold up the AI assistant; the row says "Request from somebody who isn't signed in", and so does its
+  # notification. What is asked for is said in the person's language by the ticket's `sop`, `user_identifier` and `email`
+  # (`DataRequest`); a `sop` the app has no words for keeps the ticket's own text. What a stranger wrote is drawn as plain
+  # text of a bounded length, and is in no log and no notification.
   - {id: blocked_on_you, primitive: CardShell, present: approvals, was: card_pending_approvals}
   - {id: blocked_count, primitive: Metric, of: deferrals, present: approvals, shown: approvals, was: pill_approval_count}
-  - {id: approval, primitive: ItemRow, per: approval, present: approvals}
-  - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_budget_$shortId"}
-  # What the last identity resolve came to (IdentityOutcomeNotice), with its receipts on an approval.
+  - {id: approval, primitive: ItemRow, per: approval, present: approvals, was: "row_wise_authority_approval.${approval.id}"}
+  # The same sentence on the row of a request from outside: the most important one there.
+  - {id: row_unproven, primitive: FieldRow, of: proposals, per: approval, present: "approvals and p_rows and proposals.outside", was: "txt_approval_unproven.${approval.id}"}
+  - {id: approval_budget, primitive: Chip, of: proposals, per: approval, present: "approvals and p_rows and (proposals.asks or proposals.issued)", was: "chip_wise_authority_approval_budget.${approval.id}"}
+  # Why no proposal is listed, under the card above, where their requests would stand (ProposalsFailure, headed
+  # mobile.wa_proposals): a request for money that waits is gone from that card while this read gives none. There is
+  # no block for the other answers: the proposals listed are in the card above, a device with no AI assistant has none
+  # (`not_here`), and nothing is drawn of them while the read is out.
+  - id: proposals
+    primitive: StateBlock
+    of: proposals
+    present: "proposals = failed or (proposals = ok and proposals.answer in [refused, declined, limited])"
+    states:
+      error:   "proposals = failed"
+      refused: "proposals = ok and proposals.answer in [refused, declined, limited]"
+  # What the last resolve came to, from either dialog (IdentityOutcomeNotice), first on the page and scrolled to when
+  # it comes; with its receipts on an identity approval.
   - {id: outcome, primitive: FieldRow, present: "result != none", was: note_identity_outcome}
-  # What the last decision on a proposal came to, when it did not land. Not built (gap proposal-outcome-not-drawn).
+  # What the last decision on a proposal came to, when it did not land (ProposalDecisionNotice), in the same place.
   - {id: decision_declined, primitive: FieldRow, present: "decision_result = declined"}
   - {id: decision_unknown, primitive: FieldRow, present: "decision_result = unknown"}
   # The identity profile is not anchored: no amendment counts until the base link is approved.
   - {id: profile, primitive: FieldRow, of: deferrals, present: "d_listed and deferrals.unanchored", was: note_identity_profile}
   # The status card, from GET /v1/wa/status: the service's health, the AI assistant's active-WA number and its pending
-  # count, and the bus subscribers. Drawn only from an answer (gap status-drawn-without-answer). "24h Total" is not
-  # here: it is the pending count under a 24-hour label (section 6; gap deferrals-24h-fabricated).
+  # count, and the bus subscribers. Drawn only from an answer. "24h Total" is not here: it is the pending count under a
+  # 24-hour label (section 6).
   - {id: status, primitive: CardShell, of: status, present: st_loaded}
   - {id: health, primitive: Chip, of: status, present: st_loaded}
   - {id: active_was, primitive: Metric, of: status, present: st_loaded, shown: st_loaded}
@@ -530,9 +561,9 @@ instances:
     was:
       loading: wa_loading
       empty: wa_deferrals_empty
-  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows}
-  - {id: priority, primitive: Chip, of: deferrals, per: deferral, present: d_rows}
-  - {id: question, primitive: FieldRow, of: deferrals, per: deferral, present: d_rows}
+  - {id: deferral, primitive: ItemRow, of: deferrals, per: deferral, present: d_rows, was: "row_wise_authority_deferral.${deferral.deferralId}"}
+  - {id: priority, primitive: Chip, of: deferrals, per: deferral, present: d_rows, was: "chip_wise_authority_priority.${deferral.deferralId}"}
+  - {id: question, primitive: FieldRow, of: deferrals, per: deferral, present: d_rows, was: "txt_wise_authority_question.${deferral.deferralId}"}
   # The plain deferral dialog (ResolveDeferralDialog, WiseAuthorityScreen.kt:638-830).
   - {id: resolve_dialog, primitive: CardShell, present: plain_open}
   - {id: ask, primitive: FieldRow, of: deferrals, present: plain_open}
@@ -543,7 +574,10 @@ instances:
   - {id: tool_args, primitive: FieldRow, of: deferrals, present: "plain_open and deferrals.tool and deferrals.tool_args = listed", was: list_tool_approval_arguments}
   - {id: tool_args_omitted, primitive: FieldRow, of: deferrals, present: "plain_open and deferrals.tool and deferrals.tool_args = omitted", was: txt_tool_approval_args_omitted}
   - {id: tool_scope, primitive: FieldRow, of: deferrals, present: "plain_open and deferrals.tool", was: txt_tool_approval_scope_note}
+  # The words of a yes: "What the AI assistant should know (optional). It answers in its own words."
   - {id: guidance, primitive: Field, var: guidance, present: plain_open, was: input_wisdom_guidance}
+  # Beside the no, before it is pressed: "The person who asked isn't told."
+  - {id: no_untold, primitive: FieldRow, present: plain_open}
   # The identity dialog (IdentityChangeDialog), titled by kind.
   - {id: identity_dialog, primitive: CardShell, present: id_open}
   - {id: identity_title, primitive: FieldRow, of: deferrals, present: id_open, was: txt_identity_change_title}
@@ -555,10 +589,14 @@ instances:
   # A base link: the template's name, version and full manifest digest.
   - {id: manifest_digest, primitive: FieldRow, of: deferrals, present: "id_open and deferrals.kind = base_link", was: code_identity_manifest_digest}
   - {id: identity_guidance, primitive: Field, var: guidance, present: id_open, was: input_identity_guidance}
+  # Beside its no: "The AI assistant isn't told."
+  - {id: identity_no_untold, primitive: FieldRow, present: id_open, was: txt_identity_no_untold}
   # Why Approve is off (blockedText): base link first, outer whitespace, no digest, or a request this app can't read.
   - {id: approve_blocked, primitive: FieldRow, of: deferrals, present: "id_open and not deferrals.approvable", was: note_identity_approve_blocked}
   # The proposal dialog (ProposalApprovalDialog, PendingApprovalsCard.kt:281-747).
   - {id: proposal_dialog, primitive: CardShell, present: prop_open, was: dialog_budget_approval}
+  # First in it, over every button: "Nobody has shown that they are this person. Find out before you approve."
+  - {id: unproven, primitive: FieldRow, of: proposals, present: "prop_open and proposals.outside", was: txt_proposal_unproven}
   - {id: requested, primitive: FieldRow, of: proposals, present: asks_open, was: txt_budget_requested_amount}
   - {id: headroom, primitive: FieldRow, of: budget, present: "asks_open and budget = ok and budget.answer = read and budget.headroom", was: row_budget_headroom}
   # A budget already issued, and what is left of it (granted minus spent).
@@ -575,36 +613,33 @@ instances:
 acts:
   # Not presses: the screen asks when it opens (CIRISApp.kt, Screen.WiseAuthority, DisposableEffect -> startPolling,
   # whose first cycle asks at once), and every 10 s while it is drawn (POLL_INTERVAL_MS). One cycle asks the status,
-  # the deferrals and the proposals, in that order (fetchDataInternal); the model asks the status with acts of its
-  # own so that it can be explored apart (section 2.2, csd:parts). The notification setting is a flow the screen
-  # collects as it opens.
+  # the deferrals and the proposals, each on its own (readAll); the model asks the status with acts of its own so that
+  # it can be explored apart (section 2.2, csd:parts). The notification setting is a flow the screen collects as it
+  # opens.
   - {id: alerts_entry, present: "alerts = idle", effect: [{ask: alerts}]}
   - {id: status_entry, present: "status = idle", effect: [{ask: status}]}
   - {id: status_poll, present: "status in [ok, failed]", effect: [{ask: status}]}
   - {id: entry, present: "deferrals = idle", effect: [{ask: deferrals}, {ask: proposals}]}
   - {id: poll, present: "deferrals in [ok, failed]", effect: [{ask: deferrals}, {ask: proposals}]}
-  # The top bar's refresh, behind a dialog when one is open. Disabled while the list is out, and it says why. The
-  # Kotlin turns it off only while a press of Refresh is out, and its automation handler ignores that (gap
-  # refresh-pressable-while-loading).
+  # The top bar's refresh, behind a dialog when one is open. Disabled while the list is out, whoever asked it, and it
+  # says why.
   - id: refresh
     present: page_free
+    slots: [reason]
     enabled: "deferrals != pending"
     reason: mobile.state_loading
     effect: [{ask: status}, {ask: deferrals}, {ask: proposals}]
-    was: btn_wa_refresh
   # A deferral's row, in the list or in the "blocked on you" card, opens its dialog.
-  - {id: open_deferral, per: deferral, present: "d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "item_deferral_$deferral"}
-  - {id: open_approval_deferral, per: approval, present: "approvals and d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "item_approval_$shortId"}
+  - {id: open_deferral, per: deferral, present: "d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "btn_wise_authority_open_deferral.${deferral.deferralId}"}
+  - {id: open_approval_deferral, per: approval, present: "approvals and d_rows and page_free", effect: [{set: {deferral_open: true}}], was: "btn_wise_authority_open_approval_deferral.${approval.id}"}
   # A proposal's row opens its dialog and asks its budget state (onApprovalOpened -> loadBudgetState).
-  - {id: open_approval_proposal, per: approval, present: "approvals and p_rows and page_free", effect: [{set: {proposal_open: true, decision_result: none}}, {ask: budget}], was: "item_approval_$shortId"}
+  - {id: open_approval_proposal, per: approval, present: "approvals and p_rows and page_free", effect: [{set: {proposal_open: true, decision_result: none}}, {ask: budget}], was: "btn_wise_authority_open_approval_proposal.${approval.id}"}
   # The profile banner opens the base-link request (baseLinkDeferral): the modelled row, when it is one.
   - {id: open_base_link, present: "d_rows and deferrals.unanchored and deferrals.kind = base_link and page_free", effect: [{set: {deferral_open: true}}], was: btn_identity_open_base_link}
   - {id: outcome_dismiss, present: "result != none and page_free", effect: [{set: {result: none}}], was: btn_identity_outcome_dismiss}
-  # The plain dialog's three verdicts, each needing guidance; each closes the dialog as it sends (:337-341).
+  # The plain dialog's two answers, neither needing words; each closes the dialog as it sends.
   - id: approve
     present: plain_open
-    enabled: "guidance != blank"
-    reason: mobile.wa_guidance_placeholder
     effect:
       - issue: approve
         on_ok:      [{set: {result: approved}}, {ask: deferrals}]
@@ -614,8 +649,6 @@ acts:
     was: btn_resolution_approve
   - id: reject
     present: plain_open
-    enabled: "guidance != blank"
-    reason: mobile.wa_guidance_placeholder
     effect:
       - issue: reject
         on_ok:      [{set: {result: rejected}}, {ask: deferrals}]
@@ -623,22 +656,11 @@ acts:
         on_fail:    [{set: {result: unknown}}, {ask: deferrals}]
       - {set: {deferral_open: false}}
     was: btn_resolution_reject
-  - id: modify
-    present: plain_open
-    enabled: "guidance != blank"
-    reason: mobile.wa_guidance_placeholder
-    effect:
-      - issue: modify
-        on_ok:      [{set: {result: rejected}}, {ask: deferrals}]
-        on_refused: [{set: {result: refused}}, {ask: deferrals}]
-        on_fail:    [{set: {result: unknown}}, {ask: deferrals}]
-      - {set: {deferral_open: false}}
-    was: btn_resolution_modify
   - {id: resolve_cancel, present: "deferral_open and not id_open", effect: [{set: {deferral_open: false}}], was: btn_resolve_cancel}
   # The identity dialog. Approve sends the stored subject and optional guidance, off with its reason when
-  # identityApproval gives no subject; Reject needs the "why". Each closes the dialog as it sends. A refusal reads
+  # identityApproval gives no subject; Reject is on. Each closes the dialog as it sends. A refusal reads
   # the list again too, as the plain dialog's does: the 400 "it may have already been resolved" (wa.py:669-675) is a
-  # refusal, and the list is then stale (gap unknown-not-reread).
+  # refusal, and the list is then stale.
   - id: identity_approve
     present: id_open
     enabled: deferrals.approvable
@@ -652,8 +674,6 @@ acts:
     was: btn_identity_approve
   - id: identity_reject
     present: id_open
-    enabled: "guidance != blank"
-    reason: mobile.wa_identity_reject_why
     effect:
       - issue: identity_reject
         on_ok:      [{set: {result: rejected}}, {ask: deferrals}]
@@ -729,17 +749,17 @@ parts:
     inputs: [status, deferrals, proposals, deferral_open, proposal_open]
     instances: [status_entry, status_poll, refresh, status, health, active_was, pending, subscribers]
   deferrals:
-    inputs: [deferrals, proposals, deferral_open, proposal_open, guidance, result, approve, reject, modify, identity_approve, identity_reject]
-    instances: [page, entry, poll, blocked_on_you, blocked_count, approval, approval_budget, outcome, profile, deferrals, deferral,
-      priority, question, resolve_dialog, ask, tool, tool_name, tool_cap, tool_args, tool_args_omitted, tool_scope, guidance,
+    inputs: [deferrals, proposals, deferral_open, proposal_open, guidance, result, approve, reject, identity_approve, identity_reject]
+    instances: [page, entry, poll, blocked_on_you, blocked_count, approval, outcome, profile, deferrals, deferral,
+      priority, question, resolve_dialog, ask, tool, tool_name, tool_cap, tool_args, tool_args_omitted, tool_scope, guidance, no_untold, identity_no_untold,
       identity_dialog, identity_title, objection, wa_edited, proposed, m1, manifest_digest, identity_guidance, approve_blocked,
-      open_deferral, open_approval_deferral, open_base_link, outcome_dismiss, approve, reject, modify, resolve_cancel,
+      open_deferral, open_approval_deferral, open_base_link, outcome_dismiss, approve, reject, resolve_cancel,
       identity_approve, identity_reject, copy_digest, identity_cancel]
   proposals:
     inputs: [proposals, deferrals, deferral_open, proposal_open, budget, amount, expiry, reason, decision_result, grant, grant_start,
       start, decline, not_now]
-    instances: [open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, requested, headroom, issued, remaining,
-      exceeded, unsigned, amount, expiry, reason, grant, grant_start, start, decline, not_now, proposal_cancel]
+    instances: [approval_budget, proposals, open_approval_proposal, decision_declined, decision_unknown, proposal_dialog, unproven, row_unproven, requested,
+      headroom, issued, remaining, exceeded, unsigned, amount, expiry, reason, grant, grant_start, start, decline, not_now, proposal_cancel]
 ```
 
 **Reading the blocks.** The page asks three things of the AI assistant as it opens
@@ -752,18 +772,22 @@ list is one block, and every state of it is said: a list read that failed is
 from an answer, and draws the active-WA number and the pending count it sent; it
 does not draw "24h Total", which is the pending count under a 24-hour label
 (§6). "The AI assistant is blocked waiting on you" is drawn above both when either
-list has something in it, and its count is of both answers together.
+list has something in it, and its count is of both answers together. The proposals
+have no list but that card, so a read of them that failed or was answered no is said
+in its place, by a block of its own: "No pending deferrals" is never all that is left
+of a request for money.
 
 A row opens its dialog. A deferral that is not an identity change opens the plain
-dialog, where each of Approve, Reject and Modify needs guidance; an identity change
+dialog, where the field belongs to Approve and may stay empty, and Reject says beforehand
+that the person who asked isn't told; an identity change
 opens IdentityChangeDialog (§2.1), where Approve sends the stored subject and is off
-while identityApproval gives none, and Reject needs the "why". Each press sends at
+while identityApproval gives none, and Reject takes no words. Each press sends at
 once and closes the dialog, and what it came to is drawn above the list until it is
 dismissed. A resolve puts a `deferral:response:{outcome}` row on the node, signed
 by this AI assistant's owner with their own key and stated at scope `self` (every
 deferral-plane row is), so it takes one step (CC's cell: confirm if it widens; at
-`self` it does not). Modify
-is recorded as a rejection (§6). A proposal's dialog asks the proposal's budget
+`self` it does not). There is no
+Modify (§6). A proposal's dialog asks the proposal's budget
 state as it opens and lets it go as it closes; Approve budget, "Approve budget &
 start work", "Approve & start work" (when no money is asked), Reject and "Not now"
 each send at once and close it. None of them signs a row on the node: a grant and
@@ -778,7 +802,7 @@ whichever of the four applies (blockedText: base link first, outer whitespace, n
 digest, unreadable). And the proposal dialog's Approve buttons are on in the model
 whatever is typed: whether an amount is a number, above the request or above the
 headroom is text content the model does not keep (CSD5 §6 item 4); the Kotlin turns
-them off, and says why in English (gap `grant-validation-english`).
+them off, and says why under the fields (`txt_budget_validation_error`).
 
 **Parts.** The card is explored in four parts (`csd:parts`), joined by the two
 lists and the two dialogs: this device's notification setting; the status card
@@ -786,12 +810,7 @@ and Refresh; the deferrals, their dialogs and the blocked-on-you card; and the
 proposal dialog. The status is asked by acts of its own (`status_entry`,
 `status_poll`) because the card rules the three reads apart: each is drawn from
 its own answer, and a failed status read changes nothing about the lists. The
-code does not do that. It asks the status first in the same cycle and the same
-`try` as the lists (`fetchDataInternal`), so a status read that fails or is
-refused stops the list reads of that cycle and the lists keep their last
-answers. That is a defect of the code, declared as gap `reads-chained`; the
-model explores the screen the card rules, not that defect, and the parts are
-independent only because of that ruling.
+code asks them so (`askStatus`, `askList`, `askProposals`).
 
 **What is drafted.** The fence below is not checked by the gate; it names the
 tags the Kotlin draws that the gated blocks cannot hold.
@@ -807,10 +826,6 @@ instances:
   # "This server does not support budget approval yet" (:504-511): drawn after a grant answered a bare 404 or 405
   # (BudgetGrantError.ENDPOINT_UNAVAILABLE).
   - {id: grant_unserved, primitive: FieldRow, was: txt_budget_unsupported}
-acts:
-  # WiseAuthorityScreen.kt:142-151: the top bar's back arrow, on a window that is not compact. Inside the shell
-  # ScreenTopBar draws no navigationIcon (ui/shell/ScreenTopBar.kt:84-106), so it is never drawn.
-  - {id: back, effect: [{leave: true}], was: btn_wa_back}
 ```
 
 *Why it is a draft.* The over-grant prompt and the validation line are drawn from
@@ -818,12 +833,10 @@ the typed amount's value, and a text is only blank or filled in the model (CSD5 
 item 4): no input can say "above the request". `txt_budget_unsupported` is drawn
 from a kind of answer a write cannot carry (a write's answer is done, refused or
 unknown, §6 item 2), and v3.0.13 serves the grant route, so it is not reached
-there. The back arrow is code that cannot run. *Whose the mismatch is.* The
-standard's for the first two (CIRISConstitution, the registry: a typed value's
-class as an input); the client's for the arrow. *What moves it.* A registry draft
-that can say a text's class moves the over-grant prompt and the validation line
-into the gated blocks; deleting the arrow from `WiseAuthorityScreen.kt` deletes
-its entry. These six tags carry no surface word, so the gate counts them as
+there. *Whose the mismatch is.* The standard's (CIRISConstitution, the registry: a
+typed value's class as an input). *What moves it.* A registry draft that can say a
+text's class moves the over-grant prompt and the validation line into the gated
+blocks. These five tags carry no surface word, so the gate counts them as
 unclaimed tags of their files (`unclaimed_tags`), not as this card's.
 
 ### 2.3 Where the code is behind the card
@@ -832,95 +845,34 @@ Each entry is a place where the Kotlin does something other than what §2.2 says
 with a pattern that holds while it is so.
 
 ```yaml csd:code_gaps
-- id: list-outcomes-not-drawn
-  card: 'a list read that failed is the block''s error state, the AI assistant''s no (423 owner''s stop, keyed on detail.kind; 401; 429) is its refused state, and nothing of an earlier answer is drawn under either (CSD/5 L3)'
-  code: 'WiseAuthorityScreen takes no error parameter: every failure and every refusal throws with the status alone (getDeferralList, getWAStatus, listTickets), the view model sets `_error`, and CIRISApp only logs it, so the page keeps the last list, or the calm empty card, as if the read had answered'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: '\[Screen\.WiseAuthority\] Error: \$waError'
-- id: unserved-drawn-as-empty
-  card: 'a bare 404 (or 405, 501) for the deferral list is not_on_this_node: this device cannot answer the question, which is not "nobody needs you" (section 2, csd:states error)'
-  code: 'getDeferralList answers an empty list for DEFERRALS_UNSERVED, so the page draws wa_deferrals_empty, "No pending deferrals"'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'if \(response\.status in deferralsUnserved\)'
-- id: reads-chained
-  card: 'the status, the deferrals and the proposals are three reads, each drawn from its own answer'
-  code: 'fetchDataInternal asks them in turn inside one try: a failed or refused status read stops the deferral and proposal reads of the same cycle, and a failed deferral read stops the proposals, so the last answers of the others stay drawn'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: 'val status = api\.fetchWAStatus\(\)'
-- id: loading-not-drawn
-  card: 'while the list read is out the block is loading (wa_loading), whoever asked it'
-  code: 'isLoading starts false and only a press of Refresh sets it, so the first read of a visit and every timed read draw no loading state'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: 'private val _isLoading = MutableStateFlow\(false\)'
+- id: no-reaches-nobody
+  card: 'a no reaches whoever asked: the person is told that it was one, and the AI assistant reads why (CC 1.9: it awaits guidance and integrates what it receives)'
+  code: 'the AI assistant keeps a no and its words with the decision, makes no task of it and tells nobody (CIRISAgent v3.1.2 wa.py, resolve_deferral), so the dialogs take no words for a no and say beforehand that it is not passed on'
+  issue: 'CIRISAgent#1206'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
+  open_while: 'mobile\.wa_no_tells_nobody'
+  blocked_on: 'CIRISAgent#1206; the owner decides'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog''s content with it, on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS and keeps the last answers drawn while the read is out, and an open dialog keeps the deferral or proposal it was opened on. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no list until the read of this visit answers'
   code: 'the view model is the app''s, and the session-wide watch (startApprovalWatch, every WATCH_INTERVAL_MS, for the nav badge and the notifications) reads the same three routes off-screen, so the screen opens on the last answers of the watch'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'pace\.pause\(WATCH_INTERVAL_MS\)'
   blocked_on: 'CIRISConstitution: a read held across visits cannot be written in CSD/5 yet'
-- id: status-drawn-without-answer
-  card: 'the status card is drawn only from an answer of GET /v1/wa/status (CSD/5 L3, L4)'
-  code: 'WAStatusCard is drawn always: with no answer it says "Offline" in red with a dash for each number, and after a failed read it keeps the last answer'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'value = waStatus\?\.pendingDeferrals\?\.toString\(\) \?: "-"'
-- id: deferrals-24h-fabricated
-  card: 'no "last 24 hours" figure is drawn until the AI assistant computes one (section 6)'
-  code: 'WAStatusCard draws deferrals_24h as "24h Total", and v3.0.13 sends the pending count there (wa.py:785)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'label = "24h Total"'
-  blocked_on: 'CIRISAgent#1206'
-- id: status-labels-english
-  card: 'the status card''s labels are bundle keys, drawn in the reader''s language'
-  code: 'two of the three labels are English literals in the Kotlin ("Active WAs", "24h Total")'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'label = "Active WAs"'
-- id: resolve-outcome-not-drawn
-  card: 'what a plain resolve came to is drawn above the list (the outcome line): approved, rejected, or refused with its reason id, or not known'
-  code: 'resolveDeferral sets `_successMessage` or `_error` in English, which CIRISApp only logs, and the dialog has already closed; a refusal is "API error: HTTP 400" (the body and its reason_id are not read), and the success=false branch is dead, since v3.0.13 answers a 400 instead (wa.py:669-675)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: '_successMessage\.value = "Deferral resolved successfully"'
-- id: unknown-not-reread
-  card: 'a resolve that is refused, or has no answer, reads the list again at once: an unknown one may or may not have landed (CSD5 section 5.1), and a refusal such as the 400 "it may have already been resolved" leaves the list stale'
-  code: 'resolveDeferral and resolveIdentityDeferral re-read only after a 2xx: every refusal and every failure is an exception their catch handles without fetchDataInternal, so the next timed read, up to 10 s later, is the first to show it. (resolveDeferral''s comment "Refresh either way" meant the success=false answer, which v3.0.13 no longer sends.)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: '_identityOutcome\.value = IdentityResolveOutcome\.Failed\(e\.message\)|_error\.value = "Failed to resolve deferral: \$\{e\.message\}"'
-- id: proposal-unknown-not-reread
-  card: 'a decision on a proposal with no answer reads the proposals again at once, since it may or may not have landed (CSD5 section 5.1)'
-  code: 'grantBudget and updateProposalStatus re-read after an answer (refused included), but on an exception their catch sets _error and reads nothing; the next timed read, up to 10 s later, does'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: '_error\.value = "Failed to approve budget: \$\{e\.message\}"|_error\.value = "Failed to update: \$\{e\.message\}"'
-- id: refresh-pressable-while-loading
-  card: 'Refresh is off, with mobile.state_loading, while the list read is out, whoever asked it'
-  code: 'the IconButton is enabled = !isLoading, and isLoading is set only by a press of Refresh, so it is on during the first and every timed read; and testableClickable("btn_wa_refresh") is given no `enabled`, so its own clickable and the automation handler fire onRefresh even while the button is off (TestAutomation.kt, testableClickable)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/WiseAuthorityScreen.kt
-  open_while: 'testableClickable\("btn_wa_refresh"\) \{ onRefresh\(\) \}'
-- id: status-zeros-in-node-mode
-  card: 'a device that cannot answer the status draws no status card (the read is not_here, and the card is drawn only from a loaded answer)'
-  code: 'getWAStatus asks nothing while the probed mode is NODE and returns a made-up WAStatusData (serviceHealthy false, every count 0), so the card draws "Offline" with 0 active, 0 pending and 0 in the "24h Total" as if the AI assistant had answered'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'if \(nodeSkip\(method\)\) return WAStatusData\('
-- id: proposal-outcome-not-drawn
-  card: 'what a decision on a proposal came to, when it did not land, is drawn on the page: declined (403, 409, the re-read finding it no longer waiting) or not known'
-  code: 'grantBudget and updateProposalStatus set `_error` (in English, or from mobile.wa_update_*), which CIRISApp only logs'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: '_error\.value = "That proposal is no longer waiting'
 - id: grant-and-start-is-two-calls
   card: '"Approve budget & start work" is one press and one write, the grant'
-  code: 'grantBudget sends the grant and, at its answer, a PATCH of the ticket to pending: a second call sent at an answer (CSD/5 L12, resend_at_answer). When the PATCH fails the grant stands and the work does not start, and the message saying so is only logged'
+  code: 'grantBudget sends the grant and, at its answer, a PATCH of the ticket to pending: a second call sent at an answer (CSD/5 L12, resend_at_answer). When the PATCH fails the grant stands and the work does not start, and the page says that (mobile.wa_budget_start_not_confirmed)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
-  open_while: 'Budget approved, but starting the work failed'
+  open_while: 'val started = outcome\.ok && promote && try \{'
   blocked_on: 'CSD/5 has no write whose answer sends another; the card models the press as the grant'
-- id: grant-validation-english
-  card: 'an Approve that is off says why with a bundle key (CSD/5 L5)'
-  code: 'BudgetApprovalSeam.validateGrant''s reasons are English literals ("Enter an amount like 25.00", "Amount must be greater than zero"), drawn as txt_budget_validation_error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/approvals/BudgetApprovalSeam.kt
-  open_while: '"Enter an amount like 25\.00"'
 ```
 
 ## 3. Contracts (who)
@@ -930,8 +882,8 @@ with a pattern that holds while it is so.
 | pending deferrals | `GET /v1/wa/deferrals` | **CIRISAgent** — `routes/wa.py:130` | live on the brain; **absent from the node** |
 | identity profile + capabilities | `GET /v1/wa/deferrals` → `profile`, `capabilities` | **CIRISAgent** v2.23.1-stable (55a2447a6) | read from the same body by `getDeferralList` (the generated model predates them); unreadable → plain view |
 | approve an identity change | `POST /v1/wa/deferrals/{id}/resolve` + `amendment_text` \| `base_link_digest` | **CIRISAgent** v2.23.1-stable; `wa.no_signed_request_row` in 2.23.2 (22e8eb94f) | `resolveIdentityDeferral`, by hand: refusals keep `error.details.reason_id` |
-| send guidance | `POST /v1/wa/deferrals/{id}/resolve` | **CIRISAgent** — `routes/wa.py:195` | live on the brain; **absent from the node**. Errors the client does not render: an already-resolved deferral is HTTP **400** (`:384`), not `success=false` — so the VM's `success=false` branch (`WiseAuthorityViewModel.kt:444-451`) is dead and the person sees "API error: HTTP 400"; 403 for an out-of-scope WA (`:288`); 503 when signing fails (`:377-385`). `modify` is stored as a rejection: CIRISAgent#1206 |
-| WA status | `GET /v1/wa/status` | **CIRISAgent** — `routes/wa.py:440` | live, and two of its five numbers are fabricated (§6); while the probed mode is NODE `getWAStatus` asks nothing and answers zeros (gap status-zeros-in-node-mode) |
+| send guidance | `POST /v1/wa/deferrals/{id}/resolve` | **CIRISAgent** — `routes/wa.py:195` | live on the brain; **absent from the node**. An already-resolved deferral is HTTP **400** (`:384`), not `success=false`, and an out-of-scope WA 403 (`:288`): both are told in the AI assistant's own sentence, for they carry no reason id. 503 when signing fails (`:377-385`): not known. `modify` is stored as a rejection (CIRISAgent#1206) and is not offered |
+| WA status | `GET /v1/wa/status` | **CIRISAgent** — `routes/wa.py:440` | live, and two of its five numbers are fabricated (§6); while the probed mode is NODE `getWAStatus` asks nothing and says the route is not on this device |
 | proposals awaiting a human | `GET /v1/tickets?status=…` (`fetchProposals`, `ApprovalsApi.kt:145` → generated `listAllTicketsV1TicketsGet`, `CIRISApiClient.kt:11671`) | CIRISAgent `routes/tickets.py:397` | live where an agent answers. Tickets are the agent's: a node with no agent answers a bare 404 to `/v1/tickets`, so the session-wide watch does not ask while the probed `ClientMode` is NODE (`WiseAuthorityViewModel.setAgentPresent`, told from `CIRISApp`); deferrals are still read. Before the mode is probed it asks, and a 404, 405 or 501 is read as no proposals |
 | a ticket's budget, in one read | `GET /v1/tickets/{ticket_id}/budget` | CIRISAgent `routes/tickets.py:752` (OBSERVER) | **live** — `getTicketBudget` (`CIRISApiClient.kt:11903`, path from `BudgetApprovalSeam.kt:159`) via `ApprovalsApi.kt:167`, drawn by `PendingApprovalsCard` (`WiseAuthorityScreen.kt:194`). The route-coverage report filed these two under Tickets (CSD-013); the Tickets card calls neither — this card does |
 | grant it | `POST /v1/tickets/{ticket_id}/budget/grant` | CIRISAgent `routes/tickets.py:640` (AUTHORITY) | **live** — `grantTicketBudget` (`CIRISApiClient.kt:11821`, path `BudgetApprovalSeam.kt:156`) via `ApprovalsApi.kt:176`, from `WiseAuthorityViewModel.kt:627` |
@@ -949,13 +901,8 @@ rendering of it. `DEFERRALS_UNSERVED` (`deferralsUnserved`) is
 `{404, 405, 501}` (`DeferralsUnservedTest`); a 502 or 503 surfaces as a failed
 read.
 
-**Open on the client.** `waError` / `waSuccess` are only logged
-(`CIRISApp.kt`, `[Screen.WiseAuthority] Error`) and `WiseAuthorityScreen` takes no
-error parameter, so "Server refused the update", "Budget approved, but starting
-the work failed" and a resolve failure never reach the screen — the `error` state
-is unreachable on every host, not only a bare node (gaps list-outcomes-not-drawn,
-resolve-outcome-not-drawn, proposal-outcome-not-drawn). Neither the resolve dialog
-nor the proposal dialog says who signs. At CIRISAgent v3.0.13 a resolve is signed
+**Open on the client.** Neither the resolve dialog nor the proposal dialog says who
+signs. At CIRISAgent v3.0.13 a resolve is signed
 twice: the AI assistant signs the decision with the node's persist key and records
 `wa_id = auth.user_id` (`wa.py:638-660`), and the node signs the Wise Authority's
 answer row with the node owner's own key, refusing anyone else
@@ -973,17 +920,17 @@ Sign in on a node **with a brain**, as a seated WA; open More › decisions › 
 ```yaml
 expect:
   state: populated
-  count: {of: "item_deferral_*", min: 1}
-  visible: ["proposed:stat_wise_authority_pending", "proposed:txt_wise_authority_question"]
-  number: {"proposed:stat_wise_authority_pending": {min: 1}}
+  count: {of: "row_wise_authority_deferral.*", min: 1}
+  visible: [stat_wise_authority_pending, "txt_wise_authority_question.<deferral>"]
+  number: {stat_wise_authority_pending: {min: 1}}
 ```
 
-Open one and send guidance: click `item_deferral_<first8>`, type into
+Open one and say yes with a word for the AI assistant: click `btn_wise_authority_open_deferral.<deferral>`, type into
 `input_wisdom_guidance`, click `btn_resolution_approve`.
 
 ```yaml
 expect:
-  count: {of: "item_deferral_*", eq: 0}
+  count: {of: "row_wise_authority_deferral.*", eq: 0}
   state: empty
 ```
 
@@ -992,12 +939,11 @@ On a **node-only** build, where no `/v1/wa` route exists:
 ```yaml
 expect:
   state: not_on_this_node
-  visible: ["proposed:state_wise_authority_deferrals__not_on_this_node"]
+  visible: [state_wise_authority_deferrals__not_on_this_node]
   absent: ["wa_deferrals_empty"]
 ```
 
-The third block fails today — it is the assertion the fix owes, and it is the
-most important one in this file.
+The third block is the most important one in this file.
 
 ## 5. QA plan
 
@@ -1016,22 +962,27 @@ v3.0.13 and CIRISServer v0.7.5.
 
 ## 6. Delta — card vs API vs CC
 
-* **The verbs are not CC's, and one of them is a lie in transit.** CC 1.9 says
-  *"await guidance … integrate the received guidance"*. The card offers
-  **approve / reject / modify**, and CIRISAgent maps anything that is not
-  `approve` to `approved=False` (`routes/wa.py:179`) — so **"modify" is persisted
-  as a rejection**. A WA who chose "modify" and typed a nuanced instruction has
-  their instruction stored and their verdict inverted. **Ask (CIRISAgent):**
-  either give `modify` its own persisted outcome or remove the button. Removing
-  it is a one-line client change.
-* **Two fabricated metrics on screen.** `deferrals_24h` is `pending_deferrals`
-  under a 24-hour label (`routes/wa.py:295`) and the card renders it;
-  `average_resolution_time_minutes` is hardcoded `0.0` (`:291`) and the card only
+* **Two answers, yes and no, and what becomes of the words** (the client lead, 2026-12-25;
+  read in CIRISAgent v3.1.2 by its own session). With a yes the words reach the AI
+  assistant as guidance, and it answers whoever asked from there, in its own words; an
+  empty field is fine. With a no nobody gets them: they are kept with the decision, the
+  assistant makes nothing of them, and the person who asked hears nothing, not even that it
+  was a no. So the field belongs to the yes, and the no says beforehand that nobody is told.
+  Until 0.8 both needed a text, and a no promised that it would be read. **pending
+  (CIRISAgent):** that a no reaches whoever asked; the owner decides it there (gap
+  `no-reaches-nobody`). A word in what the assistant answers can turn this round later.
+* **No third answer.** CC 1.9 says *"await guidance … integrate the received guidance"*, and the
+  card had a "Modify" for it. CIRISAgent maps anything that is not `approve` to
+  `approved=False`, so a nuanced instruction was stored and its verdict inverted, and nobody
+  read it. The button is gone in 0.8 (CIRISAgent#1206); the owner decides what a third
+  answer would do, and it returns when the assistant has an outcome for it.
+* **Two fabricated metrics, one of them on screen.** `deferrals_24h` is
+  `pending_deferrals` under a 24-hour label (`routes/wa.py:295`), and the page does
+  not draw it; `average_resolution_time_minutes` is hardcoded `0.0` (`:291`) and the card only
   escapes it because it guards on `> 0`. `active_was` is hardcoded `1`. **Ask
-  (CIRISAgent):** compute them or remove them. **Ask (CIRISClient):** stop
-  rendering `deferrals_24h` until it is real — a number under a wrong label is
-  worse than a blank, which is the metric-dishonesty failure CSD-004 was written
-  about.
+  (CIRISAgent):** compute them or remove them. `deferrals_24h` is drawn once it is
+  real — a number under a wrong label is worse than a blank, which is the
+  metric-dishonesty failure CSD-004 was written about.
 * **CC 4.3's three symmetry rules have no rendering.** Rule 1 — liveness is
   signalled, deferrals re-route on window expiry — is on the wire as `timeout_at`
   and unused. Rule 2 — conduct is published, composing "relative and positional,

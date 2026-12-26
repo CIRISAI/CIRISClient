@@ -47,6 +47,9 @@ GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate
 POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
 POST	/v1/accord/canonical/add	not-client	client method exists with no caller: AccordViewModel.addCanonicalServer (AccordViewModel.kt:955) is named only in comments (AccordScreen.kt:127, Attestation.kt:54); delete after 0.6.0
 POST	/v1/accord/ci-key/cosign	not-client	client method exists with no caller: AccordViewModel.cosignCiKeys (AccordViewModel.kt:1194) has no call site outside itself; delete after 0.6.0
+GET	/v1/accord/yubikey-status	not-client	whether the security key in the node's own machine is ready to sign (src/accord_provision.rs); no page here asks for it: the signing acts refuse by themselves when the key is missing or another holder's
+POST	/v1/accord/family/cosign	not-client	refuses every call with 501 accord.family_cosign_awaits_persist (src/accord_provision.rs); nothing to offer a person until a server serves it
+GET	/v1/vocabulary	not-client	the words of the node's model, among them the scopes a delegation may carry (src/vocabulary_surface.rs); no page here offers a delegation of a duty (CIRISClient#441)
 POST	/v1/communities/{}/join	not-client	on 0.6.0 the route only refuses (404 community.not_found, 403 community.private_room, 409 membership.join_by_vouch_only); the client makes no join call and says 'Ask a member to invite you' (CSD-102)
 GET	/v1/auth/oauth/{}/callback	not-client	the sign-in provider's redirect target: the browser lands on it, never the app (CIRISServer v0.7.5 src/auth/oauth.rs:2269); the app starts at /v1/auth/oauth/{provider}/login and collects through /v1/auth/oauth/handoff
 GET	/v1/auth/oauth/{}/{}/callback	not-client	the hosted three-segment shape, kept as defence in depth for a request that skips the proxy (v0.7.5 src/auth/oauth.rs:3797-3816); the app uses the two-segment routes
@@ -84,3 +87,21 @@ POST	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:119 `api.startSix(...)` -
 DELETE	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:199 `api.cancel()` -> AddDeviceApi.kt:55 client.addDeviceCancel (an interface)
 POST	/v1/setup/add-device/session	scan-blind	SetupAddDevice.kt:280 `api.collectAddDeviceSession(p)` -> AddDeviceApi.kt:53-54 client.collectAddDeviceSession (an interface)
 POST	/v1/config	not-client	sets a key named in the body; the client sets keys by PUT /v1/config/{key}, which is an upsert (CIRISServer v0.7.6 src/config_api.rs, update_config). Whether Config should offer setting a key it does not list is open on CSD-023; no card asks for this route
+POST	/v1/contacts/connect-requests/{request_id}/try	scan-blind	client-reached: ConnectRequestsApi.tryNow, ContactOpens.kt:487 (Try again on a contact that is still being reached)
+DELETE	/v1/contacts/connect-requests/{request_id}	scan-blind	client-reached: ConnectRequestsApi.cancel, ContactOpens.kt:494 (Cancel on a contact that is still being reached)
+POST	/v1/builds/draft	operator	a build pipeline registers a build: the unsigned row of ciris-build-sign register-edition2 (registry_builds.rs)
+POST	/v1/builds	operator	a build pipeline registers a build: its signed row (registry_builds.rs)
+PUT	/v1/builds/{a}/{b}	operator	a build pipeline registers a build: the manifest a row names (PUT /v1/builds/{row_id}/manifest, registry_builds.rs)
+GET	/v1/verify/binary-manifest/{version}	not-client	asked by CIRISVerify inside each app and AI assistant, in the old registry's shape (registry_legacy.rs)
+GET	/v1/verify/function-manifest/{version}/{target}	not-client	asked by CIRISVerify, as binary-manifest (registry_legacy.rs)
+GET	/v1/verify/function-manifests/{version}	not-client	asked by CIRISVerify, as binary-manifest (registry_legacy.rs)
+GET	/v1/verify/key/{fingerprint}	not-client	asked by CIRISVerify: whether a key is registered (registry_legacy.rs)
+GET	/v1/ceremony/pipeline/holders	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the accord holders of the genesis in force (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/key-record-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: a pipeline key's own record (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/binding-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the owner's binding of a pipeline key (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/grant-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: a pipeline grant from the agreed plan (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/grant-status	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the voices a pipeline grant holds (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/voice-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: a further holder's voice (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/acceptance-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the owner's acceptance of a held grant (ceremony_pipeline.rs)
+POST	/v1/ceremony/pipeline/statements	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: keeps the signed rows of a ceremony (ceremony_pipeline.rs)
+GET	/v1/chat/{}/items/{}/moderation	not-client	one item of what GET /v1/chat/{}/flags says of the whole room; the app reads the list (CSD-153) and each message carries its own flag

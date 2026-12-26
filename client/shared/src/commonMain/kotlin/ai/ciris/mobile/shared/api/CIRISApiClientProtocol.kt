@@ -18,7 +18,8 @@ interface CIRISApiClientProtocol {
     /**
      * Set the access token for authenticated requests
      */
-    fun setAccessToken(token: String)
+    /** Signed in with [token]. [from] is the address of the device that issued it, where the client didn't read it from the answer itself. */
+    fun setAccessToken(token: String, from: String? = null)
 
     /**
      * Wire the node-vs-agent gate ([ai.ciris.mobile.shared.models.ClientMode])
@@ -228,23 +229,25 @@ interface CIRISApiClientProtocol {
     /**
      * Query environment graph nodes (items in ENVIRONMENT scope)
      */
-    suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData>
+    suspend fun queryEnvironmentItems(): EnvironmentItems
 
     /**
-     * Create an environment item
+     * Create an environment item. Sends what the person gave and nothing else: a [quantity], [condition] or [notes]
+     * they left out is not sent. Returns when the item was stored; throws [RuntimeActionDeclined] or [AnsweredError]
+     * when the answer was no, and anything else when it is not known what became of it.
      */
     suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?
-    ): EnvironmentGraphNodeData
+    )
 
     /**
-     * Delete an environment item by ID
+     * Delete an environment item by ID. Returns when it is gone, and throws as [createEnvironmentItem] does.
      */
-    suspend fun deleteEnvironmentItem(nodeId: String): Boolean
+    suspend fun deleteEnvironmentItem(nodeId: String)
 
     // ===== Runtime Control API =====
 
@@ -279,8 +282,13 @@ data class CreditStatusData(
     val dailyFreeUsesRemaining: Int?,
     val totalUses: Int,
     val planName: String?,
-    val purchaseRequired: Boolean
-)
+    val purchaseRequired: Boolean,
+    /** Whether credits are counted at all; null from an assistant before 3.1.3, which names the plan "unlimited" instead. */
+    val metered: Boolean? = null,
+) {
+    /** False: nothing is counted here, and the numbers beside it (999) are made up. */
+    val counted: Boolean get() = metered ?: (planName != "unlimited")
+}
 
 /**
  * Google Play purchase verification result
@@ -360,23 +368,32 @@ data class LocationInfoData(
     val hasCoordinates: Boolean
 )
 
+/** The categories an item is filed under. A node of the environment scope with none of them is not an item (CSD-002). */
+val ENVIRONMENT_CATEGORIES = listOf("want", "need", "have", "can_borrow", "can_barter")
+
 /**
- * Environment graph node (persistent ENVIRONMENT scope)
+ * Environment graph node (persistent ENVIRONMENT scope).
+ *
+ * Every property is what the node sent, and null where it sent none: a condition, a quantity or a name filled in here
+ * was drawn as something a person had said (CIRISClient#691).
  */
 data class EnvironmentGraphNodeData(
     val id: String,
     val type: String,
     val attributes: Map<String, Any>,
-    val createdAt: String?,
-    val communityShared: Boolean
+    val createdAt: String?
 ) {
-    // Helper properties for item display
-    val name: String get() = attributes["name"]?.toString() ?: id
-    val category: String get() = attributes["category"]?.toString() ?: "have"
-    val quantity: Int get() = (attributes["quantity"] as? Number)?.toInt() ?: 1
-    val condition: String get() = attributes["condition"]?.toString() ?: "good"
-    val notes: String? get() = attributes["notes"]?.toString()
+    val name: String? get() = said("name")
+    val category: String? get() = said("category")?.takeIf { it in ENVIRONMENT_CATEGORIES }
+    val quantity: Number? get() = attributes["quantity"].let { it as? Number ?: it?.toString()?.trim()?.let { text -> text.toIntOrNull() ?: text.toDoubleOrNull() } }
+    val condition: String? get() = said("condition")
+    val notes: String? get() = said("notes")
+
+    private fun said(attribute: String): String? = attributes[attribute]?.toString()?.takeIf { it.isNotBlank() }
 }
+
+/** The items a device listed. [cut]: its answer held as many nodes as an answer can, so there may be items it left out. */
+data class EnvironmentItems(val items: List<EnvironmentGraphNodeData>, val cut: Boolean = false)
 
 /**
  * Item categories for environment items
@@ -401,14 +418,14 @@ enum class ItemCondition(val displayName: String) {
 }
 
 /**
- * Context enrichment cache statistics
+ * Context enrichment cache statistics. Null is a count the answer did not carry.
  */
 data class EnrichmentCacheStatsData(
-    val entries: Int,
-    val hits: Int,
-    val misses: Int,
-    val hitRatePct: Double,
-    val startupPopulated: Boolean
+    val entries: Int?,
+    val hits: Int?,
+    val misses: Int?,
+    val hitRatePct: Double?,
+    val startupPopulated: Boolean?
 )
 
 /**
@@ -458,7 +475,9 @@ data class RuntimeTaskData(
  */
 data class RuntimeControlResponse(
     val processorState: String,
-    val message: String?
+    val message: String?,
+    /** The pipeline step a pause holds the agent at, in the agent's own word (`gather_context`); null when it names none. */
+    val currentStep: String? = null,
 )
 
 /**
@@ -468,7 +487,9 @@ data class SingleStepResponse(
     val stepPoint: String?,
     val message: String?,
     val processingTimeMs: Long?,
-    val tokensUsed: Int?
+    val tokensUsed: Int?,
+    /** The action the next step carries out, when this step says it (`selected_action`, CSD-024). */
+    val selectedAction: String? = null
 )
 
 // ===== Location Search API Data Models =====

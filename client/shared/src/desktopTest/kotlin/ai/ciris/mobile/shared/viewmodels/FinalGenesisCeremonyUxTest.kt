@@ -173,7 +173,7 @@ class FinalGenesisCeremonyUxTest {
         assertEquals("mobile.final_genesis_node_unreachable", p.refusal.reasonId, "an error the sheet's Retry answers")
     }
 
-    private fun client() = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner") }
+    private fun client() = CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner", from = it.baseUrl) }
 
     private fun serve(bodies: MutableList<Pair<String, String>>, routes: Map<String, Pair<Int, String>>): String {
         val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {

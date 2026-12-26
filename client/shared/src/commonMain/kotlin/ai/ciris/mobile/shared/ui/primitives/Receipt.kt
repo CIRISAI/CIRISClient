@@ -1,12 +1,13 @@
 package ai.ciris.mobile.shared.ui.primitives
 
 import ai.ciris.mobile.shared.ceg.Dimension
+import ai.ciris.mobile.shared.ui.nav.CohortScope
 import androidx.compose.runtime.Immutable
 
 /**
- * THE RECEIPT — the five facts that travel with every CEG item.
+ * WHAT PROVES A RECORD, in the five facts that travel with it (CSD-006).
  *
- * | plain label            | envelope member     |
+ * | a person's words       | envelope member     |
  * |------------------------|---------------------|
  * | Who it is about        | `subject_key_ids`   |
  * | Who sent it            | `attesting_key_id`  |
@@ -14,27 +15,29 @@ import androidx.compose.runtime.Immutable
  * | What it is             | `dimension`         |
  * | The rule it follows    | `consent:scope`     |
  *
- * plus where the bytes are (holders), notes others left, and the acts.
- *
- * A fact is one of three things, and the sheet says which: the node SENT it
- * ([Fact.Wire]); the constitution FIXES it for this kind of record so it is
- * true without being sent ([Fact.ByRule], with the section); or the node did
- * not send it ([Fact.NotSent]). Never a guess, never blank, never reduced —
- * all five rows render every time.
+ * A fact was SENT ([Fact.Wire]); or the constitution FIXES it for this kind of record, so it is true without being sent
+ * ([Fact.ByRule], with the section); or it was not sent ([Fact.NotSent], and [Fact.InOurWords] where the app has a line of
+ * its own); or it was not sent and HAS to be there ([Fact.Missing]). Never a guess. The sheet says in words what it can;
+ * every value as it came, and the name of every one that did not come, stand under "For support".
  */
 sealed interface Fact {
     /**
      * Sent by the node. [gloss] says what the value IS when the plain label
      * alone would mislead (a contact grant's attester is the person who
-     * consented, not the node that relays it).
+     * consented, not the node that relays it). [says] is the value in a person's words, where whoever builds the receipt
+     * knows them better than the names this device holds for a key (the member of a private room).
      */
-    data class Wire(val value: String, val gloss: String? = null) : Fact
+    data class Wire(val value: String, val gloss: String? = null, val says: String? = null) : Fact
     data class ByRule(val value: String, val ccRef: String) : Fact
+    /** Not sent, and nothing follows from that: no line of its own, named once under "For support". */
     data object NotSent : Fact
-}
 
-@Immutable
-data class ReceiptNote(val by: String, val text: String)
+    /** Not sent although a record of this kind can't be without it (nobody signed a signed record): said on its own line, in red. */
+    data object Missing : Fact
+
+    /** Not sent either. [words] are this app's own about the record, and are never drawn as a value that was sent. */
+    data class InOurWords(val words: String) : Fact
+}
 
 @Immutable
 data class ReceiptAct(
@@ -55,7 +58,7 @@ data class Receipt(
     val id: String,
     val subject: Fact,
     val attester: Fact,
-    /** A wire `cohort_scope`; rendered as a ScopePill when it folds to a circle. */
+    /** A wire `cohort_scope`, named by [circleSent]. */
     val scope: Fact,
     val dimension: Dimension,
     /** The bound wire dimension, e.g. `consent:replication:v1`. */
@@ -67,12 +70,27 @@ data class Receipt(
      * is not drawn. When non-null it renders like any other fact.
      */
     val forAgent: Fact? = null,
-    val holders: Int? = null,
-    val notes: List<ReceiptNote> = emptyList(),
     val acts: List<ReceiptAct> = emptyList(),
     /** One sentence the sheet adds under the scope row when the honest answer surprises. */
     val scopeNote: String? = null,
 ) {
     /** How many of the five facts came off the wire. */
     val wireFacts: Int get() = listOf(subject, attester, scope, dimensionValue, rule).count { it is Fact.Wire }
+}
+
+/**
+ * The circle a record was sent at, by the bundle key of its name, with the pill it wears (CSD-006). It names what the node
+ * sent: `community` and `affiliations` are two circles, though they share a place in the app's own list of circles
+ * ([ai.ciris.mobile.shared.ceg.cohortScopeOf]). `species` and `biosphere` have no circle of their own and are said in words,
+ * without a pill (CIRISConstitution#292). Null for any other token: that is drawn as it was sent.
+ */
+fun circleSent(wire: String): Pair<CohortScope?, String>? = when (wire.trim().lowercase()) {
+    "self" -> CohortScope.AGENT to "nav.circle.agent"
+    "family" -> CohortScope.FAMILY to "nav.circle.family"
+    "community" -> CohortScope.GLOBAL_COMMUNITIES to "nav.surface.community_chats"
+    "affiliations" -> CohortScope.GLOBAL_COMMUNITIES to "nav.surface.layer_affiliations"
+    "federation" -> CohortScope.GLOBAL_COMMONS to "nav.circle.global_commons"
+    "species" -> null to "mobile.claim_node_cohort_species"
+    "biosphere" -> null to "mobile.claim_node_cohort_biosphere"
+    else -> null
 }

@@ -1,13 +1,21 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
+import ai.ciris.mobile.shared.api.ENVIRONMENT_CATEGORIES
 import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
-import ai.ciris.mobile.shared.api.ItemCategory
-import ai.ciris.mobile.shared.api.ItemCondition
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
+import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
+import ai.ciris.mobile.shared.viewmodels.EnvironmentWrite
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Spacer
@@ -29,13 +37,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 
 /**
  * Environment Info screen - Shopping list style UI for environment items.
  *
  * Features:
  * - Category filter chips (Want/Need/Have/Can Borrow/Can Barter)
- * - Item cards with quantity, condition, and community share toggle
+ * - Item cards with quantity and condition
  * - Add new item dialog
  * - Context enrichment section (expandable)
  */
@@ -47,11 +64,16 @@ fun EnvironmentInfoScreen(
     onNavigateBack: () -> Unit,
     onCategorySelected: (String?) -> Unit,
     onAddItem: () -> Unit,
-    onCreateItem: (name: String, category: String, quantity: Int, condition: String, notes: String?) -> Unit,
+    onCreateItem: (name: String, category: String, quantity: Int?, condition: String?, notes: String?) -> Unit,
     onDeleteItem: (String) -> Unit,
     onDismissAddDialog: () -> Unit,
+    /** A row's remove was pressed: the person is asked, and nothing is sent yet. */
+    onRemoveAsked: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    // The item the person is asked about. The question goes with the list it was asked over.
+    var askedItem by remember(state.items) { mutableStateOf<String?>(null) }
+
     Scaffold(
         topBar = {
             ScreenTopBar(
@@ -78,16 +100,12 @@ fun EnvironmentInfoScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !state.isLoading && !state.isRefreshing,
-                        modifier = Modifier.testableClickable("btn_environment_refresh") { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
+                    RefreshAction(
+                        "btn_environment_refresh",
+                        reading = state.isLoading || state.enrichmentReading,
+                        onRefresh = onRefresh,
+                        reason = localizedString("mobile.common_loading"),
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -115,46 +133,21 @@ fun EnvironmentInfoScreen(
             state = rememberTestableLazyListState(name = "environment_info_list"),
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues),
+                .padding(paddingValues)
+                .testable("card_environment_graph_page")
+                .testable("state_environment_graph_list", itemListState(state))
+                // Drawn only with an AI assistant attached: a bare node is not asked for the surroundings.
+                .then(if (state.agentAttached) Modifier.testable("state_environment_graph_enrichment", enrichmentState(state)) else Modifier),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Loading state
-            if (state.isLoading && state.items.isEmpty()) {
+            // What the last remove came to
+            state.removeOutcome?.let { outcome ->
                 item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-
-            // Error state
-            state.error?.let { error ->
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.close,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = error,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
-                        }
-                    }
+                    WriteOutcomeLine(
+                        outcome,
+                        tag = if (outcome is EnvironmentWrite.Declined) "txt_environment_graph_remove_declined" else "txt_environment_graph_remove_unknown",
+                    )
                 }
             }
 
@@ -167,8 +160,9 @@ fun EnvironmentInfoScreen(
                 )
             }
 
-            // Items header with count
+            // Items header with count: a number only once the list was read
             item {
+                val listed = if (state.items == null) NOT_READ else state.filteredItems.size.toString()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -176,27 +170,47 @@ fun EnvironmentInfoScreen(
                 ) {
                     Text(
                         text = if (state.selectedCategory == null) {
-                            localizedString("mobile.env_all_items").replace("{count}", state.items.size.toString())
+                            localizedString("mobile.env_all_items").replace("{count}", listed)
                         } else {
                             localizedString("mobile.env_items_count")
                                 .replace("{name}", getCategoryDisplayName(state.selectedCategory))
-                                .replace("{count}", state.filteredItems.size.toString())
+                                .replace("{count}", listed)
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testable("stat_environment_graph_listed", listed)
                     )
                 }
             }
 
+            // The device may hold more: said above the rows, and in place of "none" where there is no row.
+            if (state.itemsCut && state.filteredItems.isNotEmpty()) {
+                item { ListCutLine() }
+            }
+
             // Item cards — a failed read is said, and not as "no items".
             val itemsFailure = state.itemsFailure
-            if (itemsFailure != null) {
+            if (state.isLoading) {
                 item {
-                    ReadFailureBlock(failure = itemsFailure, tagPrefix = "environment_items", inline = true)
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(32.dp).testable("state_environment_graph_list__loading"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
-            } else if (state.filteredItems.isEmpty() && !state.isLoading) {
+            } else if (itemsFailure != null) {
                 item {
+                    ReadFailureBlock(failure = itemsFailure, tagPrefix = "environment_items", refusedTag = "state_environment_graph_list__refused", inline = true)
+                }
+            } else if (state.items != null && state.filteredItems.isEmpty()) {
+                item {
+                    val none = localizedString(
+                        if (state.itemsCut) "mobile.env_cut" else if (state.items.isEmpty()) "mobile.env_none_listed" else "mobile.env_category_empty"
+                    )
                     Card(
+                        // The same card also stands for a category with no item, while the list has some.
+                        modifier = if (state.items.isEmpty()) Modifier.testable("state_environment_graph_list__empty", none) else Modifier,
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
@@ -211,10 +225,7 @@ fun EnvironmentInfoScreen(
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = localizedString("mobile.env_no_items"),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (state.itemsCut) ListCutLine() else Text(text = none, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -222,32 +233,65 @@ fun EnvironmentInfoScreen(
                 items(state.filteredItems) { item ->
                     ItemCard(
                         item = item,
+                        removing = item.id in state.removing,
                         // Delete is the agent's (`DELETE /v1/memory/{id}`).
-                        onDelete = if (state.agentAttached) ({ onDeleteItem(item.id) }) else null
+                        onDelete = if (state.agentAttached) ({ onRemoveAsked(); askedItem = item.id }) else null
                     )
                 }
             }
 
-            // Context Enrichment section
-            if (state.contextEnrichment.isNotEmpty()) {
+            // Context Enrichment section: only an AI assistant has adapters, and then its state is said
+            if (state.agentAttached) {
+                val sources = state.enrichment?.entries
                 item {
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = localizedString("mobile.env_context_enrichment").replace("{count}", state.contextEnrichment.size.toString()),
+                        text = if (sources?.size == 1) localizedString("mobile.env_context_enrichment_one")
+                            else localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                items(state.contextEnrichment.entries.toList()) { (key, value) ->
-                    SmartEnrichmentCard(key = key, value = value.toString())
+                val enrichmentFailure = state.enrichmentFailure
+                if (state.enrichmentReading) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp).testable("state_environment_graph_enrichment__loading"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (enrichmentFailure != null) {
+                    item {
+                        ReadFailureBlock(
+                            failure = enrichmentFailure,
+                            tagPrefix = "environment_enrichment",
+                            refusedTag = "state_environment_graph_enrichment__refused",
+                            inline = true,
+                        )
+                    }
+                } else if (sources != null && sources.isEmpty()) {
+                    item {
+                        val none = localizedString("mobile.env_enrichment_none")
+                        Text(
+                            text = none,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("state_environment_graph_enrichment__empty", none)
+                        )
+                    }
+                } else if (sources != null) {
+                    items(sources.entries.toList()) { (key, value) ->
+                        SmartEnrichmentCard(key = key, value = value.toString())
+                    }
                 }
-            }
 
-            // Cache stats
-            state.cacheStats?.let { stats ->
-                item {
-                    CacheStatsCard(stats = stats)
+                // Cache stats
+                state.enrichment?.stats?.let { stats ->
+                    item {
+                        CacheStatsCard(stats = stats)
+                    }
                 }
             }
 
@@ -273,7 +317,8 @@ fun EnvironmentInfoScreen(
                         Text(
                             text = localizedString("mobile.env_community_note"),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                            modifier = Modifier.testable("txt_environment_graph_sharing_note", localizedString("mobile.env_community_note"))
                         )
                     }
                 }
@@ -285,21 +330,92 @@ fun EnvironmentInfoScreen(
     if (state.showAddDialog) {
         AddItemDialog(
             isCreating = state.isCreating,
+            outcome = state.addOutcome,
             onDismiss = onDismissAddDialog,
             onCreate = onCreateItem
         )
     }
+
+    // Nothing brings a removed item back, so the person is asked first
+    val removeItem = state.items?.firstOrNull { it.id == askedItem }
+    if (removeItem != null && state.agentAttached) {
+        ConfirmSheet(
+            title = localizedString("mobile.env_delete_item"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.env_item_name"), removeItem.name ?: localizedString("mobile.memory_label_unknown")),
+                ConfirmFact(localizedString("mobile.env_category"), getCategoryDisplayName(removeItem.category.orEmpty())),
+                ConfirmFact(localizedString("mobile.env_condition"), removeItem.condition?.let { getConditionDisplayName(it) } ?: localizedString("mobile.memory_label_unknown")),
+            ),
+            confirmLabel = localizedString("mobile.env_delete"),
+            onConfirm = { askedItem = null; onDeleteItem(removeItem.id) },
+            onDismiss = { askedItem = null },
+            dismissLabel = localizedString("mobile.env_cancel"),
+            destructive = true,
+            tagPrefix = "environment_graph_remove_item",
+            note = localizedString("mobile.data_no_undo"),
+        )
+    }
+}
+
+/** The answer held as much as an answer can, so what is listed may not be all (CSD-002). */
+@Composable
+private fun ListCutLine() {
+    val said = localizedString("mobile.env_cut")
+    Text(
+        text = said,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.testable("txt_environment_graph_cut", said)
+    )
+}
+
+/**
+ * What a write came to when it was not done: the AI assistant's no, with its reason where it gave one, or that nobody
+ * knows. Nothing more is said of the list: it is only now read again, and that read can fail too.
+ */
+@Composable
+private fun WriteOutcomeLine(outcome: EnvironmentWrite, tag: String) {
+    val text = when (outcome) {
+        is EnvironmentWrite.Declined ->
+            listOfNotNull(localizedString("mobile.data_capture_write_refused"), outcome.because?.let { localizedString(it) }).joinToString(" ")
+        is EnvironmentWrite.Unknown -> localizedString("mobile.data_act_no_answer")
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().testable(tag, text)
+    )
+}
+
+// Which state each block of the page is in (CSD-002).
+
+private fun itemListState(state: EnvironmentInfoScreenState): String = when {
+    state.isLoading -> "loading"
+    state.itemsFailure != null -> state.itemsFailure.stateWord()
+    state.items == null -> "idle"
+    state.items.isEmpty() -> "empty"
+    else -> "populated"
+}
+
+private fun enrichmentState(state: EnvironmentInfoScreenState): String = when {
+    state.enrichmentReading -> "loading"
+    state.enrichmentFailure != null -> state.enrichmentFailure.stateWord()
+    state.enrichment == null -> "idle"
+    state.enrichment.entries.isEmpty() -> "empty"
+    else -> "populated"
 }
 
 @Composable
 private fun CategoryFilterChips(
     selectedCategory: String?,
-    categoryCounts: Map<String, Int>,
+    categoryCounts: Map<String?, Int>?,
     onCategorySelected: (String?) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .testable("opt_environment_graph_filter", selectedCategory ?: "all")
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -307,16 +423,23 @@ private fun CategoryFilterChips(
         FilterChip(
             selected = selectedCategory == null,
             onClick = { onCategorySelected(null) },
-            label = { Text(localizedString("mobile.env_filter_all")) }
+            label = { Text(localizedString("mobile.env_filter_all")) },
+            modifier = Modifier.testableWithHandler("opt_environment_graph_filter.all") { onCategorySelected(null) }
         )
 
         // Category chips
-        listOf("want", "need", "have", "can_borrow", "can_barter").forEach { category ->
-            val count = categoryCounts[category] ?: 0
+        ENVIRONMENT_CATEGORIES.forEach { category ->
+            val count = categoryCounts?.let { (it[category] ?: 0).toString() } ?: NOT_READ
             FilterChip(
                 selected = selectedCategory == category,
                 onClick = { onCategorySelected(category) },
-                label = { Text("${getCategoryDisplayName(category)} ($count)") }
+                label = {
+                    Text(
+                        "${getCategoryDisplayName(category)} ($count)",
+                        modifier = Modifier.testable("stat_environment_graph_count.$category", count)
+                    )
+                },
+                modifier = Modifier.testableWithHandler("opt_environment_graph_filter.$category") { onCategorySelected(category) }
             )
         }
     }
@@ -325,12 +448,19 @@ private fun CategoryFilterChips(
 @Composable
 private fun ItemCard(
     item: EnvironmentGraphNodeData,
+    /** Its remove is out. */
+    removing: Boolean,
     onDelete: (() -> Unit)?
 ) {
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    // What the node did not send is drawn as that (CIRISClient#691).
+    val notSent = localizedString("mobile.memory_label_unknown")
+    val name = item.name ?: "${localizedString("mobile.env_item_name")}: $notSent"
+    val category = getCategoryDisplayName(item.category.orEmpty())
+    val condition = item.condition?.let { getConditionDisplayName(it) } ?: "${localizedString("mobile.env_condition")}: $notSent"
+    val quantity = item.quantity?.takeIf { it.toDouble() > 1 }?.let { "x$it" }
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_environment_graph_item.${item.id}", name),
         shape = RoundedCornerShape(12.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -341,7 +471,7 @@ private fun ItemCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.name,
+                        text = name,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -352,53 +482,44 @@ private fun ItemCard(
                         // Category badge
                         AssistChip(
                             onClick = {},
-                            label = { Text(getCategoryDisplayName(item.category)) },
+                            label = { Text(category) },
                             colors = AssistChipDefaults.assistChipColors(
-                                containerColor = getCategoryColor(item.category)
-                            )
+                                containerColor = getCategoryColor(item.category.orEmpty())
+                            ),
+                            modifier = Modifier.testableResting("chip_environment_graph_item_category.${item.id}", category)
                         )
                         // Quantity
-                        if (item.quantity > 1) {
+                        if (quantity != null) {
                             Text(
-                                text = "x${item.quantity}",
+                                text = quantity,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.testable("txt_environment_graph_item_quantity.${item.id}", quantity)
                             )
                         }
                         // Condition
                         Text(
-                            text = getConditionDisplayName(item.condition),
+                            text = condition,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("txt_environment_graph_item_condition.${item.id}", condition)
                         )
                     }
                 }
 
-                // Actions
-                Row {
-                    // Community share toggle (grayed out)
-                    Switch(
-                        checked = item.communityShared,
-                        onCheckedChange = null,
-                        enabled = false,
-                        colors = SwitchDefaults.colors(
-                            disabledCheckedThumbColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
-                            disabledUncheckedThumbColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)
+                // Delete button — only where delete can succeed (an agent).
+                if (removing) {
+                    CircularProgressIndicator(modifier = Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+                } else if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testableClickable("btn_delete_item_${item.id}") { onDelete() },
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.delete,
+                            contentDescription = localizedString("mobile.env_delete"),
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
                         )
-                    )
-
-                    // Delete button — only where delete can succeed (an agent).
-                    if (onDelete != null) {
-                        IconButton(
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier.testableClickable("btn_delete_item_${item.id}") { showDeleteConfirm = true },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.delete,
-                                contentDescription = localizedString("mobile.env_delete"),
-                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f)
-                            )
-                        }
                     }
                 }
             }
@@ -409,32 +530,11 @@ private fun ItemCard(
                 Text(
                     text = notes,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_environment_graph_item_notes.${item.id}", notes)
                 )
             }
         }
-    }
-
-    // Delete confirmation dialog
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text(localizedString("mobile.env_delete_item")) },
-            text = { Text(localizedString("mobile.env_delete_confirm").replace("{name}", item.name)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDeleteConfirm = false
-                    onDelete?.invoke()
-                }) {
-                    Text(localizedString("mobile.env_delete"), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text(localizedString("mobile.env_cancel"))
-                }
-            }
-        )
     }
 }
 
@@ -442,30 +542,50 @@ private fun ItemCard(
 @Composable
 private fun AddItemDialog(
     isCreating: Boolean,
+    /** What the last press of Add came to, when the item was not added. */
+    outcome: EnvironmentWrite?,
     onDismiss: () -> Unit,
-    onCreate: (name: String, category: String, quantity: Int, condition: String, notes: String?) -> Unit
+    onCreate: (name: String, category: String, quantity: Int?, condition: String?, notes: String?) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("have") }
-    var quantity by remember { mutableStateOf("1") }
-    var condition by remember { mutableStateOf("good") }
+    // Nothing is picked or filled in for the person, and what they leave out is not sent (CIRISClient#691).
+    var category by remember { mutableStateOf<String?>(null) }
+    var quantity by remember { mutableStateOf("") }
+    var condition by remember { mutableStateOf<String?>(null) }
     var notes by remember { mutableStateOf("") }
     var expandedCategory by remember { mutableStateOf(false) }
     var expandedCondition by remember { mutableStateOf(false) }
+    // Nine digits at most: a longer number would be drawn and not sent.
+    val typeQuantity: (String) -> Unit = { typed -> quantity = typed.filter { c -> c.isDigit() }.take(9) }
+    val canSubmit = name.isNotBlank() && category != null && !isCreating
+    val submit: () -> Unit = {
+        category?.let { picked ->
+            onCreate(
+                name,
+                picked,
+                quantity.toIntOrNull(),
+                condition,
+                notes.takeIf { it.isNotBlank() }
+            )
+        }
+    }
 
     AlertDialog(
+        modifier = Modifier.testable("card_environment_graph_add_form"),
         onDismissRequest = { if (!isCreating) onDismiss() },
         title = { Text(localizedString("mobile.env_add_item")) },
         text = {
             Column(
+                modifier = Modifier.testableVerticalScroll(name = "environment_add_form"),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                rememberTextInputDriver("input_environment_graph_name", name) { name = it }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(localizedString("mobile.env_item_name")) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testable("input_environment_graph_name", name)
                 )
 
                 // Category dropdown
@@ -474,21 +594,27 @@ private fun AddItemDialog(
                     onExpandedChange = { expandedCategory = it }
                 ) {
                     OutlinedTextField(
-                        value = getCategoryDisplayName(category),
+                        value = category?.let { getCategoryDisplayName(it) }.orEmpty(),
                         onValueChange = {},
                         readOnly = true,
                         label = { Text(localizedString("mobile.env_category")) },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCategory) },
                         modifier = Modifier.menuAnchor().fillMaxWidth()
+                            .testableWithHandler("opt_environment_graph_category") { expandedCategory = !expandedCategory }
+                            .testable("opt_environment_graph_category", category ?: "none")
                     )
                     ExposedDropdownMenu(
                         expanded = expandedCategory,
                         onDismissRequest = { expandedCategory = false }
                     ) {
-                        listOf("want", "need", "have", "can_borrow", "can_barter").forEach { cat ->
+                        ENVIRONMENT_CATEGORIES.forEach { cat ->
                             DropdownMenuItem(
                                 text = { Text(getCategoryDisplayName(cat)) },
                                 onClick = {
+                                    category = cat
+                                    expandedCategory = false
+                                },
+                                modifier = Modifier.testableWithHandler("opt_environment_graph_category.$cat") {
                                     category = cat
                                     expandedCategory = false
                                 }
@@ -500,12 +626,13 @@ private fun AddItemDialog(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    rememberTextInputDriver("input_environment_graph_quantity", quantity) { typeQuantity(it) }
                     OutlinedTextField(
                         value = quantity,
-                        onValueChange = { quantity = it.filter { c -> c.isDigit() } },
+                        onValueChange = typeQuantity,
                         label = { Text(localizedString("mobile.env_qty")) },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testable("input_environment_graph_quantity", quantity)
                     )
 
                     // Condition dropdown
@@ -515,51 +642,66 @@ private fun AddItemDialog(
                         modifier = Modifier.weight(2f)
                     ) {
                         OutlinedTextField(
-                            value = getConditionDisplayName(condition),
+                            value = condition?.let { getConditionDisplayName(it) }.orEmpty(),
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(localizedString("mobile.env_condition")) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expandedCondition) },
                             modifier = Modifier.menuAnchor().fillMaxWidth()
+                                .testableWithHandler("opt_environment_graph_condition") { expandedCondition = !expandedCondition }
+                                .testable("opt_environment_graph_condition", condition ?: "none")
                         )
                         ExposedDropdownMenu(
                             expanded = expandedCondition,
                             onDismissRequest = { expandedCondition = false }
                         ) {
-                            listOf("new", "good", "fair", "poor", "broken").forEach { cond ->
+                            // "none" is the way back to a condition not given.
+                            listOf("none", "new", "good", "fair", "poor", "broken").forEach { cond ->
+                                val pick = {
+                                    condition = cond.takeIf { it != "none" }
+                                    expandedCondition = false
+                                }
                                 DropdownMenuItem(
-                                    text = { Text(getConditionDisplayName(cond)) },
-                                    onClick = {
-                                        condition = cond
-                                        expandedCondition = false
-                                    }
+                                    text = { Text(if (cond == "none") localizedString("mobile.common_none") else getConditionDisplayName(cond)) },
+                                    onClick = pick,
+                                    modifier = Modifier.testableWithHandler("opt_environment_graph_condition.$cond") { pick() }
                                 )
                             }
                         }
                     }
                 }
 
+                rememberTextInputDriver("input_environment_graph_notes", notes) { notes = it }
                 OutlinedTextField(
                     value = notes,
                     onValueChange = { notes = it },
                     label = { Text(localizedString("mobile.env_notes_optional")) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testable("input_environment_graph_notes", notes),
                     minLines = 2
                 )
+
+                if (name.isBlank() || category == null) {
+                    val reason = localizedString("mobile.env_add_reason")
+                    Text(
+                        text = reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("btn_environment_graph_add_submit__reason", reason)
+                    )
+                }
+                if (outcome != null) {
+                    WriteOutcomeLine(
+                        outcome,
+                        tag = if (outcome is EnvironmentWrite.Declined) "txt_environment_graph_add_declined" else "txt_environment_graph_add_unknown",
+                    )
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = {
-                    onCreate(
-                        name,
-                        category,
-                        quantity.toIntOrNull() ?: 1,
-                        condition,
-                        notes.takeIf { it.isNotBlank() }
-                    )
-                },
-                enabled = name.isNotBlank() && !isCreating
+                onClick = submit,
+                enabled = canSubmit,
+                modifier = Modifier.testableWithHandler("btn_environment_graph_add_submit", enabled = canSubmit) { submit() }
             ) {
                 if (isCreating) {
                     CircularProgressIndicator(
@@ -574,7 +716,8 @@ private fun AddItemDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                enabled = !isCreating
+                enabled = !isCreating,
+                modifier = Modifier.testableWithHandler("btn_environment_graph_add_close", enabled = !isCreating) { onDismiss() }
             ) {
                 Text(localizedString("mobile.env_cancel"))
             }
@@ -583,18 +726,21 @@ private fun AddItemDialog(
 }
 
 /**
- * Smart enrichment card that auto-detects data structure and displays it nicely.
- * Handles: entity lists, player lists, weather, wallet status, etc.
+ * One source of the enrichment: its name, how many things it lists, and what it reported, in words.
  */
 @Composable
 private fun SmartEnrichmentCard(key: String, value: String) {
     var expanded by remember { mutableStateOf(true) }
 
     // Parse the data structure
-    val parsedData = remember(value) { parseEnrichmentData(value) }
+    val yes = localizedString("mobile.common_yes")
+    val no = localizedString("mobile.common_no")
+    val parsedData = remember(value, yes, no) { parseEnrichmentData(value, yes, no) }
+    val source = getEnrichmentTitle(key)
+    val title = parsedData.listed?.let { localizedString("mobile.env_items_count", mapOf("name" to source, "count" to it)) } ?: source
 
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().testable("row_environment_graph_source.$key", title),
         shape = RoundedCornerShape(8.dp)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -606,7 +752,7 @@ private fun SmartEnrichmentCard(key: String, value: String) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getEnrichmentIcon(key),
                         contentDescription = null,
@@ -615,54 +761,42 @@ private fun SmartEnrichmentCard(key: String, value: String) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = getEnrichmentTitle(key),
+                        text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = parsedData.summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Icon(
                     if (expanded) CIRISMaterialIcons.Filled.ExpandLess else CIRISMaterialIcons.Filled.ExpandMore,
-                    contentDescription = if (expanded) "Collapse" else "Expand"
+                    contentDescription = if (expanded) localizedString("mobile.common_collapse") else localizedString("mobile.common_expand")
                 )
             }
 
             if (expanded) {
                 Spacer(modifier = Modifier.height(12.dp))
 
-                when (parsedData) {
-                    is ParsedEnrichmentData.ItemList -> {
-                        // Group items if they have a grouping field
-                        if (parsedData.groupedItems.isNotEmpty()) {
-                            parsedData.groupedItems.forEach { (group, items) ->
-                                ItemGroupSection(group = group, items = items)
-                                Spacer(modifier = Modifier.height(8.dp))
+                Column(modifier = Modifier.testable("txt_environment_graph_source_report.$key", reportText(parsedData))) {
+                    when (parsedData) {
+                        is ParsedEnrichmentData.ItemList -> {
+                            // Group items if they have a grouping field
+                            if (parsedData.groupedItems.isNotEmpty()) {
+                                parsedData.groupedItems.forEach { (group, items) ->
+                                    ItemGroupSection(group = group, items = items)
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
                             }
-                        } else {
-                            // Flat list
-                            parsedData.items.forEach { item ->
+                            // What has no group stands by itself
+                            parsedData.items.filter { it.group == null }.forEach { item ->
                                 SmartItemRow(item = item)
                             }
                         }
-                    }
-                    is ParsedEnrichmentData.KeyValueData -> {
-                        KeyValueSection(data = parsedData.pairs)
-                    }
-                    is ParsedEnrichmentData.RawJson -> {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
+                        is ParsedEnrichmentData.KeyValueData -> {
+                            KeyValueSection(data = parsedData.pairs)
+                        }
+                        is ParsedEnrichmentData.Words -> {
                             Text(
-                                text = parsedData.formatted,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                                modifier = Modifier.padding(8.dp)
+                                text = parsedData.text,
+                                style = MaterialTheme.typography.bodySmall
                             )
                         }
                     }
@@ -672,173 +806,110 @@ private fun SmartEnrichmentCard(key: String, value: String) {
     }
 }
 
+/** What an open source draws, as its tag's text: its groups or its rows by name, its pairs, or the text itself. */
+private fun reportText(data: ParsedEnrichmentData): String = when (data) {
+    is ParsedEnrichmentData.ItemList -> (data.groupedItems.keys + data.items.filter { it.group == null }.map { it.name }).joinToString("\n")
+    is ParsedEnrichmentData.KeyValueData -> data.pairs.joinToString("\n") { (key, value) -> "$key: $value" }
+    is ParsedEnrichmentData.Words -> data.text
+}
+
 /**
- * Parsed enrichment data - can be item list, key-value pairs, or raw JSON
+ * What a source reported: a list of things, values under their names, or its words. Never the JSON it came in.
  */
-private sealed class ParsedEnrichmentData(open val summary: String) {
+internal sealed class ParsedEnrichmentData {
+    /** How many things a list holds, for the source's header; null for anything that is no list. */
+    abstract val listed: String?
+
     data class ItemList(
         val items: List<EnrichmentItem>,
         val groupedItems: Map<String, List<EnrichmentItem>>,
-        override val summary: String
-    ) : ParsedEnrichmentData(summary)
+        override val listed: String
+    ) : ParsedEnrichmentData()
 
-    data class KeyValueData(
-        val pairs: List<Pair<String, String>>,
-        override val summary: String
-    ) : ParsedEnrichmentData(summary)
+    data class KeyValueData(val pairs: List<Pair<String, String>>) : ParsedEnrichmentData() {
+        override val listed: String? get() = null
+    }
 
-    data class RawJson(
-        val formatted: String,
-        override val summary: String
-    ) : ParsedEnrichmentData(summary)
+    data class Words(val text: String) : ParsedEnrichmentData() {
+        override val listed: String? get() = null
+    }
 }
 
 /**
  * Single enrichment item (entity, player, etc.)
  */
-private data class EnrichmentItem(
+internal data class EnrichmentItem(
     val name: String,
     val state: String?,
     val id: String?,
     val group: String?,
-    val extraFields: Map<String, String>
+    val extraFields: List<Pair<String, String>>
 )
 
-/**
- * Parse enrichment JSON into structured data
- */
-private fun parseEnrichmentData(json: String): ParsedEnrichmentData {
-    val trimmed = json.trim()
+/** Where a source puts the things it lists. */
+private val LISTED_UNDER = listOf("entities", "players", "items", "data", "results")
 
-    // Try to find arrays of items
-    val arrayKeys = listOf("entities", "players", "items", "data", "results")
-    for (arrayKey in arrayKeys) {
-        val items = extractItemsFromArray(trimmed, arrayKey)
-        if (items.isNotEmpty()) {
-            // Group by domain/type if available
-            val grouped = items.filter { it.group != null }.groupBy { it.group!! }
-            val summary = "(${items.size} items)"
-            return ParsedEnrichmentData.ItemList(items, grouped.toList().sortedBy { it.first }.toMap(), summary)
-        }
-    }
-
-    // Try to extract key-value pairs for simple responses
-    val kvPairs = extractKeyValuePairs(trimmed)
-    if (kvPairs.isNotEmpty() && kvPairs.size <= 10) {
-        val success = kvPairs.any { it.first == "success" && it.second == "true" }
-        val summary = if (success) "[v] Success" else "${kvPairs.size} fields"
-        return ParsedEnrichmentData.KeyValueData(kvPairs, summary)
-    }
-
-    // Fall back to formatted JSON
-    val (formatted, _) = formatJsonValue(trimmed)
-    return ParsedEnrichmentData.RawJson(formatted, "JSON data")
-}
+/** What a player's row says besides its state: how loud it is and what it plays. */
+private val PLAYER_FIELDS = listOf("volume_level", "media_title", "media_artist")
 
 /**
- * Extract items from a JSON array field
+ * What a source reported, as something to draw. The names and the values are the source's own words; [yes] and [no]
+ * stand for its true and false. Pure, so every shape is testable without Compose.
  */
-private fun extractItemsFromArray(json: String, arrayKey: String): List<EnrichmentItem> {
-    val items = mutableListOf<EnrichmentItem>()
+internal fun parseEnrichmentData(report: String, yes: String, no: String): ParsedEnrichmentData {
+    val json = runCatching { Json.parseToJsonElement(report) }.getOrNull()
+    val rows = when (json) {
+        is JsonArray -> json
+        is JsonObject -> LISTED_UNDER.mapNotNull { json[it] as? JsonArray }.maxByOrNull { it.size }
+        else -> return ParsedEnrichmentData.Words(wordsOf(json ?: JsonPrimitive(report), yes, no))
+    } ?: return ParsedEnrichmentData.KeyValueData(pairsOf(json as JsonObject, yes, no))
 
-    // Find the array content
-    val pattern = "\"$arrayKey\"\\s*:\\s*\\["
-    val startMatch = Regex(pattern).find(json) ?: return emptyList()
-    val arrayStart = startMatch.range.last + 1
-
-    // Extract objects from the array (simplified parsing)
-    var depth = 1
-    var objStart = -1
-    var i = arrayStart
-
-    while (i < json.length && depth > 0) {
-        when (json[i]) {
-            '[' -> depth++
-            ']' -> depth--
-            '{' -> {
-                if (objStart == -1) objStart = i
-            }
-            '}' -> {
-                if (objStart != -1) {
-                    val objJson = json.substring(objStart, i + 1)
-                    parseItemObject(objJson)?.let { items.add(it) }
-                    objStart = -1
-                }
-            }
-        }
-        i++
-    }
-
-    return items
+    val items = rows.mapNotNull { enrichmentItem(it, yes, no) }
+    // A source that sends only the first of its things says how many there are.
+    val total = ((json as? JsonObject)?.get("count") as? JsonPrimitive)?.intOrNull ?: 0
+    return ParsedEnrichmentData.ItemList(
+        items = items,
+        groupedItems = items.filter { it.group != null }.groupBy { it.group!! }.toList().sortedBy { it.first }.toMap(),
+        listed = if (total > items.size) "${items.size}/$total" else items.size.toString(),
+    )
 }
 
-/**
- * Parse a single item object
- */
-private fun parseItemObject(json: String): EnrichmentItem? {
-    // Extract common fields
-    val name = extractJsonString(json, "friendly_name")
-        .ifEmpty { extractJsonString(json, "name") }
-        .ifEmpty { extractJsonString(json, "title") }
-        .ifEmpty { extractJsonString(json, "entity_id").substringAfter(".") }
-
-    if (name.isEmpty()) return null
-
-    val state = extractJsonString(json, "state").ifEmpty { null }
-    val id = extractJsonString(json, "entity_id").ifEmpty {
-        extractJsonString(json, "id").ifEmpty { null }
-    }
-    val group = extractJsonString(json, "domain").ifEmpty {
-        extractJsonString(json, "type").ifEmpty {
-            extractJsonString(json, "category").ifEmpty { null }
-        }
-    }
-
-    // Extract extra display fields
-    val extraFields = mutableMapOf<String, String>()
-    if (json.contains("\"volume_level\"")) {
-        extractJsonNumber(json, "volume_level")?.let {
-            extraFields["Volume"] = "${(it * 100).toInt()}%"
-        }
-    }
-    if (json.contains("\"media_title\"")) {
-        extractJsonString(json, "media_title").takeIf { it.isNotEmpty() }?.let {
-            extraFields["Playing"] = it
-        }
-    }
-    if (json.contains("\"media_artist\"")) {
-        extractJsonString(json, "media_artist").takeIf { it.isNotEmpty() }?.let {
-            extraFields["Artist"] = it
-        }
-    }
-
-    return EnrichmentItem(name, state, id, group, extraFields)
+/** One thing a source lists; null when it says nothing of it. */
+private fun enrichmentItem(row: JsonElement, yes: String, no: String): EnrichmentItem? {
+    if (row !is JsonObject) return wordsOf(row, yes, no).takeIf { it.isNotBlank() }?.let { EnrichmentItem(it, null, null, null, emptyList()) }
+    fun said(key: String): String? = row[key]?.let { wordsOf(it, yes, no) }?.takeIf { it.isNotBlank() }
+    val entity = said("entity_id")
+    val player = (row["attributes"] as? JsonObject).orEmpty() + row
+    return EnrichmentItem(
+        name = said("friendly_name") ?: said("name") ?: said("title") ?: entity?.substringAfter(".") ?: said("id")
+            ?: pairsOf(row, yes, no).joinToString(" · ") { (key, value) -> "$key: $value" }.ifEmpty { return null },
+        state = said("state"),
+        id = entity ?: said("id"),
+        group = said("domain") ?: said("type") ?: said("category"),
+        extraFields = pairsOf(JsonObject(PLAYER_FIELDS.mapNotNull { key -> player[key]?.let { key to it } }.toMap()), yes, no),
+    )
 }
 
-/**
- * Extract key-value pairs from JSON
- */
-private fun extractKeyValuePairs(json: String): List<Pair<String, String>> {
-    val pairs = mutableListOf<Pair<String, String>>()
-    // Note: -? allows optional negative sign for numbers like longitude (-88.08341)
-    val pattern = Regex("\"([^\"]+)\"\\s*:\\s*(?:\"([^\"]*)\"|(-?[0-9.]+|true|false|null))")
-
-    pattern.findAll(json).forEach { match ->
-        val key = match.groupValues[1]
-        val value = match.groupValues[2].ifEmpty { match.groupValues[3] }
-        if (!key.startsWith("_") && value.isNotEmpty()) {
-            pairs.add(key to value)
+/** Every value of [report] under the name the source gave it. One inside another carries both names; an empty one is left out. */
+private fun pairsOf(report: JsonObject, yes: String, no: String, under: String = ""): List<Pair<String, String>> =
+    report.entries.filter { !it.key.startsWith("_") }.flatMap { (key, value) ->
+        val name = if (under.isEmpty()) inWords(key) else "$under · ${inWords(key)}"
+        when {
+            value is JsonObject -> pairsOf(value, yes, no, name)
+            key == "volume_level" && value is JsonPrimitive && value.doubleOrNull != null -> listOf(name to "${(value.doubleOrNull!! * 100).toInt()}%")
+            else -> listOf(name to wordsOf(value, yes, no)).filter { it.second.isNotBlank() }
         }
     }
 
-    return pairs.take(10) // Limit to 10 pairs
+private fun wordsOf(value: JsonElement, yes: String, no: String): String = when (value) {
+    is JsonNull -> ""
+    is JsonPrimitive -> if (value.isString) value.content else value.booleanOrNull?.let { if (it) yes else no } ?: value.content
+    is JsonArray -> value.map { wordsOf(it, yes, no) }.filter { it.isNotBlank() }.joinToString(", ")
+    is JsonObject -> pairsOf(value, yes, no).joinToString(", ") { (key, said) -> "$key: $said" }
 }
 
-private fun extractJsonNumber(json: String, key: String): Double? {
-    val pattern = "\"$key\"\\s*:\\s*([0-9.]+)"
-    val regex = Regex(pattern)
-    return regex.find(json)?.groupValues?.getOrNull(1)?.toDoubleOrNull()
-}
+/** `volume_level` as "Volume level". */
+private fun inWords(name: String): String = name.replace("_", " ").trim().replaceFirstChar { it.uppercase() }
 
 @Composable
 private fun getEnrichmentIcon(key: String) = when {
@@ -850,17 +921,17 @@ private fun getEnrichmentIcon(key: String) = when {
     else -> CIRISMaterialIcons.Filled.DataObject
 }
 
-private fun getEnrichmentTitle(key: String): String {
-    return when {
-        key.contains("ha_list_entities") -> "Home Assistant"
-        key.contains("ma_players") -> "Music Players"
-        key.contains("ma_play") -> "Music Assistant"
-        key.contains("weather") -> "Weather"
-        key.contains("wallet") -> "Wallet"
-        key.contains("location") -> "Location"
-        else -> key.substringAfter(":").replace("_", " ").replaceFirstChar { it.uppercase() }
+/** Sources that are products keep the product's name in every language. */
+private val PRODUCT_SOURCES = mapOf("ha_list_entities" to "Home Assistant", "ma_play" to "Music Assistant")
+
+/** A source's name, in the person's language where the bundle has a word for it; else the source's own name. */
+@Composable
+private fun getEnrichmentTitle(key: String): String =
+    PRODUCT_SOURCES.entries.firstOrNull { it.key in key }?.value ?: when {
+        key.contains("weather") -> localizedString("setup.weather_service")
+        key.contains("location") || key.contains("navigation") -> localizedString("mobile.settings_location")
+        else -> inWords(key.substringAfterLast(":"))
     }
-}
 
 @Composable
 private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
@@ -878,7 +949,7 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Icon(
                         getDomainIcon(group),
                         contentDescription = group,
@@ -887,9 +958,10 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = group.replaceFirstChar { it.uppercase() },
+                        text = inWords(group),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
@@ -900,7 +972,7 @@ private fun ItemGroupSection(group: String, items: List<EnrichmentItem>) {
                 }
                 Icon(
                     if (expanded) CIRISMaterialIcons.Filled.Remove else CIRISIcons.add,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
+                    contentDescription = if (expanded) localizedString("mobile.common_collapse") else localizedString("mobile.common_expand"),
                     modifier = Modifier.size(18.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -979,7 +1051,7 @@ private fun SmartItemRow(item: EnrichmentItem) {
                 modifier = Modifier.padding(top = 4.dp)
             ) {
                 Text(
-                    text = item.id,
+                    text = localizedString("mobile.graph_node_id", "id", item.id),
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1011,7 +1083,7 @@ private fun KeyValueSection(data: List<Pair<String, String>>) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = key.replace("_", " ").replaceFirstChar { it.uppercase() },
+                        text = key,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1026,134 +1098,12 @@ private fun KeyValueSection(data: List<Pair<String, String>>) {
     }
 }
 
-/**
- * Format a JSON string with proper indentation, or return raw value if not JSON.
- */
-private fun formatJsonValue(value: String): Pair<String, Boolean> {
-    val trimmed = value.trim()
-    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
-        return value to false
-    }
-
-    return try {
-        // Simple JSON formatter without external dependencies
-        val formatted = buildString {
-            var indent = 0
-            var inString = false
-            var escape = false
-
-            for (char in trimmed) {
-                when {
-                    escape -> {
-                        append(char)
-                        escape = false
-                    }
-                    char == '\\' && inString -> {
-                        append(char)
-                        escape = true
-                    }
-                    char == '"' -> {
-                        inString = !inString
-                        append(char)
-                    }
-                    !inString && (char == '{' || char == '[') -> {
-                        append(char)
-                        indent++
-                        append('\n')
-                        repeat(indent * 2) { append(' ') }
-                    }
-                    !inString && (char == '}' || char == ']') -> {
-                        indent--
-                        append('\n')
-                        repeat(indent * 2) { append(' ') }
-                        append(char)
-                    }
-                    !inString && char == ',' -> {
-                        append(char)
-                        append('\n')
-                        repeat(indent * 2) { append(' ') }
-                    }
-                    !inString && char == ':' -> {
-                        append(": ")
-                    }
-                    !inString && char.isWhitespace() -> {
-                        // Skip whitespace outside strings
-                    }
-                    else -> append(char)
-                }
-            }
-        }
-        formatted to true
-    } catch (e: Exception) {
-        value to false
-    }
-}
-
-/**
- * Get a human-readable summary of JSON content.
- */
-private fun getJsonSummary(value: String, isJson: Boolean): String {
-    if (!isJson) {
-        return if (value.length > 100) value.take(100) + "..." else value
-    }
-
-    val trimmed = value.trim()
-
-    // Try to extract key info from common patterns
-    return try {
-        when {
-            // Tool response: {"success":true, "tool_name":"xxx", ...}
-            trimmed.contains("\"tool_name\"") -> {
-                val toolName = extractJsonString(trimmed, "tool_name")
-                val success = trimmed.contains("\"success\":true") || trimmed.contains("\"success\": true")
-                val status = if (success) "[OK]" else "[!]"
-                "$status Tool: $toolName"
-            }
-            // Players list: {"success":true, "players":[...]}
-            trimmed.contains("\"players\"") -> {
-                val count = trimmed.split("\"entity_id\"").size - 1
-                "[v] $count player(s) found"
-            }
-            // Generic success response
-            trimmed.contains("\"success\":true") || trimmed.contains("\"success\": true") -> {
-                val desc = extractJsonString(trimmed, "description")
-                if (desc.isNotEmpty()) "[v] $desc" else "[v] Success"
-            }
-            // Error response
-            trimmed.contains("\"error\"") -> {
-                val error = extractJsonString(trimmed, "error")
-                "[!] Error: ${error.take(50)}"
-            }
-            // Array response
-            trimmed.startsWith("[") -> {
-                val count = trimmed.count { it == '{' }
-                "$count item(s)"
-            }
-            else -> {
-                // Just show first meaningful key-value
-                val firstKey = extractFirstKey(trimmed)
-                if (firstKey.isNotEmpty()) "$firstKey: ..." else "JSON Object"
-            }
-        }
-    } catch (e: Exception) {
-        if (value.length > 100) value.take(100) + "..." else value
-    }
-}
-
-private fun extractJsonString(json: String, key: String): String {
-    val pattern = "\"$key\"\\s*:\\s*\"([^\"]*)\""
-    val regex = Regex(pattern)
-    return regex.find(json)?.groupValues?.getOrNull(1) ?: ""
-}
-
-private fun extractFirstKey(json: String): String {
-    val pattern = "\"([^\"]+)\"\\s*:"
-    val regex = Regex(pattern)
-    return regex.find(json)?.groupValues?.getOrNull(1) ?: ""
-}
-
 @Composable
 private fun CacheStatsCard(stats: EnrichmentCacheStatsData) {
+    val entries = stats.entries?.toString() ?: NOT_READ
+    val hits = stats.hits?.toString() ?: NOT_READ
+    val misses = stats.misses?.toString() ?: NOT_READ
+    val hitRate = stats.hitRatePct?.let { "$it%" } ?: NOT_READ
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -1171,18 +1121,18 @@ private fun CacheStatsCard(stats: EnrichmentCacheStatsData) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                StatItem(localizedString("mobile.env_stat_entries"), stats.entries.toString())
-                StatItem(localizedString("mobile.env_stat_hits"), stats.hits.toString())
-                StatItem(localizedString("mobile.env_stat_misses"), stats.misses.toString())
-                StatItem(localizedString("mobile.env_stat_hit_rate"), "${stats.hitRatePct}%")
+                StatItem(localizedString("mobile.env_stat_entries"), entries, Modifier.testable("stat_environment_graph_cache_entries", entries))
+                StatItem(localizedString("mobile.env_stat_hits"), hits, Modifier.testable("stat_environment_graph_cache_hits", hits))
+                StatItem(localizedString("mobile.env_stat_misses"), misses, Modifier.testable("stat_environment_graph_cache_misses", misses))
+                StatItem(localizedString("mobile.env_stat_hit_rate"), hitRate, Modifier.testable("stat_environment_graph_cache_hit_rate", hitRate))
             }
         }
     }
 }
 
 @Composable
-private fun StatItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun StatItem(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,

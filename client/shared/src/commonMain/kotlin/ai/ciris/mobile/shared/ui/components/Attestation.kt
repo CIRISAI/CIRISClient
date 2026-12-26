@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.federation.InvocationKind
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -192,6 +193,10 @@ data class Attestation(
     val withheldOps: Set<AttOp> = emptySet(),
     /** Ops the menu does not draw at all: the route behind them is retired on this node's edition (chat history on 0.6). */
     val hiddenOps: Set<AttOp> = emptySet(),
+    /** A record of something that no longer holds (a halt that isn't in force): its kind stays on the badge, its alarm colours don't. */
+    val over: Boolean = false,
+    /** How a halt stands, in the words its card carries. The details say it in place of [status], which only tells that it was signed. */
+    val standing: String? = null,
 )
 
 /** Resolved per-kind colors (the generalization of the old `invocationStyle`). */
@@ -206,12 +211,12 @@ data class AttStyle(
 /**
  * The MANDATED per-kind visual treatment (CC 4.2.1), generalized from the old
  * `invocationStyle`. CONSTITUTIONAL keeps its emergency red; canonical a primary
- * chip; dead records (withdrawn / superseded / recanted) a muted tone.
+ * chip; dead records (withdrawn / superseded / recanted, or [over]) a muted tone.
  */
 @Composable
-fun attestationStyle(kind: AttKind, styleKey: String?, status: AttStatus): AttStyle {
+fun attestationStyle(kind: AttKind, styleKey: String?, status: AttStatus, over: Boolean = false): AttStyle {
     val cs = MaterialTheme.colorScheme
-    if (status == AttStatus.Withdrawn || status == AttStatus.Superseded ||
+    if (over || status == AttStatus.Withdrawn || status == AttStatus.Superseded ||
         status == AttStatus.Recanted
     ) {
         return AttStyle(cs.surfaceVariant, cs.onSurfaceVariant, cs.outlineVariant, false)
@@ -296,7 +301,7 @@ internal fun AttOp.disabledReasonKey(att: Attestation): String? = when {
     else -> "mobile.chat_op_not_permitted"
 }
 
-private fun AttOp.labelKey(): String = when (this) {
+internal fun AttOp.labelKey(): String = when (this) {
     AttOp.ViewDetails -> "mobile.accord_op_view_details"
     AttOp.History -> "mobile.accord_op_history"
     AttOp.Evidence -> "mobile.accord_op_evidence"
@@ -308,7 +313,7 @@ private fun AttOp.labelKey(): String = when (this) {
     AttOp.Recant -> "mobile.accord_op_recant"
 }
 
-private fun AttOp.verb(): String = when (this) {
+internal fun AttOp.verb(): String = when (this) {
     AttOp.ViewDetails -> "view"
     AttOp.History -> "history"
     AttOp.Evidence -> "evidence"
@@ -320,7 +325,7 @@ private fun AttOp.verb(): String = when (this) {
     AttOp.Recant -> "recant"
 }
 
-private fun AttOp.destructive(): Boolean = this == AttOp.Withdraw || this == AttOp.Recant
+internal fun AttOp.destructive(): Boolean = this == AttOp.Withdraw || this == AttOp.Recant
 
 /**
  * The uniform op menu (the 1 + 4, gated). Same items in the same order for every
@@ -363,7 +368,7 @@ fun AttestationHamburger(
                     }
                 },
                 onClick = { onDismiss(); onOp(op) },
-                modifier = Modifier.testableClickable("mi_op_${op.verb()}_${att.id}") {
+                modifier = Modifier.testableClickable("mi_op_${op.verb()}_${att.id}", enabled = enabled) {
                     onDismiss(); onOp(op)
                 },
             )
@@ -386,8 +391,8 @@ fun AttestationHamburger(
                     }
                 },
                 onClick = { onDismiss(); extra.onClick() },
-                modifier = Modifier.testableClickable(extra.tag, extra.label) {
-                    if (why == null) { onDismiss(); extra.onClick() }
+                modifier = Modifier.testableClickable(extra.tag, extra.label, enabled = why == null) {
+                    onDismiss(); extra.onClick()
                 },
             )
         }
@@ -412,7 +417,7 @@ fun AttestationCard(
     headlineTrailing: (@Composable RowScope.() -> Unit)? = null,
     inlineSlot: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val style = attestationStyle(att.kind, att.styleKey, att.status)
+    val style = attestationStyle(att.kind, att.styleKey, att.status, att.over)
     var menu by remember { mutableStateOf(false) }
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -452,7 +457,7 @@ fun AttestationCard(
                 androidx.compose.foundation.text.selection.DisableSelection { Box {
                     IconButton(
                         onClick = { menu = true },
-                        modifier = Modifier.size(28.dp).testable("card_menu_${att.id}"),
+                        modifier = Modifier.size(28.dp).testableWithHandler("card_menu_${att.id}") { menu = true },
                     ) {
                         Icon(
                             CIRISIcons.moreVert,
@@ -529,7 +534,7 @@ private fun buildProvenance(att: Attestation): String {
             else ai.ciris.mobile.shared.ceg.personName(it)
         parts += localizedString("mobile.accord_attested_by", "who", signer)
     }
-    att.timestamp?.takeIf { it.isNotBlank() }?.let { parts += it }
+    att.timestamp?.takeIf { it.isNotBlank() && it != att.headline }?.let { parts += it }
     if (att.arrivedViaGossip) parts += localizedString("mobile.accord_gossip")
     return parts.joinToString("  ·  ")
 }
@@ -565,8 +570,9 @@ private fun TrustBadge(att: Attestation, style: AttStyle) {
         AttStatus.Recanted -> StrikeBadge(localizedString("mobile.accord_badge_recanted"))
         AttStatus.Pending -> QuorumPill(att.signed ?: 0, att.threshold ?: 0, met = false, style)
         AttStatus.Active -> {
+            // 0 is a count the device did not give: "1 of ?", never a one it did not say.
             val n = att.threshold ?: 1
-            if (n <= 1) {
+            if (n == 1) {
                 MetBadge(localizedString("mobile.accord_trust_1of1"), style)
             } else {
                 QuorumPill(att.signed ?: n, n, met = true, style)
@@ -682,7 +688,7 @@ fun NewAttestationMenu(
                 enabled = action.enabled,
                 text = { Text(localizedString(action.labelKey), color = tint) },
                 onClick = { onDismiss(); action.onSelect() },
-                modifier = Modifier.testableClickable("mi_new_${action.id}") {
+                modifier = Modifier.testableClickable("mi_new_${action.id}", enabled = action.enabled) {
                     onDismiss(); action.onSelect()
                 },
             )

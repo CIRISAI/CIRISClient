@@ -2,8 +2,10 @@ package ai.ciris.mobile.shared.api
 
 import ai.ciris.mobile.shared.models.federation.FederationChannel
 import ai.ciris.mobile.shared.models.federation.FederationEventEnvelope
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
@@ -22,6 +24,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+
+/** On the client's own engine, which is null but in a test. */
+private fun eventClient(api: CIRISApiClient, config: HttpClientConfig<*>.() -> Unit) =
+    api.engine?.let { HttpClient(it, config) } ?: HttpClient(config)
 
 /**
  * SSE client wrapper for the federation event surface
@@ -62,8 +68,11 @@ class FederationEventStream(
      */
     constructor(
         api: CIRISApiClient,
+        /** The device it subscribes at, and whose session it carries. */
+        at: String = api.baseUrl,
     ) : this(
-        httpClient = HttpClient {
+        httpClient = eventClient(api) {
+            followRedirects = false // the session is this address's (CSD-084)
             install(HttpTimeout) {
                 requestTimeoutMillis = Long.MAX_VALUE
                 socketTimeoutMillis = Long.MAX_VALUE
@@ -72,8 +81,8 @@ class FederationEventStream(
             // A (re)subscribe waits, as every request does, while the app sleeps.
             install(AppVisibilityGate)
         },
-        baseUrl = CIRISApiClient.LOCAL_NODE_URL,  // SSE is node-served (:4243) since ciris-server 0.5.115 (CIRISServer#261) — agent bridge frame vocabulary + 30s heartbeats, wire-compatible with this parser
-        getToken = { api.sessionToSend() },
+        baseUrl = at, // node-served since ciris-server 0.5.115 (CIRISServer#261), of the device the app is connected to
+        getToken = { api.sessionToSend(at) },
     )
 
     /**
@@ -189,7 +198,7 @@ class FederationEventStream(
         val data = try {
             jsonParser.parseToJsonElement(dataJson).jsonObject
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "SSE parse error: ${e.message}, raw=${dataJson.take(120)}")
+            PlatformLogger.w(TAG, "SSE parse error: ${errorForLog(e)}, raw=${dataJson.length} characters")
             return null
         }
 
@@ -198,7 +207,7 @@ class FederationEventStream(
             "federation_event" -> try {
                 jsonParser.decodeFromString(FederationEventEnvelope.serializer(), dataJson)
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "federation_event decode failed: ${e.message}")
+                PlatformLogger.w(TAG, "federation_event decode failed: ${errorForLog(e)}")
                 null
             }
 

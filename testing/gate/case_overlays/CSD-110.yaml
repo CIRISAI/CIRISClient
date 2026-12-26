@@ -1,0 +1,63 @@
+# CSD-110 the list of chats: what 0.7.8 answers. Line numbers are CIRISServer 0.7.8's src/.
+#
+# The filled home lists chats of two and a group of two at once. What differs between its rows (a pair, a contact behind it) is
+# left out of `carries`, so nothing is judged by it: `Open` of a pair and of a group are both on the page.
+#
+# Left out:
+#   start (3), start_result (2)   the sheet opens by itself once the node said there is no chat with the person pressed: it takes a
+#                          contact with no chat and no invitation, `contact_new`, and none of the homes has one (the one contact
+#                          without a chat has sent an invitation)
+#   leave_unfinished (3), remove_result (2)   a chat begun that nobody came to, `unfinished_chat`: no home has one either
+#   look = ok, failed      its line stands under a person of the list, and the generator does not take the list as answered by then
+#   devices, inbox         "Waiting for you" is not built (gap chats-waiting-above): the page draws none of their parts, and it never asks
+#                          GET /v1/self/add-device. The answers stand here for the day it does.
+given:
+  room: chat
+  contact: contact
+  note: device                                # the notes are one row whenever their read answered, before the first note too
+  agent: device                               # the assistant's row, read only where there is one
+  invite: invite
+  '/v1/communities/{community_id}/leave': unfinished_chat
+tags:
+  look_asks: ["btn_community_chats_pick_new.$key"]      # what is pressed for it: the person, in New chat's list
+merge:
+  inputs:
+    reads:
+      rooms:                                  # communities.rs:569-611
+        answers:
+          none:   {absent: chat, carries: {kind: listed, any: false, pair: false, two: false, unfinished: false, self: false, contact: false, stays: false}}
+          listed: {real: chat, carries: {kind: listed, any: true, two: true, unfinished: false, self: false, stays: false}}
+          refused:                            # communities.rs:54-60: a delegate whose grant does not cover reading rooms
+            {status: 403, keyed_on: reason_id, reasons: [community.delegation_denied],
+             carries: {kind: refused, any: false, pair: false, two: false, unfinished: false, self: false, contact: false, stays: false}}
+          older:                              # a node without the route: a 404 with no id
+            {status: 404, carries: {kind: not_mounted, any: false, pair: false, two: false, unfinished: false, self: false, contact: false, stays: false}}
+      notes:                                  # communities.rs:2102-2137
+        answers:
+          none:    {absent: note, carries: {any: false}}
+          written: {real: note, carries: {any: true}}
+      agent:
+        answers:
+          history: {real: device, carries: {}}      # the assistant's own route; before the first message it is an empty list
+      inbox:                                  # membership_invites.rs, GET /v1/self/invites
+        asked: [open]                         # InvitationsInbox asks it once as the page opens; Refresh does not
+        answers:
+          none:    {absent: invite, carries: {waiting: false}}
+          waiting: {real: invite, carries: {waiting: true}}
+      devices:                                # add_device.rs:807-831, 2934-2944
+        answers:
+          none: {status: 200, body: {open: false, window_secs_left: null, requests: []}, carries: {waiting: false}}
+          held:
+            status: 200
+            body: {open: true, window_secs_left: 540, requests: [{link: 1, digits: "482913", words: [amber, river, stone], shown_secs_ago: 4, state: held}]}
+            carries: {waiting: true}
+      contacts:
+        answers:
+          none:  {absent: contact, carries: {rows: false}}
+          some:  {real: contact, carries: {rows: true}}
+      look:                                   # communities.rs:1146-1205: the contact without a room in the list is the one who invites
+        answers:
+          they_invited: {real: chat_invite, carries: {found: not_told}}      # {state: invited_by_them, …}: 1171-1177
+    writes:
+      start: {needs: contact_new, refused: {status: 403, keyed_on: reason_id, reasons: [community.author_signer_unavailable]}}   # communities.rs:94
+      leave_unfinished: {refused: {status: 404, keyed_on: reason_id, reasons: [community.not_found]}}   # communities.rs:856

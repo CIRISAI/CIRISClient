@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.models.federation.AnnounceOwnershipResponse
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerListResponse
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.ContactListResponse
 import ai.ciris.mobile.shared.models.federation.OwnedNodeDto
@@ -21,6 +22,7 @@ import ai.ciris.mobile.shared.models.federation.RevokeGrantResponse
 import ai.ciris.mobile.shared.models.federation.SignedKeyRecord
 import ai.ciris.mobile.shared.models.federation.WithdrawnGrant
 import ai.ciris.mobile.shared.ui.screens.revokeNote
+import ai.ciris.mobile.shared.ui.screens.revokeRefusalKey
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +77,8 @@ private class FakePeering(
     var keyGate: CompletableDeferred<Unit>? = null,
 ) : PeeringApi {
     var ownedReads = 0
+    /** Edition 1 is the one that links two devices this way. */
+    override suspend fun edition(nodeUrl: String): NodeEdition = NodeEdition.EDITION_1
     /** The node each peering POST went to, in order. */
     val peerCalls = mutableListOf<String>()
     override suspend fun ownedNodes(): OwnedNodesDto {
@@ -381,16 +385,15 @@ class WithdrawConsentTest {
         aToBGrantId = null,
         remainingGrants = listOf("old-node-authored"),
         withdrawnBy = "w-old",
-        revokeRefusalId = "consent.grant_not_live",
-        revokeRefusalDetail = "gone",
-        message = "Partial: A→B=true, B→A=false",
+        revokeRefused = NodeRefusal("consent.grant_not_live", "gone", 404),
+        message = "mobile.manage_consent_msg_partial",
     )
 
     // ── Logout (Codex, PR #115) ──────────────────────────────────────────
 
     @Test
     fun logoutForgetsTheSessionsGrantOutcomeAndToken() {
-        val client = agentClient().apply { setAccessToken("tok-owner-a") }
+        val client = agentClient().apply { setAccessToken("tok-owner-a", from = baseUrl) }
         val vm = consentVm(FakeWithdraw(), client = client, initial = afterARevoke.copy(aToB = GrantDirectionState.GRANTED, aToBGrantId = GRANT))
         assertEquals("tok-owner-a", vm.state.value.nodeA?.sessionToken, "loadNodes recorded this owner's token on node A")
 
@@ -401,8 +404,7 @@ class WithdrawConsentTest {
         assertEquals(GrantDirectionState.IDLE, s.bToA)
         assertTrue(s.remainingGrants.isEmpty())
         assertNull(s.withdrawnBy)
-        assertNull(s.revokeRefusalId)
-        assertNull(s.revokeRefusalDetail)
+        assertNull(s.revokeRefused)
         assertNull(s.message)
         assertFalse(s.revokeNotKnown)
         assertFalse(s.canRevoke)
@@ -415,13 +417,13 @@ class WithdrawConsentTest {
 
     @Test
     fun theNextSessionLoadsItsOwnNodePairOnce() {
-        val client = agentClient().apply { setAccessToken("tok-owner-a") }
+        val client = agentClient().apply { setAccessToken("tok-owner-a", from = baseUrl) }
         val vm = consentVm(FakeWithdraw(), client = client)
         vm.resetSession()
         val reads = ownedReads
 
         // The next owner signs in: CIRISApp's token effect fires sessionStarted.
-        client.setAccessToken("tok-owner-b")
+        client.setAccessToken("tok-owner-b", from = client.baseUrl)
         vm.sessionStarted()
         val s = vm.state.value
         assertEquals(reads + 1, ownedReads, "the pair is re-read for the new session")
@@ -461,11 +463,14 @@ class WithdrawConsentTest {
         vm.runBilateralPeering()
         val s = vm.state.value
         assertEquals(GrantDirectionState.IDLE, s.aToB, "no answer leaves the direction at its prior value")
-        assertEquals("mobile.manage_consent_msg_no_answer_unnamed", s.message, "A to B threw and no id is held: the line says it can't be named")
+        assertEquals("mobile.manage_consent_msg_no_answer_unnamed", s.error, "A to B threw and no id is held: the line says it can't be named")
+        assertNull(s.message, "a set-up without an answer is not reported as one that both answered")
         assertTrue(p.ownedReads > reads, "loadNodes ran again")
     }
 
     @Test
+    // csd-case: CSD-053 setup=refused
+    // csd-case: CSD-053 setup_result=refused
     fun aPeeringRefusedWithAnIdIsFailed() {
         val p = FakePeering(grant = { _, _ -> throw NodeRefusal("federation.peering_refused", "no", 403) })
         val vm = consentVm(FakeWithdraw(), granted = false, peering = p)
@@ -485,7 +490,7 @@ class WithdrawConsentTest {
         assertEquals(GrantDirectionState.GRANTED, s.aToB)
         assertEquals("grant-a", s.aToBGrantId)
         assertEquals(GrantDirectionState.IDLE, s.bToA, "never FAILED on no answer")
-        assertEquals("mobile.manage_consent_msg_no_answer", s.message, "the A to B grant is named, so the plain line")
+        assertEquals("mobile.manage_consent_msg_no_answer", s.error, "the A to B grant is named, so the plain line")
     }
 
     @Test
@@ -528,7 +533,7 @@ class WithdrawConsentTest {
         assertNull(vm.state.value.nodeA, "the first owner's load is still out")
 
         vm.resetSession()
-        client.setAccessToken("tok-next")
+        client.setAccessToken("tok-next", from = client.baseUrl)
         vm.sessionStarted()
         gate.complete(Unit)
         assertEquals("tok-next", vm.state.value.nodeA?.sessionToken, "the next owner's pair never loaded: the stale job was taken for a live one")
@@ -561,13 +566,13 @@ class WithdrawConsentTest {
 
     @Test
     fun theReReadAfterARevokeKeepsNodeAsOwnSession() {
-        val client = agentClient().apply { setAccessToken("tok-A" ) }
+        val client = agentClient().apply { setAccessToken("tok-A", from = baseUrl) }
         val fake = FakeWithdraw()
         val vm = consentVm(fake, client = client)
 
         // Switched: the client now carries B's session. The revoke goes out as
         // A (PR #115) — and the re-read that follows must not rebuild A with B's.
-        client.setAccessToken("tok-B")
+        client.setAccessToken("tok-B", from = client.baseUrl)
         vm.revokeAToB()
         assertEquals("tok-A", vm.state.value.nodeA?.sessionToken, "loadNodes rebuilt node A with the ACTIVE node's token")
     }
@@ -583,11 +588,12 @@ class WithdrawConsentTest {
         val s = vm.state.value
         assertNull(s.withdrawnBy, "\"Withdrawn\" from the last grant shown over the new set-up")
         assertTrue(s.remainingGrants.isEmpty())
-        assertNull(s.revokeRefusalId)
-        assertNull(s.revokeRefusalDetail)
+        assertNull(s.revokeRefused)
     }
 
     @Test
+    // csd-case: CSD-053 setup=done
+    // csd-case: CSD-053 setup_result=answered
     fun anAcceptedGrantCarriesNoPredecessorsOutcome() {
         val vm = consentVm(FakeWithdraw(), initial = afterARevoke)
         vm.runBilateralPeering()
@@ -597,8 +603,7 @@ class WithdrawConsentTest {
         assertTrue(s.isRatified)
         assertNull(s.withdrawnBy)
         assertTrue(s.remainingGrants.isEmpty())
-        assertNull(s.revokeRefusalId)
-        assertNull(s.revokeRefusalDetail)
+        assertNull(s.revokeRefused)
         assertTrue(s.canRevoke, "the fresh grant is revocable")
         assertNull(revokeNote(s))
     }
@@ -607,13 +612,13 @@ class WithdrawConsentTest {
 
     @Test
     fun aRevokeGoesOutAsNodeAsOwnSessionNotTheActiveNodes() {
-        val client = agentClient().apply { setAccessToken("tok-A") }
+        val client = agentClient().apply { setAccessToken("tok-A", from = baseUrl) }
         val fake = FakeWithdraw()
         val vm = consentVm(fake, client = client)
 
         // A node switch: the client now carries another node's session. Node
         // A's profile still records the token minted for A.
-        client.setAccessToken("tok-B")
+        client.setAccessToken("tok-B", from = client.baseUrl)
         vm.revokeAToB()
         assertEquals(listOf<String?>("tok-A"), fake.revokeTokens, "the revoke must go out as the session recorded for node A")
         assertEquals(listOf(CIRISApiClient.LOCAL_NODE_URL to GRANT), fake.revokeCalls)
@@ -632,8 +637,7 @@ class WithdrawConsentTest {
         vm.revokeAToB()
         val s = vm.state.value
         assertTrue(s.revokeNotKnown)
-        assertNull(s.revokeRefusalId, "no answer is never drawn as a refusal")
-        assertNull(s.revokeRefusalDetail)
+        assertNull(s.revokeRefused, "no answer is never drawn as a refusal")
         assertTrue(s.canRevoke, "the grant stays named: the person can ask again")
         assertNull(revokeNote(s))
         assertEquals(GrantDirectionState.GRANTED, s.aToB, "nothing is known to be withdrawn")
@@ -647,7 +651,7 @@ class WithdrawConsentTest {
         vm.revokeAToB()
         val s = vm.state.value
         assertTrue(s.revokeNotKnown)
-        assertNull(s.revokeRefusalDetail, "the exception's text is not what the person reads")
+        assertNull(s.revokeRefused, "the exception's text is not what the person reads")
     }
 
     @Test
@@ -657,10 +661,24 @@ class WithdrawConsentTest {
         vm.revokeAToB()
         val s = vm.state.value
         assertFalse(s.revokeNotKnown)
-        assertEquals("consent.grant_not_live", s.revokeRefusalId)
+        assertEquals("consent.grant_not_live", revokeRefusalKey(assertNotNull(s.revokeRefused)) { true })
     }
 
     @Test
+    fun aRefusalIsSaidInTheBundlesWordsAndNeverInTheNodes() {
+        val inBundle = setOf("consent.grant_not_live", "consent.store_unavailable")
+        fun said(id: String?, status: Int) = revokeRefusalKey(NodeRefusal(id, "raw server words", status), inBundle::contains)
+        assertEquals("consent.grant_not_live", said("consent.grant_not_live", 404))
+        assertEquals("consent.store_unavailable", said("consent.store_unavailable", 503), "a 5xx that names its cause says it")
+        assertEquals("mobile.manage_consent_revoke_refused", said(null, 409), "no reason given: the page says that it refused")
+        assertEquals("mobile.manage_consent_revoke_refused", said("consent.something_new", 422), "a reason nobody has words for is no sentence")
+        assertEquals("auth.session_expired", said(null, 401))
+        assertEquals("mobile.manage_consent_revoke_no_answer", said("consent.something_new", 500), "an unnamed breakdown doesn't say that the grant still stands")
+    }
+
+    @Test
+    // csd-case: CSD-053 revoke=done
+    // csd-case: CSD-053 revoke_result=withdrawn
     fun aRevokeReReadsAndOnlyTheNodesAnswerMovesTheRow() {
         val fake = FakeWithdraw()
         val vm = consentVm(fake)
@@ -675,6 +693,7 @@ class WithdrawConsentTest {
     }
 
     @Test
+    // csd-case: CSD-053 revoke_result=refused
     fun aNodeAuthoredGrantStaysActiveAndIsNeverReportedDone() {
         val vm = consentVm(FakeWithdraw(revoke = { RevokeGrantResponse(it, remainingGrants = listOf(it)) }))
         val before = ownedReads

@@ -36,13 +36,13 @@ class ShellDestinationTest {
             Screen.ClaimNode, Screen.VerifyAgent, Screen.ManageNodes, Screen.MyDevices, Screen.RemoteNode("k2", null),
             Screen.OwnedAgents, Screen.AddFederationId, Screen.ManageConsent, Screen.Contacts, Screen.Files(),
             Screen.Notes, chat, Screen.Call(chat), Screen.Delegations, Screen.IdentityManagement, Screen.Accord,
-            Screen.DutyConferral, Screen.TrustRoot, Screen.ProvisionAccordHolder, Screen.AccordCeremony,
+            Screen.TrustRoot,
             Screen.Moderation, Screen.ChildSafety, Screen.HealthReputation, Screen.Constitutional,
             Screen.NetworkIdentity, Screen.NetworkTrustGraph, Screen.NetworkPeers, Screen.NetworkInterfaces,
             Screen.NetworkPaths, Screen.NetworkAnnounces, Screen.NetworkQueue, Screen.NetworkDiagnostics,
             Screen.NetworkContent, Screen.NetworkPeerDetail("k3"), Screen.LayerAgent, Screen.LayerFamily,
             Screen.LayerLocalCommunity, Screen.LayerGlobalCommunities, Screen.LayerAffiliations,
-            Screen.CommunityRoster, Screen.AffiliationsRoster, Screen.CommunityChats, Screen.AffiliationsChats,
+            Screen.CommunityRoster("r1", "Book club"), Screen.AffiliationsRoster("r2", "Choir"), Screen.CommunityChats, Screen.AffiliationsChats,
             Screen.LayerGlobalCommons, Screen.Commons, Screen.HouseholdMembers,
         )
     }

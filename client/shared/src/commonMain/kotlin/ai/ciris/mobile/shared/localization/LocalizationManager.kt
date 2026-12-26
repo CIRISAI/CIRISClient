@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.localization
 
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.viewmodels.SUPPORTED_LANGUAGES
@@ -31,7 +32,9 @@ import kotlinx.serialization.json.*
 class LocalizationManager(
     private val scope: CoroutineScope,
     private val secureStorage: SecureStorage,
-    private val resourceLoader: LocalizationResourceLoader
+    private val resourceLoader: LocalizationResourceLoader,
+    /** What the device is set to, read each time: a person can change it while the app runs. */
+    private val wanted: () -> List<String> = ::deviceLanguages,
 ) {
     companion object {
         private const val TAG = "LocalizationManager"
@@ -86,9 +89,9 @@ class LocalizationManager(
             savedLanguage
         } else {
             if (savedLanguage != null) {
-                PlatformLogger.w(TAG, "Invalid saved language '$savedLanguage', defaulting to English")
+                PlatformLogger.w(TAG, "Invalid saved language '$savedLanguage', taking the device's")
             }
-            DEFAULT_LANGUAGE
+            languageFor(wanted()) // nothing is saved by it: it stays the device's word until the person picks one
         }
 
         // Load target language strings synchronously during init to prevent timing race
@@ -231,7 +234,7 @@ class LocalizationManager(
             val targetLanguage = if (savedLanguage != null && SUPPORTED_LANGUAGES.any { it.code == savedLanguage }) {
                 savedLanguage
             } else {
-                DEFAULT_LANGUAGE
+                languageFor(wanted())
             }
 
             // Only reset if we're not already at the target
@@ -335,7 +338,7 @@ class LocalizationManager(
                 null
             }
         } catch (e: Exception) {
-            PlatformLogger.e(TAG, "Error loading localization for $languageCode: ${e.message}")
+            PlatformLogger.e(TAG, "Error loading localization for $languageCode: ${errorForLog(e)}")
             null
         }
     }

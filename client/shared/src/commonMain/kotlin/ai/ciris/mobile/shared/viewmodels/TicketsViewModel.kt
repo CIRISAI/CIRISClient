@@ -4,9 +4,12 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SOPMetadataData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.TicketStatsData
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,29 +28,48 @@ data class TicketsFilter(
 )
 
 /**
- * State for the Tickets screen.
+ * A process a request can be made under. [about] is the answer to its own read, or null when that read failed: the
+ * process is then drawn by its id, and can still be chosen.
+ */
+data class TicketProcess(val sop: String, val about: SOPMetadataData? = null)
+
+/**
+ * State for the Tickets screen. Its three reads stand apart: each has its own answer, or its own reason for having none.
  */
 data class TicketsScreenState(
-    val tickets: List<TicketData> = emptyList(),
-    val stats: TicketStatsData? = null,
-    val supportedSops: List<String> = emptyList(),
-    val sopMetadata: Map<String, SOPMetadataData> = emptyMap(),
+    val list: Reading<List<TicketData>> = Reading.Idle,
+    val counts: Reading<TicketStatsData> = Reading.Idle,
+    val processes: Reading<List<TicketProcess>> = Reading.Idle,
     val filter: TicketsFilter = TicketsFilter(),
-    val isLoading: Boolean = false,
-    val isRefreshing: Boolean = false,
     val isCreatingTicket: Boolean = false,
-    val error: String? = null,
+    /** The open row. It closes when the list is asked again: what it drew is then an old answer. */
     val selectedTicket: TicketData? = null,
-    val showCreateDialog: Boolean = false,
-    val selectedSopForCreate: String? = null,
-    val createTicketSuccess: Boolean = false
+    /** The process the open create form is for; null while no form is open. */
+    val createFor: TicketProcess? = null,
+    /** The AI assistant said no to the last request: said in the open form, which it was sent from. */
+    val createResult: NotDone.Declined? = null,
+    /**
+     * What a request came to whose form is gone: said on the page above the list, and never in a form opened since. A form
+     * closes when it is not known whether its request was made, and when the page is left.
+     */
+    val createResultOnPage: NotDone? = null,
 ) {
-    /** The list's empty state — never while loading, and never over an error (CSD/3 §2.2). */
-    fun showsEmpty(): Boolean = tickets.isEmpty() && !isLoading && !isRefreshing && error == null
+    /** The rows to draw: only those of the last answer, and none while a read is out or after it failed. */
+    val tickets: List<TicketData> get() = list.answer().orEmpty()
+
+    /** The list's empty state: only an answer that lists no ticket, never before the first read (CSD/3 §2.2). */
+    fun showsEmpty(): Boolean = list.answer()?.isEmpty() == true
+
+    /**
+     * The types the second filter offers: those the AI assistant files under. Each process names its own; `dsar` is the
+     * type of the four it always has, and its own proposals are filed under `proposal`.
+     */
+    val ticketTypes: List<String>
+        get() = (listOf("dsar") + processes.answer().orEmpty().mapNotNull { it.about?.ticketType } + "proposal").distinct()
 
     /** The row for [fresh] replaced by the re-read copy; other rows untouched. */
     fun withTicket(fresh: TicketData): TicketsScreenState = copy(
-        tickets = tickets.map { if (it.ticketId == fresh.ticketId) fresh else it },
+        list = list.answer()?.let { rows -> Reading.Answered(rows.map { if (it.ticketId == fresh.ticketId) fresh else it }) } ?: list,
         // Only the ticket that is STILL open takes the re-read: a slow answer
         // for A landing after B was opened (or the detail closed) refreshes
         // A's row and leaves the selection where the person put it.
@@ -85,7 +107,6 @@ class TicketsViewModel(
 
     private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
-    private fun logError(method: String, message: String) = log("ERROR", method, message)
     private fun logWarn(method: String, message: String) = log("WARN", method, message)
 
     // State
@@ -97,9 +118,21 @@ class TicketsViewModel(
         logInfo("init", "TicketsViewModel initialized (data load deferred)")
     }
 
+    /** The reads that are out. A new ask replaces its own; leaving the page ends all of them. */
+    private var listJob: Job? = null
+    private var countsJob: Job? = null
+    private var processesJob: Job? = null
+    private var detailJob: Job? = null
+
+    /** Counts the forms, so that what a request came to is said in the form it was sent from, and closes no other. */
+    private var form = 0
+
     /**
      * Start ticket data loading.
      * Must be called explicitly when the screen becomes visible.
+     *
+     * A visit starts with nothing read and both filters at All. What a request came to while nobody was here stays: it has
+     * not been said yet.
      */
     fun startPolling() {
         val method = "startPolling"
@@ -109,7 +142,8 @@ class TicketsViewModel(
         }
         dataLoadStarted = true
         logInfo(method, "Starting ticket data loading")
-        refresh()
+        putBack(keepOutcome = true)
+        readAll()
     }
 
     /**
@@ -119,37 +153,31 @@ class TicketsViewModel(
         val method = "stopPolling"
         logInfo(method, "Stopping ticket polling")
         dataLoadStarted = false
+        putBack(keepOutcome = false)
+    }
+
+    /** Nothing of a visit is kept but a request that is still out: that one is not cancelled, and no second one is sent beside it. */
+    private fun putBack(keepOutcome: Boolean) {
+        listOf(listJob, countsJob, processesJob, detailJob).forEach { it?.cancel() }
+        _state.update {
+            TicketsScreenState(isCreatingTicket = it.isCreatingTicket, createResultOnPage = it.createResultOnPage.takeIf { keepOutcome })
+        }
     }
 
     /**
-     * Refresh all ticket data.
+     * Refresh all ticket data. What the last request came to goes with it: the list that is read now says.
      */
     fun refresh() {
-        val method = "refresh"
-        logInfo(method, "Refreshing tickets data")
+        logInfo("refresh", "Refreshing tickets data")
+        _state.update { it.copy(createResult = null, createResultOnPage = null) }
+        readAll()
+    }
 
-        viewModelScope.launch {
-            _state.update { it.copy(isRefreshing = true, error = null) }
-
-            try {
-                // Fetch supported SOPs first
-                fetchSupportedSops()
-
-                // Fetch tickets and stats
-                fetchTickets()
-                fetchStats()
-
-                _state.update { it.copy(isRefreshing = false) }
-            } catch (e: Exception) {
-                logError(method, "Failed to refresh: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isRefreshing = false,
-                        error = "Failed to refresh: ${e.message}"
-                    )
-                }
-            }
-        }
+    /** The list, the counts and the processes, asked together: none waits for another, and each has its own answer. */
+    private fun readAll() {
+        fetchTickets()
+        fetchStats()
+        fetchProcesses()
     }
 
     /**
@@ -170,14 +198,17 @@ class TicketsViewModel(
      * only ([TicketsScreenState.withTicket]).
      */
     fun selectTicket(ticket: TicketData?) {
+        detailJob?.cancel()
         _state.update { it.copy(selectedTicket = ticket) }
         if (ticket == null) return
-        viewModelScope.launch {
+        detailJob = viewModelScope.launch {
             try {
                 val fresh = apiClient.getTicket(ticket.ticketId)
                 _state.update { it.withTicket(fresh) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logWarn("selectTicket", "Re-read of ${ticket.ticketId} failed: ${e.message}")
+                logWarn("selectTicket", "Re-read of ${ticket.ticketId} failed: ${errorForLog(e)}")
             }
         }
     }
@@ -208,36 +239,21 @@ class TicketsViewModel(
         val filter = _state.value.filter
         logDebug(method, "Fetching tickets: status=${filter.status}, type=${filter.ticketType}")
 
-        viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, error = null) }
-
-            try {
-                val tickets = apiClient.listTickets(
+        listJob?.cancel()
+        detailJob?.cancel()
+        _state.update { it.copy(list = Reading.Pending, selectedTicket = null) }
+        listJob = viewModelScope.launch {
+            val read = readingOf {
+                apiClient.listTickets(
                     sop = filter.sop,
                     ticketType = filter.ticketType,
                     statusFilter = filter.status,
                     email = filter.searchQuery,
                     limit = filter.limit
                 )
-
-                logInfo(method, "Fetched ${tickets.size} tickets")
-
-                _state.update {
-                    it.copy(
-                        tickets = tickets,
-                        isLoading = false,
-                        error = null
-                    )
-                }
-            } catch (e: Exception) {
-                logError(method, "Failed to fetch tickets: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isLoading = false,
-                        error = "Failed to load tickets: ${e.message}"
-                    )
-                }
             }
+            logInfo(method, "Tickets: ${read.stateWord { "${it.size}" }}")
+            _state.update { it.copy(list = read) }
         }
     }
 
@@ -245,72 +261,56 @@ class TicketsViewModel(
         val method = "fetchStats"
         logDebug(method, "Fetching ticket stats")
 
-        viewModelScope.launch {
-            try {
-                val stats = apiClient.getTicketStats()
-                logInfo(method, "Stats: total=${stats.total}, pending=${stats.pending}")
-
-                _state.update { it.copy(stats = stats) }
-            } catch (e: Exception) {
-                logError(method, "Failed to fetch stats: ${e.message}")
-                // Don't set error - stats are optional
-            }
+        countsJob?.cancel()
+        _state.update { it.copy(counts = Reading.Pending) }
+        countsJob = viewModelScope.launch {
+            val read = readingOf { apiClient.getTicketStats() }
+            logInfo(method, "Stats: ${read.stateWord { "total=${it.total}, pending=${it.pending}" }}")
+            _state.update { it.copy(counts = read) }
         }
     }
 
-    private suspend fun fetchSupportedSops() {
-        val method = "fetchSupportedSops"
+    /** The processes, and after them what each one says of itself. One whose own read fails is kept, without that. */
+    private fun fetchProcesses() {
+        val method = "fetchProcesses"
         logDebug(method, "Fetching supported SOPs")
 
-        try {
-            val sops = apiClient.listSupportedSops()
-            logInfo(method, "Supported SOPs: $sops")
-
-            _state.update { it.copy(supportedSops = sops) }
-
-            // Fetch metadata for each SOP
-            fetchSopMetadata(sops)
-        } catch (e: Exception) {
-            logError(method, "Failed to fetch SOPs: ${e.message}")
-            // Don't set error - SOPs are optional
-        }
-    }
-
-    private suspend fun fetchSopMetadata(sops: List<String>) {
-        val method = "fetchSopMetadata"
-        logDebug(method, "Fetching metadata for ${sops.size} SOPs")
-
-        val metadataMap = mutableMapOf<String, SOPMetadataData>()
-        for (sop in sops) {
-            try {
-                val metadata = apiClient.getSopMetadata(sop)
-                metadataMap[sop] = metadata
-                logDebug(method, "Fetched metadata for $sop")
-            } catch (e: Exception) {
-                logError(method, "Failed to fetch metadata for $sop: ${e.message}")
+        processesJob?.cancel()
+        _state.update { it.copy(processes = Reading.Pending) }
+        processesJob = viewModelScope.launch {
+            val read = readingOf {
+                apiClient.listSupportedSops().map { sop -> TicketProcess(sop, readingOf { apiClient.getSopMetadata(sop) }.answer()) }
             }
+            logInfo(method, "Processes: ${read.stateWord { all -> "${all.size}, ${all.count { it.about == null }} without their own read" }}")
+            _state.update { it.copy(processes = read) }
         }
-
-        _state.update { it.copy(sopMetadata = metadataMap) }
-        logInfo(method, "Fetched metadata for ${metadataMap.size}/${sops.size} SOPs")
     }
 
     /**
-     * Show the create ticket dialog for a specific SOP.
+     * Show the create ticket dialog for a specific SOP. What a request from another form came to stays on the page.
      */
     fun showCreateTicketDialog(sop: String) {
-        _state.update { it.copy(showCreateDialog = true, selectedSopForCreate = sop, createTicketSuccess = false) }
+        form++
+        _state.update {
+            it.copy(
+                createFor = it.processes.answer().orEmpty().firstOrNull { process -> process.sop == sop } ?: TicketProcess(sop),
+                createResult = null
+            )
+        }
     }
 
     /**
      * Hide the create ticket dialog.
      */
     fun hideCreateTicketDialog() {
-        _state.update { it.copy(showCreateDialog = false, selectedSopForCreate = null, createTicketSuccess = false) }
+        _state.update { it.copy(createFor = null, createResult = null) }
     }
 
     /**
-     * Create a new ticket from an SOP.
+     * Create a new ticket from an SOP. Sent once: while a request is out no second one is.
+     *
+     * Made: the form closes and everything is read again. A no: the form stays and says so. No answer: it is not known
+     * whether the request was made, so the form closes, the page says that, and the list and the counts are read again.
      */
     fun createTicket(
         sop: String,
@@ -319,12 +319,16 @@ class TicketsViewModel(
         notes: String? = null
     ) {
         val method = "createTicket"
-        logInfo(method, "Creating ticket for SOP: $sop, email: $email")
+        if (_state.value.isCreatingTicket) {
+            logWarn(method, "A request is still out, not sending another")
+            return
+        }
+        logInfo(method, "Creating ticket for SOP: $sop")
+        _state.update { it.copy(isCreatingTicket = true, createResult = null, createResultOnPage = null) }
+        val sentFrom = form
 
         viewModelScope.launch {
-            _state.update { it.copy(isCreatingTicket = true, error = null) }
-
-            try {
+            val notDone = outcomeOf {
                 val ticket = apiClient.createTicket(
                     sop = sop,
                     email = email,
@@ -332,26 +336,27 @@ class TicketsViewModel(
                     notes = notes
                 )
                 logInfo(method, "Ticket created: ${ticket.ticketId}")
+            }
+            if (notDone != null) logWarn(method, "Not confirmed: $notDone")
 
-                _state.update {
-                    it.copy(
-                        isCreatingTicket = false,
-                        createTicketSuccess = true,
-                        showCreateDialog = false,
-                        selectedSopForCreate = null
-                    )
+            _state.update {
+                val itsForm = it.createFor != null && form == sentFrom
+                val no = (notDone as? NotDone.Declined).takeIf { itsForm }
+                it.copy(
+                    isCreatingTicket = false,
+                    createResult = no,
+                    createResultOnPage = notDone.takeIf { no == null },
+                    createFor = if (itsForm && no == null) null else it.createFor
+                )
+            }
+            if (!dataLoadStarted) return@launch // nobody is here: the next visit asks for itself
+            when (notDone) {
+                null -> refresh()
+                NotDone.NotKnown -> {
+                    fetchTickets()
+                    fetchStats()
                 }
-
-                // Refresh the tickets list
-                refresh()
-            } catch (e: Exception) {
-                logError(method, "Failed to create ticket: ${e.message}")
-                _state.update {
-                    it.copy(
-                        isCreatingTicket = false,
-                        error = "Failed to create ticket: ${e.message}"
-                    )
-                }
+                is NotDone.Declined -> Unit
             }
         }
     }

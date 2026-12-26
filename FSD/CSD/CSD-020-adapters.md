@@ -50,25 +50,25 @@ fields:
     type: string
     example: "agent_files:adapter:discord"
     renders: "Discord — the adapter this row is. The family is the adapter's BYTES (CC 3.1.1 / CC 3.1.9.1), which is what a person is trusting when they load one."
-    tag: "adapters_row_*"
+    tag: "row_adapters_adapter.*"
   - ceg: x_private:adapter_is_running
     use: display-only
     type: "enum[running,stopped,needs_reauth]"
     example: "running"
-    renders: "a chip on the row: Running / Stopped / Sign in again"
-    tag: "proposed:adapters_row_state_discord"
+    renders: "a chip on the row: Running / Stopped / Sign-in needed"
+    tag: "chip_adapters_adapter_state.*"
   - ceg: x_private:services_registered
     use: display-only
     type: "list[string]"
     example: ["communication", "tool", "wise_authority"]
     renders: "What this gives the AI assistant — Messaging · Tools · Wise Authority. Today this is `GET /v1/system/adapters/{id}`'s `services_registered`, rendered as a bare list with no statement that these ARE the agent's new abilities."
-    tag: "adapters_services_*"
+    tag: "txt_adapters_services.*"
   - ceg: x_private:adapter_tools
     use: display-only
     type: "list[string]"
     example: ["send_message", "list_channels"]
     renders: "What it can do there — send_message, list_channels (`tools` on the details route)"
-    tag: "adapters_tools_*"
+    tag: "txt_adapters_tools.*"
   - ceg: x_private:agency_scope
     use: display-only
     type: unconfirmed
@@ -87,8 +87,8 @@ fields:
     use: display-only
     type: int
     example: 1284
-    renders: "1,284 messages · 0 errors · up 6d — `metrics` on the details route"
-    tag: "adapters_metrics_*"
+    renders: "Messages: 1284 · Errors: 0 · Uptime: 6d — `metrics` on the details route"
+    tag: "stat_adapters_activity.*"
   # §7 — connectors: database credentials handed to the SQL adapter via /v1/connectors.
   - ceg: x_private:connector
     use: display-only
@@ -133,12 +133,12 @@ are three different things with three revocation paths; a UI that renders all
 three as a green "Connected!" has collapsed them.
 
 ```yaml csd:states
-populated: {tag: adapters_list, renders: "one card per adapter under the header, and the connectors section under them (§7). adapters_list is the scroll list, drawn whenever rows are held: while a re-read is out and after one failed too, so it does not say the state alone (gaps list-state-not-said, refresh-keeps-rows, failed-reread-keeps-rows)"}
+populated: {tag: adapters_list, renders: "one card per adapter under the header, and the connectors section under them (§7). adapters_list is the scroll list, drawn whenever rows are held: while a re-read is out and after one failed too, so it does not say the state alone: state_adapters_list does (gaps refresh-keeps-rows, failed-reread-keeps-rows)"}
 empty:     {tag: adapters_empty, renders: "'No Adapters' and 'Tap + to add your first adapter' (mobile.adapter_no_adapters, mobile.adapter_tap_add), and the connectors section under them: drawn only after a list read that succeeded and listed none"}
 loading:   {tag: adapters_loading, renders: "a spinner in place of the list, no sentence. The card draws it for every read that is out; the Kotlin only while no rows are held (gap refresh-keeps-rows)"}
 error:     {tag: adapters_error, renders: "'Couldn't read this' and 'Nothing here is a reading until this works. Try refreshing.' (mobile.state_read_failed, mobile.state_read_failed_body), from ReadFailureBlock: no answer, or a status with no reason id. With rows held the same failure is a line over them (adapters_refresh_error), and the rows stay (gap failed-reread-keeps-rows)"}
 not_on_this_node: {tag: adapters_not_on_this_node, renders: "'This isn't available here. It belongs to an AI assistant, and this device runs without one.' (mobile.state_not_on_this_node): a 404 from a host with no such route, or a host the client knows runs without an AI assistant, which it does not ask. The + is not drawn"}
-refused:   {tag: "proposed:state_adapters_list__refused", renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. Not built: drawn today as the error block (gap owners-stop-drawn-as-failed)"}
+refused:   {tag: state_adapters_list__refused, renders: "the AI assistant is stopped by its owner: a 423 whose detail.kind says so, drawn with notice.stop.text. An ended session, an account below admin and the rate limiter are said the same way, each with its own sentence"}
 ```
 
 **`error` and `empty` are different pixels.** A failed
@@ -165,22 +165,21 @@ those writes failed, which the agent logs and does not answer;
 `GET /v1/system/adapters/persisted` is uncalled. Adding it again is the wizard
 from the start.
 
-**Every control on a row is drivable**: `btn_adapter_expand_<type>`,
-`btn_adapter_reload_<type>`, `btn_adapter_remove_<type>`,
-`btn_adapter_reauth_<type>`, `btn_adapter_edit_config_<type>`, and
-`btn_add_menu_cancel`, which runs its act for automation. §2.1 says what each
-becomes in the derivation.
+**Every control on a row is drivable**, by its adapter's id:
+`btn_adapters_expand.<adapter>`, `btn_adapters_reload.<adapter>`,
+`btn_adapters_remove.<adapter>`, `btn_adapters_reauth.<adapter>`,
+`btn_adapters_edit_config.<adapter>`; and `btn_add_menu_cancel`, which runs its
+act for automation. §2.1 says what each is in the derivation.
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
 
-The blocks below describe the page: the list of adapters, with what an open
-row says about its adapter; the reload and the removal of an adapter; the
+The blocks below describe the page: the list of adapters, with what an open row
+says about its adapter; the reload and the removal of an adapter; the
 connectors section (§7), with the test and the removal of a connector; the add
 menu; and the wizard, which adds an adapter or opens one again from its row.
 `packaging/check_csd5.py` walks every state they allow and checks the
-registry's laws in each (`FSD/CSD5.md`). Three presses are in fences the gate
-does not check, after the blocks: the page's own back arrow, which the Kotlin
-never draws, and two inside the wizard whose reason sentences do not exist yet.
+registry's laws in each (`FSD/CSD5.md`). The page draws no back arrow of its
+own.
 
 Everything here is read from source: this repo's Kotlin, CIRISAgent v3.0.13
 (`v3.0.13-stable`, `bd6021b`) and CIRISServer v0.7.5 (`d8beb4f`). Nothing in
@@ -204,16 +203,23 @@ stands, the agent answers every one of these routes 423 to a signed-in caller
 | 423 `{detail: {kind, message, since}}`: the owner's stop. `kind` is the id, one of four the agent keeps stable (`schemas/runtime/agent_conditions.py:17-23`); v3.0.13 refuses with `stopped_by_owner` only | a read's `refused`; a write's `on_refused` | `refused`; the write's `_declined` line |
 | 403 with a sentence and no id: "Only administrators can list connectors" (`connectors.py:341-345`), "Insufficient permissions. Requires ADMIN role or higher." (`dependencies/auth.py:806-807`), "Requires ADMIN role" (`adapter_config.py:70-72`) | `admin_only` on the connectors and on the catalog; a write's `on_refused` | `refused`, said as admin-only for the connectors (`adapters.connectors_admin_only`); the write's `_declined` line |
 | 404 with a sentence: "Adapter '<id>' not found" (`adapters.py:832`), "Connector <id> not found" (`connectors.py:429-432`, `:573-576`), "Session '<id>' not found" (`adapter_config.py:686`) | the detail's `gone`; a write's `on_refused` | `gone`; the write's `_declined` line |
-| 404 from a host with no such route: the node's own, when no agent is folded in. The list is not asked at all on a host the client knows runs without an AI assistant (`nodeSkip`, `RouteNotOnThisHost`, `CIRISApiClient.kt:300-306`, `:10983`) | `not_here` | `not_on_this_node` |
+| 404 from a host with no such route: the node's own, when no agent is folded in. The list is not asked at all on a host the client knows runs without an AI assistant (`nodeSkip`, `RouteNotOnThisHost`, `CIRISApiClient.kt:300-306`, `:10983`) | a read's `not_here`; a write's `on_fail`, since nobody was there to say no | `not_on_this_node`; the write's `_unknown` line |
 | a status with a sentence and no id (503 "Runtime control service not available", 500 `str(e)`, the node's plain-text 502 when it cannot reach the agent, `src/proxy.rs:167`), no answer, or a 200 that cannot be read | a read is `failed`; a write's `on_fail` | `error`; the write's `_unknown` line |
 | 401 | not in the model: the session layer answers it (`SessionRetry`, `CIRISApiClient.kt:244-245`) | the shell's sign-in |
 
-The agent sends none of its refusals of these routes with an id of its own
-(§6, item 9). So a write's refusal is named `declined`, not `refused`, and its
-line cannot say which refusal it was; only the owner's stop carries a `kind`,
-which is what the reads' `refused` is keyed on. A 200 with `success: false` is
-a refusal although its status says success: the screen must read `success`
-before it says anything was done.
+The agent sends none of its refusals of these routes with an id of its own (§6,
+item 9). So a write's refusal is named `declined`, not `refused`; only the
+owner's stop carries a `kind`, which is what the reads' `refused` is keyed on.
+The line of a declined write says in the person's language what was not done,
+and why where the app has a sentence for the reason (`NotDone`): the owner's
+stop, a caller who is not one of the AI assistant's administrators, an ended
+session, too many requests, a step of the wizard that was taken before with
+something else. For any other reason the agent's own sentence
+stands under the line and is said to be its own words
+(`mobile.adapter_own_words`); in the wizard every password and key that was
+typed is masked in it. A 200 with `success: false` is a refusal although its
+status says success: the screen reads `success` before it says anything was
+done.
 
 ```yaml csd:inputs
 local:
@@ -221,7 +227,8 @@ local:
   expanded:     {type: bool}
   # What is over the page: the add menu (AdaptersScreen `showAddMenu`) or the wizard (AdapterWizardDialog).
   dialog:       {type: enum, values: [closed, menu, wizard]}
-  # What the last reload or removal came to, drawn until the next one starts or the person refreshes.
+  # What the last reload or removal came to, drawn until the next reload starts, the sheet of a removal opens or the
+  # person refreshes.
   #   *_declined: the AI assistant answered no. Its answers carry a sentence and no id: a 200 with success false
   #     ("Unable to unload last adapter providing COMM service: <id>", adapter_manager.py:400; "Reload failed: ..."),
   #     404 "Adapter '<id>' not found", 400 "Failed to unload adapter: ...", 403 "Insufficient permissions. Requires
@@ -234,22 +241,30 @@ local:
   #     found" (:429-432), or the owner's stop. unknown: no answer, or a 5xx.
   tested:       {type: enum, values: [none, passed, failing, skipped, declined, unknown]}
   # The last connector removal that did not happen: declined (403 :566-569, 404 :573-576, the owner's stop) or
-  # unknown (no answer, a 5xx).
+  # unknown (no answer, a 5xx). Drawn until the sheet of its next removal opens.
   conn_removal: {type: enum, values: [none, declined, unknown]}
   # Where the wizard is. `catalog`: the list of what can be added, before any configuration session. `none`: a session
   # asked for from a row (Re-authenticate, Edit) did not start, and there is nothing to show but why. Otherwise the
   # kind of step the AI assistant's session is on, named by its `step_type` (ConfigStepData.stepType), so the members
   # are the six step types a manifest may declare (CIRISAgent v3.0.13, schemas/runtime/manifest.py:211, ConfigurationStep
   # `step_type: Literal["discovery", "oauth", "device_auth", "select", "input", "confirm"]`), and a manifest step the
-  # card cannot draw is a member it lacks: `discovery`, with what the scan the client runs at once found, and
-  # `discovery_empty` when it found nothing; `oauth`, a sign-in in the browser; `device_auth`, a sign-in by a code the
-  # person types at the provider (RFC 8628; gap device-auth-drawn-as-oauth); `select`, with its options; `confirm`,
+  # card cannot draw is a member it lacks: `discovery`, with what the scan the client runs at once found,
+  # `discovery_empty` when it found nothing, and `discovery_unread` when it did not work; `oauth`, a sign-in in the browser; `device_auth`, a sign-in by a code the
+  # person types at the provider (RFC 8628); `select`, with its options; `confirm`,
   # the summary of what will be applied; `input`, a form of the manifest's fields. `ready`: the sign-in moved the
-  # session past its last step, and nothing is applied until the person presses Apply.
-  at:           {type: enum, values: [catalog, none, discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready], lives_while: "dialog = wizard"}
+  # session past its last step, or applying what was set did not work; nothing is applied until the person presses Apply.
+  at:           {type: enum, values: [catalog, none, discovery, discovery_empty, discovery_unread, oauth, device_auth, select, confirm, input, ready], lives_while: "dialog = wizard"}
+  # A select step's ticks: as the AI assistant's options start them (`default_enabled`; §8, question 2), changed by the
+  # person, or `missing`: the step is required and nothing is ticked. The model does not say which options are ticked.
+  ticks:        {type: enum, values: [as_served, changed, missing], lives_while: "dialog = wizard and at = select"}
+  # What the person typed in a discovery step's address field, and in an input step's form (one required field is
+  # modelled). The wizard keeps each while its step is drawn, also when the step was not taken.
+  url:          {type: text, lives_while: "dialog = wizard and at in [discovery, discovery_empty, discovery_unread]"}
+  value:        {type: text, lives_while: "dialog = wizard and at = input"}
   # What the wizard's last call came to: declined (the AI assistant said no, in a sentence: a 200 with success false
   # and its `error` or `message`, 403 "Requires ADMIN role", 404 "Adapter '<type>' not found" or "Session '<id>' not
-  # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in within two minutes).
+  # found", the owner's stop) or unknown (no answer, a 5xx, or no sign-in in time). `declined` also says that a step was
+  # taken before with something else than the person gives now ("Outcomes in the wizard").
   wizard_error: {type: enum, values: [none, declined, unknown], lives_while: "dialog = wizard"}
 reads:
   # GET /v1/system/adapters (CIRISAgent v3.0.13, routes/system/adapters.py:164; require_observer, so any signed-in
@@ -273,7 +288,8 @@ reads:
     where:
       - "adapters.answer = listed or not adapters.rows"
       - "adapters.rows or adapters.reauth = none"
-  # GET /v1/system/adapters/{adapter_id} (adapters.py:807; require_observer), asked the first time a row is opened.
+  # GET /v1/system/adapters/{adapter_id} (adapters.py:807; require_observer), asked the first time a row is opened, and
+  # again after a reload, at Refresh, and when a row whose detail failed is opened again.
   #   read:    200, an AdapterStatusSchema (:861-871).
   #   gone:    404 "Adapter '<id>' not found" (:832): the adapter left between the list and the press.
   #   refused: the owner's stop, as for `adapters`.
@@ -366,8 +382,7 @@ writes:
     observed_by: connectors
   # POST /v1/system/adapters/{adapter_type} (adapters.py:882; ADMIN), for a type with no wizard. Signs no row; undone
   # by removing the adapter. 200 with success false and the load's error as `message` when it did not load (:932-939).
-  # The client sends no config and persist false (`loadAdapter` -> loadAdapterWithConfig(config = null, persist = false)),
-  # so the adapter runs until the agent restarts.
+  # The client sends no config and persist false (`loadAdapter`), so the adapter runs until the agent restarts.
   load:
     via: {verb: POST, path: "/v1/system/adapters/{adapter_type}"}
     sends: []
@@ -376,49 +391,60 @@ writes:
     observed_by: adapters
   # POST /v1/system/adapters/{adapter_type}/configure/start (adapter_config.py:258; setup or ADMIN). Opens a
   # configuration session in the agent's memory; nothing the agent does changes until `complete`. Its answer is the
-  # session and its first step; for a first step of kind discovery the client runs the scan at once (a step with no
-  # data, `executeDiscoveryStepInternal`), and the kinds discovery / discovery_empty are what that scan answered.
+  # session and its first step. A first step of kind discovery or select is sent at once with no data, for its scan or
+  # its options (AdaptersViewModel `arrive`): discovery / discovery_empty / discovery_unread say what the scan came to,
+  # and select_missing is a required step whose options start with none ticked. A scan that did not work leaves the step
+  # where it is, with the address to type; options that did not come are this write's decline, or its unknown.
   # 404 "Adapter '<type>' not found" (:297, :317), 403 "Requires ADMIN role" (:70-72), 500 str(e) (:322).
   start:
     via: {verb: POST, path: "/v1/system/adapters/{adapter_type}/configure/start"}
     sends: []
     row: null
     confirm: false
-    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input]
+    answers: [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, select_missing, confirm, input]
   # The same call, made from a row: Re-authenticate (with the adapter's auth step as `start_step_id`) or Edit.
   restart:
     via: {verb: POST, path: "/v1/system/adapters/{adapter_type}/configure/start"}
     sends: []
     row: null
     confirm: false
-    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input]
+    answers: [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, select_missing, confirm, input]
   # POST /v1/system/adapters/configure/{session_id}/step (adapter_config.py:395; setup or ADMIN), and then, as the
   # client does, GET /v1/system/adapters/configure/{session_id} (:325) for where the session is now
-  # (`handleStepResult`): the kind of the next step, or `finished` when the session is past its last step, upon which
+  # (`afterStep`): the kind of the next step, or `finished` when the session is past its last step, upon which
   # the client sends `complete`. A step the agent did not take is a 200 with success false and its `error` (:416-423).
+  # After no answer the session is read as well: where it has moved on the step was taken, and only where it has not is
+  # it unknown. Then the next press reads the session before it sends anything, so a step is not sent to the one after it:
+  # what the person gives at that press is sent only when the step was not taken ("Outcomes in the wizard").
+  # What it sends is not in `sends:`, which is one list for a write (L12), and each press of a step sends something else:
+  # the address typed or the item picked, the fields of the form by name (a switch as true or false, a number as a number:
+  # `formValues`), the ids of the options ticked ("skip" for an optional step with none: `selectionOf`), or nothing.
   step:
     via: {verb: POST, path: "/v1/system/adapters/configure/{session_id}/step"}
     sends: []
     row: null
     confirm: false
-    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input, finished]
-  # The sign-in: the same step route with `callback_base_url` (`initiateOAuthStep`). Its answer carries the provider's
+    answers: [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, select_missing, confirm, input, finished]
+  # The sign-in: the same step route with `callback_base_url` (`signInInBrowser`). Its answer carries the provider's
   # authorize address, which the client opens in the browser; the person signs in there, the provider calls the agent
-  # back (:486, :568), and the client reads the session every second (`startOAuthPolling`) until the step moves on. So
+  # back (:486, :568), and the client reads the session every second (`waitForMove`) until the step moves on. So
   # it runs past its press, and its answer is where the session moved to. No authorize address is the agent declining;
   # two minutes with no move is no answer. Stopping it leaves nothing on the agent that this screen can see: the
   # session is in its memory, and is not completed. On a `device_auth` step the same press is the device sign-in
   # (adapter_configuration/service.py:539-628): the step carries the address it signs in at (`portal_url`, :557; a
-  # discovery step before it keeps what was picked as `base_url`, :321, not as `portal_url`), the agent answers the provider's verification address
-  # and a `user_code` the person types there, and the client sends the step again with `poll: true` until the agent
-  # answers `complete` (the step moves on) or a refusal; `pending` is no move yet.
+  # discovery step before it keeps what was picked as `base_url`, :321, so the client sends that one as `portal_url` where
+  # the session has no other), the agent answers the provider's verification address and a `user_code` the person types
+  # there, and the client sends the step again with `poll: true`, as often as the agent asks for (`interval`), until the
+  # agent answers `complete` (the step moves on) or a refusal; `pending` is no move yet. A code that nobody typed while it
+  # lived (`expires_in`) is no answer. An answer without a code gives the address alone: the client opens nothing, draws it
+  # and reads the session, because the same step sent again would begin another sign-in.
   authorize:
     via: {verb: POST, path: "/v1/system/adapters/configure/{session_id}/step"}
     sends: []
     row: null
     confirm: false
     in_flight: true
-    answers: [discovery, discovery_empty, oauth, device_auth, select, confirm, input, finished]
+    answers: [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, select_missing, confirm, input, finished]
     stop: {by: stop_sign_in, leaves: nothing}
   # POST /v1/system/adapters/configure/{session_id}/complete (adapter_config.py:656; setup or ADMIN). Applies the
   # session's configuration and loads the adapter, saved to start with the agent (persist true). Signs no row; undone by
@@ -442,7 +468,8 @@ defs:
   in_wizard:   "dialog = wizard"
   on_catalog:  "dialog = wizard and at = catalog"
   types_rows:  "types = ok and types.answer = listed and types.rows"
-  in_session:  "dialog = wizard and at in [discovery, discovery_empty, oauth, device_auth, select, confirm, input, ready]"
+  on_scan:     "dialog = wizard and at in [discovery, discovery_empty, discovery_unread]"
+  in_session:  "dialog = wizard and at in [discovery, discovery_empty, discovery_unread, oauth, device_auth, select, confirm, input, ready]"
 ```
 
 ```yaml csd:view
@@ -473,9 +500,9 @@ instances:
       not_on_this_node: [adapters_not_on_this_node, adapters_refresh_not_on_this_node]
     was_why: "a failed read is one state, with rows or without: the code draws it as a page (adapters_error, adapters_not_on_this_node) when no rows are held and as a line over the last rows (adapters_refresh_*) when they are, and the rows it keeps are the gap failed-reread-keeps-rows"
   # One row per adapter.
-  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: has_rows, was: "adapters_row_$adapter"}
-  - {id: adapter_state, primitive: Chip, of: adapters, per: adapter, present: has_rows}
-  - {id: reauth_needed, primitive: FieldRow, of: adapters, per: adapter, present: "has_rows and adapters.reauth = needed"}
+  - {id: adapter, primitive: ItemRow, of: adapters, per: adapter, present: has_rows, was: "row_adapters_adapter.${adapter.id}"}
+  - {id: adapter_state, primitive: Chip, of: adapters, per: adapter, present: has_rows, was: "chip_adapters_adapter_state.$key"}
+  - {id: reauth_needed, primitive: FieldRow, of: adapters, per: adapter, present: "has_rows and adapters.reauth = needed", was: "txt_adapters_reauth_needed.$key"}
   # What the open row says about its adapter.
   - id: detail
     primitive: StateBlock
@@ -489,11 +516,18 @@ instances:
       refused:   "detail = ok and detail.answer = refused"
       gone:      "detail = ok and detail.answer = gone"
       populated: detail_read
-  - {id: services, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.services", was: "adapters_services_$key"}
-  - {id: services_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.services"}
-  - {id: tools, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.tools", was: "adapters_tools_$key"}
-  - {id: tools_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.tools"}
-  - {id: activity, primitive: Metric, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.metrics", shown: detail_read, was: "adapters_metrics_$key"}
+    was:
+      root: "state_adapters_detail.$key"
+      loading: "state_adapters_detail__loading.$key"
+      error: "state_adapters_detail__error.$key"
+      refused: "state_adapters_detail__refused.$key"
+      gone: "state_adapters_detail__gone.$key"
+      populated: "state_adapters_detail__populated.$key"
+  - {id: services, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.services", was: "txt_adapters_services.$key"}
+  - {id: services_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.services", was: "txt_adapters_services_none.$key"}
+  - {id: tools, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.tools", was: "txt_adapters_tools.$key"}
+  - {id: tools_none, primitive: FieldRow, of: detail, per: adapter, present: "has_rows and expanded and detail_read and not detail.tools", was: "txt_adapters_tools_none.$key"}
+  - {id: activity, primitive: Metric, of: detail, per: adapter, present: "has_rows and expanded and detail_read and detail.metrics", shown: detail_read, was: "stat_adapters_activity.$key"}
   # What the last reload or removal came to.
   - {id: reload_declined, primitive: FieldRow, present: "act_result = reload_declined"}
   - {id: reload_unknown, primitive: FieldRow, present: "act_result = reload_unknown"}
@@ -533,10 +567,10 @@ instances:
   - {id: standing, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_standing_$i"}
   - {id: grant, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_grant_$i"}
   - {id: delegation, primitive: FieldRow, of: connectors, per: connector, present: conn_rows, was: "adapters_connector_delegation_$i"}
-  - {id: testing, primitive: FieldRow, of: connector_test, per: connector, present: "conn_rows and connector_test = pending"}
+  - {id: testing, primitive: FieldRow, of: connector_test, per: connector, present: "conn_rows and connector_test = pending", was: "txt_adapters_testing.$id"}
   - {id: test_result, primitive: FieldRow, per: connector, present: "conn_rows and tested != none and connector_test != pending", was: "adapters_connector_test_result_$i"}
-  - {id: connector_remove_declined, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = declined"}
-  - {id: connector_remove_unknown, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = unknown"}
+  - {id: connector_remove_declined, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = declined", was: "txt_adapters_connector_remove_declined.$id"}
+  - {id: connector_remove_unknown, primitive: FieldRow, per: connector, present: "conn_rows and conn_removal = unknown", was: "txt_adapters_connector_remove_unknown.$id"}
   - id: remove_connector
     primitive: ConfirmSheet
     while: conn_rows
@@ -547,7 +581,7 @@ instances:
         on_refused: [{set: {conn_removal: declined}}, {ask: connectors}]
         on_fail:    [{set: {conn_removal: unknown}}, {ask: connectors}]
     was: {root: sheet_connector_remove, fact_1: connector_remove_fact_1, fact_2: connector_remove_fact_2, fact_3: connector_remove_fact_3, note: connector_remove_note, confirm: btn_connector_remove_confirm, cancel: btn_connector_remove_cancel}
-  # The add menu, over the page (an AlertDialog, untagged).
+  # The add menu, over the page (an AlertDialog).
   - {id: add_menu, primitive: CardShell, present: "dialog = menu"}
   # The wizard, over the page (AdapterWizardDialog).
   - {id: wizard, primitive: CardShell, present: in_wizard}
@@ -565,40 +599,51 @@ instances:
       populated:        types_rows
   - {id: wizard_declined, primitive: FieldRow, present: "in_wizard and wizard_error = declined"}
   - {id: wizard_unknown, primitive: FieldRow, present: "in_wizard and wizard_error = unknown"}
-  # A discovery step: what the scan found is a list of presses (acts, `discovered`); the address field is under it.
+  # A discovery step: what the scan found is a list of presses (acts, `discovered`), or one line that says it found
+  # nothing, or that it did not work; the address field is under it.
   - {id: nothing_found, primitive: FieldRow, present: "in_wizard and at = discovery_empty"}
-  - {id: manual_url, primitive: Field, untracked: true, present: "in_wizard and at in [discovery, discovery_empty]", was: input_manual_url}
+  - {id: scan_failed, primitive: FieldRow, present: "in_wizard and at = discovery_unread"}
+  - {id: manual_url, primitive: Field, var: url, present: on_scan, was: input_manual_url}
   # A sign-in step, while the person signs in in the browser.
   - {id: waiting, primitive: FieldRow, of: authorize, present: "in_wizard and authorize = pending"}
   # A device sign-in, while it is out: the code to type and where to type it (the answer's user_code and address).
   - {id: user_code, primitive: FieldRow, of: authorize, present: "in_wizard and at = device_auth and authorize = pending"}
-  # A select step's options, a confirm step's summary of what will be applied, an input step's fields.
+  # A select step's options: the list, or a line that says there is nothing to choose, and one row per option, with a
+  # checkbox, or with a radio button where the step takes one (`SelectStepContent`, `takesOne`; "A select step's ticks").
+  # Then a confirm step's summary of what will be applied, an input step's fields.
   - {id: options, primitive: FieldRow, present: "in_wizard and at = select"}
+  - {id: option, primitive: Choice, var: ticks, present: "in_wizard and at = select", was: {as_served: "opt_adapters_option.${option.id}", changed: "opt_adapters_option.${option.id}", missing: "opt_adapters_option.${option.id}"}}
   - {id: collected, primitive: FieldRow, present: "in_wizard and at = confirm"}
-  - {id: config_field, primitive: Field, per: field, untracked: true, present: "in_wizard and at = input", was: "input_config_${field.name}"}
-  # The sign-in moved the session past its last step: nothing is applied yet.
-  - {id: signed_in, primitive: FieldRow, present: "in_wizard and at = ready"}
+  - {id: config_field, primitive: Field, per: field, var: value, present: "in_wizard and at = input", was: "input_config_${field.name}"}
+  # The sign-in moved the session past its last step: nothing is applied yet. After a try that did not work the
+  # wizard's line stands here in its place.
+  - {id: signed_in, primitive: FieldRow, present: "in_wizard and at = ready and wizard_error = none"}
 ```
 
 ```yaml csd:acts
 acts:
-  # Not presses: the screen asks when it opens (CIRISApp.kt, Screen.Adapters, DisposableEffect -> fetchAdapters), and
-  # again every 10 s while it is drawn (startPolling, POLL_INTERVAL_MS).
+  # Not presses: the screen asks when it opens (CIRISApp.kt, Screen.Adapters, DisposableEffect -> startPolling), and
+  # again every 10 s while it is drawn (POLL_INTERVAL_MS).
   - {id: entry, present: "adapters = idle", effect: [{ask: adapters}]}
   - {id: poll, present: "adapters in [ok, failed]", effect: [{ask: adapters}]}
-  # The open row asks its detail the first time it is opened (toggleExpanded -> fetchAdapterDetails).
+  # The open row asks its detail while it holds none (askOpenRows): the first time it is opened, and after a reload or a
+  # Refresh, which let the held one go.
   - {id: detail_entry, present: "has_rows and expanded and detail = idle", effect: [{ask: detail}]}
-  # The connectors section asks when it is first drawn (LaunchedEffect -> AdapterConnectorsViewModel.load).
+  # A row whose detail failed, was refused or found the adapter gone asks again when it is opened again (toggleExpanded).
+  - {id: detail_again, present: "has_rows and expanded and (detail = failed or (detail = ok and detail.answer in [gone, refused]))", effect: [{ask: detail}]}
+  # The connectors are asked for once in a visit, when the list first has an answer (AdapterConnectorsViewModel.loadOnce),
+  # and again at Refresh.
   - {id: connectors_entry, present: "conn_shown and connectors = idle", effect: [{ask: connectors}]}
+  - {id: connectors_again, present: "conn_shown and connectors in [ok, failed]", effect: [{ask: connectors}]}
   # The list of types is asked when the wizard shows it and holds none: after Back, which lets the held list go.
   - {id: types_entry, present: "on_catalog and types = idle", effect: [{ask: types}]}
   - id: refresh
     present: page_open
     enabled: "adapters != pending"
     reason: mobile.state_loading
-    effect: [{set: {act_result: none}}, {ask: adapters}]
-    was: btn_adapters_refresh
-  - {id: expand, per: adapter, present: "has_rows and page_open", effect: [{toggle: expanded}], was: "btn_adapter_expand_$key"}
+    slots: [reason]
+    effect: [{set: {act_result: none}}, {drop: [detail]}, {ask: adapters}]
+  - {id: expand, per: adapter, present: "has_rows and page_open", effect: [{toggle: expanded}], was: "btn_adapters_expand.$key"}
   - id: reload
     per: adapter
     present: "has_rows and page_open"
@@ -608,8 +653,8 @@ acts:
         on_ok:      [{drop: [detail]}, {ask: adapters}]
         on_refused: [{set: {act_result: reload_declined}}, {ask: adapters}]
         on_fail:    [{set: {act_result: reload_unknown}}, {ask: adapters}]
-    was: "btn_adapter_reload_$key"
-  - {id: remove, per: adapter, present: "has_rows and page_open", effect: [{set: {act_result: none}}, {open: remove_adapter}], was: "btn_adapter_remove_$key"}
+    was: "btn_adapters_reload.$key"
+  - {id: remove, per: adapter, present: "has_rows and page_open", effect: [{set: {act_result: none}}, {open: remove_adapter}], was: "btn_adapters_remove.$key"}
   # A row opens the wizard on its own adapter: Re-authenticate where the agent says the adapter has a sign-in step
   # (the banner's button while it needs one, the row's otherwise), Edit in the open row.
   - id: reauth
@@ -622,14 +667,16 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
-    was: "btn_adapter_reauth_$key"
+    was: "btn_adapters_reauth.$key"
   - id: edit_config
     per: adapter
     present: "has_rows and page_open and expanded"
@@ -640,14 +687,16 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
         on_refused: [{set: {at: none}}, {set: {wizard_error: declined}}]
         on_fail:    [{set: {at: none}}, {set: {wizard_error: unknown}}, {ask: adapters}]
-    was: "btn_adapter_edit_config_$key"
+    was: "btn_adapters_edit_config.$key"
   # The +: absent where the routes are not (AdaptersScreen, `listFailure !is ReadFailure.NotOnThisNode`).
   - {id: add, present: "page_open and not not_here", effect: [{set: {dialog: menu}}], was: btn_add_menu}
   - {id: skill_studio, present: "dialog = menu", effect: [{leave: true}], was: btn_skill_studio}
@@ -660,6 +709,9 @@ acts:
   - {id: wizard_dismiss, present: "in_session and authorize != pending", effect: [{set: {dialog: closed}}, {drop: [types]}], was: btn_wizard_dismiss}
   # The sign-in's Stop: while the browser leg is out, the X ends the wait and closes the wizard.
   - {id: stop_sign_in, present: "in_wizard and authorize = pending", effect: [{drop: [authorize]}, {set: {dialog: closed}}, {drop: [types]}]}
+  # Open Browser, under the waiting line of a browser sign-in: it opens the provider's page once more, for a browser
+  # that did not open by itself. The wizard stays as it is.
+  - {id: open_browser, present: "in_wizard and at = oauth and authorize = pending", effect: []}
   # A type: one with a wizard starts a session, one without is loaded as it is.
   - id: pick_setup
     per: type
@@ -670,9 +722,11 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
         on_refused: [{set: {wizard_error: declined}}]
@@ -687,7 +741,8 @@ acts:
         on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-  # A discovery step: pick what the scan found, or scan again when it found nothing.
+    was: "btn_adapters_pick_load.${adapter.adapterType}"
+  # A discovery step: pick what the scan found, scan again when it found nothing or did not work, or type the address.
   - id: discovered
     per: item
     present: "in_wizard and at = discovery"
@@ -697,39 +752,70 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
     was: "item_discovered_${item.id}"
   - id: rescan
-    present: "in_wizard and at = discovery_empty"
+    present: "in_wizard and at in [discovery_empty, discovery_unread]"
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
+        on_refused: [{set: {at: discovery_unread}}, {set: {wizard_error: declined}}]
+        on_fail:    [{set: {at: discovery_unread}}, {set: {wizard_error: unknown}}, {ask: adapters}]
+  # "Connect": the address typed, sent as the discovery step's answer (`submitManualUrl`).
+  - id: submit_url
+    present: on_scan
+    enabled: "url != blank"
+    reason: mobile.adapter_url_reason
+    slots: [reason]
+    effect:
+      - {set: {wizard_error: none}}
+      - issue: step
+        on_ok:
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
+          finished:
+            - issue: complete
+              on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+    was: {root: btn_submit_manual_url, reason: btn_submit_manual_url__reason}
   # A sign-in step: the browser leg (oauth), or the code typed at the provider (device_auth).
   - id: sign_in
     present: "in_wizard and at in [oauth, device_auth] and authorize != pending"
@@ -739,9 +825,11 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
           finished:        [{set: {at: ready}}]
@@ -766,48 +854,81 @@ acts:
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
     was: btn_wizard_confirm
   # A select step: "Next", or "Complete" on the session's last step, sends the options ticked (`submitSelection`).
   - id: choose_next
     present: "in_wizard and at = select"
+    enabled: "ticks != missing"
+    reason: mobile.setup_missing_choose
+    slots: [reason]
     effect:
       - {set: {wizard_error: none}}
       - issue: step
         on_ok:
           discovery:       [{set: {at: discovery}}]
           discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
           oauth:           [{set: {at: oauth}}]
           device_auth:     [{set: {at: device_auth}}]
           select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
           confirm:         [{set: {at: confirm}}]
           input:           [{set: {at: input}}]
           finished:
             - issue: complete
               on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
         on_refused: [{set: {wizard_error: declined}}]
         on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-    was: [btn_wizard_next, btn_wizard_complete]
-    was_why: "one button, drawn as Next or as Complete by whether the step is the session's last, which the model does not carry (the session past its last step is the answer `finished`); an input step's button draws the same two tags and is in the draft fence (`submit_form`)"
+  # "Next", or "Complete" on the session's last step: the fields, sent as the input step's answer (`submitWizardStep`).
+  # Off until every field marked * is filled, a switch among them on (`formReady`).
+  - id: submit_form
+    present: "in_wizard and at = input"
+    enabled: "value != blank"
+    reason: mobile.adapter_step_required_reason
+    slots: [reason]
+    effect:
+      - {set: {wizard_error: none}}
+      - issue: step
+        on_ok:
+          discovery:       [{set: {at: discovery}}]
+          discovery_empty: [{set: {at: discovery_empty}}]
+          discovery_unread: [{set: {at: discovery_unread}}]
+          oauth:           [{set: {at: oauth}}]
+          device_auth:     [{set: {at: device_auth}}]
+          select:          [{set: {at: select}}]
+          select_missing:  [{set: {at: select}}, {set: {ticks: missing}}]
+          confirm:         [{set: {at: confirm}}]
+          input:           [{set: {at: input}}]
+          finished:
+            - issue: complete
+              on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
+              on_refused: [{set: {at: ready}}, {set: {wizard_error: declined}}, {ask: adapters}]
+              on_fail:    [{set: {at: ready}}, {set: {wizard_error: unknown}}, {ask: adapters}]
+        on_refused: [{set: {wizard_error: declined}}]
+        on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
   # Connectors.
   - id: connector_test
     per: connector
     present: "conn_rows and page_open"
     enabled: "connector_test != pending"
     reason: mobile.setup_testing
+    slots: [reason]
     effect:
       - {set: {tested: none}}
       - issue: connector_test
@@ -817,25 +938,25 @@ acts:
           skipped: [{set: {tested: skipped}}, {ask: connectors}]
         on_refused: [{set: {tested: declined}}, {ask: connectors}]
         on_fail:    [{set: {tested: unknown}}, {ask: connectors}]
-    was: "btn_connector_test_$i"
+    was: {root: "btn_connector_test_$i", reason: "btn_connector_test_${i}__reason"}
   - {id: connector_remove, per: connector, present: "conn_rows and page_open", effect: [{set: {conn_removal: none}}, {open: remove_connector}], was: "btn_connector_remove_$i"}
 ```
 
 ```yaml csd:parts
-crossings: [adapters, dialog, at, wizard_error, act_result, connectors, tested]
+crossings: [adapters, dialog, at, ticks, wizard_error, act_result, connectors, tested]
 parts:
   page:
-    inputs: [adapters, detail, expanded, act_result, dialog, at, wizard_error, reload, restart]
-    instances: [count, list, adapter, adapter_state, reauth_needed, detail, services, services_none, tools, tools_none, activity, reload_declined, reload_unknown, entry, poll, detail_entry, refresh, expand, reload, reauth, edit_config]
+    inputs: [adapters, detail, expanded, act_result, dialog, at, ticks, wizard_error, reload, restart]
+    instances: [count, list, adapter, adapter_state, reauth_needed, detail, services, services_none, tools, tools_none, activity, reload_declined, reload_unknown, entry, poll, detail_entry, detail_again, refresh, expand, reload, reauth, edit_config]
   sheets:
     inputs: [sheet, adapters, act_result, connectors, tested, conn_removal, dialog, remove, connector_remove]
     instances: [remove_adapter, remove_connector, remove_declined, remove_unknown, connector_remove_declined, connector_remove_unknown, remove, connector_remove]
   connectors:
     inputs: [connectors, tested, connector_test, adapters, dialog]
-    instances: [connectors_section, connectors, connector, standing, grant, delegation, testing, test_result, connectors_entry, connector_test]
+    instances: [connectors_section, connectors, connector, standing, grant, delegation, testing, test_result, connectors_entry, connectors_again, connector_test]
   wizard:
-    inputs: [dialog, at, wizard_error, types, adapters, load, start, step, authorize, complete]
-    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, manual_url, waiting, user_code, options, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, pick_setup, pick_load, discovered, rescan, sign_in, finish, apply, choose_next]
+    inputs: [dialog, at, ticks, url, value, wizard_error, types, adapters, load, start, step, authorize, complete]
+    instances: [add_menu, wizard, types, wizard_declined, wizard_unknown, nothing_found, scan_failed, manual_url, waiting, user_code, options, option, collected, config_field, signed_in, types_entry, add, skill_studio, import_skill, add_adapter, menu_cancel, wizard_close, wizard_back, wizard_dismiss, stop_sign_in, open_browser, pick_setup, pick_load, discovered, rescan, submit_url, sign_in, finish, apply, choose_next, submit_form]
 ```
 
 **Reading the blocks.**
@@ -847,7 +968,10 @@ open. While either is, nothing on the page under it can be pressed
 
 *The list.* The screen asks for the list when it opens and every ten seconds
 while it is drawn (`entry`, `poll`); Refresh asks again and is off while a read
-is out, with `mobile.state_loading` as its reason. The header's count is drawn
+is out, with `mobile.state_loading` as its reason. It lets the details of the
+open rows go, so they are asked again, and asks for the connectors again. The
+page starts anew each time it is opened: nothing of the last visit is drawn,
+not its rows, its open row, its line or its wizard. The header's count is drawn
 only from a list that was read: before that, and after a read that failed, it
 is an em dash. The `+` is offered unless the list's answer says this host has
 no adapter routes. One adapter is modelled. Whether its row offers
@@ -859,16 +983,19 @@ button, `none` neither (RuntimeAdapterStatus `needs_reauth`, `has_auth_step`,
 *An open row.* Opening a row asks for its detail the first time
 (`detail_entry`), and what the detail says is a block of its own, with `gone`
 for an adapter that left between the list and the press. A reload the agent
-made lets the held detail go, so the next open asks again (`drop: [detail]`).
-Services and tools are drawn when the detail names some, and "None" only when
-the detail was read and named none. The activity line is drawn only when the
-answer has `metrics`, which the agent sends once the adapter has handled a
-message or had an error (`adapters.py:841-854`).
+made and a Refresh let the held detail go, and an open row asks again (`drop:
+[detail]`). A row whose detail failed, was refused or found the adapter gone
+asks again when it is opened again (`detail_again`). Services and tools are
+drawn when the detail names some, and "None" only when the detail was read and
+named none. The activity line is drawn only when the answer has `metrics`,
+which the agent sends once the adapter has handled a message or had an error
+(`adapters.py:841-854`).
 
 *Reload and removal.* Each reads the list again whatever its outcome: after a
 decline the list that offered it may be old, and after no answer it is not
 known whether anything changed. Each outcome is one line (`act_result`), drawn
-until the next reload, removal or refresh. The removal is confirmed (L6): no
+until the next reload, the sheet of a removal or a refresh. The removal is
+confirmed (L6): no
 route this screen calls puts the adapter back (the write's comment). No write
 on this screen signs a row, so no family of CC's `manifests/transitions.json`
 answers for its confirm; each confirm here follows from the write's
@@ -877,83 +1004,123 @@ reload takes one step, because a second reload restarts the adapter again; what 
 reload does besides, in v3.0.13, is §6, item 8.
 
 *Connectors.* The section is drawn once the list has an answer or has failed:
-the Kotlin draws it under the list, the empty card and the error card, and not
-while the first read is out (`AdaptersScreen.kt:162-229`). It asks once, when
-first drawn. A test runs past its press (`connector_test`, `in_flight: true`):
-while it is out the row says so and Test is off, with `mobile.setup_testing` as
-its reason. Its three answers are told apart as §7 says, so a test the agent
-says it skipped is drawn as not run, never as passed. A connector's removal is
-confirmed like an adapter's, and a removal the agent made clears the test line.
+under the list, the empty card and the error card, and not while the first read
+is out. It asks once in a visit, when first drawn (`connectors_entry`), and
+again at Refresh (`connectors_again`). A test runs past its press
+(`connector_test`, `in_flight: true`): while it is out the row says so and Test
+is off, with `mobile.setup_testing` as its reason. Its three answers are told
+apart as §7 says, so a test the agent says it skipped is drawn as not run,
+never as passed. A connector's removal is confirmed like an adapter's, its sheet
+takes the line of its last removal away as well, and a removal the agent made
+clears the test line.
 
 *The wizard.* "Add adapter" opens the wizard on the catalog and asks for the
 types (`add_adapter`). A type with a configuration wizard starts a session
 (`pick_setup`); one without is loaded as it is (`pick_load`), and the wizard
 closes once the agent loaded it. The answer of a session's call is the kind of
-step it is on, named by the manifest's `step_type`: `discovery` (after the
-scan the client runs at once, with what it found) or `discovery_empty` (it
-found nothing), `oauth` (a sign-in in the browser), `device_auth` (a sign-in by
-a code), `select` (with its options), `confirm` (the summary of what will be
-applied), `input` (a form), and `finished` once the session is past its last
-step. Those are the six step types a manifest may declare (CIRISAgent v3.0.13,
+step it is on, named by the manifest's `step_type`: `discovery` (after the scan
+the client runs at once, with what it found), `discovery_empty` (it found
+nothing) or `discovery_unread` (it did not work), `oauth` (a sign-in in the
+browser), `device_auth` (a sign-in by a code), `select` (with its options) or
+`select_missing` (a required one whose options start with none ticked, so its
+Next starts off), `confirm` (the summary of what will be applied), `input` (a
+form), and `finished` once the session is past its last step. On every
+discovery step the person can type the address. The kinds are the six step
+types a manifest may declare (CIRISAgent v3.0.13,
 `schemas/runtime/manifest.py:211`), each a member of `at`, so a manifest step
 this card cannot draw is a member it lacks, found when a run is planned rather
 than on a device (CIRISHarness#94). No manifest in v3.0.13 declares a
-`device_auth` step; it is drawn because the schema allows one. A press inside a session sends the step and lands on the next kind;
-a press whose step finishes the session sends `complete` after it, which
-applies the configuration, loads the adapter and saves it to start with the AI
-assistant (`persist: true`). Re-authenticate and Edit open the wizard straight
-on their adapter's session (`restart`). When that session does not start, the
-wizard shows why and nothing else (`at = none`), and its X closes it. In a
-session, Back returns to the catalog and asks for the types again, and X closes
-the wizard. Neither is drawn while a sign-in is out.
+`device_auth` step; it is drawn because the schema allows one. A press inside a
+session sends the step and lands on the next kind; a press whose step finishes
+the session sends `complete` after it, which applies the configuration, loads
+the adapter and saves it to start with the AI assistant (`persist: true`). When
+that was declined, or got no answer, the wizard stays with its line and Apply
+(`at = ready`): the steps are taken, and only `complete` can be sent again.
+Re-authenticate and Edit open the wizard straight on their adapter's session
+(`restart`). When that session does not start, the wizard shows why and nothing
+else (`at = none`), and its X closes it. In a session, Back returns to the
+catalog and asks for the types again, and X closes the wizard. Neither is drawn
+while a sign-in is out.
 
 *The sign-in.* `sign_in` sends the step with a callback address. The agent
 answers with the provider's authorize address, which the client opens in the
-browser, and the client reads the session until the step moves on
-(`authorize`, `in_flight: true`). While it is out the wizard says it is waiting
-(`waiting`) and offers one control, its Stop (`stop_sign_in`), which ends the
-wait and closes the wizard; it leaves nothing on the agent that this screen can
-see. On a `device_auth` step the same press asks the agent for a code: the
-answer is the provider's verification address and the code to type there,
-which the wizard draws while the sign-in is out (`user_code`), and the client
-sends the step again until it moves on. The Kotlin draws this step as the
-browser sign-in and cannot finish it (gap `device-auth-drawn-as-oauth`). A sign-in that moves the session past its last step applies nothing by
-itself: the wizard says the sign-in is done (`signed_in`), and Apply sends
-`complete` (`finish`). The registry refuses a write sent by the answer of a
-write in flight (L12), so what is applied is sent at a press.
+browser, and the client reads the session until the step moves on (`authorize`,
+`in_flight: true`). While it is out the wizard says it is waiting (`waiting`)
+and offers two controls. Its Stop (`stop_sign_in`) ends the wait and closes the
+wizard; it leaves nothing on the agent that this screen can see. Open Browser
+(`open_browser`) opens the provider's page once more, for a browser that did
+not open by itself, and changes nothing here. On a `device_auth` step the same
+press asks the agent for a code: the answer is the provider's verification
+address and the code to type there, which the wizard draws while the sign-in is
+out (`user_code`), and the client sends the step again with `poll: true` until
+it moves on. A sign-in that moves the session past its last step applies
+nothing by itself: the wizard says the sign-in is done (`signed_in`), and Apply
+sends `complete` (`finish`). The registry refuses a write sent by the answer of
+a write in flight (L12), so what is applied is sent at a press.
 
 *Outcomes in the wizard.* `wizard_error` is what the wizard's last call came
 to: `declined`, one line in the person's language, or `unknown`, no answer (a
-5xx, or no sign-in within two minutes). After no answer the list is read again,
-because a `complete` or a `load` with no answer may have added the adapter; a
-session that did not start from the catalog reads the catalog again instead.
+5xx, or no sign-in in time: two minutes in the browser, as long as a code lives
+for a code). After no answer the list is read again, because a `complete` or a
+`load` with no answer may have added the adapter; a session that did not start
+from the catalog reads the catalog again instead. The step may have been taken
+all the same, so the next press reads the session first and goes on from where
+it stands.
+
+A step is taken once, and nothing takes it back. So where the step was taken and
+that press gives something else than was sent (another address or found device,
+another password or tick, or a new scan), it is not sent. The wizard goes to
+where the session stands and says there that what was given the first time still
+counts, and that the setup has to be begun again to give something else
+(`declined`, `mobile.adapter_step_taken`). That press applies nothing: where no
+step is left the wizard waits for Apply (`at = ready`). Where the options of the
+next choice don't come the wizard can't go there; it stays, and says the same
+unless it knows why (the owner's stop and the like), with the agent's own words
+under it.
 
 **What the model leaves out** (`CSD5.md` §6, and these):
 
 * *One of each.* One adapter, one connector, one type and one discovered item
-  are modelled, and an input step's fields are not tracked. The two sheets do
-  not carry which row opened them. The Kotlin keeps a set of open rows and a
-  detail per adapter (`expandedAdapterIds`, `adapterDetails`).
+  are modelled, and an input step's form is one required field. The two sheets
+  do not carry which row opened them. The Kotlin keeps a set of open rows and a
+  detail per adapter (`expandedAdapterIds`, `adapterDetails`), and lets both go
+  for an adapter that left the list.
 * *Time.* The list is asked when the screen opens and every ten seconds while
-  it is drawn (`startPolling`, `POLL_INTERVAL_MS`). The sign-in's session is
-  read every second for up to two minutes (`startOAuthPolling`), every two
-  seconds by the dialog while it waits (`OAuthStepContent`), and once when the
-  app comes back to the foreground (`checkOAuthOnResume`); each waits for its
-  last answer, and one of these reads is open at a time (CIRISClient#647). The model has each as
-  a read that may answer at any step, and the two minutes as the sign-in's
-  `unknown`.
+  it is drawn (`startPolling`, `POLL_INTERVAL_MS`). A browser sign-in's session
+  is read every second for up to two minutes (`waitForMove`), and every two
+  seconds by the wizard while it waits (`SignInStepContent`), which is what
+  notices the sign-in after the app was suspended behind the browser; each
+  waits for its last answer, and one of these reads is open at a time
+  (CIRISClient#647). A code is asked about as often as the agent says, for as
+  long as it lives. The model has each as a read that may answer at any step,
+  and the time that is up as the sign-in's `unknown`.
 * *Writes in flight.* The model keeps two in flight, the sign-in and a
   connector's test. The Kotlin ignores a reload or a removal pressed while
-  another is out, and turns Refresh off meanwhile (`operationInProgress`;
-  `isLoading = isAdaptersLoading || adaptersOperationInProgress`, CIRISApp.kt).
+  another is out, and turns Refresh off meanwhile (`operationInProgress`).
   While any wizard call is out it draws a spinner and "Loading" in place of the
-  wizard's content (`AdapterWizardDialog.kt:129-141`), so no press inside it can
-  be made then.
+  wizard's content, so no press inside it can be made then. X and Back can: what
+  was sent goes on, nothing is sent after it, and after a `load` or a `complete`
+  the list is read again. A press that is out when the page is left goes on as
+  well, and what it came to is not said on the next visit.
 * *A step is two calls.* The client sends the step and then reads the session
-  for where it is (`handleStepResult`), and runs a discovery or select step it
-  lands on at once with no data, for its scan or its options
-  (`executeDiscoveryStepInternal`, `fetchSelectOptionsInternal`). The model has
-  the pair as one write whose answer is the step the session landed on.
+  for where it is (`afterStep`), after no answer as well, and runs a discovery or
+  select step it lands on at once with no data, for its scan or its options
+  (`arrive`). The model has the pair as one write whose answer is the step the
+  session landed on. It lands with no line beside it: that the wizard goes on and
+  says at once that another answer came too late is not in the model.
+* *What a step sends.* The address, the form, the ticks, the item picked, or
+  nothing: a write has one list of what it sends, so `step` has none and the gate
+  does not hold it to L12. Each is sent from what is drawn: a field the person
+  left as it was goes with the value it shows, and a blank one is not sent.
+* *A field that is only shown, and one that is not asked.* The answer marks a
+  field `readonly` (the moment a consent was given, in the adapter for the
+  accord's traces): it is drawn with its value and is off, so nothing typed goes
+  out in its place; where it is blank it is not sent, and the adapter fills it
+  in. A field with a `depends_on` names another field and the values that one
+  must hold (the MCP server's host and port, for a server that is reached over
+  the network). It is drawn, required and sent only while that field holds one
+  of them, as it is filled in on this step or as an earlier step left it in
+  `collected_config`; where neither says, it is asked (`ConfigStepData.asked`).
 * *Where a session starts.* Re-authenticate starts the session at the
   adapter's sign-in step (`startStepId = authStepId`), Edit at the first. Both
   are `restart`, and its answer says where the session is.
@@ -964,184 +1131,90 @@ session that did not start from the catalog reads the catalog again instead.
   model has none: a 403 is a write's decline, and `admin_only` on the two reads
   that answer it.
 * *What a row says.* The name, the type, the Running or Stopped chip, the
-  banner's reason, the open row's configuration (`mobile.adapter_no_config`
-  when it has none), the services and tools, the count of messages and errors.
-  The model has that each is drawn, not what it says.
-* *A select step's ticks.* The options are checkboxes the Kotlin starts from
-  each option's `default_enabled`. The model sends what is ticked without
-  tracking it (§8, question 2). The Kotlin turns the step's Next off while it
-  has no options, which is not a state of the model: options that never came,
-  or a step that offered none (gap `select-options-failure-spins`).
+  banner's reason (in the adapter's own words, and said to be), the open row's
+  configuration (`mobile.adapter_no_config` when it has none; whatever is named
+  like a password or a key is masked), the services and tools, the count of
+  messages and errors. The model has that each is drawn, not what it says. The
+  words are the app's, in the person's language; the names of the settings, the
+  services and the tools are the ones the AI assistant sends, made readable.
+* *A select step's ticks.* The options are rows (`option`) the Kotlin
+  starts from each option's `default_enabled`. A step takes one of them, and its
+  rows are radio buttons, where the answer says `multiple: false` and names the
+  one field the choice goes into (`fields`), as SQL's database, the MCP client's
+  transport and the MCP server's sign-in do: a press takes the place of the last
+  choice, and of several options the adapter starts as on the first one stays.
+  Any other step takes several, with checkboxes. For a step without such a field
+  that is not told: the AI assistant answers `multiple: false` for an adapter
+  that left it out as well, and Home Assistant's features and cameras and
+  Reddit's kinds of post, where several are meant, are answered like that (§8,
+  question 5). `ticks` says whether the person
+  changed one and whether a required step has none, not which are ticked, and the
+  model sends what is ticked without saying it (§8, question 2). A step that
+  offers nothing says so where its options would stand, and goes on only when it
+  is optional; the model has it as any other select step.
 * *The menu's other two.* Skill Studio and Import skill leave this screen for
   screens with cards of their own.
-* *The screen asking.* `entry`, `poll`, `detail_entry`, `connectors_entry` and
-  `types_entry` are not presses. The tags derived for them
-  (`btn_adapters_entry` and the rest) exist in no Kotlin and are never drawn.
+* *The screen asking.* `entry`, `poll`, `detail_entry`, `detail_again`,
+  `connectors_entry`, `connectors_again` and `types_entry` are not presses. The
+  tags derived for them (`btn_adapters_entry` and the rest) exist in no Kotlin
+  and are never drawn.
 
 The old tags, and what CSD/5 derives for them (`check_csd5.py --tags CSD-020`
 prints the same):
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_adapters_list` (value: the state) | none: no tag says which state the list is in (gap `list-state-not-said`) |
-| `state_adapters_list__populated` | `adapters_list`: the list's scroll column, drawn whenever rows are held (`AdaptersScreen.kt:211-212`) |
-| `state_adapters_list__empty`, `state_adapters_list__loading` | `adapters_empty`, `adapters_loading` (`:172`, `:200`) |
-| `state_adapters_list__error`, `state_adapters_list__not_on_this_node` | `adapters_error`, `adapters_not_on_this_node` from `ReadFailureBlock(tagPrefix = "adapters")` while no rows are held (`:163`), and `adapters_refresh_error`, `adapters_refresh_not_on_this_node`, a line over the rows when some are (`:208`): one state each, merged |
-| `state_adapters_list__idle`, `state_adapters_list__refused` | none |
-| `stat_adapters_count` | none: the header's count is untagged (gap `header-drawn-unread`) |
-| `row_adapters_adapter.<adapter>` | `adapters_row_<type>` (`:217`): one tag per adapter type, not per adapter (gap `rows-keyed-by-type`) |
-| `btn_adapters_expand`, `btn_adapters_reload`, `btn_adapters_remove`, `btn_adapters_reauth`, `btn_adapters_edit_config` (each `.<adapter>`) | `btn_adapter_expand_<type>`, `btn_adapter_reload_<type>`, `btn_adapter_remove_<type>`, `btn_adapter_reauth_<type>` (the banner's and the row's, `:564`, `:788`), `btn_adapter_edit_config_<type>` |
-| `txt_adapters_services`, `txt_adapters_tools`, `stat_adapters_activity` (each `.<adapter>`) | `adapters_services_<type>`, `adapters_tools_<type>`, `adapters_metrics_<type>` (`:664`, `:699`, `:740`) |
-| `chip_adapters_adapter_state`, `txt_adapters_reauth_needed`, `txt_adapters_services_none`, `txt_adapters_tools_none` (each `.<adapter>`) | none: drawn and untagged (gap `row-lines-untagged`) |
-| `state_adapters_detail.<adapter>` and its states | none: the detail's state is not kept (gap `detail-failure-drawn-as-none`) |
-| `txt_adapters_reload_declined`, `txt_adapters_reload_unknown`, `txt_adapters_remove_declined`, `txt_adapters_remove_unknown` | none: the outcome is logged, not drawn (gap `act-outcomes-not-drawn`) |
+| `state_adapters_list` (value: the state) | the same name, on the page's column (`adaptersListState`) |
+| `state_adapters_list__populated` | `adapters_list`: the list's scroll column, drawn whenever rows are held |
+| `state_adapters_list__empty`, `state_adapters_list__loading` | `adapters_empty`, `adapters_loading` |
+| `state_adapters_list__error`, `state_adapters_list__not_on_this_node` | `adapters_error`, `adapters_not_on_this_node` from `ReadFailureBlock(tagPrefix = "adapters")` while no rows are held, and `adapters_refresh_error`, `adapters_refresh_not_on_this_node`, a line over the rows when some are: one state each, merged |
+| `state_adapters_list__refused` | the same name, in both places |
+| `state_adapters_list__idle` | none |
+| `stat_adapters_count` | the same name, on the header's count |
+| `row_adapters_adapter.<adapter>` | the same name, by the adapter's id |
+| `btn_adapters_expand`, `btn_adapters_reload`, `btn_adapters_remove`, `btn_adapters_reauth`, `btn_adapters_edit_config` (each `.<adapter>`) | the same names (Re-authenticate is the banner's or the row's, never both) |
+| `txt_adapters_services`, `txt_adapters_tools`, `stat_adapters_activity` (each `.<adapter>`) | the same names |
+| `chip_adapters_adapter_state`, `txt_adapters_reauth_needed`, `txt_adapters_services_none`, `txt_adapters_tools_none` (each `.<adapter>`) | the same names |
+| `state_adapters_detail.<adapter>` (value: the state); `__loading`, `__error`, `__refused`, `__gone`, `__populated`, each with `.<adapter>` | the same names (`__idle` is never drawn: an open row asks at once) |
+| `txt_adapters_reload_declined`, `txt_adapters_reload_unknown`, `txt_adapters_remove_declined`, `txt_adapters_remove_unknown` | the same names, under the header |
 | `sheet_adapters_remove_adapter` and its slots | `sheet_adapter_remove`, `adapter_remove_fact_1` to `_3`, `adapter_remove_note`, `btn_adapter_remove_confirm`, `btn_adapter_remove_cancel` (ConfirmSheet, `tagPrefix = "adapter_remove"`) |
-| `btn_adapters_refresh` | the same name (`:118`) |
-| `btn_adapters_add`, `card_adapters_add_menu`, `btn_adapters_skill_studio`, `btn_adapters_import_skill`, `btn_adapters_add_adapter`, `btn_adapters_menu_cancel` | `btn_add_menu` (`:138`); the menu itself untagged; `btn_skill_studio`, `btn_import_skill`, `btn_add_adapter`, `btn_add_menu_cancel` (`:270`, `:309`, `:348`, `:388`) |
+| `btn_adapters_refresh`, `btn_adapters_refresh__reason` | the same names |
+| `btn_adapters_add`, `card_adapters_add_menu`, `btn_adapters_skill_studio`, `btn_adapters_import_skill`, `btn_adapters_add_adapter`, `btn_adapters_menu_cancel` | `btn_add_menu`; the menu by its own name; `btn_skill_studio`, `btn_import_skill`, `btn_add_adapter`, `btn_add_menu_cancel` |
 | `card_adapters_connectors_section`; `state_adapters_connectors__loading`, `__error`, `__not_on_this_node`, `__refused`, `__empty` | `adapters_connectors`; `adapters_connectors_loading`, `_error`, `_not_on_this_node`, `_admin_only`, `_empty` (`AdapterConnectorsSection.kt`) |
-| `state_adapters_connectors` itself, `__idle`, `__populated` | none (gap `connectors-tags-not-drawn`) |
+| `state_adapters_connectors` itself; `__populated`; `__idle` | the same names, the first on the section's column (`connectorsState`); none. A stop by the owner is `state_adapters_connectors__refused` by its derived name; `adapters_connectors_admin_only` is the other half of `refused` |
 | `row_adapters_connector`, `txt_adapters_standing`, `txt_adapters_grant`, `txt_adapters_delegation`, `txt_adapters_test_result` (each `.<connector>`) | `adapters_connector_<i>`, `adapters_connector_standing_<i>`, `adapters_connector_grant_<i>`, `adapters_connector_delegation_<i>`, `adapters_connector_test_result_<i>` |
-| `txt_adapters_testing`, `txt_adapters_connector_remove_declined`, `txt_adapters_connector_remove_unknown` (each `.<connector>`) | none: a test in flight is a spinner under the result's tag, and a removal that did not happen is a line or a ReadFailureBlock under `adapters_connector_remove_<i>` (gap `connectors-tags-not-drawn`) |
-| `btn_adapters_connector_test`, `btn_adapters_connector_remove` (each `.<connector>`) | `btn_connector_test_<i>`, `btn_connector_remove_<i>` |
+| `txt_adapters_testing`, `txt_adapters_connector_remove_declined`, `txt_adapters_connector_remove_unknown` (each `.<connector>`) | the same names |
+| `btn_adapters_connector_test`, `btn_adapters_connector_test__reason`, `btn_adapters_connector_remove` (each `.<connector>`) | `btn_connector_test_<i>`, `btn_connector_test_<i>__reason`, `btn_connector_remove_<i>` |
 | `sheet_adapters_remove_connector` and its slots | `sheet_connector_remove`, `connector_remove_fact_1` to `_3`, `connector_remove_note`, `btn_connector_remove_confirm`, `btn_connector_remove_cancel` |
-| `card_adapters_wizard`; `state_adapters_types` and its states | none: the dialog and its catalog are untagged (gap `wizard-tags-not-drawn`) |
-| `btn_adapters_wizard_close`, `btn_adapters_wizard_back`, `btn_adapters_wizard_dismiss` | `btn_wizard_close`, `btn_wizard_back` (one slot, by whether a session is open, `AdapterWizardDialog.kt:101-102`), `btn_wizard_dismiss` (`:115`) |
-| `btn_adapters_pick_setup.<type>`, `btn_adapters_pick_load.<type>` | `item_adapter_type_<type>` for both (`:263`; gap `type-press-one-tag`) |
-| `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>` (`:694`), `input_manual_url` (`:664`) |
-| `btn_adapters_sign_in` | `btn_oauth_sign_in` (`:967`) |
-| `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | none: while the sign-in waits, the frame's X (`btn_wizard_dismiss`) closes the wizard and stops it, and the waiting text is untagged |
-| `txt_adapters_user_code` | none: a device sign-in's code is never drawn (gap `device-auth-drawn-as-oauth`) |
-| `btn_adapters_choose_next` | `btn_wizard_next`, or `btn_wizard_complete` on the session's last step (`:1058`), merged |
-| `btn_adapters_apply` | `btn_wizard_confirm` (`:514`) |
-| `input_adapters_config_field.<field>` | `input_config_<name>` (`:763`, `:785`, `:831`, `:845`) |
-| `btn_adapters_rescan`, `btn_adapters_finish`, `txt_adapters_nothing_found`, `txt_adapters_options`, `txt_adapters_collected`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | none ("Retry scan", the step's texts and the error line are untagged; Apply after a sign-in is not built) |
-| `btn_adapters_entry`, `btn_adapters_poll`, `btn_adapters_detail_entry`, `btn_adapters_connectors_entry`, `btn_adapters_types_entry` | none, and none is drawn: they are the screen asking |
+| `card_adapters_wizard` (value: where it is, or `loading`); `state_adapters_types`, `__loading`, `__error`, `__refused`, `__not_on_this_node`, `__empty`, `__populated` | the same names (`typesState`); `__idle` is never drawn |
+| `btn_adapters_wizard_close`, `btn_adapters_wizard_back`, `btn_adapters_wizard_dismiss` | `btn_wizard_close`, `btn_wizard_back` (one slot, by whether a session is open), `btn_wizard_dismiss` |
+| `btn_adapters_pick_setup.<type>`; `btn_adapters_pick_load.<type>` | `item_adapter_type_<type>`; the same name |
+| `btn_adapters_discovered.<item>`, `input_adapters_manual_url` | `item_discovered_<id>`, `input_manual_url` |
+| `btn_adapters_submit_url`, `btn_adapters_submit_url__reason` | `btn_submit_manual_url`, `btn_submit_manual_url__reason` |
+| `btn_adapters_sign_in` | `btn_oauth_sign_in` |
+| `btn_adapters_stop_sign_in`, `txt_adapters_waiting` | the same names: the frame's X carries the first while the sign-in waits (it closes the wizard and stops it), and `btn_wizard_dismiss` otherwise |
+| `btn_adapters_open_browser`, `txt_adapters_user_code` | the same names |
+| `opt_adapters_option.<option>` (the model's `as_served`, `changed` and `missing` stand for any option) | the same name: a select step's row, whose press ticks and unticks it; where the step takes one, it takes the place of the last |
+| `btn_adapters_choose_next`, `btn_adapters_submit_form`, each with its `__reason` | the same names |
+| `btn_adapters_apply` | `btn_wizard_confirm` |
+| `input_adapters_config_field.<field>` | `input_config_<name>` |
+| `btn_adapters_rescan`, `txt_adapters_nothing_found`, `txt_adapters_scan_failed`, `txt_adapters_options`, `txt_adapters_collected` | the same names; the last carries no text, as what was collected can hold a password |
+| `btn_adapters_finish`, `txt_adapters_signed_in`, `txt_adapters_wizard_declined`, `txt_adapters_wizard_unknown` | the same names |
+| `btn_adapters_entry`, `btn_adapters_poll`, `btn_adapters_detail_entry`, `btn_adapters_detail_again`, `btn_adapters_connectors_entry`, `btn_adapters_connectors_again`, `btn_adapters_types_entry` | none, and none is drawn: they are the screen asking |
 
-`btn_adapters_back` is the Kotlin's name and is drafted (below); `btn_submit_manual_url` is the one tag of these files that no block claims (the draft, below).
-
-**The back arrow is a draft.** The fence below is not checked by the gate,
-which reads only the `id:` it names. `AdaptersScreen` passes its arrow,
-`btn_adapters_back`, as `ScreenTopBar`'s `navigationIcon`, and `ScreenTopBar`
-drops `navigationIcon` inside the shell (`ui/shell/ScreenTopBar.kt:84-106`):
-"two arrows meaning different things in the same corner". The shell wraps every
-signed-in screen, this one included (CIRISApp.kt `showSidebar`, `:2590-2594`;
-`LocalInsideShell provides true`, `:6503-6507`, `:6556-6560`), and its own
-arrow leaves. So the Kotlin's arrow is never drawn, and its width guard
-(`LocalIsCompactWindow`, which nothing provides) never matters. The fence names
-the act so that its tag is accounted for. Deleting the arrow closes gap
-`back-never-drawn`; then delete the fence too.
-
-```yaml csd5-draft
-acts:
-  # AdaptersScreen.kt:91-112. Never drawn: ScreenTopBar drops navigationIcon inside the shell, and the shell wraps
-  # this screen. The shell's own back leaves.
-  - {id: back, effect: [{leave: true}]}
-```
-
-**Two presses are a draft.** The fence below is not checked by the gate either.
-It holds two presses inside the wizard, with the text each sends.
-
-*Why it is a draft.* Each is off until something is typed, and a disabled
-Action names the sentence that says why (L5). "Connect" under a discovery step's
-address field is off while the field is blank (`AdapterWizardDialog.kt:674-675`),
-and an input step's Next or Complete is off until every field marked `*` is
-filled (`:1102-1104`). No string of the English bundle says either. The keys the
-fence names do not exist yet: `mobile.adapter_url_reason` ("Type the address
-first.") and `mobile.adapter_step_required_reason` ("Fill in the fields marked
-* first."). The gate refuses a `reason:` the bundle does not hold, and this card
-does not write `reason: null`.
-
-*Whose the mismatch is.* The client's. The bundle lacks both strings and the
-Kotlin draws neither (gap `wizard-off-without-reason`).
-
-*What moves it into the gated blocks.* Add the two strings to the bundle
-through the translate lane. Then move the fence's `local:` into `csd:inputs`,
-put its `manual_url` and `config_field` in place of the gated ones (which are
-`untracked: true` there), add its two acts to `csd:acts`, and add `url`,
-`value` and the two acts to the wizard part. The input step's button draws the
-select step's two tags today (`:1099-1100`, `:1058`), which `choose_next`
-claims; it needs its own before the merge.
-
-```yaml csd5-draft
-local:
-  # What the person typed in a discovery step's address field, and in an input step's field (one is modelled, a
-  # required one). The dialog keeps each while its step is drawn (`manualUrl`, `fieldValues`).
-  url:   {type: text, lives_while: "dialog = wizard and at in [discovery, discovery_empty]"}
-  value: {type: text, lives_while: "dialog = wizard and at = input"}
-view:
-  # In place of the gated manual_url and config_field.
-  - {id: manual_url, primitive: Field, var: url, present: "in_wizard and at in [discovery, discovery_empty]", was: input_manual_url}
-  - {id: config_field, primitive: Field, per: field, var: value, present: "in_wizard and at = input", was: "input_config_${field.name}"}
-acts:
-  # "Connect": the address typed, sent as the discovery step's answer (`submitManualUrl`).
-  - id: submit_url
-    present: "in_wizard and at in [discovery, discovery_empty]"
-    enabled: "url != blank"
-    reason: mobile.adapter_url_reason
-    effect:
-      - {set: {wizard_error: none}}
-      - issue: step
-        on_ok:
-          discovery:       [{set: {at: discovery}}]
-          discovery_empty: [{set: {at: discovery_empty}}]
-          oauth:           [{set: {at: oauth}}]
-          device_auth:     [{set: {at: device_auth}}]
-          select:          [{set: {at: select}}]
-          confirm:         [{set: {at: confirm}}]
-          input:           [{set: {at: input}}]
-          finished:
-            - issue: complete
-              on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-        on_refused: [{set: {wizard_error: declined}}]
-        on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-    was: btn_submit_manual_url
-  # "Next", or "Complete" on the session's last step: the fields, sent as the input step's answer (`submitWizardStep`).
-  - id: submit_form
-    present: "in_wizard and at = input"
-    enabled: "value != blank"
-    reason: mobile.adapter_step_required_reason
-    effect:
-      - {set: {wizard_error: none}}
-      - issue: step
-        on_ok:
-          discovery:       [{set: {at: discovery}}]
-          discovery_empty: [{set: {at: discovery_empty}}]
-          oauth:           [{set: {at: oauth}}]
-          device_auth:     [{set: {at: device_auth}}]
-          select:          [{set: {at: select}}]
-          confirm:         [{set: {at: confirm}}]
-          input:           [{set: {at: input}}]
-          finished:
-            - issue: complete
-              on_ok:      [{set: {dialog: closed}}, {ask: adapters}]
-              on_refused: [{set: {wizard_error: declined}}, {ask: adapters}]
-              on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-        on_refused: [{set: {wizard_error: declined}}]
-        on_fail:    [{set: {wizard_error: unknown}}, {ask: adapters}]
-```
-
-*What the draft says.* Each press sends what was typed as the step's answer
-and lands where the step's other presses land. A field left blank is not sent:
-the press is off, and the line under it says why. The step's `sends` stays
-empty in the gated `step` write, so merging the fence also means the write
-names what it sends (`url` from the address field, `value` from the form) and
-the two Fields stop being untracked.
-
-**Why four parts.** The card's whole state space is the product the gate prints,
-about 4.0 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2) that meet
-only at their crossings: the list's read, `dialog`, `at`, `wizard_error`,
-`act_result`, the connectors' read and `tested`. The page holds the list, the
-rows, the detail, the reload and the two presses that open the wizard from a
-row, which is why `restart`, `at` and `wizard_error` are among its inputs; the
-sheets hold both ConfirmSheets and the presses that open them, since a sheet
-slot puts every sheet and its openers in one part; the connectors hold their
-section, its read and the test; the wizard holds the menu, the catalog, every
-step and the sign-in. Each part walks the others' changes as free steps. The
-gate walks 73,074 states in all (page 37,440, sheets 20,082, wizard 10,368,
-connectors 5,184); TLC is run on the modules `--write-tla` regenerates from
-these blocks.
+**Why four parts.** The card's whole state space is the product the gate
+prints, about 8.6 × 10^16, so it is walked as four parts (`FSD/CSD5.md` §7.2)
+that meet only at their crossings: the list's read, `dialog`, `at`, `ticks`,
+`wizard_error`, `act_result`, the connectors' read and `tested`. The page holds
+the list, the rows, the detail, the reload and the two presses that open the
+wizard from a row, which is why `restart`, `at`, `ticks` and `wizard_error` are
+among its inputs; the sheets hold both ConfirmSheets and the presses that open
+them, since a sheet slot puts every sheet and its openers in one part; the
+connectors hold their section, its read and the test; the wizard holds the
+menu, the catalog, every step and the sign-in. Each part walks the others'
+changes as free steps. The gate walks 90,408 states in all (page 47,970, sheets
+20,082, wizard 17,172, connectors 5,184); TLC is run on the modules
+`--write-tla` regenerates from these blocks.
 
 ### 2.2 Where the code is behind the card
 
@@ -1151,179 +1224,27 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list''s block says its state in a tag of its own (state_adapters_list, with __idle, __loading, __error, __refused, __not_on_this_node, __empty and __populated)'
-  code: 'no tag says the state: adapters_list is the scroll column, drawn whenever rows are held, while a re-read is out and after one failed too, and a failed read is two tags (adapters_error, adapters_refresh_error) by whether rows are held'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: '"state_adapters_list"'
 - id: refresh-keeps-rows
   card: 'while a read of the list is out the block is loading (state_adapters_list__loading), whatever an earlier read listed: the model''s `ask` drops the old answer first (CSD/5 L3)'
   code: 'adaptersBody() puts held rows before isLoading, so while Refresh''s read is out the rows stay drawn and pressable and only the disabled Refresh says a read is out; adapters_loading is drawn only while no rows are held. Keeping the rows is the better screen; the model cannot say so, as for the timed read (poll-keeps-answer)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'adapterCount > 0 -> AdaptersBody\.LIST\s*\n\s*isLoading -> AdaptersBody\.LOADING'
   blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
 - id: failed-reread-keeps-rows
   card: 'a read of the list that failed is the error block (state_adapters_list__error) and draws no rows: the model''s failed read holds no answer'
   code: 'fetchAdaptersInternal keeps the rows when a read fails, so with rows held a failed read, timed or pressed, leaves them drawn and pressable under a ReadFailureBlock line (adapters_refresh_error, adapters_refresh_not_on_this_node). The code is right for a timed read; the model cannot say so (as poll-keeps-answer)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'tagPrefix = "adapters_refresh"'
   blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
   code: 'startPolling asks every POLL_INTERVAL_MS (10 s) through fetchAdaptersInternal, which sets no loading, so the last rows, or the last failure, stay drawn while the read is out and Refresh stays on; the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
-- id: owners-stop-drawn-as-failed
-  card: 'the owner''s stop is the list''s `refused`, a 423 whose detail.kind says so, drawn with notice.stop.text (state_adapters_list__refused); on the detail and the catalog it is their `refused`, and on a write its decline'
-  code: 'listAdapters throws RuntimeException("API error: HTTP <status>") for every status that is not a success, and ReadFailure.of reads that as Failed unless it says 404: a 423 draws "Couldn''t read this". getAdapterDetails, getLoadableAdapters and the wizard''s calls throw a sentence with the status the same way, and the connectors read a 423 as Failed (gap connector-answers-misread)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: '(?s)override suspend fun listAdapters\(\): AdaptersListData \{.{0,900}?throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
-- id: header-drawn-unread
-  card: 'the header''s count (stat_adapters_count) is drawn only from a list that was read, and is an em dash before that and after a read that failed (L4); whether the read worked is the list''s block, and the header has no word of its own for it'
-  code: 'AdapterStatusHeader draws "<n> adapters" from the held rows, so "0 adapters" before the first answer and the old count after a failed read, and "Connected" or "Disconnected" from isConnected, which starts false, so "Disconnected" is drawn before anything was asked; neither is tagged'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: 'text = "\$adapterCount \$\{localizedString\("mobile\.nav_adapters"\)\.lowercase\(\)\}"'
-- id: detail-failure-drawn-as-none
-  card: 'the open row''s detail is a block of its own (state_adapters_detail): loading while it is out, error when it failed, refused while the owner''s stop stands, gone for an adapter that left; "None" under services or tools only when the detail was read and named none (L3)'
-  code: 'fetchAdapterDetails catches every failure and only logs it, so the open row draws "None" under Services and Tools, as if the AI assistant had named none, while the read is out and after it failed, refused or found the adapter gone; it is asked again only when the row is closed and opened'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '// Don''t throw - just log and leave details unavailable'
-- id: detail-kept-after-reload
-  card: 'a reload the AI assistant made lets the held detail go (`drop: [detail]`), so the next open of the row asks again'
-  code: 'toggleExpanded asks only while no detail is held for the adapter, and reloadAdapter leaves the held detail as it is: after a reload the open row keeps the services, tools and counts read before it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)fun reloadAdapter\(adapterId: String\) \{(?:(?!_adapterDetails|fetchAdapterDetails)(?!\n    \}\n).)*\n    \}\n'
-- id: act-outcomes-not-drawn
-  card: 'what the last reload or removal came to is one line on the page (txt_adapters_reload_declined, txt_adapters_reload_unknown, txt_adapters_remove_declined, txt_adapters_remove_unknown), in the person''s language, until the next reload, removal or refresh'
-  code: 'reloadAdapter and removeAdapter put the outcome in statusMessage, which CIRISApp only logs ("[Screen.Adapters] Status: ...") and AdaptersScreen never receives: a reload or a removal the AI assistant declined, or that got no answer, looks like nothing happened. The texts it holds also carry the agent''s English sentence ("Failed to reload adapter: {error}")'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: '(?s)\A(?=.*txt_adapters_reload_declined)(?=.*txt_adapters_reload_unknown)(?=.*txt_adapters_remove_declined)(?=.*txt_adapters_remove_unknown)'
-- id: act-failure-not-reread
-  card: 'a reload or a removal reads the list again whatever its outcome: applied, declined or unknown'
-  code: 'reloadAdapter and removeAdapter read the list again only after an answer that parsed; a refused status (400, 403, 404, 423), a 5xx or no answer throws, and the catch reads nothing, so the list keeps what it showed before the press'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)fun (?:reload|remove)Adapter\(adapterId: String\) \{(?:(?!\n    \}\n).)*?// Refresh the list\s*\n\s*fetchAdaptersInternal\(\)\s*\n\s*\} catch \(e: Exception\) \{(?:(?!fetchAdaptersInternal)(?!\n    \}\n).)*\n    \}\n'
-- id: refresh-off-without-reason
-  card: 'Refresh is off while a read of the list is out, and the sentence that says why is drawn with it (mobile.state_loading, L5)'
-  code: 'the IconButton is enabled = !isLoading and draws only its icon; isLoading is also true while a reload or a removal is out (CIRISApp.kt), which no sentence says either'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: 'mobile\.state_loading'
-- id: test-off-without-reason
-  card: 'a connector''s Test is off while its test is out, and the sentence that says why is drawn with it (mobile.setup_testing, L5)'
-  code: 'the Test button is enabled = !testing, and while the test is out the row draws a glyph with no words where the result goes'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
-  open_until: 'mobile\.setup_testing'
-- id: rows-keyed-by-type
-  card: 'one row per adapter, tagged by the adapter (row_adapters_adapter.<adapter>), so two adapters of one type are two rows a flow can tell apart'
-  code: 'the row and every control on it are tagged by the adapter''s type (adapters_row_${adapter.type.lowercase()}, btn_adapter_reload_$key and the rest): two adapters of one type draw the same tags'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: '"adapters_row_\$\{adapter\.type\.lowercase\(\)\}"'
-- id: row-words-in-code
-  card: 'every word on a row is a string of the bundle, in the person''s language'
-  code: 'the row writes "Re-auth needed", "<n> msgs" and "<n> errors" in English in the Kotlin'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: '"Re-auth needed"|\} msgs"|\} errors"'
-- id: row-lines-untagged
-  card: 'the row''s state chip (chip_adapters_adapter_state), the banner that says it needs signing in again (txt_adapters_reauth_needed), the open row''s "None" lines (txt_adapters_services_none, txt_adapters_tools_none) and the add menu (card_adapters_add_menu) carry their tags'
-  code: 'each is drawn and none is tagged, so a flow cannot tell which state a row is in, or that the menu is open'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_until: '(?s)\A(?=.*chip_adapters_adapter_state)(?=.*txt_adapters_reauth_needed)(?=.*txt_adapters_services_none)(?=.*txt_adapters_tools_none)(?=.*card_adapters_add_menu)'
-- id: connector-answers-misread
-  card: 'the owner''s stop (a 423 with detail.kind) is the connectors read''s `refused`, and a test''s or a removal''s decline; a test''s or a removal''s 404 "Connector <id> not found" is its decline (the connector left the list)'
-  code: 'agentReadOf reads every 404 as NotOnThisNode and every status but 2xx and 403 as Failed: a 423 draws "Couldn''t read this" on the section or under the row, and a test or a removal of a connector that left draws "This isn''t available here"'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/AgentRead.kt
-  open_while: 'status == 404 -> AgentRead\.Failed\(ReadFailure\.NotOnThisNode\("HTTP 404"\)\)|\A(?!(?s:.*)\b423\b)'
-- id: connector-removal-words
-  card: 'a removal the AI assistant declined is one line under the row, saying it was not removed (txt_adapters_connector_remove_declined)'
-  code: 'a 403 on a removal draws adapters.connectors_admin_only, "Only this AI assistant''s administrators can see its connectors.", which is about seeing them and does not say the connector is still there'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
-  open_while: 'AgentRead\.AdminOnly -> Text\(localizedString\("adapters\.connectors_admin_only"\)'
-- id: connectors-reread-on-reentry
-  card: 'the connectors section asks for the list once, when it is first drawn, and again after a test or a removal'
-  code: 'CIRISApp asks in a LaunchedEffect(Unit) inside the section, so it asks again each time the section enters composition: each time the list''s body changes between the rows, the empty card and the error card (three call sites), and each time the section scrolls back into the list; each ask draws the loading block first'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'LaunchedEffect\(Unit\) \{ connectorsVm\.load\(\) \}'
-- id: connectors-tags-not-drawn
-  card: 'the connectors block says its state (state_adapters_connectors), a test in flight is a line of its own (txt_adapters_testing), and a removal that did not happen is a line in the person''s language (txt_adapters_connector_remove_declined, txt_adapters_connector_remove_unknown)'
-  code: 'no tag says the block''s state; a test in flight is a glyph under the result''s tag; a removal that did not happen is the admin-only line or a ReadFailureBlock under adapters_connector_remove_<i>, which shows the failure''s English detail'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdapterConnectorsSection.kt
-  open_until: '(?s)\A(?=.*"state_adapters_connectors")(?=.*txt_adapters_testing)(?=.*txt_adapters_connector_remove_declined)(?=.*txt_adapters_connector_remove_unknown)'
-- id: types-pending-not-drawn
-  card: '"Add adapter" opens the wizard at once, and its catalog block is loading while the types are asked (state_adapters_types__loading)'
-  code: 'addAdapter opens the dialog only after the types answered (_showWizardDialog is set after getLoadableAdapters returns): while the read is out the menu has closed and nothing is drawn, and + and Add adapter can be pressed again, asking a second time'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '_loadableAdapters\.value = adapters\s*\n\s*_showWizardDialog\.value = true'
-- id: types-failure-words
-  card: 'the catalog block says what its read came to: error, refused (the owner''s stop, or admin-only), not_on_this_node, empty, in the person''s language'
-  code: 'every failure of the types read is one English sentence with the status in it, "Failed to load adapters: Failed to fetch loadable adapters: <status>", drawn alone in the dialog; a 403 for a caller below ADMIN reads the same'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '"Failed to load adapters: \$\{e\.message\}"'
-- id: wizard-errors-in-code
-  card: 'what a wizard call came to is one line in the person''s language: declined (txt_adapters_wizard_declined) or unknown (txt_adapters_wizard_unknown)'
-  code: 'the view model writes its own English around the exception''s message ("Failed to start wizard: ...", "Failed to start re-authentication: ...", "Failed to select item: ...", "Failed to submit URL: ...", "Failed to submit step: ...", "Failed to get OAuth URL from server: ...", "OAuth initiation failed: ...", "OAuth authentication timed out. Please try again.") and the dialog draws it as it is; a decline and no answer read alike'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '"Failed to start wizard: \$\{e\.message\}"|"Failed to start re-authentication: \$\{e\.message\}"|"Failed to submit step: \$\{e\.message\}"|"OAuth authentication timed out\. Please try again\."'
-- id: step-refusal-not-drawn
-  card: 'a step the AI assistant did not take (a 200 with success false and its error: "Session not found", "Session expired", a field it would not accept) is the wizard''s declined line, and the session stays where it was'
-  code: 'handleStepResult never reads the step''s success or error: it reads the session again and draws whatever step it is on, so a step the AI assistant refused looks like a press that did nothing'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_until: 'result\.error\b'
-- id: complete-failure-cleared
-  card: 'a `complete` the AI assistant declined (success false, "Configuration validation or application failed") or that got no answer keeps the wizard open with its line (wizard_error declined or unknown), and the list is read again'
-  code: 'the client reads complete''s success only to log it and then closes the wizard; when complete throws, it sets "Failed to apply configuration: ..." and calls closeWizard, which clears it at once. Either way the wizard closes as if the adapter were added'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)val completeResult = apiClient\.completeAdapterConfiguration\((?:session|updatedSession)\.sessionId\)\s*\n\s*logInfo\(method, "Config applied: success=\$\{completeResult\.success\}, message=\$\{completeResult\.message\}"\)\s*\n\s*\} catch|_wizardError\.value = "Failed to apply configuration: \$\{e\.message\}"\s*\}\s*closeWizard\(\)'
-- id: select-options-failure-spins
-  card: 'a select step is drawn with its options (at = select); options that do not come are the wizard''s unknown line, and a step that offers none says so'
-  code: 'fetchSelectOptionsInternal only logs a failure, and keeps an empty answer as no options; with no options the step draws a spinner for ever and its Next is off with no sentence, and the person can only go back or close'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '\} catch \(e: Exception\) \{\s*\n\s*logError\(method, "Failed to fetch select options: \$\{e\.message\}"\)\s*\n\s*\}|logInfo\(method, "No select options returned"\)\s*\n\s*\}'
-- id: edit-config-opens-nothing
-  card: 'Edit on an open row opens the wizard on that adapter''s session at once (edit_config: dialog = wizard)'
-  code: 'editAdapterConfig only calls startWizard, which never sets _showWizardDialog: an Edit that starts draws nothing, and the next "Add adapter" opens the wizard on that session in place of the catalog (the dialog draws a held session first); only an Edit that fails is seen, through its error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)\A(?=.*fun editAdapterConfig\(adapterType: String\) \{\s*val method = "editAdapterConfig"\s*logInfo\([^\n]*\)\s*// Re-use existing wizard flow\s*startWizard\(adapterType\)\s*\})(?=.*fun startWizard\(adapterType: String\) \{(?:(?!_showWizardDialog)(?!\n    \}\n).)*\n    \}\n)'
-- id: back-does-not-stop-sign-in
-  card: 'while a sign-in is out the wizard offers its Stop and nothing else (stop_sign_in ends the wait and closes the wizard); Back and X are drawn only when no sign-in is out'
-  code: 'Back stays drawn while the sign-in waits, and wizardBack only clears the session and the error: it does not cancel the poll, which runs on for up to two minutes and then sets "OAuth authentication timed out", drawn over the catalog long after the person went back (the dialog stays open after Back; only closeWizard cancels the poll)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)fun wizardBack\(\) \{(?:(?!oauthPollJob)(?!\n    \}\n).)*\n    \}\n'
-- id: back-keeps-held-types
-  card: 'Back in a session returns to the catalog and asks for the types again (wizard_back drops types; types_entry asks)'
-  code: 'wizardBack keeps the types held from the last ask and asks nothing: back from a session opened from the catalog draws the old catalog, and back from a session opened from a row (Re-authenticate), where no types are held, draws "Unable to load adapter types" with only the X'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)fun wizardBack\(\) \{(?:(?!_loadableAdapters)(?!\n    \}\n).)*\n    \}\n'
-- id: sign-in-completes-without-press
-  card: 'a sign-in that moves the session past its last step applies nothing by itself: the wizard says the sign-in is done (txt_adapters_signed_in) and Apply sends complete (finish, btn_adapters_finish)'
-  code: 'onOAuthStepAdvanced sends complete as soon as the poll sees the session past its last step, with no press, and closes the wizard; Apply after a sign-in is not built'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
-  open_while: '(?s)private suspend fun onOAuthStepAdvanced\(.{0,900}?completeAdapterConfiguration\(updatedSession\.sessionId\)'
-- id: device-auth-drawn-as-oauth
-  card: 'a device_auth step (at = device_auth) is a sign-in by a code: Sign in sends the step with the device''s address (portal_url), draws the user_code and the verification address the AI assistant answers (txt_adapters_user_code) while it waits, and sends the step again with poll true until the AI assistant says complete'
-  code: 'the dialog draws device_auth as the browser sign-in (OAuthStepContent); initiateOAuthStep sends only callback_base_url, and executeConfigurationStep reads only data.oauth_url, so the AI assistant''s answer is drawn as "Failed to get OAuth URL from server": with no portal_url sent it is success false "No portal_url provided" (adapter_configuration/service.py:599-605), and were one sent it would be verification_uri and user_code (:614-628), with no oauth_url"; the code is never drawn, and the poll reads the session, never sending the step with poll true, which is the only call that moves a device_auth step on (:561-596)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_while: '"oauth", "device_auth" -> \{\s*\n\s*// OAuth / device auth step\s*\n\s*OAuthStepContent\('
-- id: type-press-one-tag
-  card: 'a type with a configuration wizard and one that loads as it is are two presses with two tags (btn_adapters_pick_setup.<type>, btn_adapters_pick_load.<type>)'
-  code: 'both are one card tagged item_adapter_type_<type>, which starts a session or loads the adapter by requires_configuration; a flow cannot tell from the tag which it presses'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_until: 'btn_adapters_pick_load'
-- id: wizard-tags-not-drawn
-  card: 'the wizard (card_adapters_wizard), its catalog block (state_adapters_types), its outcome lines, the step texts (txt_adapters_nothing_found, txt_adapters_waiting, txt_adapters_options, txt_adapters_collected, txt_adapters_signed_in) and the presses Retry scan, Stop and Apply after a sign-in (btn_adapters_rescan, btn_adapters_stop_sign_in, btn_adapters_finish) carry their tags'
-  code: 'the dialog, the catalog''s states, the error line, the step texts and "Retry scan" are untagged; Stop is the frame''s X (btn_wizard_dismiss); Apply after a sign-in is not built (gap sign-in-completes-without-press)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_until: '(?s)\A(?=.*card_adapters_wizard)(?=.*"state_adapters_types")(?=.*txt_adapters_wizard_declined)(?=.*txt_adapters_wizard_unknown)(?=.*txt_adapters_nothing_found)(?=.*txt_adapters_waiting)(?=.*txt_adapters_options)(?=.*txt_adapters_collected)(?=.*txt_adapters_signed_in)(?=.*btn_adapters_rescan)(?=.*btn_adapters_stop_sign_in)(?=.*btn_adapters_finish)'
-- id: wizard-off-without-reason
-  card: 'Connect under a discovery step''s address, and an input step''s Next or Complete, are off until something is typed, and the sentence that says why is drawn with each (L5; the draft fence in §2.1)'
-  code: 'Connect is enabled = manualUrl.isNotBlank() && !isLoading and the input step''s button is off until every required field is filled, each with no sentence; the bundle has no string for either'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/AdapterWizardDialog.kt
-  open_until: '(?s)\A(?=.*mobile\.adapter_url_reason)(?=.*mobile\.adapter_step_required_reason)'
-- id: back-never-drawn
-  card: 'the screen draws no back arrow of its own; the shell''s arrow leaves it'
-  code: 'AdaptersScreen passes a back IconButton tagged btn_adapters_back as navigationIcon, which ScreenTopBar drops inside the shell, and the shell wraps this screen: the button is never drawn'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
-  open_while: 'testableClickable\("btn_adapters_back"\)'
 ```
 
 ## 3. Contracts (who)
@@ -1367,13 +1288,14 @@ plain-text 502 of `src/proxy.rs:167` when the agent does not answer.
 
 ### 3.1 The other doors to these routes, and why each is one
 
-The route gate lists four adapter writes that another card also makes. Each
+The route gate lists adapter writes that another card also makes. Setup is not
+such a door: it turns adapters on and leaves their questions to this page
+(CSD-083 §2.3). Each
 pair is one act with two doors, decided rather than drifted into:
 
 | route | other card | why it is a second door, not a second card |
 |---|---|---|
 | `DELETE /v1/system/adapters/{id}`, `PUT …/{id}/reload` | LLM settings (CSD-021) | That card lists only the adapters whose `services_registered` includes `LLM`, so a person fixing "what is my agent thinking with" need not find the brain's adapter among the channels. Same act, narrower list; it keeps those two controls and grows no others. **This card owns adapter management** — load, configure, re-authorise and every adapter. CSD-021 §3 records the same agreement from its side. |
-| `POST …/{adapter_type}/configure/start`, `…/configure/{session}/step`, `…/configure/{session}/complete` | Setup (CSD-082, the with-AI first run) | The same wizard, run once during setup to give a new agent its first channel. Setup is a one-way path that ends; this card is where the channel is changed afterwards. Neither lists or removes the other's adapters. |
 | `POST /v1/system/adapters/{adapter_type}` | Data management (CSD-039) | `DataManagementViewModel.enableAccordMetrics` loads exactly one adapter, `ciris_accord_metrics` with `consent_given: true` and `persist: true`, as the act of opting in — it is a consent control that happens to be carried by an adapter load. That card loads that one type and manages nothing; this card is where it is then seen, and removed. The route is uncited on CSD-039 (its owner's gap, in the baseline). |
 
 **Nothing under `/v1/system/adapters` is the node's own.** CIRISServer
@@ -1390,25 +1312,25 @@ More › This AI assistant › Adapters (`destination_more`, `nav_more_agent`,
 `nav_epistemic_adapters`), on a device with an AI assistant that has at least
 one adapter loaded. No flow drives this screen yet (**Flow** above, and the
 connectors' draft in §7); these are the steps one would write, in today's
-tags, with the card's own tag where the code draws none.
+tags.
 
 ```yaml
 expect:
   state: populated
-  count: {of: "adapters_row_*", min: 1}
+  count: {of: "row_adapters_adapter.*", min: 1}
   visible: [btn_adapters_refresh, btn_add_menu]
 ```
 
-Expand a row with `btn_adapter_expand_<type>` (a row is keyed by its type
-today, gap `rows-keyed-by-type`).
+Expand a row with `btn_adapters_expand.<adapter>` (a row is keyed by its
+adapter's id).
 
 ```yaml
 expect:
-  visible: [adapters_services_discord, adapters_tools_discord, adapters_metrics_discord]
+  visible: ["txt_adapters_services.<adapter>", "txt_adapters_tools.<adapter>", "stat_adapters_activity.<adapter>"]
 ```
 
-Add one: `btn_add_menu`, then `btn_add_adapter`, then a type
-(`item_adapter_type_<type>`), and the wizard opens on its first step.
+Add one: `btn_add_menu`, then `btn_add_adapter`, then a type that has a
+wizard (`item_adapter_type_<type>`), and the wizard opens on its first step.
 
 ```yaml
 expect:
@@ -1431,12 +1353,9 @@ With the owner's stop standing (CSD-145), open the screen.
 ```yaml
 expect:
   state: refused
-  visible: ["proposed:state_adapters_list__refused"]
+  visible: [state_adapters_list__refused]
   absent: [adapters_empty, adapters_error]
 ```
-
-**That step fails today**: the 423 is drawn as `adapters_error` (gap
-`owners-stop-drawn-as-failed`).
 
 On a device with no AI assistant, More does not list Adapters. Reached there
 anyway (the test server's `/navigate`), the list is never asked for
@@ -1475,12 +1394,10 @@ reproducible without expiring a real token.
    device with no AI assistant instead of answering `[]`
    (`CIRISApiClient.kt:10983`).
 3. **No error state — closed.** `listFailure` and `adaptersBody()` (§2). The
-   owner's stop is still drawn as the error (gap `owners-stop-drawn-as-failed`).
-4. **Undrivable — closed for the list, open below it.** The list, the rows,
-   the empty, loading and error states, every row control and the removal
-   sheet carry tags (§2). What is untagged, or drawn under one tag for two
-   things, is in §2.2: `row-lines-untagged`, `connectors-tags-not-drawn`,
-   `wizard-tags-not-drawn`, `type-press-one-tag`.
+   owner's stop is drawn as `refused`, with its own sentence.
+4. **Undrivable — closed.** The list, the rows, every state, every row
+   control, the open row's detail, the removal sheet and the wizard carry tags
+   (§2.1).
 5. **Remove without the three facts — closed.** ConfirmSheet (§2).
 6. **The CC gap, and it is the important one — open.** Nothing on this screen
    names the delegation an adapter runs under or the grant an OAuth step
@@ -1488,9 +1405,10 @@ reproducible without expiring a real token.
    `delegated_scope[]` on `GET /v1/system/adapters/{id}`, and the external scope
    list on `POST .../configure/start`, so the wizard can say what is being
    handed over *before* the browser opens rather than "Connected!" after.
-7. **Open, client side:** a failed detail read (`GET /v1/system/adapters/{id}`)
-   leaves `details` null and the expanded row draws "None" under Tools: the
-   same collapse one level down (gap `detail-failure-drawn-as-none`).
+7. **A failed detail drawn as "None" — closed.** An open row says that its
+   detail is being read, could not be read, was refused, or that the adapter is
+   gone; "None" under Services and Tools is the AI assistant's answer only
+   (`state_adapters_detail`).
 8. **Open, CIRISAgent: a reload forgets the adapter's saved configuration.**
    `PUT …/{adapter_id}/reload` unloads the adapter, and the unload deletes its
    saved configuration (`_cleanup_adapter_from_runtime`,
@@ -1515,8 +1433,9 @@ reproducible without expiring a real token.
    `message` (`adapters.py:932-939`, `:1061-1072`; a configuration step's
    "Session not found" and "Session expired",
    `adapter_configuration/service.py:277-285`). The card models each as a
-   decline drawn in the person's language with the sentence left out (§2.1,
-   "How an answer is classified"). Three answers say less than happened:
+   decline drawn in the person's language, with the sentence quoted under it as
+   the AI assistant's own words, which are English (§2.1, "How an answer is
+   classified"). Three answers say less than happened:
    * a list read that fails validation answers HTTP 200 with an empty list
      (`adapters.py:224-227`), which this client must draw as "No Adapters";
    * `…/complete` answers `success: true` when the configuration was applied
@@ -1529,6 +1448,14 @@ reproducible without expiring a real token.
    step, an error status (not an empty 200) when the list cannot be read, and
    `success: false` (or a separate `loaded: false`) when the adapter did not
    load.
+10. **Open, CIRISAgent: three adapters offer what is always refused.** The
+   adapters the AI assistant starts with (`api_bootstrap`,
+   `cirisverify_bootstrap`, `accordmetrics_bootstrap`) can be neither reloaded
+   nor removed: the reload answers 400, the removal HTTP 200 with
+   `success: false`. The list doesn't mark them, so every row offers both
+   (CIRISClient#707). **Ask (CIRISAgent):** a member on each row of
+   `GET /v1/system/adapters` that says whether it can be reloaded and removed;
+   the row then offers only what can work.
 
 **Stage:** building → building (`agency_scope`, `oauth_grant_scope`,
 `connector_grant`, `connector_delegation` are `blocked_by: CIRISAgent#1211`).
@@ -1621,8 +1548,10 @@ rows (populated) · `adapters_connectors_empty` "No database has been handed
 to your AI assistant this way since it last started." (empty) ·
 `adapters_connectors_loading` · `adapters_connectors_error` /
 `adapters_connectors_not_on_this_node` (error) · `adapters_connectors_admin_only`
-for the 403. Controls: `btn_connector_test_<i>`, `btn_connector_remove_<i>`,
-`btn_connector_remove_confirm` / `btn_connector_remove_cancel`.
+for the 403 · `state_adapters_connectors__refused` for the owner's stop.
+Controls: `btn_connector_test_<i>` (with `btn_connector_test_<i>__reason` while
+its test is out), `btn_connector_remove_<i>`, `btn_connector_remove_confirm` /
+`btn_connector_remove_cancel`.
 
 **Flow.** `testing/flows/drafts/csd-020-adapter-connectors.yaml` (floor
 `unreleased`).
@@ -1644,20 +1573,19 @@ for the 403. Controls: `btn_connector_test_<i>`, `btn_connector_remove_<i>`,
 ## 8. Open questions (who decides)
 
 1. **Should an adapter loaded as it is come back after a restart?** `pick_load`
-   sends `persist: false` (`loadAdapter`, `CIRISApiClient.kt:11331-11333`), so
-   an adapter with no wizard runs until the AI assistant restarts and is then
-   gone, while one added through the wizard is saved (`complete` sends
-   `persist: true`). Nothing on the screen says which kind a row is. The card
+   sends `persist: false` (`loadAdapter`), so an adapter with no wizard runs
+   until the AI assistant restarts and is then gone, while one added through the
+   wizard is saved (`complete` sends `persist: true`). Nothing on the screen says which kind a row is. The card
    describes what the client sends and says it on the write. **Who decides:**
    the owner, for the client; CIRISAgent, if the route's default should move.
 2. **May a select step start with its options ticked?** The Kotlin ticks each
-   option whose `default_enabled` is true (`AdapterWizardDialog.kt:991`), and
-   one whose value it cannot read (`:1014`), so Next can send a choice the
-   person did not make. `CSD5.md` §5.1 lets a question start answered only with
-   a ruling and the words for the other answer (`preselected`). The card does
-   not model the ticks (§2.1, "What the model leaves out"), so it gives
-   neither, and it does not guess the ruling. **Who decides:** the owner, and
-   CIRISConstitution for the ruling if the ticks stay.
+   option whose `default_enabled` is true (`AdapterWizardCard`), so Next can
+   send a choice the person did not make. `CSD5.md` §5.1 lets a question start
+   answered only with a ruling and the words for the other answer
+   (`preselected`). The model says
+   only whether the person changed a tick (`ticks`), not that an option starts
+   ticked, so it gives neither, and it does not guess the ruling. **Who
+   decides:** the owner, and CIRISConstitution for the ruling if the ticks stay.
 3. **What should a reload keep?** §6, item 8: in v3.0.13 a reload forgets the
    adapter's saved configuration. The client could send the configuration back
    with `persist: true`, but it would have to read it first, secrets included,
@@ -1669,3 +1597,10 @@ for the 403. Controls: `btn_connector_test_<i>`, `btn_connector_remove_<i>`,
    loaded and saved with no review in between unless the adapter's manifest has
    a confirm step. It can be undone by removing the adapter, so L6 does not ask
    for a confirm. **Who decides:** the owner.
+5. **May several options of a step be chosen?** A manifest may leave `multiple`
+   out, and the answer then says `false`, as it does for a step that takes one
+   (AI assistant 3.1.1, `schemas/runtime/manifest.py`, `ConfigurationStep`). The
+   client goes by the field the step names as well (§2.1, "A select step's
+   ticks"), and so a step that takes one and names no field still offers
+   checkboxes. **Who decides:** CIRISAgent, by a `multiple` that is absent where
+   the adapter did not say, or that every manifest states.

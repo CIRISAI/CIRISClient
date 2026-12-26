@@ -28,23 +28,35 @@ object InviteTags {
     fun row(proposalId: String) = "invitation_row_${slug(proposalId)}"
     fun accept(proposalId: String) = "btn_invitation_accept_${slug(proposalId)}"
     fun decline(proposalId: String) = "btn_invitation_decline_${slug(proposalId)}"
+    /** "This invitation says it's from {who}, but this device found no proof of that." */
+    fun notFromThem(proposalId: String) = "txt_layer_family_not_from_them.${slug(proposalId)}"
+    fun block(proposalId: String) = "btn_layer_family_block.${slug(proposalId)}"
     fun expires(proposalId: String) = "invitation_expires_${slug(proposalId)}"
+    /** What declining means, beside the one press it takes. */
+    const val DECLINE_MEANS = "txt_layer_family_decline_means"
     /** ConfirmSheet prefixes: `sheet_invitation_answer_accept`, `btn_invitation_answer_accept_confirm`, … */
     const val CONFIRM_ACCEPT = "invitation_answer_accept"
-    const val CONFIRM_DECLINE = "invitation_answer_decline"
     const val CONFIRM_SEAT = "invitation_seat_approve"
 
     // ── The pending rows, on a roster ──
+    /** What became of it, in words. */
+    fun status(proposalId: String) = "txt_layer_family_pending_status.${slug(proposalId)}"
     fun pending(proposalId: String) = "row_layer_family_pending.${slug(proposalId)}"
     fun withdraw(proposalId: String) = "btn_invitation_withdraw_${slug(proposalId)}"
     /** Under a quorum rule: propose seating someone who accepted (the household's existing envelope). */
     fun seat(proposalId: String) = "btn_invitation_seat_${slug(proposalId)}"
     const val SEAT_READ_FAILED = "txt_invitation_seat_read_failed"
+    /** The two roots whose text is the state's name: the inbox, on every hub that draws it, and a roster's invitations. */
+    const val INBOX_STATE = "state_layer_family_inbox"
+    const val ROSTER_STATE = "state_layer_family_roster"
     fun seatReload(communityId: String) = "btn_invitation_seat_reload_${slug(communityId)}"
     fun seatApprove(proposalId: String) = "btn_invitation_seat_approve_${slug(proposalId)}"
     fun seatApproved(proposalId: String) = "txt_invitation_seat_approved_${slug(proposalId)}"
     fun seatWaiting(proposalId: String) = "txt_invitation_seat_waiting_${slug(proposalId)}"
     const val ROSTER_INVITES_ERROR = "invitations_roster_error"
+    const val ROSTER_LOADING = "state_layer_family_roster__loading"
+    const val ROSTER_EMPTY = "state_layer_family_roster__empty"
+    const val ROSTER_NOT_ON_THIS_NODE = "state_layer_family_roster__not_on_this_node"
     /** CSD-103's room sections: one confirm for an invitation sent from a room, one for withdrawing it. */
     const val COMMUNITY_CONFIRM_INVITE = "community_invite"
     const val COMMUNITY_CONFIRM_WITHDRAW = "community_invite_withdraw"
@@ -85,9 +97,12 @@ fun isInviteRouteMissing(e: Throwable): Boolean =
  * Which invitations a roster draws. `joined` is already a member row, and a
  * `withdrawn` one is gone; every other state is shown as the node says it,
  * and none of them is counted as a member.
+ *
+ * [joined]: from 0.6 on the list is the person's own, what this device sent and what became of it, so somebody who
+ * joined closes it, last, as the answer to "what came of my invitation".
  */
-fun rosterInvites(invites: List<GroupInvite>): List<GroupInvite> =
-    invites.filter { it.state != InviteState.JOINED && it.state != InviteState.WITHDRAWN }
+fun rosterInvites(invites: List<GroupInvite>, joined: Boolean = false): List<GroupInvite> =
+    invites.filter { (joined || it.state != InviteState.JOINED) && it.state != InviteState.WITHDRAWN }
         .sortedWith(compareBy<GroupInvite> { stateOrder(it.state) }.thenByDescending { it.proposedAt.orEmpty() })
 
 private fun stateOrder(state: String): Int = when (state) {
@@ -95,6 +110,7 @@ private fun stateOrder(state: String): Int = when (state) {
     InviteState.PENDING -> 1
     InviteState.DECLINED -> 2
     InviteState.EXPIRED -> 3
+    InviteState.JOINED -> 5
     else -> 4
 }
 

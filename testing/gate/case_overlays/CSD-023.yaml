@@ -1,0 +1,23 @@
+# The node's own settings. The writes are only ever pressed on a setting made for them, first in the list: the two every
+# node holds decide what it announces and whether it asks the router for a port.
+given:
+  "/v1/config/{key}": setting
+  section: setting
+  setting: setting
+merge:
+  inputs:
+    local:
+      edit_text: {example: two}      # the setting made for this holds "one"
+    reads:
+      list:
+        answers:
+          with_a_secret: {real: setting, carries: {kind: listed, rows: true, masked: true}}    # the app hides a value by its key's name (ConfigWire.kt:58)
+          listed:       {real: device, carries: {kind: listed, rows: true, masked: false}}     # net.announce_ownership, transport.port_mapping
+          none:         {status: 200, body: {}, carries: {kind: listed, rows: false, masked: false}}
+          not_owner:    {status: 403, keyed_on: reason_id, reasons: [config.not_owner], carries: {kind: refused, rows: false, masked: false}}            # config_api.rs:87
+          store_unread: {status: 503, keyed_on: reason_id, reasons: [config.store_unavailable], carries: {kind: unreadable, rows: false, masked: false}} # config_api.rs:90
+          not_mounted:  {status: 404, carries: {kind: not_served, rows: false, masked: false}}  # a node older than the route: no body
+    writes:
+      # config_api.rs:52: the owner, not the node, wrote the row in force. The dialog's Save sends at once (gap edit-no-sheet).
+      edit:   {sent_by: opener, refused: {status: 409, keyed_on: reason_id, reasons: [config.owner_row_in_force, config.key_undecided]}}
+      delete: {refused: {status: 409, keyed_on: reason_id, reasons: [config.owner_row_in_force, config.key_undecided]}}

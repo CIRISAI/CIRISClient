@@ -28,6 +28,7 @@ import ai.ciris.mobile.shared.viewmodels.passes
 import ai.ciris.mobile.shared.viewmodels.detailLine
 import ai.ciris.mobile.shared.viewmodels.LLM_CHECK_MARGIN_S
 import ai.ciris.mobile.shared.viewmodels.HOSTED_BOUND_S
+import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.LlmCheckReason
 import ai.ciris.mobile.shared.viewmodels.LlmMode
 import ai.ciris.mobile.shared.viewmodels.OTHER_PROVIDER_ID
@@ -126,9 +127,6 @@ internal fun pickProvider(
     return if (id == LOCAL_ON_DEVICE_PROVIDER_ID) llm.onDevice() else llm.withProvider(id)
 }
 
-/** Providers that take an address (a server you run, or one that is not a known cloud). */
-private val NEEDS_URL = setOf("local", "local_inference", "openai_compatible", "other", "azure")
-
 /**
  * Step 4, Your agent (only on a build that can run one). Want an assistant? If yes: CIRIS hosted AI, only
  * for an owner who signed in with Apple or Google (a local login reads one sentence saying why it is
@@ -147,7 +145,8 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
         // Next runs the check of the person's own provider and goes on only on a valid answer (CIRISClient#600).
         onNext = { vm.nextOnAgent(env.sources.validateLlm, env.sources.listModels) },
     ) {
-        ChoiceYesNo(
+        // An owner opened these steps for the assistant itself, and leaves them by Back.
+        if (s.changes.path != IdentityPath.OWNER) ChoiceYesNo(
             tag = SetupTags.WANT,
             question = localizedString("mobile.setup_agent_want"),
             value = agent.wantsAssistant,
@@ -249,16 +248,17 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
         )
     }
     // "Another provider" asks in screen order, one field at a time: the key, then its address, then the model (CSD-083
-    // `agent_base_url`, `agent_model`); the provider's list is read at that address. Every other provider draws its fields at once.
-    val addressDrawn = !llm.needsBaseUrl || llm.apiKey.isNotEmpty()
-    val modelDrawn = !llm.needsBaseUrl || (addressDrawn && llm.baseUrl.isNotEmpty())
-    if (llm.provider in NEEDS_URL && addressDrawn) {
+    // `agent_base_url`, `agent_model`). Every other provider draws its fields at once, and an address only where it has none
+    // of its own.
+    val oneByOne = llm.needsBaseUrl && !llm.keyless
+    val addressDrawn = llm.needsBaseUrl && (!oneByOne || llm.apiKey.isNotEmpty())
+    val modelDrawn = !oneByOne || (addressDrawn && llm.baseUrl.isNotEmpty())
+    if (addressDrawn) {
         Field(
             tag = SetupTags.BASE_URL,
             label = localizedString("mobile.setup_agent_base_url"),
             value = llm.baseUrl,
             onValueChange = { v -> vm.edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(baseUrl = v.trim()))) } },
-            optional = !llm.needsBaseUrl,
         )
     }
     if (llm.provider != LOCAL_ON_DEVICE_PROVIDER_ID && modelDrawn) {
@@ -273,6 +273,7 @@ private fun OwnProvider(s: SetupUiState, env: SetupEnv) {
     }
     // The provider's models, read as soon as the key is typed (or, for a server the person runs, at its address), and
     // offered under the field, which stays editable while they load (CIRISClient#600). A short wait lets typing settle.
+    // With a typed address and a key they come with Test: an address that is half typed is somebody else's.
     val listModels = env.sources.listModels
     LaunchedEffect(llm.provider, llm.apiKey, llm.baseUrl) {
         delay(MODELS_READ_SETTLE_MS)
@@ -327,7 +328,7 @@ private fun LlmCheckLines(s: SetupUiState, env: SetupEnv) {
         // The provider's own words, under the reason (the key scrubbed by the agent).
         detail?.let { Text(it, style = type.body, color = t.mute) }
     }
-    StepNote(localizedString("mobile.setup_agent_check_way_through"))
+    if (s.changes.path != IdentityPath.OWNER) StepNote(localizedString("mobile.setup_agent_check_way_through"))
 }
 
 /** A provider's name as the step draws it, for a line that names it when the agent sent no host. */
@@ -396,6 +397,11 @@ private fun Adapters(s: SetupUiState, env: SetupEnv) {
                         )
                     )
                 }
+            }
+            // One with questions of its own does nothing before they are answered, and setup doesn't ask them: Adapters does.
+            offered.filter { it.requires_config && it.id in s.changes.agent.enabledAdapterIds }.takeIf { it.isNotEmpty() }?.let { later ->
+                val line = "${later.joinToString(", ") { it.name }}: ${localizedString("setup.adapters_later")}"
+                StepNote(line, Modifier.testable(SetupTags.ADAPTERS_LATER, line))
             }
         }
     }

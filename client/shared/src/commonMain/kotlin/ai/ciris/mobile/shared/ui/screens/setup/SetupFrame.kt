@@ -10,6 +10,7 @@ import ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand
 import ai.ciris.mobile.shared.ui.primitives.SchoolBand
 import ai.ciris.mobile.shared.ui.primitives.StepFlow
 import ai.ciris.mobile.shared.ui.primitives.StepMissing
+import ai.ciris.mobile.shared.ui.screens.HelpLink
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.LlmValidationResult
 import ai.ciris.mobile.shared.viewmodels.OwnerSession
@@ -105,14 +106,18 @@ object SetupTags {
     const val MODELS = "chip_setup_agent_models"
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
+    /** Which of the chosen ones ask questions of their own, after setup. */
+    const val ADAPTERS_LATER = "txt_setup_agent_adapters_later"
+    /** Step 1, on a device whose former owner released it. */
+    const val RELEASED = "txt_setup_you_released"
+    /** Review, for an owner who sets up the assistant alone: what stays as it is. */
+    const val UNCHANGED = "txt_setup_review_unchanged"
 
-    /** Traces and scoring, on the agent step or (no agent) under Private's Advanced. */
+    /** Traces, on the agent step or (no agent) under Private's Advanced; scoring only where there is an agent to score. */
     const val AGENT_TRACES = "opt_setup_agent_traces"
     const val PRIVATE_TRACES = "opt_setup_private_traces"
     const val AGENT_SCORED = "opt_setup_agent_scored"
-    const val PRIVATE_SCORED = "opt_setup_private_scored"
     fun traces(onAgent: Boolean) = if (onAgent) AGENT_TRACES else PRIVATE_TRACES
-    fun scored(onAgent: Boolean) = if (onAgent) AGENT_SCORED else PRIVATE_SCORED
 
     // Review and apply
     const val REVIEW = "row_setup_review_answer"
@@ -126,6 +131,13 @@ object SetupTags {
     const val FINISH_UNCLAIMED = "btn_setup_review_finish_unclaimed"
     const val OWNER_SIGN_IN = "btn_setup_review_owner_sign_in"
     const val APPLY_NOTE = "txt_setup_review_apply_note"
+    /** What making the CIRIS ID signs, before Apply (CSD-147 `review_mint_impact`). */
+    const val MINT_IMPACT = "txt_setup_review_mint_impact"
+    /** The template the base link is approved for, and its full digest one tap away. */
+    const val ANCHOR_TEMPLATE = "txt_setup_review_anchor_template"
+    const val ANCHOR_DIGEST = "txt_setup_review_anchor_digest"
+    const val ANCHOR_DIGEST_SHOW = "btn_setup_review_anchor_digest_show"
+    const val ANCHOR_DIGEST_COPY = "btn_setup_review_anchor_digest_copy"
 
     fun step(step: WizardStep): String = when (step) {
         WizardStep.YOU -> STEP_YOU
@@ -193,6 +205,8 @@ internal class SetupEnv(
     val onOwnerSignIn: (() -> Unit)?,
     /** Opens an address in the system browser (the held sign-in); false when no browser took it. */
     val openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
+    /** Back from the first step, where there is somewhere to go back to: an owner who opened the assistant's steps. */
+    val onLeave: (() -> Unit)? = null,
 )
 
 /** One step of the wizard: the shared [StepFlow] with this wizard's bar, keys and tags. */
@@ -229,12 +243,15 @@ internal fun SetupStep(
         // The view model's answers as they are now, not as last drawn (StepFlow's `stillMissing`).
         stillMissing = { env.vm.state.value.missing.isNotEmpty() },
         onNext = onNext,
-        onBack = if (s.isFirst || !backEnabled) null else ({ env.vm.back() }),
+        onBack = if (!backEnabled) null else if (s.isFirst) env.onLeave else ({ env.vm.back() }),
         nextLabel = nextLabel,
         showNext = showNext,
         hero = if (hero) ({ SchoolBand() }) else null,
         heroContinues = bandContinues,
-        content = content,
+        content = {
+            content()
+            HelpLink()
+        },
     )
 }
 

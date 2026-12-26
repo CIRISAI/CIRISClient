@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 2598000,
+ "distinct_states": 2575464,
  "context": [
   "mode"
  ],
@@ -654,18 +654,6 @@
    }
   },
   {
-   "id": "private_scored",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "scored"
-   },
-   "per": null,
-   "present": "mode = node and step = private and private_open and trace_asked and traces = yes",
-   "tags": {
-    "root": "opt_setup_private_scored.no"
-   }
-  },
-  {
    "id": "agent_want",
    "primitive": "Choice",
    "bound_to": {
@@ -866,6 +854,18 @@
    "present": "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
    "tags": {
     "root": "chip_setup_agent_adapters.<adapter>"
+   }
+  },
+  {
+   "id": "agent_adapters_later",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "adapters"
+   },
+   "per": null,
+   "present": "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
+   "tags": {
+    "root": "txt_setup_agent_adapters_later"
    }
   }
  ]

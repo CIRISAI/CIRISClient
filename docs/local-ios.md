@@ -70,7 +70,7 @@ Pinned assets are fetched the way the action fetches them: BeeWare's `3.10-b14` 
 simulator wheels, the pydantic-core sdist from PyPI, and `shared-simdebug-<key>.framework.zip` from the
 `xcframework-prebuilt` release when one exists for this tree's key. If the action renames a step or uses an
 expression the module does not know, the build stops and names it (`testing/test_local_ios.py`). Gradle and
-xcodebuild run under the machine's build lock, `/tmp/ciris-gradle.lock`. When another build holds the lock, the
+xcodebuild run under the machine's build lock, the file `/tmp/ciris-gradle.lock`, held as `/usr/bin/lockf` holds it. When another build holds the lock, the
 module waits for it and never breaks it.
 
 Nothing is written into this tree. The action lays the substrate into `client/iosApp` over files git tracks. This
@@ -110,6 +110,27 @@ again. Pass `--agent-ref <sha>` to hold the agent still across an A/B.
 - `runs/`: one directory per run.
 
 Delete the directory to start cold. macOS may clear `$TMPDIR` after a reboot.
+
+## Every main page opens: a must before a release
+
+A desktop test passed where the app ended on an iPhone (`ui/primitives/ReadOr.kt`: a chat, on 3 of 7 openings). So before a
+release each main page is opened in the simulator, from the framework that ships:
+
+1. **The app as it ships.** Take the simulator slice of the release's `ciris-client-<VERSION>.xcframework.zip`, put its
+   `shared.framework` where the build looks for the linked one (`<cache>/stage/client/shared/build/bin/iosSimulatorArm64/debugFramework/`),
+   write the key of that tree (`python3 packaging/xcframework_key.py`) as `simfw_key` in `<cache>/stamp.json`, and run `--build-only`
+   from a checkout of the tag. Only the Swift shell is built then. The debug framework alone proves nothing for the store.
+2. **An owned app.** `python3 -m testing.gate.local_ios ux_after_chat_agent --model mock:llm --capture stills --keep-simulator`, then start
+   the app again in test mode (`testing/gate/bringup.py` has the variables). `simctl launch --console-pty` returns only when the app
+   ends: start it in the background, with its output in a file. A crash of Kotlin says its reason there and nowhere else, or
+   leaves a report in `~/Library/Logs/DiagnosticReports`.
+3. `python3 testing/realnode/ios_pages.py <folder>`: every page of the bar, of Me and of More, with a picture of each.
+4. `testing/realnode/case.sh ios_calls.py <round> <label> <port>`: a chat opened five times, two calls that come in, one that goes out.
+
+A simulator home lasts about 30 starts. The harness gives its node an end (`CIRIS_NODE_IDENTITY_TTL_S`), for which every start
+writes new identity rows; after about 30 the node's route has too many to name and it runs without a mesh for good
+(`mesh_node_own_hello_over_bound` in its log, seen 2026-12-25 with server 0.7.8). Make a new home before that, by step 2.
+A home without that setting doesn't grow so.
 
 ## What differs from the CI leg
 

@@ -57,6 +57,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 object NotesTags {
+    /** The list's state block (CSD-008 `list`): its text is the state's name and nothing else. */
+    const val LIST_STATE = "state_notes_list"
     const val LIST = "notes_list"
     const val EMPTY = "notes_empty"
     const val LOADING = "notes_loading"
@@ -98,6 +100,8 @@ object NotesTags {
     /** Why Edit and Delete are off on this note, in its receipt. */
     fun opsReason(attestationId: String) = "txt_notes_ops_reason.$attestationId"
     fun row(attestationId: String) = "notes_row_$attestationId"
+    /** A row's second line: the note's words, or where its bytes are when this device cannot open it. */
+    fun bytes(attestationId: String) = "txt_notes_bytes.$attestationId"
 }
 
 /**
@@ -155,7 +159,7 @@ fun NotesScreen(
         containerColor = t.ground,
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().testable(NotesTags.LIST_STATE, notesListState(state))) {
                 when (val s = state) {
                     NotesState.Loading -> StateBlock(ListState.Loading, tag = NotesTags.LOADING)
                     NotesState.Empty -> StateBlock(
@@ -217,6 +221,7 @@ fun NotesScreen(
                                         viewModel.deleteNote(note)
                                     },
                                 ),
+                                by = localizedString("mobile.chat_you"),
                             )
                             CardShell(tag = NotesTags.row(note.attestationId)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -229,14 +234,15 @@ fun NotesScreen(
                                         onClick = { receiptNote = note; receiptFor = receipt },
                                         modifier = Modifier.size(32.dp).testableWithHandler("btn_receipt_${receipt.id}") { receiptNote = note; receiptFor = receipt },
                                     ) {
-                                        Glyph(GlyphName.RECEIPT, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.receipt_open"))
+                                        Glyph(GlyphName.INFO, tint = t.mute, size = 18.dp, contentDescription = localizedString("mobile.call_path_details"))
                                     }
                                 }
                                 // A note this device cannot open is still a note that exists; say where it is.
                                 if (note.body != null && note.byteState == ByteState.HERE) {
-                                    Text(note.body, style = CirisTheme.type.body, color = t.ink)
+                                    Text(note.body, style = CirisTheme.type.body, color = t.ink, modifier = Modifier.testable(NotesTags.bytes(note.attestationId), note.body))
                                 } else {
-                                    Text(byteStateText(note.byteState), style = CirisTheme.type.body, color = t.dim)
+                                    val where = byteStateText(note.byteState)
+                                    Text(where, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(NotesTags.bytes(note.attestationId), where))
                                 }
                             }
                         }
@@ -345,9 +351,11 @@ fun NotesScreen(
         val of = receiptNote?.takeIf { it.attestationId == r.id }
         ReceiptSheet(
             receipt = r,
+            title = of?.let { noteName(it, localizedString("nav.surface.notes")) } ?: localizedString("nav.surface.notes"),
             onDismiss = { receiptFor = null },
-            // Why Edit and Delete are off, said in the receipt without a press.
-            extra = if (of == null || (of.canEdit && of.canDelete)) null else ({
+            support = listOf("attestation_id" to r.id),
+            // Why Edit and Delete are off, said without a press.
+            aboutActs = if (of == null || (of.canEdit && of.canDelete)) null else ({
                 Text(opsReason, style = CirisTheme.type.label, color = t.mute,
                     modifier = Modifier.testable(NotesTags.opsReason(of.attestationId), opsReason))
             }),
@@ -369,6 +377,15 @@ fun NotesScreen(
         )
     }
     custody?.let { FileCustodyHost(it) }
+}
+
+/** The state the notes are in, as CSD-008 names it (`list`). */
+private fun notesListState(state: NotesState): String = when (state) {
+    NotesState.Loading -> "loading"
+    is NotesState.Failed -> "error"
+    is NotesState.Refused -> "refused"
+    NotesState.Empty -> "empty"
+    is NotesState.Listed -> "populated"
 }
 
 /** The line a save leaves beside the field: its words (readable by automation) and its Close. */
@@ -399,15 +416,14 @@ private fun SaveLine(
  * not, said as not sent. The scope is never the client's: it drew `self` once,
  * while v0.7.5 sends `community` for the self room (CIRISClient#605, item 3).
  */
-internal fun noteReceipt(note: Note, acts: List<ReceiptAct>): Receipt = Receipt(
+internal fun noteReceipt(note: Note, acts: List<ReceiptAct>, by: String? = null): Receipt = Receipt(
     id = note.attestationId,
     subject = Fact.NotSent,
-    attester = Fact.Wire(note.authorKeyId),
+    attester = note.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it, says = by) } ?: Fact.Missing,
     scope = note.cohortScope?.let { Fact.Wire(it) } ?: Fact.NotSent,
     dimension = Dim.chat,
     dimensionValue = note.dimension?.let { Fact.Wire(it) } ?: Fact.NotSent,
     rule = Fact.NotSent,
-    holders = null,
     acts = acts,
 )
 

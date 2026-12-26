@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `v0.7.8` (`04c66e847daa2ff0b47890298305f8831f1e83e9`) | `v0.7.8` (tagged 2026-12-24, tag object 36f50876: edge v47.7.1, persist v63.4.2, verify v26.1.0; the store is not migrated, v0.7.7 opens it again. For this client, by its feature in `features` of `GET /v1/federation/conformance` and never by the version: `chat:find` (`POST /v1/chat` takes `create: false`, answers where things stand and tells nobody; an older node ignores the field and founds the chat, so the app never sends it one). By their members, which an older node leaves out: `catching_up` on the lists and on that answer, while a device waits for its person's other device, and how a contact came to this device (`contacts:source`). `GET /v1/communities` has one row per person (`chat:one-per-person`); its `chat_ids` and `state` are not read, and an older room's id keeps working at every route. A row whose text did not come with it reads `not_fetched` (`malformed_body` before) and its text is asked for again. A device that 0.7.7 left with a wrong chat repairs itself at the first start. Known limits, by the tag's own words: "one chat" needs 0.7.8 on both sides, and somebody on 0.7.7 may keep the older room for up to two hours; large files sent before the other person came in are not sent again; a device added over a very slow line may show no contacts until the app is opened again; after two people began at the same moment a name can take five minutes. 484 emitted ids. Its package requires ciris-client >=0.6.16,<0.8.) | 2026-12-24 |
+| `CIRISAI/CIRISServer` | `v0.7.9` (`991ba05e5a9d52d796f3d5fb67f064f035d2d651`) | `v0.7.9` (tagged 2026-12-25, tag object e52c92dc: edge v47.8.0, persist v63.4.2, verify v26.1.0; for this client, by their features in `features` of `GET /v1/federation/conformance` and never by the version: `peer:block` (`GET /v1/self/blocked` lists whom this device refuses, and a block answers which groups are still shared, `still_together`) and `room:moderation` (a flag by somebody who moderates a room holds the item for everybody; a report by anybody else is refused, `moderation.report_not_served`, and the app offers none). By their members, which an older node leaves out: `is_notes_room` on a row of `GET /v1/communities`, the invitations this device sent to a group on `GET /v1/communities/{id}/invites`, and `inviter_person` on an invitation once who invites is proven. 490 emitted ids. Its package requires ciris-client >=0.6.16,<0.9.) | 2026-12-25 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `aff8d0cdd19580eb6f85b0977f177d6731fbb90482a4d2d1b761c60768a7e5ca`
+**state digest:** `285464a2282b156acd95cad01d042cca86dbff992ed2bc486ad946f6cbdde384`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

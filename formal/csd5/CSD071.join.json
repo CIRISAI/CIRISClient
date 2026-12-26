@@ -7,7 +7,7 @@
  "card": "CSD-071",
  "surface": "audit",
  "registry_draft": 7,
- "distinct_states": 5234,
+ "distinct_states": 10354,
  "context": [],
  "locals": {
   "filters_open": {
@@ -75,6 +75,10 @@
      "type": "bool",
      "facet": "data"
     },
+    "has_context": {
+     "type": "bool",
+     "facet": "data"
+    },
     "integrity": {
      "type": "enum",
      "values": [
@@ -93,6 +97,7 @@
     "entries.answer = listed or not entries.rows",
     "entries.rows or not entries.more",
     "entries.rows or not entries.chained",
+    "entries.rows or not entries.has_context",
     "entries.rows or entries.integrity = unsaid",
     "entries.rows or not entries.warned"
    ],
@@ -312,7 +317,7 @@
     "read": "entries"
    },
    "per": "entry",
-   "present": "has_rows and expanded",
+   "present": "has_rows and expanded and entries.has_context",
    "tags": {
     "root": "txt_audit_details.<entry>"
    }
@@ -324,7 +329,7 @@
     "read": "entries"
    },
    "per": "entry",
-   "present": "has_rows and expanded and entries.chained",
+   "present": "has_rows and expanded and entries.chained and entries.integrity != unsaid",
    "tags": {
     "root": "txt_audit_hash_chain.<entry>"
    }

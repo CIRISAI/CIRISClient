@@ -74,6 +74,10 @@ interface DriveApi {
     suspend fun revealItem(roomId: String, itemId: String): Unit =
         throw UnsupportedOperationException("revealItem")
 
+    /** `POST /v1/chat/{room}/items/{id}/hide`: that choice taken back, for this viewer alone (0.7.7). */
+    suspend fun hideItem(roomId: String, itemId: String): Unit =
+        throw UnsupportedOperationException("hideItem")
+
     /** `POST /v1/chat/{room}/items/{id}/flag` with the class, or `…/clear` when [contentClass] is null (0.5.246). */
     suspend fun moderateItem(roomId: String, itemId: String, contentClass: String?): Unit =
         throw UnsupportedOperationException("moderateItem")
@@ -81,6 +85,13 @@ interface DriveApi {
     /** An appeal of a file's flag (0.5.246): `…/reconsider` with [grounds], or `…/rule` with [outcome]. */
     suspend fun appealItem(roomId: String, itemId: String, grounds: String?, outcome: String?): Unit =
         throw UnsupportedOperationException("appealItem")
+
+    /**
+     * What a withdraw does on this node: `withdraw_effect`, which `GET /v1/chat/{room}/messages` of the file's own room
+     * carries and no drive route does (CSD-007 section 2.1). Null: the answer has no such member.
+     */
+    suspend fun readWithdrawEffect(roomId: String): ai.ciris.mobile.shared.models.chat.WithdrawEffect? =
+        throw UnsupportedOperationException("readWithdrawEffect")
 
     /** `DELETE /v1/files/{id}`: withdraw; author only. */
     suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?): Unit =
@@ -119,12 +130,14 @@ class ClientDrive(
             return DriveListing(
                 rooms = listOf(DriveRoom(c, room.communityId.ifBlank { roomId })),
                 entries = room.files.filter { it.status == "live" }.map { it.toEntry(c) },
+                withdrawEffect = room.withdrawEffect,
             )
         }
         val drive = client.readDriveV62(nodeUrl())
         return DriveListing(
             rooms = drive.selfRooms.map { DriveRoom("self", it) },
             entries = drive.files.map { it.toEntry("self") },
+            withdrawEffect = drive.withdrawEffect,
         )
     }
 
@@ -194,10 +207,14 @@ class ClientDrive(
     override suspend fun readCustody(attestationId: String, cohort: String, roomId: String?): CustodyAnswer =
         if (v62) CustodyAnswer.V62(client.readFileCustodyV62(attestationId, nodeUrl()))
         else CustodyAnswer.V5(client.readFileCustody(attestationId, cohort, roomId, nodeUrl = nodeUrl()))
+    override suspend fun readWithdrawEffect(roomId: String) = client.listChatMessages(roomId, nodeUrl()).withdrawEffect
     override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) =
         client.withdrawFile(attestationId, cohort, roomId, nodeUrl())
     override suspend fun revealItem(roomId: String, itemId: String) =
         client.revealRoomItem(roomId, itemId, nodeUrl = nodeUrl())
+
+    override suspend fun hideItem(roomId: String, itemId: String) =
+        client.hideRoomItem(roomId, itemId, nodeUrl = nodeUrl())
 
     override suspend fun moderateItem(roomId: String, itemId: String, contentClass: String?) =
         client.moderateRoomItem(roomId, itemId, contentClass, nodeUrl = nodeUrl())

@@ -1,6 +1,8 @@
 package ai.ciris.desktop.testing
 
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.framesForLog
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -342,8 +344,8 @@ class TestAutomationServer(
             // Global exception handling
             install(io.ktor.server.plugins.statuspages.StatusPages) {
                 exception<Throwable> { call, cause ->
-                    println("[TestAutomation] Error: ${cause.message}")
-                    cause.printStackTrace()
+                    println("[TestAutomation] Error: ${errorForLog(cause)}")
+                    println(framesForLog(cause))
                     call.respondText(
                         text = """{"error": "${cause.message?.replace("\"", "'")}"}""",
                         contentType = io.ktor.http.ContentType.Application.Json,
@@ -377,10 +379,9 @@ class TestAutomationServer(
                 /**
                  * THE INVARIANT: every interactive control on screen is drivable.
                  *
-                 * Returns the tagged elements automation can see but not drive.
-                 * `btn_*` needs a click handler; `input_*`/`field_*` needs a
-                 * listening text sink. Display tags (`txt_*`, `text_*`,
-                 * `screen_*`, `card_*`) are exempt — being readable IS their job.
+                 * Returns the tagged elements automation can see but not drive,
+                 * by the rule every platform shares
+                 * (`TestAutomationHandler.isUndrivable`, where it is written down).
                  *
                  * A QA gate asserts this is empty on each screen it visits. That
                  * turns "tagged but not drivable" from something discovered by a
@@ -388,21 +389,8 @@ class TestAutomationServer(
                  */
                 get("/undrivable") {
                     val offenders = elements.values
-                        .filter { e ->
-                            val t = e.testTag
-                            when {
-                                t.startsWith("btn_") || t.startsWith("chip_") || t.startsWith("menu_") ->
-                                    !TestAutomation.hasClickHandler(t)
-                                // A Field's slot (`input_x__reveal`, Show/Hide) is driven by a click. The same rule
-                                // as the shared handler (TestAutomationHandler.handleUndrivable), kept in step by hand.
-                                t.startsWith("input_") && t.contains("__") ->
-                                    !TestAutomation.hasClickHandler(t) && !TestAutomation.hasInputSink(t)
-                                t.startsWith("input_") || t.startsWith("quick_input_") || t.startsWith("field_") ->
-                                    !TestAutomation.hasInputSink(t)
-                                else -> false
-                            }
-                        }
                         .map { it.testTag }
+                        .filter { ai.ciris.mobile.shared.testing.TestAutomationHandler.isUndrivable(it) }
                         .sorted()
                     call.respond(UndrivableResponse(
                         screen = currentScreen,

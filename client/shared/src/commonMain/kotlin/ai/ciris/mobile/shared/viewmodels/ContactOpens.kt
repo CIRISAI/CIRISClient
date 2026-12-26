@@ -55,8 +55,8 @@ enum class RequestStage {
 
 /**
  * The one value the contact's row, the add's line and the chat draw a request from (CSD-005, CSD-091; drawn by
- * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that keeps requests (0.7.7: pending
- * (CIRISServer)) feeds the same type from its own stages ([ofNode]), and then [nodeRequestId] is set.
+ * `ui/components/ContactRequestLine.kt`). It is held in memory only. A node that keeps requests (from
+ * CIRISServer 0.7.7) feeds the same type from its own stages ([ofNode]), and then [nodeRequestId] is set.
  */
 data class ChatRequestState(
     val stage: RequestStage,
@@ -132,6 +132,13 @@ enum class OpenWhy(
     FINISH("finish", false),
 }
 
+/**
+ * A press on a request the node keeps, Cancel or Try now, that did not go through (CSD-005, CSD-091): the node said no, for
+ * [reasonId] or in [detail], or nothing readable came back ([answered] false) and it isn't known whether it was done. Said
+ * on the person's row and in their chat until the next press, or until the request moves on.
+ */
+data class RequestActFailed(val cancel: Boolean, val answered: Boolean, val reasonId: String? = null, val detail: String? = null)
+
 /** How one open ended. */
 sealed interface OpenOutcome {
     data class Answered(val community: ChatCommunity) : OpenOutcome
@@ -142,8 +149,11 @@ sealed interface OpenOutcome {
     /** Nothing readable came back. [unreadable]: the node did answer, and this app could not read it. */
     data class NoAnswer(val cause: Throwable?, val unreadable: Boolean = false) : OpenOutcome
 
-    /** Signed out, another node, or their own invitation is waiting: there is nothing to publish. */
+    /** Signed out, or another node: there is nothing to publish, and nothing is asked after it. */
     data object Dropped : OpenOutcome
+
+    /** Nothing was sent: their own invitation is waiting for this person's answer, or this person asked for nothing here. What there is, can be looked at. */
+    data object NotAsked : OpenOutcome
 }
 
 /** Eight characters, a-z0-9: ties the two calls of one attempt together in both sides' logs, and names nobody. */
@@ -231,7 +241,7 @@ class ContactOpens(
             is OpenOutcome.Answered -> outcome.community
             is OpenOutcome.Refused -> throw outcome.refusal
             is OpenOutcome.NoAnswer -> throw outcome.cause ?: NodeRefusal(null, null, 0)
-            OpenOutcome.Dropped -> throw CancellationException("the request ended with the session")
+            OpenOutcome.Dropped, OpenOutcome.NotAsked -> throw CancellationException("the request ended with the session")
         }
 
     /** [open] without waiting. */
@@ -247,6 +257,7 @@ class ContactOpens(
             logRequest(it.requestId, "joined a running open why=${why.word}")
             return it.job
         }
+        _failedActs.update { it - key }
         val id = requestId ?: newRequestId()
         val asked = session
         val job = work.async(start = CoroutineStart.LAZY) {
@@ -265,7 +276,7 @@ class ContactOpens(
         val before = _states.value[key]
         if ((why == OpenWhy.RETRY && before == null) || (why == OpenWhy.FINISH && !finishes(key.node, key.contactKeyId))) {
             logRequest(id, "not sent why=${why.word}: the person has asked for nothing here")
-            return OpenOutcome.Dropped
+            return OpenOutcome.NotAsked
         }
         // Once the node said the request went, or that it keeps it, a later call that fails does not unsay it.
         val went = before?.stage == RequestStage.WAITING_FOR_THEM || before?.stage == RequestStage.OPEN || before?.nodeRequestId != null
@@ -293,7 +304,7 @@ class ContactOpens(
                 // Asking now would ACCEPT it, and accepting has its own sheet (CSD-005).
                 logRequest(id, "not asked why=${why.word}: their own invitation is waiting for an answer")
                 put(if (went) before else null)
-                return OpenOutcome.Dropped
+                return OpenOutcome.NotAsked
             }
         }
         val began = TimeSource.Monotonic.markNow()
@@ -329,13 +340,14 @@ class ContactOpens(
         }
     }
 
-    /** The request to this person that is out now, waited for; null when none is. */
+    /** The request to this person that is out now, waited for; null when none is, or when nothing was sent after all. */
     suspend fun joinRunning(node: String, contactKeyId: String): OpenOutcome? {
         val out = running[Key(node, contactKeyId)] ?: return null
-        return try { out.job.await() } catch (e: CancellationException) {
+        val outcome = try { out.job.await() } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
             OpenOutcome.Dropped
         }
+        return outcome.takeUnless { it == OpenOutcome.NotAsked }
     }
 
     private val looks = mutableMapOf<Key, Deferred<FoundChat>>()
@@ -380,8 +392,59 @@ class ContactOpens(
         _states.update { it + (key to next) }
     }
 
+    /** The yes to each invitation this app has said yes to, out or answered: null is the node's yes, else what came instead. */
+    private val yeses = mutableMapOf<String, Deferred<Exception?>>()
+
+    private val _saidYes = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * The invitations this person said yes to, by proposal id, from the moment that yes went out until the inbox is read
+     * after the node took it ([askingInbox]). What was read before still names one, and the contact's row must not offer
+     * Accept and Decline for it again (CSD-005). A yes the node refused, or that got no answer, is taken out: the row
+     * offers it while the node lists it.
+     */
+    val saidYes: StateFlow<Set<String>> = _saidYes.asStateFlow()
+
+    /**
+     * The inbox is about to be read; whoever reads it calls what this returns once the answer is published. The node drops
+     * an invitation before it says that it took the yes. So a list asked for after that names only a new one, which has
+     * the same id where that id is the room's (server 0.6), and is offered like any other.
+     */
+    fun askingInbox(): () -> Unit {
+        val taken = yeses.filterValues { it.isCompleted }
+        return { _saidYes.update { said -> said - taken.filter { (id, yes) -> yeses[id] === yes }.keys } }
+    }
+
+    /** The accept sheet for [proposalId] was confirmed: the next [sayYes] to it is an act of its own, also after one that failed. */
+    fun yesConfirmed(proposalId: String) {
+        if (yeses[proposalId]?.isActive != true) yeses -= proposalId
+    }
+
+    /**
+     * Send the yes to their invitation [proposalId] to [roomId], through [send], and wait for what came of it: null when the
+     * node took it. Once per confirm: whoever asks again, a chat entered a second time, is told of the same yes. Like an open
+     * it belongs to the app, so leaving the chat while it is out ends the waiting and not the yes.
+     */
+    suspend fun sayYes(node: String, contactKeyId: String, roomId: String, proposalId: String, send: suspend () -> Unit): Exception? {
+        val job = yeses[proposalId] ?: run {
+            val asked = session
+            _saidYes.update { it + proposalId }
+            work.async(start = CoroutineStart.LAZY) {
+                val failed = try { send(); null } catch (e: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    e
+                }
+                if (asked == session) {
+                    if (failed == null) accepted(node, contactKeyId, roomId) else _saidYes.update { it - proposalId }
+                }
+                failed
+            }.also { yeses[proposalId] = it; it.start() }
+        }
+        return job.await()
+    }
+
     /** This person's own yes to an invitation of theirs is signed: the chat opens once both devices have it. */
-    fun accepted(node: String, contactKeyId: String, roomId: String) {
+    internal fun accepted(node: String, contactKeyId: String, roomId: String) {
         _states.update {
             it + (Key(node, contactKeyId) to ChatRequestState(RequestStage.WAITING_FOR_THEM, newRequestId(), phase = PairPhase.JOINING, roomId = roomId))
         }
@@ -416,6 +479,8 @@ class ContactOpens(
                     "waits_on=${r.waitsOn.joinToString(",") { "${it.who}:${it.answer}" }.ifEmpty { "none" }}",
             )
         }
+        // The request moved on: what an earlier press met with is about where it was.
+        if (before?.nodeRequestId != r.requestId || before.nodeStage != r.stage) _failedActs.update { it - key }
         _states.update { it + (key to now) }
     }
 
@@ -484,27 +549,53 @@ class ContactOpens(
         val id = _states.value[Key(node, contactKeyId)]?.nodeRequestId
         val api = kept
         if (id == null || api == null) { start(node, contactKeyId, why, roomId); return }
-        act(node, id, "try now") { api.tryNow(node, id) }
+        act(Key(node, contactKeyId), id, cancel = false) { api.tryNow(node, id) }
     }
 
     /** Cancel a request the node keeps ([ChatRequestState.canCancel]). The node's list says what became of it. */
     fun cancel(node: String, contactKeyId: String) {
         val id = _states.value[Key(node, contactKeyId)]?.nodeRequestId ?: return
         val api = kept ?: return
-        act(node, id, "cancel") { api.cancel(node, id) }
+        act(Key(node, contactKeyId), id, cancel = true) { api.cancel(node, id) }
     }
 
-    private fun act(node: String, id: String, what: String, block: suspend () -> Unit) {
+    private val _failedActs = MutableStateFlow<Map<Key, RequestActFailed>>(emptyMap())
+
+    /** The last Cancel or Try now on a request that did not go through, by contact. */
+    val failedActs: StateFlow<Map<Key, RequestActFailed>> = _failedActs.asStateFlow()
+
+    /** People opened: what an earlier visit's press met with is not said again. */
+    fun forgetFailedActs() { _failedActs.value = emptyMap() }
+
+    /** The newest press on a request, by contact. [out]: it has not answered, and the same press again is the same act. */
+    private class Press(val cancel: Boolean, var out: Boolean = true)
+
+    private val presses = mutableMapOf<Key, Press>()
+
+    private fun act(key: Key, id: String, cancel: Boolean, block: suspend () -> Unit) {
+        if (presses[key]?.let { it.out && it.cancel == cancel } == true) return
+        val press = Press(cancel).also { presses[key] = it }
+        val what = if (cancel) "cancel" else "try now"
         logRequest(id, "$what pressed")
         keptNews++
+        _failedActs.update { it - key }
+        val asked = session
         work.launch {
-            try { block() } catch (e: Exception) {
+            val failed = try { block(); null } catch (e: Exception) {
                 currentCoroutineContext().ensureActive()
                 logRequest(id, "$what failed: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+                val refusal = (e as? NodeRefusal)?.takeUnless { it.isNoAnswer() }
+                RequestActFailed(cancel, answered = refusal != null, reasonId = refusal?.reasonId, detail = refusal?.detail)
             }
+            press.out = false
+            if (asked != session) return@launch
+            fun say() { if (failed != null && asked == session && presses[key] === press) _failedActs.update { it + (key to failed) } }
+            say()
             // Asked again after the act's own answer: a list asked while it was out may be from before it landed.
             keptNews++
-            readKept(node)
+            readKept(key.node)
+            // Where that list has moved the request on, what the press met with is still the newer thing.
+            say()
         }
     }
 
@@ -518,6 +609,7 @@ class ContactOpens(
     fun forget(node: String, contactKeyId: String) {
         keptNews++
         _states.update { it - Key(node, contactKeyId) }
+        _failedActs.update { it - Key(node, contactKeyId) }
     }
 
     private var node: String? = null
@@ -532,12 +624,16 @@ class ContactOpens(
     /** Sign-out, or another node: every request ends and nothing of it is drawn again. */
     fun clear() {
         session += 1
-        val jobs = running.values.map { it.job } + keptReads.values.map { it.job } + looks.values
+        val jobs = running.values.map { it.job } + keptReads.values.map { it.job } + looks.values + yeses.values
         running.clear()
         looks.clear()
         keptReads.clear()
+        presses.clear()
         jobs.forEach { it.cancel() }
         _states.value = emptyMap()
+        _failedActs.value = emptyMap()
+        yeses.clear()
+        _saidYes.value = emptySet()
     }
 
     companion object {

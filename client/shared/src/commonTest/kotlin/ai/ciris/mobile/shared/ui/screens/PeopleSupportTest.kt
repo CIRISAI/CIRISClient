@@ -90,10 +90,20 @@ class PeopleSupportTest {
         assertEquals(Fact.ByRule("consent:replication:v1", CONTACT_GRANT_CC), r.dimensionValue)
         assertEquals(Fact.NotSent, r.rule)
         assertNull(r.forAgent, "no grant, no for-agent row")
-        assertEquals(null, r.holders)
         assertEquals(1, r.wireFacts, "only the subject came off the wire")
         assertEquals("btn_receipt_act_chat_peer-1", r.acts.single().tag)
         assertEquals("note", r.scopeNote)
+    }
+
+    @Test
+    fun aDevicesReceiptOffersNoChat() {
+        fun acts(kind: String?) = contactReceipt(
+            Contact(keyId = "k", kind = kind), attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note",
+            onOpenChat = {}, removeLabel = "Remove", onRemove = {},
+        ).acts.map { it.tag }
+        assertEquals(listOf("btn_receipt_act_remove_k"), acts("node"), "no one is behind a device's row")
+        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts("user"))
+        assertEquals(listOf("btn_receipt_act_chat_k", "btn_receipt_act_remove_k"), acts(null), "no kind says nothing about being a device")
     }
 
     @Test
@@ -117,6 +127,15 @@ class PeopleSupportTest {
         assertTrue(attester is Fact.Wire, "the attester is sent, not fixed by rule")
         assertEquals("owner-fed-id", attester.value)
         assertEquals(PERSON, attester.gloss, "labelled as the person who consented")
+    }
+
+    /** A consent is signed by whoever gave it: one that names nobody is the case where an absence says something. */
+    @Test
+    fun aConsentThatNamesNoSignerIsMissingOneAndNotJustSilent() {
+        val c = Contact(keyId = "peer-1", grant = ContactGrant(dimension = "consent:replication:v1", subjectKeyIds = listOf("peer-1")))
+        val r = contactReceipt(c, attesterGloss = PERSON, openChatLabel = "Open chat", scopeNote = "note", onOpenChat = {})
+        assertEquals(Fact.Missing, r.attester)
+        assertEquals(Fact.NotSent, r.scope)
     }
 
     @Test
@@ -175,8 +194,9 @@ class PeopleSupportTest {
         assertNull(groupPeopleLine(0))
         assertNull(groupPeopleLine(-1))
         assertEquals("mobile.community_chat_room_one" to null, groupPeopleLine(1))
-        assertEquals("mobile.community_chat_room" to "2", groupPeopleLine(2))
-        assertEquals("mobile.community_chat_room" to "12", groupPeopleLine(12))
+        // Members, not people: an AI assistant can be one of them.
+        assertEquals("households.members_count" to "2", groupPeopleLine(2))
+        assertEquals("households.members_count" to "12", groupPeopleLine(12))
     }
 }
 
@@ -188,8 +208,10 @@ class PeopleEditionTest {
     @kotlin.test.Test
     fun aV06ReceiptNeverNamesAConsentRule() {
         for (e in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
-            val v = receipt(e).dimensionValue
-            kotlin.test.assertTrue(v is ai.ciris.mobile.shared.ui.primitives.Fact.Wire && "Nothing was signed" in v.value, "edition $e")
+            val r = receipt(e)
+            // This app's own sentence, so it is not a value the node sent and is not counted as one.
+            assertEquals<Any>(Fact.InOurWords("A contact kept on this node only. Nothing was signed."), r.dimensionValue, "edition $e")
+            assertEquals(1, r.wireFacts, "only the subject came off the wire")
         }
     }
 

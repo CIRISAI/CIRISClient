@@ -7,7 +7,7 @@
  "card": "CSD-067",
  "surface": "accord",
  "registry_draft": 7,
- "distinct_states": 227950,
+ "distinct_states": 1663250,
  "context": [],
  "locals": {
   "edition": {
@@ -110,17 +110,39 @@
     },
     "holders": {
      "type": "bool"
-    },
-    "pending": {
-     "type": "bool"
     }
    },
    "where": [
-    "roster.kind = listed or (not roster.holders and not roster.pending)"
+    "roster.kind = listed or not roster.holders"
    ],
    "via": {
     "verb": "GET",
-    "path": "/v1/accord-holders"
+    "path": "/v1/accord/holders"
+   }
+  },
+  "invocations": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "not_mounted",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "pending": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "invocations.kind = listed or not invocations.pending"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/accord/invocations"
    }
   },
   "halt": {
@@ -144,11 +166,27 @@
   "lists": {
    "of": [],
    "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "listed",
+      "not_mounted",
+      "refused"
+     ],
+     "keyed_on": "reason_id"
+    },
     "any": {
      "type": "bool"
+    },
+    "standing": {
+     "type": "bool",
+     "facet": "data"
     }
    },
-   "where": [],
+   "where": [
+    "lists.kind = listed or not lists.any",
+    "lists.any or not lists.standing"
+   ],
    "via": {
     "verb": "GET",
     "path": "/v1/accord/events"
@@ -157,10 +195,13 @@
  },
  "previews": {},
  "defs": {
-  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and (roster.holders or roster.pending)) or (lists = ok and lists.any)",
+  "lists_any": "lists = ok and lists.kind = listed and lists.any",
+  "lists_none": "lists = ok and lists.kind = listed and not lists.any",
+  "a_card": "(family = ok and family.kind = live) or (roster = ok and roster.kind = listed and roster.holders) or (invocations = ok and invocations.kind = listed and invocations.pending) or lists_any",
   "roster_listed": "roster = ok and roster.kind = listed",
   "has_holders": "roster = ok and roster.kind = listed and roster.holders",
-  "has_pending": "roster = ok and roster.kind = listed and roster.pending",
+  "invocations_listed": "invocations = ok and invocations.kind = listed",
+  "has_pending": "invocations_listed and invocations.pending",
   "drill_ready": "dialog = drill and edition = one and has_holders and holder = picked and key_label != blank and usb_folder != blank and drill_id != blank",
   "drill_node_ready": "dialog = drill and edition = other and has_holders and holder = picked and key_label != blank and usb_folder != blank",
   "announce_ready": "dialog = announce and has_holders and holder = picked and usb_folder != blank and announce_text != blank",
@@ -168,7 +209,7 @@
   "cosign_ready": "dialog = cosign and has_holders and holder = picked and usb_folder != blank",
   "halt_standing_known": "not (write_outcome = halt_sent and halt != ok)",
   "edition_one": "edition = one",
-  "any_failed": "family = failed or roster = failed or halt = failed or (edition = one and lists = failed)"
+  "any_failed": "family = failed or roster = failed or invocations = failed or halt = failed or lists = failed"
  },
  "writes": {
   "drill": {
@@ -205,11 +246,12 @@
      "opened_by": [
       {
        "id": "drill_submit",
-       "present": "dialog = drill and edition = one and has_holders",
+       "present": "dialog = drill and edition = one",
        "enabled": "drill_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_drill_submit"
+        "root": "btn_accord_drill_submit",
+        "reason": "btn_accord_drill_submit__reason"
        }
       }
      ]
@@ -253,11 +295,12 @@
      "opened_by": [
       {
        "id": "drill_node_submit",
-       "present": "dialog = drill and edition = other and has_holders",
+       "present": "dialog = drill and edition = other",
        "enabled": "drill_node_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_drill_node_submit"
+        "root": "btn_accord_drill_node_submit",
+        "reason": "btn_accord_drill_node_submit__reason"
        }
       }
      ]
@@ -301,11 +344,12 @@
      "opened_by": [
       {
        "id": "announce_submit",
-       "present": "dialog = announce and has_holders",
+       "present": "dialog = announce",
        "enabled": "announce_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_announce_submit"
+        "root": "btn_accord_announce_submit",
+        "reason": "btn_accord_announce_submit__reason"
        }
       }
      ]
@@ -349,11 +393,12 @@
      "opened_by": [
       {
        "id": "halt_submit",
-       "present": "dialog = halt and has_holders",
+       "present": "dialog = halt",
        "enabled": "halt_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_halt_submit"
+        "root": "btn_accord_halt_submit",
+        "reason": "btn_accord_halt_submit__reason"
        }
       }
      ]
@@ -396,11 +441,12 @@
      "opened_by": [
       {
        "id": "cosign_submit",
-       "present": "dialog = cosign and has_holders",
+       "present": "dialog = cosign",
        "enabled": "cosign_ready",
        "per": null,
        "tags": {
-        "root": "btn_accord_cosign_submit"
+        "root": "btn_accord_cosign_submit",
+        "reason": "btn_accord_cosign_submit__reason"
        }
       }
      ]
@@ -583,7 +629,7 @@
    "id": "pending",
    "primitive": "StateBlock",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": null,
    "present": null,
@@ -592,16 +638,18 @@
     "idle": "state_accord_pending__idle",
     "loading": "state_accord_pending__loading",
     "error": "state_accord_pending__error",
+    "refused": "state_accord_pending__refused",
     "not_on_this_node": "state_accord_pending__not_on_this_node",
     "empty": "state_accord_pending__empty",
     "populated": "state_accord_pending__populated"
    },
    "states": {
-    "idle": "roster = idle",
-    "loading": "roster = pending",
-    "error": "roster = failed",
-    "not_on_this_node": "roster = ok and (roster.kind = not_mounted or roster.kind = not_judged)",
-    "empty": "roster_listed and not roster.pending",
+    "idle": "invocations = idle",
+    "loading": "invocations = pending",
+    "error": "invocations = failed",
+    "refused": "invocations = ok and invocations.kind = refused",
+    "not_on_this_node": "invocations = ok and invocations.kind = not_mounted",
+    "empty": "invocations_listed and not invocations.pending",
     "populated": "has_pending"
    }
   },
@@ -609,7 +657,7 @@
    "id": "invocation",
    "primitive": "ItemRow",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": "invocation",
    "present": "has_pending",
@@ -621,7 +669,7 @@
    "id": "binding",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "roster"
+    "read": "invocations"
    },
    "per": "invocation",
    "present": "has_pending",
@@ -642,6 +690,8 @@
     "idle": "state_accord_canonical__idle",
     "loading": "state_accord_canonical__loading",
     "error": "state_accord_canonical__error",
+    "refused": "state_accord_canonical__refused",
+    "not_on_this_node": "state_accord_canonical__not_on_this_node",
     "empty": "state_accord_canonical__empty",
     "populated": "state_accord_canonical__populated"
    },
@@ -649,8 +699,10 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "empty": "lists = ok and not lists.any",
-    "populated": "lists = ok and lists.any"
+    "refused": "lists = ok and lists.kind = refused",
+    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
+    "empty": "lists_none",
+    "populated": "lists_any"
    }
   },
   {
@@ -666,6 +718,8 @@
     "idle": "state_accord_coscrub__idle",
     "loading": "state_accord_coscrub__loading",
     "error": "state_accord_coscrub__error",
+    "refused": "state_accord_coscrub__refused",
+    "not_on_this_node": "state_accord_coscrub__not_on_this_node",
     "empty": "state_accord_coscrub__empty",
     "populated": "state_accord_coscrub__populated"
    },
@@ -673,8 +727,10 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "empty": "lists = ok and not lists.any",
-    "populated": "lists = ok and lists.any"
+    "refused": "lists = ok and lists.kind = refused",
+    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
+    "empty": "lists_none",
+    "populated": "lists_any"
    }
   },
   {
@@ -684,12 +740,14 @@
     "read": "lists"
    },
    "per": null,
-   "present": "edition_one",
+   "present": null,
    "tags": {
     "root": "state_accord_history",
     "idle": "state_accord_history__idle",
     "loading": "state_accord_history__loading",
     "error": "state_accord_history__error",
+    "refused": "state_accord_history__refused",
+    "not_on_this_node": "state_accord_history__not_on_this_node",
     "empty": "state_accord_history__empty",
     "populated": "state_accord_history__populated"
    },
@@ -697,18 +755,34 @@
     "idle": "lists = idle",
     "loading": "lists = pending",
     "error": "lists = failed",
-    "empty": "lists = ok and not lists.any",
-    "populated": "lists = ok and lists.any"
+    "refused": "lists = ok and lists.kind = refused",
+    "not_on_this_node": "lists = ok and lists.kind = not_mounted",
+    "empty": "lists_none",
+    "populated": "lists_any"
    }
   },
   {
-   "id": "history_not_here",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "not edition_one",
+   "id": "history_row",
+   "primitive": "ItemRow",
+   "bound_to": {
+    "read": "lists"
+   },
+   "per": "event",
+   "present": "not edition_one and lists_any",
    "tags": {
-    "root": "txt_accord_history_not_here"
+    "root": "row_accord_history_row.<event>"
+   }
+  },
+  {
+   "id": "history_standing",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "lists"
+   },
+   "per": "event",
+   "present": "not edition_one and lists_any and lists.standing",
+   "tags": {
+    "root": "txt_accord_history_standing.<event>"
    }
   },
   {

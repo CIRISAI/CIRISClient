@@ -78,14 +78,19 @@ object AddDeviceTags {
     const val PASTE = "btn_add_this_device_paste"
     const val PASTE_EMPTY = "txt_add_this_device_paste_empty"
     const val SEND = "btn_add_device_send"
+    /** Why Send is off: no code yet. */
+    const val SEND_REASON = "btn_add_device_send__reason"
     const val MATCH_CODE = "text_add_device_match_code"
     const val STATUS = "text_add_device_status"
     const val OWNER = "text_add_device_owner"
+    const val OWNER_DETAILS = "btn_add_device_owner_details"
+    const val OWNER_ID = "text_add_device_owner_id"
     const val MATCH_WORDS = "text_add_device_match_words"
     const val NODE_OWNER = "text_add_device_node_owner"
     const val FAILURE = "txt_add_device_failure"
     const val REFUSAL = "txt_add_this_device_refusal"
     const val NEW_REQUEST = "btn_add_device_new_request"
+    const val NEW_REQUEST_REASON = "btn_add_device_new_request__reason"
     const val CANCEL = "btn_add_device_cancel"
     const val CANCEL_OUTCOME = "text_add_device_cancel_outcome"
     const val CANCEL_ERROR = "add_device_cancel_error"
@@ -103,6 +108,9 @@ object AddDeviceTags {
     const val APPROVE_REFUSAL = "approve_device_refusal"
     const val APPROVE_OUTCOME = "text_approve_device_outcome"
     const val APPROVE_STATE = "state_identity_management_device_requests"
+    /** A list that did not come says which way under a tag of its own: its text is the sentence, not the state. */
+    const val APPROVE_STATE_ERROR = "state_identity_management_device_requests__error"
+    const val APPROVE_STATE_REFUSED = "state_identity_management_device_requests__refused"
     const val APPROVE_RETRY = "btn_identity_management_device_retry"
     const val APPROVE_SHOW_CODE = "btn_identity_management_device_show_code"
     const val APPROVE_CLOSE = "btn_identity_management_device_close"
@@ -261,12 +269,15 @@ fun AddThisDeviceSection(
 
         Spacer(Modifier.height(12.dp))
         when {
-            phase == AddDevicePhase.IDLE || phase == AddDevicePhase.SENDING -> CirisButton(
-                label = localizedString(if (phase == AddDevicePhase.SENDING) "mobile.add_device_sending" else "mobile.add_device_send"),
-                tag = AddDeviceTags.SEND,
-                enabled = phase == AddDevicePhase.IDLE && state.contact.isNotBlank(),
-                onClick = onSend,
-            )
+            phase == AddDevicePhase.IDLE || phase == AddDevicePhase.SENDING -> {
+                CirisButton(
+                    label = localizedString(if (phase == AddDevicePhase.SENDING) "mobile.add_device_sending" else "mobile.add_device_send"),
+                    tag = AddDeviceTags.SEND,
+                    enabled = phase == AddDevicePhase.IDLE && state.contact.isNotBlank(),
+                    onClick = onSend,
+                )
+                NeedsCode(AddDeviceTags.SEND_REASON, state.contact)
+            }
             phase == AddDevicePhase.REFUSED -> {
                 RefusalBlock(
                     reasonId = state.refusalReasonId,
@@ -281,6 +292,7 @@ fun AddThisDeviceSection(
                     enabled = state.contact.isNotBlank(),
                     onClick = onSend,
                 )
+                NeedsCode(AddDeviceTags.SEND_REASON, state.contact)
             }
             else -> AddDeviceProgressBlock(state = state, onNewRequest = onSend)
         }
@@ -306,7 +318,7 @@ fun AddDeviceCancelLines(state: AddDeviceSetupState, onAskCancel: () -> Unit) {
             )
         }
         state.cancelError?.let { why ->
-            RefusalBlock(reasonId = null, detail = why, fallbackTitle = localizedString("mobile.add_device_cancel_failed"), tag = AddDeviceTags.CANCEL_ERROR)
+            RefusalBlock(reasonId = state.cancelErrorId, detail = why, fallbackTitle = localizedString("mobile.add_device_cancel_failed"), tag = AddDeviceTags.CANCEL_ERROR)
         }
         state.cancelOutcome?.let { outcome ->
             val key = when (outcome) {
@@ -324,7 +336,8 @@ fun AddDeviceCancelLines(state: AddDeviceSetupState, onAskCancel: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.CANCEL_UNSURE, line))
         }
-        if (state.cancelStillLive) {
+        // Said of a request that can be cancelled again, so not of one that has ended since, nor of the next one.
+        if (state.cancelStillLive && state.cancellable) {
             val line = localizedString("mobile.add_device_cancel_still_live")
             Spacer(Modifier.height(8.dp))
             Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(AddDeviceTags.CANCEL_STILL_LIVE, line))
@@ -366,13 +379,9 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
         AddDevicePhase.APPROVED -> "mobile.add_device_approved" to t.ok
         AddDevicePhase.APPLIED -> "mobile.add_device_applied" to t.ok
         AddDevicePhase.DENIED -> "mobile.add_device_denied" to t.danger
-        // With a detail, the OTHER device no longer holds the request (its 15
-        // minutes ran out, or an approval went uncollected for 15). Without
-        // one, this device's own 15 minutes ran out.
-        AddDevicePhase.EXPIRED -> (if (state.detail != null) "mobile.add_device_expired_elsewhere" else "mobile.add_device_expired") to t.danger
+        AddDevicePhase.EXPIRED -> "mobile.add_device_expired" to t.danger
         AddDevicePhase.FAILED -> "mobile.add_device_failed" to t.danger
         AddDevicePhase.INTERRUPTED -> "mobile.add_device_interrupted" to t.danger
-        // A send with no answer: not known whether it reached the node. The read decides.
         AddDevicePhase.UNSURE -> "mobile.add_device_unsure" to t.dim
         AddDevicePhase.REFUSED -> "mobile.add_device_refused" to t.danger
         // CIRISServer#792: the link to the other device can take minutes to come up.
@@ -385,10 +394,19 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
         else -> "mobile.add_device_sending" to t.dim
     }
     val line = localizedString(key)
-    Text(line, style = type.body, color = tone, modifier = Modifier.testable(AddDeviceTags.STATUS, phase.name.lowercase()))
     if (phase == AddDevicePhase.UNSURE) {
-        val unsure = localizedString("mobile.add_device_unsure")
-        Text(unsure, style = type.label, color = t.dim, modifier = Modifier.testable(AddDeviceTags.UNSURE, unsure))
+        // A send with no answer: not known whether it reached the node. The read decides, so no state is claimed.
+        Text(line, style = type.body, color = tone, modifier = Modifier.testable(AddDeviceTags.UNSURE, line))
+    } else {
+        Column(Modifier.testable(AddDeviceTags.STATUS, phase.name.lowercase())) {
+            if (phase == AddDevicePhase.DENIED || phase == AddDevicePhase.EXPIRED || phase == AddDevicePhase.FAILED) {
+                // An end is one line, its reason: the id in words, or the node's English. The phase's own sentence stands
+                // in only when the node gave neither; beside a reason it named another cause.
+                RefusalBlock(reasonId = state.refusalReasonId, detail = state.detail, fallbackTitle = line, tag = AddDeviceTags.FAILURE)
+            } else {
+                Text(line, style = type.body, color = tone)
+            }
+        }
     }
     if (phase == AddDevicePhase.REFUSED) {
         Spacer(Modifier.height(8.dp))
@@ -405,12 +423,19 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
             enabled = state.contact.isNotBlank(),
             onClick = onNewRequest,
         )
+        NeedsCode(AddDeviceTags.NEW_REQUEST_REASON, state.contact)
     }
     if (phase in ownerShownPhases && state.ownerKeyId != null) {
-        // The identity is shown, never asked for: the server names it once the approval verifies.
-        val joining = localizedString("mobile.add_device_joining", "owner", state.ownerKeyId)
+        // Whose it is, in words; the ID itself is for whoever wants to compare it, under Details. The server names it once
+        // the approval verifies; it is shown, never asked for.
+        val joining = localizedString("mobile.add_device_joining_other")
+        var idShown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         Spacer(Modifier.height(4.dp))
-        Text(joining, style = type.signed, color = t.ink, modifier = Modifier.testable(AddDeviceTags.OWNER, state.ownerKeyId))
+        Text(joining, style = type.body, color = t.ink, modifier = Modifier.testable(AddDeviceTags.OWNER, joining))
+        ai.ciris.mobile.shared.ui.primitives.CirisTextButton(
+            localizedString(if (idShown) "mobile.call_path_details_hide" else "mobile.call_path_details"), tag = AddDeviceTags.OWNER_DETAILS, onClick = { idShown = !idShown },
+        )
+        if (idShown) Text(state.ownerKeyId, style = type.signed, color = t.dim, modifier = Modifier.testable(AddDeviceTags.OWNER_ID, state.ownerKeyId))
     }
     if (phase == AddDevicePhase.APPLIED && state.nodeOwner != null && state.nodeOwner != "bound" && state.nodeOwner != "already_owned") {
         // This device is seated but its own account is not the person's: said by the node's reason id, in words.
@@ -418,15 +443,6 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
         val line = localizedString("mobile.add_device_node_owner_${state.nodeOwner}")
         Spacer(Modifier.height(4.dp))
         Text(line, style = type.label, color = t.dim, modifier = Modifier.testable(AddDeviceTags.NODE_OWNER, id))
-    }
-    if (phase == AddDevicePhase.DENIED || phase == AddDevicePhase.EXPIRED || phase == AddDevicePhase.FAILED) {
-        // An end is drawn by its reason id, with the node's English as the fallback (never a fixed sentence alone).
-        RefusalBlock(
-            reasonId = state.refusalReasonId,
-            detail = state.detail,
-            fallbackTitle = localizedString("mobile.add_device_failed"),
-            tag = AddDeviceTags.FAILURE,
-        )
     }
     if (phase.needsNewRequest) {
         Spacer(Modifier.height(8.dp))
@@ -436,7 +452,16 @@ fun AddDeviceProgressBlock(state: AddDeviceSetupState, onNewRequest: () -> Unit)
             enabled = state.contact.isNotBlank(),
             onClick = onNewRequest,
         )
+        NeedsCode(AddDeviceTags.NEW_REQUEST_REASON, state.contact)
     }
+}
+
+/** Why the button above is off: there is no code to send to. Drawn only while the field is blank (CSD/5 L5). */
+@Composable
+private fun NeedsCode(tag: String, contact: String) {
+    if (contact.isNotBlank()) return
+    val needs = localizedString("mobile.add_device_send_needs_code")
+    Text(needs, style = CirisTheme.type.label, color = CirisTheme.tokens.dim, modifier = Modifier.testable(tag, needs))
 }
 
 // ════════════════════════════ THE APPROVING DEVICE ════════════════════════════
@@ -505,17 +530,17 @@ fun ApproveDeviceCard(
                 localizedString("mobile.common_loading"), style = type.body, color = t.dim,
                 modifier = Modifier.testable(AddDeviceTags.APPROVE_STATE, "loading"),
             )
-            state.listFailed -> {
+            state.listFailed -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "error")) {
                 StateBlock(
                     ListState.Error(title = localizedString("mobile.approve_device_list_failed")),
-                    tag = AddDeviceTags.APPROVE_STATE,
+                    tag = AddDeviceTags.APPROVE_STATE_ERROR,
                     inline = true,
                 )
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })
             }
-            state.listRefusal != null -> {
+            state.listRefusal != null -> Column(Modifier.testable(AddDeviceTags.APPROVE_STATE, "refused")) {
                 val r = state.listRefusal!!
-                RefusalBlock(r.reasonId, r.detail, localizedString("mobile.approve_device_list_failed"), AddDeviceTags.APPROVE_STATE)
+                RefusalBlock(r.reasonId, r.detail, localizedString("mobile.approve_device_list_failed"), AddDeviceTags.APPROVE_STATE_REFUSED)
                 CirisTextButton(label = localizedString("mobile.common_try_again"), tag = AddDeviceTags.APPROVE_RETRY, onClick = { viewModel.refresh() })
             }
         }

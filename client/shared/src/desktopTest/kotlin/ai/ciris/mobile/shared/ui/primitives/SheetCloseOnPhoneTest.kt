@@ -3,9 +3,7 @@ package ai.ciris.mobile.shared.ui.primitives
 import ai.ciris.mobile.shared.ceg.Dim
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.testing.TestAutomationState
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertNotNull
@@ -84,7 +82,7 @@ class SheetCloseOnPhoneTest {
         )
     }
 
-    /** The receipt Android showed: five facts, a for-agent row, notes, two acts. */
+    /** The receipt Android showed: five facts, a for-agent row, two acts. */
     private fun phoneReceipt() = Receipt(
         id = "ciris-gate-peer-9893b757-user-riv6mtomfo",
         subject = Fact.Wire("ciris-gate-peer-9893b757-user-riv6mtomfo-kxcf"),
@@ -97,8 +95,6 @@ class SheetCloseOnPhoneTest {
         dimensionValue = Fact.Wire("consent:replication:v1"),
         rule = Fact.Wire("capacity:, chat:, ownership:, self:delegates_to:, trace:"),
         forAgent = Fact.Wire("ciris-server-agent-s37q"),
-        holders = null,
-        notes = listOf(ReceiptNote("peer", "Met at the community meeting; confirmed the code in person.")),
         acts = listOf(
             ReceiptAct("Open chat", "btn_receipt_act_chat", onAct = {}),
             ReceiptAct("Remove", "btn_receipt_act_remove", onAct = {}),
@@ -108,17 +104,17 @@ class SheetCloseOnPhoneTest {
 
     @Test
     fun the_receipt_close_is_on_screen_on_a_phone() {
-        val (seen, _) = render { ReceiptSheet(receipt = phoneReceipt(), onDismiss = {}) }
+        val (seen, _) = render { ReceiptSheet(receipt = phoneReceipt(), title = "Peer", onDismiss = {}) }
         assertOnScreen("btn_receipt_close", seen)
     }
 
     @Test
     fun the_receipt_body_scrolls_under_automation_and_close_stays() {
         val (_, scrolled) = render(scrollContainer = "sheet_receipt") {
-            ReceiptSheet(receipt = phoneReceipt(), onDismiss = {})
+            ReceiptSheet(receipt = phoneReceipt(), title = "Peer", onDismiss = {})
         }
         val after = assertNotNull(scrolled)
-        assertOnScreen("btn_receipt_act_remove", after) // the last thing in the body
+        assertOnScreen(ReceiptTags.COPY, after) // at the end of the body, with what stands under "For support"
         assertOnScreen("btn_receipt_close", after)
     }
 

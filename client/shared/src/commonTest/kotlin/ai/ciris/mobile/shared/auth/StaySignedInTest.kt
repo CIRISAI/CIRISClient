@@ -17,6 +17,7 @@ import kotlin.test.assertTrue
  * replaces the owner's session. Against fakes only: no node in this test serves these routes.
  */
 class StaySignedInTest {
+    private companion object { const val HERE = "http://127.0.0.1:4243" }
 
     private class FakeRoutes : RememberRoutes {
         val calls = mutableListOf<String>()
@@ -24,12 +25,12 @@ class StaySignedInTest {
         var sessions: MutableList<RememberedSessionAnswer> = mutableListOf(
             RememberedSessionAnswer.Session("sess:new", "SYSTEM_ADMIN", "rem:2", 7_776_000),
         )
-        override suspend fun remember(bearer: String): RememberIssue { calls += "remember:$bearer"; return issue }
-        override suspend fun session(rememberToken: String): RememberedSessionAnswer {
+        override suspend fun remember(bearer: String, at: String): RememberIssue { calls += "remember:$bearer"; return issue }
+        override suspend fun session(rememberToken: String, at: String): RememberedSessionAnswer {
             calls += "session:$rememberToken"
             return if (sessions.size > 1) sessions.removeAt(0) else sessions.first()
         }
-        override suspend fun forget(rememberToken: String, bearer: String?) { calls += "forget:$rememberToken" }
+        override suspend fun forget(rememberToken: String, bearer: String?, at: String) { calls += "forget:$rememberToken" }
     }
 
     private class MemoryStore(var kept: KeptRemember? = null) : RememberStore {
@@ -45,7 +46,7 @@ class StaySignedInTest {
         store: MemoryStore = MemoryStore(),
         allowed: Boolean = true,
         gate: AuthRouteGate = AuthRouteGate.OFFERED,
-    ) = Triple(StaySignedIn(routes, store, allowed = { allowed }, gate = { gate }, now = { now }), routes, store)
+    ) = Triple(StaySignedIn(routes, store, allowed = { allowed }, at = { HERE }, own = { HERE }, gate = { gate }, now = { now }), routes, store)
 
     // ── After a session ─────────────────────────────────────────────────────────────────────────
 
@@ -58,13 +59,13 @@ class StaySignedInTest {
         assertTrue(s.holdsRemembered())
 
         // A second session soon after (a renewal, a resume) keeps the token it has.
-        s.afterSession("sess:renewed")
+        s.goesOn("sess:renewed"); s.afterSession("sess:renewed")
         assertEquals(1, routes.calls.size)
 
         // A month on, it is replaced and the old one retired at the node.
         now += StaySignedIn.REISSUE_AFTER_MS + 1
         routes.issue = RememberIssue.Issued("rem:3", 7_776_000)
-        s.afterSession("sess:later")
+        s.goesOn("sess:later"); s.afterSession("sess:later")
         assertEquals(listOf("remember:sess:owner", "remember:sess:later", "forget:rem:1"), routes.calls)
         assertEquals("rem:3", store.kept?.token)
     }
@@ -76,7 +77,7 @@ class StaySignedInTest {
             s.afterSession("sess:owner")
             assertEquals(emptyList(), routes.calls, "gate=$gate allowed=$allowed")
             assertNull(store.kept)
-            store.kept = KeptRemember("rem:old", now)
+            store.kept = KeptRemember("rem:old", now, HERE)
             assertEquals(if (allowed) RememberResume.NotServed else RememberResume.NothingKept, s.resume())
             assertEquals(emptyList(), routes.calls, "the kept token is not presented")
             assertEquals("rem:old", store.kept?.token, "and not thrown away")
@@ -97,7 +98,7 @@ class StaySignedInTest {
 
     @Test
     fun anExpiredSessionIsReplacedFromTheRememberTokenAndTheNewTokenIsKept() = runBlocking {
-        val store = MemoryStore(KeptRemember("rem:1", now))
+        val store = MemoryStore(KeptRemember("rem:1", now, HERE))
         val (s, routes, _) = stay(store = store)
         val launch = s.launchSession("sess:expired") { false }
         val use = assertIs<LaunchSession.Use>(launch)
@@ -109,7 +110,7 @@ class StaySignedInTest {
 
     @Test
     fun noStoredSessionGoesStraightToTheRememberToken() = runBlocking {
-        val store = MemoryStore(KeptRemember("rem:1", now))
+        val store = MemoryStore(KeptRemember("rem:1", now, HERE))
         val (s, _, _) = stay(store = store)
         assertEquals(LaunchSession.Use("sess:new", fromRemember = true), s.launchSession(null) { error("not asked") })
     }
@@ -117,7 +118,7 @@ class StaySignedInTest {
     @Test
     fun aLiveOrUnknownSessionIsKeptAndTheRememberTokenIsNotSpent() = runBlocking {
         for (live in listOf(true, null)) {
-            val store = MemoryStore(KeptRemember("rem:1", now))
+            val store = MemoryStore(KeptRemember("rem:1", now, HERE))
             val (s, routes, _) = stay(store = store)
             assertEquals(LaunchSession.Use("sess:live", fromRemember = false), s.launchSession("sess:live") { live })
             assertEquals(emptyList(), routes.calls)
@@ -127,7 +128,7 @@ class StaySignedInTest {
     @Test
     fun aDeadRememberTokenIsClearedAndTheSignInScreenShows() = runBlocking {
         for (id in listOf(REMEMBER_UNKNOWN, REMEMBER_ACCOUNT_INACTIVE)) {
-            val store = MemoryStore(KeptRemember("rem:1", now))
+            val store = MemoryStore(KeptRemember("rem:1", now, HERE))
             val routes = FakeRoutes().apply { sessions = mutableListOf(RememberedSessionAnswer.Ended(id)) }
             val (s, _, _) = stay(routes = routes, store = store)
             assertEquals(LaunchSession.SignIn(RememberResume.Ended(id)), s.launchSession(null) { null })
@@ -138,7 +139,7 @@ class StaySignedInTest {
     @Test
     fun noAnswerOrARefusalKeepsTheTokenForNextTime() = runBlocking {
         for (a in listOf(RememberedSessionAnswer.Unanswered, RememberedSessionAnswer.Refused(OwnerLinkRefusal.LOOPBACK_ONLY, 403))) {
-            val store = MemoryStore(KeptRemember("rem:1", now))
+            val store = MemoryStore(KeptRemember("rem:1", now, HERE))
             val routes = FakeRoutes().apply { sessions = mutableListOf(a) }
             val (s, _, _) = stay(routes = routes, store = store)
             assertIs<LaunchSession.SignIn>(s.launchSession(null) { null })
@@ -150,16 +151,71 @@ class StaySignedInTest {
     fun nothingKeptOrSignInEveryTimeIsTheSignInScreenAsBefore() = runBlocking {
         val (s, routes, _) = stay()
         assertEquals(LaunchSession.SignIn(RememberResume.NothingKept), s.launchSession(null) { null })
-        val (every, r2, _) = stay(store = MemoryStore(KeptRemember("rem:1", now)), allowed = false)
+        val (every, r2, _) = stay(store = MemoryStore(KeptRemember("rem:1", now, HERE)), allowed = false)
         assertEquals(LaunchSession.Use("sess:x", fromRemember = false), every.launchSession("sess:x") { false })
         assertEquals(emptyList(), routes.calls + r2.calls)
+    }
+
+    /** Routes that say where they were asked. */
+    private class Asked(var issue: RememberIssue = RememberIssue.Issued("rem:new", null)) : RememberRoutes {
+        val said = mutableListOf<String>()
+        override suspend fun remember(bearer: String, at: String): RememberIssue { said += "remember $bearer at $at"; return issue }
+        override suspend fun session(rememberToken: String, at: String) = error("not asked")
+        override suspend fun forget(rememberToken: String, bearer: String?, at: String) { said += "forget $rememberToken with $bearer at $at" }
+    }
+
+    private fun at(routes: RememberRoutes, store: MemoryStore) =
+        StaySignedIn(routes, store, allowed = { true }, at = { HERE }, own = { HERE }, gate = { AuthRouteGate.OFFERED }, now = { now })
+
+    /** A phone's keychain outlives the app: what is kept can be a token of a home that is gone. */
+    @Test
+    fun aSetupOrASignInByHandGetsATokenOfItsOwnWhateverIsKept() = runBlocking {
+        val store = MemoryStore(KeptRemember("rem:old-home", now, HERE)); val routes = Asked()
+        val s = at(routes, store)
+        s.afterSession("sess:setup")
+        assertEquals(listOf("remember sess:setup at $HERE", "forget rem:old-home with sess:setup at $HERE"), routes.said)
+        assertEquals("rem:new $HERE", store.kept?.let { "${it.token} ${it.from}" })
+        // The same session again, and its renewal, are no new sign-in.
+        routes.said.clear()
+        s.afterSession("sess:setup"); s.goesOn("sess:renewed"); s.afterSession("sess:renewed")
+        assertEquals(emptyList(), routes.said)
+    }
+
+    @Test
+    fun whereAskingFailsTheOldTokenStaysAndTheNextSessionAsksAgain() = runBlocking {
+        for (no in listOf(RememberIssue.Unanswered, RememberIssue.Refused("auth.remember.store_unavailable", 503))) {
+            val store = MemoryStore(KeptRemember("rem:old", now, HERE)); val routes = Asked(no)
+            val s = at(routes, store)
+            s.afterSession("sess:setup")
+            assertEquals(listOf("remember sess:setup at $HERE"), routes.said)
+            assertEquals("rem:old", store.kept?.token)
+            routes.issue = RememberIssue.Issued("rem:new", null)
+            s.goesOn("sess:renewed"); s.afterSession("sess:renewed")
+            assertEquals("rem:new", store.kept?.token)
+        }
+    }
+
+    @Test
+    fun oneIssuedElsewhereStaysUntilASignInByHandAndIsForgottenWhereItCameFrom() = runBlocking {
+        val other = "http://127.0.0.1:5000"
+        val store = MemoryStore(KeptRemember("rem:other", now, other)); val routes = Asked()
+        val s = at(routes, store)
+        s.goesOn("sess:here")
+        for (age in listOf(0L, StaySignedIn.REISSUE_AFTER_MS + 1)) { now += age; s.afterSession("sess:here") }
+        assertEquals(emptyList(), routes.said); assertEquals("rem:other", store.kept?.token)
+        // This one's session is sent to nobody else, neither when the token is replaced nor at sign-out.
+        s.afterSession("sess:by-hand")
+        assertEquals(listOf("remember sess:by-hand at $HERE", "forget rem:other with null at $other"), routes.said)
+        assertEquals("rem:new $HERE", store.kept?.let { "${it.token} ${it.from}" })
+        routes.said.clear(); store.kept = KeptRemember("rem:other", now, other); s.forget("sess:here")
+        assertEquals(listOf("forget rem:other with null at $other"), routes.said); assertNull(store.kept)
     }
 
     // ── Sign-out ────────────────────────────────────────────────────────────────────────────────
 
     @Test
     fun signOutForgetsTheTokenAtTheNodeAndOnTheDevice() = runBlocking {
-        val store = MemoryStore(KeptRemember("rem:1", now))
+        val store = MemoryStore(KeptRemember("rem:1", now, HERE))
         val (s, routes, _) = stay(store = store)
         s.forget("sess:owner")
         assertEquals(listOf("forget:rem:1"), routes.calls)

@@ -318,13 +318,20 @@ def shell_card(text: str | None = None) -> dict:
         if entry is None or page not in placed:
             raise ValueError(f"{SHELL_CARD.name} §2.11: {place!r} opens on {page!r}: not an entry and a surface of §2.7")
         opens_on[(where.lower(), entry["named"])] = page
+    own_page = set()
+    for place, _, card in _table(rules, "An entry whose page is always opened"):
+        where, what = (x.strip() for x in place.split(":", 1))
+        entry = next((e for e in entries.get(where.lower(), []) if e["name"].startswith(what)), None)
+        if entry is None or not re.fullmatch(r"CSD-\d+", card):
+            raise ValueError(f"{SHELL_CARD.name} §2.11: {place!r} always opened for {card!r}: not an entry and a card")
+        own_page.add((where.lower(), entry["named"]))
     # A conversation a person opens only from a row today, placed by the card as a row in Chats.
     np = re.search(r"\*\*Not placed today, and placed by this card\.\*\*(.*?)\n\n", text, re.S)
     rows_in_chats = re.findall(r"`Screen\.(\w+)`", np.group(1)) if np else []
     return {"destination_tag": dest_tag, "entries": entries, "group_row": group_row, "chat_row": chat_row,
             "chat_rows": chat_rows,
             "first_card": first_card, "first_screen": {d: _card_screen(c) for d, c in first_card.items()},
-            "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on,
+            "placed": placed, "rows_in_chats": rows_in_chats, "drawn_on": drawn_on, "opens_on": opens_on, "own_page": own_page,
             "proposed": proposed}
 
 
@@ -400,7 +407,7 @@ def _surface_hops(has_agent: bool = True) -> dict[str, dict]:
             if home is not None:
                 if surface != home:
                     chain.append((nav_tag(ids[surface]), False))  # a row on the page the entry opens on
-            elif len(held(dest, entry)) > 1:
+            elif len(held(dest, entry)) > 1 or (dest, entry["named"]) in d["own_page"]:
                 chain.append((nav_tag(ids[surface]), False))    # the card's row in the entry's list
         out[surface] = {"chain": [t for t, _ in chain], "proposed": [x for _, x in chain],
                         "destination": dest, "screen": screen_of_surface[surface]}

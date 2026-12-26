@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AgentRateGovernor
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ResetAccountResult
 import ai.ciris.mobile.shared.api.WipeSigningKeyResult
@@ -43,6 +44,9 @@ class WipeForgetsNodeTest {
         // Nothing listens on :9 — the switcher's owned-nodes read fails fast and
         // never reaches a real node on this machine.
         CIRISApiClient.setLocalNodeUrl(DEAD_LOCAL)
+        // An earlier class's 429 from 127.0.0.1 holds back every request to it, for the whole process, and on this
+        // class's own clock such a wait never ends.
+        runBlocking { AgentRateGovernor.resetForTests() }
     }
 
     @AfterTest fun tearDown() {
@@ -110,7 +114,7 @@ class WipeForgetsNodeTest {
     @Test
     fun aSuccessfulWipeClearsTheTokenAndForgetsTheNodeByTheKeyReadBeforehand() {
         val order = mutableListOf<String>()
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead", from = baseUrl) }
         var forgotten: WipedNode? = null
         var storedDeleted = false
         val vm = DataManagementViewModel(
@@ -130,7 +134,7 @@ class WipeForgetsNodeTest {
 
     @Test
     fun aRefusedWipeForgetsNothing() {
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-live") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-live", from = baseUrl) }
         var forgotten: WipedNode? = null
         var storedDeleted = false
         val vm = DataManagementViewModel(
@@ -148,7 +152,7 @@ class WipeForgetsNodeTest {
 
     @Test
     fun aResetForgetsTheSessionsButKeepsTheIdentity() {
-        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead") }
+        val api = CIRISApiClient(baseUrl = WIPED_URL).apply { setAccessToken("t-dead", from = baseUrl) }
         var forgotten: WipedNode? = null
         val vm = DataManagementViewModel(
             api, SecureStorage(), EnvFileUpdater(),

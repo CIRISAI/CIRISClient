@@ -28,7 +28,10 @@ class LogsDownloadTest {
     }
 
     /** The two log reads, recorded. The node's own route answers [nodeLines], or refuses when null. */
-    private class Reads(val nodeLines: List<String>? = listOf("node line")) : ai.ciris.mobile.shared.api.LogsReadApi {
+    private class Reads(
+        val nodeLines: List<String>? = listOf("node line"),
+        val no: Exception = ai.ciris.mobile.shared.api.NodeRefusal.fromBody(401, """{"reason_id":"auth.owner_gate.missing_bearer"}"""),
+    ) : ai.ciris.mobile.shared.api.LogsReadApi {
         val asked = mutableListOf<String>()
         private fun data(lines: List<String>) = ai.ciris.mobile.shared.api.SystemLogsData(
             lines.map { ai.ciris.mobile.shared.api.SystemLogApiData("2026-12-09T08:12:01Z", "INFO", "svc", it) }, lines.size, false,
@@ -37,7 +40,7 @@ class LogsDownloadTest {
             asked += "brain"; throw RuntimeException("API error: HTTP 502")
         }
         override suspend fun nodeLogs(level: String?, service: String?, limit: Int): ai.ciris.mobile.shared.api.SystemLogsData {
-            asked += "node"; return data(nodeLines ?: throw ai.ciris.mobile.shared.api.NodeRefusal.fromBody(401, """{"reason_id":"auth.owner_gate.missing_bearer"}"""))
+            asked += "node"; return data(nodeLines ?: throw no)
         }
     }
 
@@ -89,6 +92,15 @@ class LogsDownloadTest {
         assertEquals(LogsDownloadState.Failed("HTTP 500"), b.download.value)
     }
 
+    /** On the web nothing can be written, so the page's line is all there is: a sentence, not the technical line meant for the file. */
+    @Test fun a_silent_assistant_is_said_in_words_where_nothing_can_be_written() {
+        val words = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("proxy.agent_not_answering").trimEnd('.')
+        listOf(LogsDownload.AgentNotAnswering, LogsDownload.Failed(0, "ConnectException: refused")).forEach { answer ->
+            val vm = vm(Agent(answer), writes = false); vm.downloadLogs()
+            assertEquals(LogsDownloadState.Failed(words), vm.download.value)
+        }
+    }
+
     // CIRISClient#374: the zip is the only way logs leave a release build, so a
     // 502 from the agent still hands over what this device holds itself.
     @Test fun a_failed_download_still_saves_this_devices_own_logs_naming_the_failure() {
@@ -120,6 +132,14 @@ class LogsDownloadTest {
         assertTrue("not read: HTTP 401 auth.owner_gate.missing_bearer" in written.single(), written.single())
     }
 
+    /** The same no as the client throws it since CIRISClient#699. */
+    @Test fun the_file_names_the_status_of_a_no_whichever_way_it_comes() {
+        val no = ai.ciris.mobile.shared.api.AnsweredError.of("API error: HTTP 401", 401, """{"reason_id":"auth.owner_gate.missing_bearer"}""", carriedSession = false)
+        val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = Reads(nodeLines = null, no = no), edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
+        vm.downloadLogs()
+        assertTrue("not read: HTTP 401 auth.owner_gate.missing_bearer" in written.single(), written.single())
+    }
+
     @Test fun an_earlier_node_is_not_asked_for_a_route_it_does_not_serve() {
         val reads = Reads()
         val vm = vm(Agent(LogsDownload.AgentNotAnswering), reads = reads, edition = ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1)
@@ -145,6 +165,16 @@ class LogsDownloadTest {
         assertTrue(ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, "upstream http://127.0.0.1:8080/v1/telemetry/logs: error"))
         assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, """{"detail":"The folded node did not answer"}"""))
         assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(500, "upstream x"))
+    }
+
+    // CIRISServer#1055: since 0.7.7 the same 502 is a refusal with an id. The old plain text no longer comes, so an
+    // app that knew only that drew the node's English and the cause "the assistant refused".
+    @Test fun the_nodes_502_since_0_7_7_is_known_by_its_id() {
+        val silent = """{"error":"The AI assistant on this device isn't answering right now.","reason_id":"proxy.agent_not_answering"}"""
+        val notPassed = """{"error":"The AI assistant answered, but this device couldn't pass the answer on.","reason_id":"proxy.agent_answer_not_passed"}"""
+        assertTrue(ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, silent))
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(502, notPassed), "that assistant did answer")
+        assertTrue(!ai.ciris.mobile.shared.api.isNodeGatewayRefusal(503, silent))
     }
 
     @Test fun the_file_name_comes_from_content_disposition_and_never_carries_a_path() {

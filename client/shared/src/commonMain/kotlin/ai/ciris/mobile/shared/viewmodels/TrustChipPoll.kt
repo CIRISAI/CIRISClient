@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.platform.answerForLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
@@ -11,7 +12,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * take a read that FAILED for "nothing is pending" and stop: after two `/v1/system/verify-status` timeouts nothing
  * asked for the device attestation again, and the level stayed where the node had left it for the session. Now:
  *
- *  - a read that failed is [TrustStatus] not loaded, which the chip draws as not read ("…"), never as a level;
+ *  - a read that failed is [TrustStatus] not loaded, which the chip draws as not read ("…"), never as a level. So is
+ *    this device's answer for itself, all there is beside an AI assistant before 3.1: the level in it is not the
+ *    assistant's, and the trust page draws none of it either (CSD-052);
  *  - the loop never stops: it reads every [PENDING_MS] while an attestation is pending, every [SETTLED_MS] once
  *    the level is settled, and after a failed read backs off from [RETRY_BASE_MS], doubling to [SETTLED_MS];
  *  - [readNow] cuts the wait short (the screen opening, the app coming back to the foreground, an attestation
@@ -29,9 +32,9 @@ internal class TrustChipPoll(
         const val SETTLED_MS = 60_000L
         const val RETRY_BASE_MS = 5_000L
 
-        /** What one read says to the chip. A read that did not answer carries no level at all. */
+        /** What one read says to the chip. A read the AI assistant did not answer carries no level at all. */
         fun statusFrom(read: VerifyStatusResponse?): TrustStatus =
-            if (read == null || !read.loaded) TrustStatus()
+            if (read == null || !read.loaded || read.deviceAnswer) TrustStatus()
             else TrustStatus(
                 maxLevel = read.maxLevel,
                 isLoaded = true,
@@ -93,7 +96,7 @@ internal class TrustChipPoll(
                 }
             } else {
                 failures++
-                log("the trust read did not answer (${answer?.error ?: "no answer"}); read $failures in a row, asking again")
+                log("the trust read did not answer (${answer?.let { answerForLog(it.error.orEmpty()) } ?: "no answer"}); read $failures in a row, asking again")
             }
             if (waitOrWoken(nextDelayMs(status, failures, pendingReads))) {
                 failures = 0

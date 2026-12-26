@@ -199,6 +199,12 @@ Press_paste ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_door_open(st)}}
 
+Press_held_refresh ==
+    /\ st.sheet = "none"
+    /\ ((((st.l_studio = "editing") /\ (st.l_door = "closed")) /\ (st.l_dialog = "none")) /\ (st.r_held = "failed"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_held(st)}}
+
 Press_remove_open ==
     /\ st.sheet = "none"
     /\ ((((st.l_studio = "editing") /\ (st.l_door = "closed")) /\ (st.l_dialog = "none")) /\ (((st.r_held = "ok") /\ (st.c_held_answer = "listed")) /\ (st.c_held_rows = "true")))
@@ -311,7 +317,7 @@ Press_param_cancel ==
     /\ st.sheet = "none"
     /\ (st.l_dialog = "param")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Set_dialog_none(st)}}
+    /\ st' \in {Norm(t) : t \in {Set_dialog_tool(st)}}
 
 Press_env_cancel ==
     /\ st.sheet = "none"
@@ -388,6 +394,7 @@ Next ==
     \/ Edit_source
     \/ Press_entry
     \/ Press_paste
+    \/ Press_held_refresh
     \/ Press_remove_open
     \/ Press_door_close
     \/ Press_source_show
@@ -505,8 +512,11 @@ Inv_L3_scan_state_honest_zero ==
 Inv_L3_drawn_only_when_answered ==
     (((st.l_studio = "editing") /\ (((st.r_held = "ok") /\ (st.c_held_answer = "listed")) /\ (st.c_held_rows = "true"))) => st.r_held = "ok")
     /\ (((((st.l_studio = "checking") /\ (st.r_check = "ok")) /\ (st.c_check_answer = "checked")) /\ (st.c_check_errors = "true")) => st.r_check = "ok")
+    /\ ((((st.l_studio = "checking") /\ (st.r_check = "ok")) /\ (st.c_check_answer = "checked")) => st.r_check = "ok")
     /\ ((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) => st.r_scan = "ok")
     /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.c_scan_report = "true")) => st.r_scan = "ok")
     /\ ((((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.c_scan_report = "true")) /\ (st.c_scan_findings = "true")) => st.r_scan = "ok")
     /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (~(st.c_scan_report = "true"))) => st.r_scan = "ok")
+    /\ ((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) => st.r_scan = "ok")
+    /\ (((((st.l_door = "open") /\ (st.r_scan = "ok")) /\ (st.c_scan_answer = "previewed")) /\ (st.l_source_url # "blank")) => st.r_scan = "ok")
 ================================================================

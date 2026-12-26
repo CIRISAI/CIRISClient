@@ -1,31 +1,27 @@
 csd: CSD-006
 flow: csd_006_receipt
-title: The receipt opens over a CEG item and renders all five facts
+title: Details opens over a CEG item, in words, with what proves it under For support
 description: >-
   CSD-006 is the template every other card's receipt binds, so this flow drives
   it on the first surface that carries it (Contacts, CSD-005). The claim is that
-  the sheet renders FIVE rows every time — never four, never blank — because a
-  fact the node did not send is itself a fact about the node and renders as
-  "This was not provided." rather than nothing. The two-node fixture
-  (testing/gate/two_node.py) seeds the contact whose receipt this opens: the
+  a fact the node did not send is never guessed and never kept quiet: it has no
+  row of its own and is named once, under "For support". The two-node fixture
+  (testing/gate/two_node.py) seeds the contact whose sheet this opens: the
   peer's person, added by their contact code. On 0.6 that is an entry this
-  node keeps and no signed row (CSD-005 §3.1), so this is the receipt at its
-  barest: one fact stated, three said to be unsent, and still five rows.
-# Floor: sheet_receipt and the five receipt_* tags are `testable*` literals in
-# ui/primitives/ReceiptSheet.kt at 0.5.225, and the hamburger is derived by
-# ItemRow from the receipt id (PeopleTags.receipt, PeopleSupport.kt). The rule
-# row reads the wire (Contact.grant) since PR #101; 0.5.225 is the client whose
-# grant-less receipt no longer guesses the scope.
-client: ">=0.5.225"
+  node keeps and no signed row (CSD-005 §3.1), so this is the sheet at its
+  barest: a name, what can be done, and four facts named as not provided.
+# The sign is derived by ItemRow from the receipt id (PeopleTags.receipt, PeopleSupport.kt); the sheet's own tags are
+# literals in ui/primitives/ReceiptSheet.kt (ReceiptTags).
+client: ">0.7.2"
 # ${PEER_KEY_ID} is the key the leg's node holds the contact under — the peer's
 # person (`kind: user`), which is what a contact code resolves to on 0.6.
 fixture: two_node
 
 steps:
-  - step_id: the_contact_row_carries_a_hamburger
-    title: The seeded contact's row is on People and carries a hamburger
+  - step_id: the_contact_row_carries_a_sign
+    title: The seeded contact's row is on People and carries a sign
     description: >-
-      The row and its hamburger by the contact's own key id, not by class: a
+      The row and its sign by the contact's own key id, not by class: a
       `count: btn_receipt_* min 1` would pass on any row, and this flow is about
       THE contact the fixture added.
       The list People read at sign-in predates the fixture's contact, so the
@@ -39,13 +35,11 @@ steps:
     expect:
       visible: ["contacts_row_${PEER_KEY_ID}", "btn_receipt_${PEER_KEY_ID}"]
 
-  - step_id: five_facts_every_time
-    title: The hamburger opens the sheet, and the sheet renders all five envelope rows
+  - step_id: details_opens_with_whom_it_is_about
+    title: The sign opens Details, headed by the contact, with what proves them under For support
     description: >-
-      Five separate tags, not one `sheet_receipt` check. A sheet that composed its
-      frame and three rows answers a `visible: [sheet_receipt]` assertion
-      correctly, and "all five, always" is the entire contract this template
-      exists to state.
+      The heading, the block for support and its Copy stand on every sheet. A fact that did not
+      come has no row of its own (CSD-006 §2).
     do:
       - click: "btn_receipt_${PEER_KEY_ID}"
       - wait: sheet_receipt
@@ -53,36 +47,23 @@ steps:
     expect:
       visible:
         - sheet_receipt
-        - receipt_subject
-        - receipt_attester
-        - receipt_scope
-        - receipt_dimension
-        - receipt_rule
+        - txt_receipt_title
+        - txt_receipt_support
+        - btn_receipt_copy
+      absent: [receipt_attester, receipt_scope, receipt_dimension]
 
-  - step_id: what_it_is_names_no_consent
-    title: What it is says a contact kept on this device, and claims no signed row
+  - step_id: what_was_not_sent_is_named_once_never_a_guess
+    title: Who sent it, who can see it, what it is and the rule are named as not provided
     description: >-
-      CSD-005 §3.1, "the receipt on a row": 0.6 has no grant, and on any
-      edition other than 1 the receipt does not name a consent. The sentence is
-      `receipt_contact_local`. A `consent:replication` string here would be the
-      0.5 dimension shown for a row nobody signed.
+      CSD-005 §3.1, "the receipt on a row": 0.6 has no grant, so there is no attester, no audience,
+      no kind and no rule on the wire. They are named, and nothing is said in their place: no "this
+      node", no "Everyone", and no `consent:replication`, which would be the 0.5 dimension shown for a
+      row nobody signed. This node has `contacts:remove-ends-contact`, so the app's own line isn't
+      there either (CSD-006 §6, open question 3). Pinned at unit level in PeopleSupportTest.
     requires:
       visible: [sheet_receipt]
     expect:
-      text: {receipt_dimension: "A contact kept on this device only. Nothing was signed."}
-
-  - step_id: what_was_not_sent_says_so_never_a_guess
-    title: Who sent it, who can see it and the rule each say they were not provided
-    description: >-
-      The same §3.1 row: with no grant there is no attester, no audience and no
-      rule on the wire, and the sheet says "This was not provided." for
-      each instead of "this node" or "Everyone". Required on 0.6, where every
-      contact row is like this; the decision is pinned at unit level in
-      PeopleSupportTest.
-    requires:
-      visible: [sheet_receipt]
-    expect:
-      text: {receipt_attester: "was not provided", receipt_scope: "was not provided", receipt_rule: "was not provided"}
+      text: {txt_receipt_not_provided: "attesting_key_id, cohort_scope, dimension, consent:scope"}
 
   - step_id: the_sheet_closes
     title: The sheet closes and People is back

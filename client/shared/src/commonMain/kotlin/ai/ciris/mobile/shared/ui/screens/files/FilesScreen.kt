@@ -1,5 +1,13 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
+import ai.ciris.mobile.shared.ceg.PersonNames
+import ai.ciris.mobile.shared.ceg.formatDate
+import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.ceg.unnamedPersonTitle
+import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.viewmodels.groupName
+import kotlinx.datetime.Instant
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.ui.primitives.FieldRow
@@ -33,10 +41,12 @@ import ai.ciris.mobile.shared.ui.primitives.Fact
 import ai.ciris.mobile.shared.ui.primitives.ItemRow
 import ai.ciris.mobile.shared.ui.primitives.RowFlag
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.Receipt
 import ai.ciris.mobile.shared.ui.primitives.ReceiptAct
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.models.chat.canReveal
 import ai.ciris.mobile.shared.models.chat.heldWords
@@ -46,7 +56,9 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.theme.Tone
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.AddState
+import ai.ciris.mobile.shared.viewmodels.ContentsAfterWithdraw
 import ai.ciris.mobile.shared.viewmodels.CustodyTarget
+import ai.ciris.mobile.shared.viewmodels.FileAdd
 import ai.ciris.mobile.shared.viewmodels.FileCustodyViewModel
 import ai.ciris.mobile.shared.viewmodels.FilesCohort
 import ai.ciris.mobile.shared.viewmodels.FilesState
@@ -54,10 +66,12 @@ import ai.ciris.mobile.shared.viewmodels.FilesViewModel
 import ai.ciris.mobile.shared.viewmodels.HouseholdsLoad
 import ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel
 import ai.ciris.mobile.shared.viewmodels.OpenState
+import ai.ciris.mobile.shared.viewmodels.WithdrawAsk
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -71,6 +85,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,6 +98,13 @@ import androidx.compose.ui.unit.dp
 
 /** Tags the gates and the atlas drive. Stable: CSD-007 names them. */
 object FilesTags {
+    // The state blocks of CSD-007: one tag each, whose text is the state's name and nothing else.
+    const val HOUSEHOLD_STATE = "state_files_household"
+    const val LIST_STATE = "state_files_list"
+    const val FILE_STATE = "state_files_file"
+    const val DETAILS_STATE = "state_files_details"
+    const val HOLDERS_STATE = "state_files_holders"
+
     const val LIST = "files_list"
     const val PICK_HINT = "files_pick_hint"
     const val EMPTY = "files_empty"
@@ -93,6 +115,19 @@ object FilesTags {
     const val ADD = "btn_files_add"
     const val REFRESH = "btn_files_refresh"
     const val ADD_STATUS = "files_add_status"
+    // What the add's one line says (CSD-007): going up, with this device's own count; added; added and reached nobody; not added, or not known.
+    const val UPLOADING = "txt_files_uploading"
+    const val SENT = "stat_files_sent"
+    const val WRITTEN = "txt_files_written"
+    const val WRITTEN_NOBODY = "txt_files_written_nobody"
+    const val ADD_REFUSAL = "txt_files_add_refusal"
+    const val ADD_STOPPED = "txt_files_add_stopped"
+    const val ADD_CANCEL = "btn_files_add_cancel"
+    const val ADD_CLOSE = "btn_files_add_status_close"
+    // What a withdraw does with the file's contents, in its sheet, before the press; and what it leaves alone.
+    const val WITHDRAW_CONTENTS = "txt_files_withdraw_contents"
+    const val WITHDRAW_OWN_COPY = "txt_files_withdraw_own_copy"
+    const val WITHDRAW_CONFIRM = "btn_file_withdraw_confirm"
     const val SHEET = "sheet_file"
     const val SAVE_COPY = "btn_file_save_copy"
     const val CLOSE = "btn_file_close"
@@ -107,15 +142,25 @@ object FilesTags {
     const val DIGEST_VERIFIED = "file_digest_verified"
     const val DIGEST_NOT_SENT = "file_digest_not_sent"
     const val POLICY_BUILTIN = "file_policy_builtin"
+    /** The node answered no, by its reason id, or the file is held behind a moderator's notice (CSD-007 `file`, refused). */
+    const val FILE_REFUSED = "state_files_file__refused"
+    /** Nothing readable arrived for the file: a read that failed, never a refusal. */
+    const val NOT_OPENED = "file_not_opened"
     const val AWAITING_KEY = "file_awaiting_key"
     const val CHECK_AGAIN = "btn_file_check_again"
     fun row(attestationId: String) = "files_row_$attestationId"
+    fun blocked(attestationId: String) = "txt_files_blocked.$attestationId"
+    fun blockedShow(attestationId: String) = "btn_files_blocked_show.$attestationId"
+    /** Where a file's bytes are, the second line of its row. */
+    fun bytes(attestationId: String) = "txt_files_bytes.$attestationId"
 
     // The open receipt's details (CSD-007 `details`): one state at a time, from `GET /v1/files/{id}/meta`.
     const val DETAILS_LOADING = "state_files_details__loading"
     const val DETAILS_ERROR = "state_files_details__error"
     const val DETAILS_REFUSED = "state_files_details__refused"
     const val DETAILS_POPULATED = "state_files_details__populated"
+    /** Whom the open file is shared with. */
+    const val DETAILS_STATUS = "txt_files_details_status"
     const val DETAILS_RETRY = "btn_files_details_retry"
 
     // The open receipt's "Where the bytes are" (CSD-007 `holders`): one state at a time, from `GET /v1/files/{id}/custody`.
@@ -131,6 +176,10 @@ object FilesTags {
     const val ADD_OTHER_DEVICES = "txt_files_add_other_devices"
     fun revisionUnavailable(attestationId: String) = "txt_files_revision_unavailable.$attestationId"
     fun withheld(attestationId: String) = "files_withheld_$attestationId"
+    /** Which groups' files didn't come with the list. */
+    /** Groups below the listed files haven't answered yet. */
+    const val GROUPS_MORE = "txt_files_groups_more"
+    const val GROUPS_UNREAD = "txt_files_groups_unread"
     fun room(roomId: String) = "files_room_$roomId"
     fun pickRoom(roomId: String) = "btn_files_room_$roomId"
 }
@@ -164,17 +213,10 @@ private val FILE_REFUSAL_WORDS = mapOf(
     "chat.write_failed" to "files.write_failed",
 )
 
-/** A refusal in the reader's language: the node's id when the bundle has it, else the node's own English. */
+/** A refusal in the reader's language. The chat ids' English talks about a message; on this screen they are about a file. */
 @Composable
-internal fun refusalText(refusal: NodeRefusal): String {
-    refusal.reasonId?.let { rawId ->
-        // The chat ids' English talks about a message; on this screen they are about a file.
-        val id = FILE_REFUSAL_WORDS[rawId] ?: rawId
-        val text = localizedString(id)
-        if (text != id) return text
-    }
-    return refusal.detail ?: refusal.reasonId ?: "(${refusal.statusCode})"
-}
+internal fun refusalText(refusal: NodeRefusal): String =
+    ai.ciris.mobile.shared.ui.components.refusalSentence(refusal.reasonId?.let { FILE_REFUSAL_WORDS[it] ?: it }, refusal.detail)
 
 /**
  * A drive row's receipt, fact by fact (CSD-007 section 3.3):
@@ -188,15 +230,14 @@ internal fun refusalText(refusal: NodeRefusal): String {
  * - where the bytes are: not this function's. The screen reads it when the receipt opens
  *   ([ai.ciris.mobile.shared.viewmodels.FileHoldersState]) and draws it in the sheet's holders slot.
  */
-internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>): Receipt = Receipt(
+internal fun fileReceipt(entry: DriveEntry, acts: List<ReceiptAct>, addedBy: String? = null): Receipt = Receipt(
     id = entry.attestationId,
     subject = Fact.NotSent,
-    attester = entry.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it) } ?: Fact.NotSent,
+    attester = entry.authorKeyId.takeIf { it.isNotBlank() }?.let { Fact.Wire(it, says = addedBy) } ?: Fact.Missing,
     scope = Fact.Wire(entry.cohort),
     dimension = Dim.fileVersion,
     dimensionValue = entry.rowDimension?.let { Fact.ByRule(it, ai.ciris.mobile.shared.models.drive.V62FileRow.ROW_DIMENSION_CC) } ?: Fact.NotSent,
     rule = Fact.NotSent,
-    holders = null,
     acts = acts,
 )
 
@@ -224,6 +265,8 @@ fun FilesScreen(
      * false leaves the acts visible and unavailable, with the reason.
      */
     moderation: FileModeration? = null,
+    /** This device refuses whoever added the file (CSD-152): a line stands in its place, and each can be shown. */
+    fromBlocked: (DriveEntry) -> Boolean = { false },
     /** Set while choosing a file for a chat message: a row then picks instead of opening. */
     onPick: ((DriveEntry) -> Unit)? = null,
     /**
@@ -236,22 +279,26 @@ fun FilesScreen(
     val t = CirisTheme.tokens
     val state by viewModel.state.collectAsState()
     val open by viewModel.open.collectAsState()
-    val add by viewModel.add.collectAsState()
+    val adds by viewModel.adds.collectAsState()
     val policy by viewModel.policy.collectAsState()
+    val groups by viewModel.groups.collectAsState()
+    val unread by viewModel.unreadGroups.collectAsState()
+    val more by viewModel.moreGroups.collectAsState()
     var picking by remember { mutableStateOf(false) }
     var choosingRoomFor by remember { mutableStateOf<ai.ciris.mobile.shared.platform.PickedFileStream?>(null) }
     var receiptFor by remember { mutableStateOf<Receipt?>(null) }
     val actState by viewModel.act.collectAsState()
+    val withdrawAsk by viewModel.withdrawAsk.collectAsState()
     val details by viewModel.details.collectAsState()
     val holders by viewModel.holders.collectAsState()
-    var withdrawing by remember { mutableStateOf<DriveEntry?>(null) }
-    // A receipt opening asks for that file's details; closing it (its Close, or an act
-    // that takes over) lets them go. Keyed on the file, so one read per opening.
-    val receiptId = receiptFor?.id
-    LaunchedEffect(receiptId) {
-        if (receiptId == null) viewModel.closeDetails() else viewModel.openDetails(receiptId)
-    }
+    // A receipt opening asks for that file's details and who holds it; closing it (its Close, or an act that takes over)
+    // lets them go. The view model lets them go too when it reads the list again, and the receipt goes with them: it is
+    // drawn over the rows of a list, never over a list that is being read.
+    val openReceipt: (Receipt) -> Unit = { receiptFor = it; viewModel.openDetails(it.id) }
+    val closeReceipt: () -> Unit = { receiptFor = null; viewModel.closeDetails() }
     var revealing by remember { mutableStateOf<DriveEntry?>(null) }
+    // The files of blocked people that were shown on this page.
+    var shownAnyway by remember { mutableStateOf(setOf<String>()) }
     // A flag awaiting its confirm: (file, class); an appeal: (file, grounds); a ruling: (file, outcome).
     var flagging by remember { mutableStateOf<Pair<DriveEntry, String>?>(null) }
     var appealing by remember { mutableStateOf<Pair<DriveEntry, String>?>(null) }
@@ -259,8 +306,8 @@ fun FilesScreen(
 
     // Which household, for a family tab: the one the hub's switcher picked.
     val family = viewModel.cohort == FilesCohort.FAMILY
-    val householdsLoad: HouseholdsLoad? = if (family) households?.load?.collectAsState()?.value else null
-    val selectedHouseholdId: String? = if (family) households?.selectedId?.collectAsState()?.value else null
+    val householdsLoad: HouseholdsLoad? = households?.load.readOr(null).takeIf { family }
+    val selectedHouseholdId: String? = households?.selectedId.readOr(null).takeIf { family }
     val household: FamilyDto? = (householdsLoad as? HouseholdsLoad.Loaded)?.families?.let { fs ->
         fs.firstOrNull { it.familyId == selectedHouseholdId } ?: fs.firstOrNull()
     }
@@ -270,6 +317,8 @@ fun FilesScreen(
     } else {
         LaunchedEffect(Unit) { viewModel.refresh() }
     }
+    // Above the return below: a file that opens inline is on this visit.
+    DisposableEffect(viewModel) { onDispose { viewModel.leave() } }
 
     if (fileViewInline && open !is OpenState.Closed) {
         androidx.compose.foundation.layout.Box(Modifier.testable(FilesTags.SHEET)) {
@@ -283,12 +332,11 @@ fun FilesScreen(
     // node by the same write.
     val onPicked: (ai.ciris.mobile.shared.platform.PickedFileStream) -> Unit = { picked ->
         picking = false
-        val rooms = viewModel.rooms
         when {
             viewModel.room != null -> viewModel.addStream(picked, viewModel.room)
             viewModel.cohort == FilesCohort.SELF -> viewModel.addStream(picked)
             viewModel.cohort == FilesCohort.FAMILY -> viewModel.addStream(picked, household?.familyId)
-            rooms.size == 1 -> viewModel.addStream(picked, rooms.single())
+            // Asked for one group too: a file in a group can't be taken back for certain, so its name is read before it goes.
             else -> choosingRoomFor = picked
         }
     }
@@ -302,13 +350,16 @@ fun FilesScreen(
 
     Scaffold(
         topBar = {
-            ScreenTopBar(
+            // One title (CSD-149 section 2.1, 1): the shell's bar says "Files", so only a room's panel publishes its own.
+            val titleSlot = if (viewModel.room == null) null else ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle.current
+            androidx.compose.runtime.CompositionLocalProvider(ai.ciris.mobile.shared.ui.shell.LocalShellCardTitle provides titleSlot) { ScreenTopBar(
                 title = { Text(localizedString(if (viewModel.room != null) "mobile.files_room_title" else "mobile.files_title")) },
                 actions = {
                     CirisTextButton(
                         label = localizedString("mobile.files_refresh"),
                         tag = FilesTags.REFRESH,
-                        onClick = { viewModel.refresh() },
+                        // A household's list is asked for by its household, as the page's first read asks for it.
+                        onClick = { if (family) households?.load(); viewModel.refresh(household?.familyId) },
                     )
                     // A community file needs a room; with none there is
                     // nowhere to put it, and the button says so by being absent
@@ -316,7 +367,7 @@ fun FilesScreen(
                     val canAdd = when (viewModel.cohort) {
                         FilesCohort.SELF -> true
                         FilesCohort.FAMILY -> household != null
-                        FilesCohort.COMMUNITY -> viewModel.room != null || viewModel.rooms.isNotEmpty()
+                        FilesCohort.COMMUNITY -> viewModel.room != null || groups.isNotEmpty()
                     }
                     if (canAdd) {
                         CirisTextButton(
@@ -329,17 +380,29 @@ fun FilesScreen(
                                 val armed = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
                                     ai.ciris.mobile.shared.testing.TestAutomationState.takeArmedDriveFile()
                                 } else null
+                                viewModel.clearEndedAdds()
                                 if (armed != null) onPicked(armed) else picking = true
                             },
                         )
                     }
                 },
-            )
+            ) }
         },
         containerColor = t.ground,
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            AddStatus(add, policy.policy, onDismiss = { viewModel.dismissAdd() }, onCancel = { viewModel.cancelAdd() })
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding)
+                .then(if (family) Modifier.testable(FilesTags.HOUSEHOLD_STATE, filesHouseholdState(householdsLoad, household)) else Modifier),
+        ) {
+            // The add pressed last stands first. Several scroll in a box of their own, so the list under them stays in sight.
+            if (adds.isNotEmpty()) Column(Modifier.fillMaxWidth().heightIn(max = 240.dp).testableVerticalScroll(name = "files_adds")) {
+                for (add in adds.asReversed()) {
+                    AddStatus(
+                        add, newest = add === adds.last(), policy = policy.policy,
+                        onDismiss = { viewModel.dismissAdd(add.id) }, onCancel = { viewModel.cancelAdd(add.id) },
+                    )
+                }
+            }
             if (onPick != null) {
                 Text(
                     localizedString("mobile.files_pick_hint"),
@@ -354,12 +417,16 @@ fun FilesScreen(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testable(FilesTags.HOUSEHOLD),
                 )
             }
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                // The list's own state, where there is a room to list.
+                modifier = Modifier.fillMaxSize()
+                    .then(if (!family || household != null) Modifier.testable(FilesTags.LIST_STATE, filesListState(state)) else Modifier),
+            ) {
                 // A family tab's first question is the household read, and its
                 // failure is the households' failure, not "no files".
                 val householdsFailed = householdsLoad as? HouseholdsLoad.Failed
                 if (family && householdsFailed != null) {
-                    ReadFailureBlock(householdsFailed.failure, tagPrefix = FilesTags.HOUSEHOLDS_PREFIX)
+                    ReadFailureBlock(householdsWhy(householdsFailed), tagPrefix = FilesTags.HOUSEHOLDS_PREFIX, refusedTag = "state_files_household__refused")
                     return@Box
                 }
                 if (family && householdsLoad is HouseholdsLoad.Loading) {
@@ -416,28 +483,46 @@ fun FilesScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        val grouped = viewModel.cohort == FilesCohort.COMMUNITY
+                        val grouped = viewModel.cohort == FilesCohort.COMMUNITY && viewModel.room == null
+                        if (unread.isNotEmpty()) item(key = "groups-unread") {
+                            val line = localizedString(
+                                "mobile.files_groups_unread", "groups",
+                                ai.ciris.mobile.shared.localization.inARow(unread.map { g -> groupLabel(g, groups).let { listOfNotNull(it.name, it.tells).joinToString(" · ") } }),
+                            )
+                            Text(line, style = CirisTheme.type.body, color = t.danger, modifier = Modifier.testable(FilesTags.GROUPS_UNREAD, line))
+                        }
                         for (group in s.groups) {
                             if (grouped) {
                                 item(key = "room-${group.roomId}") {
+                                    val label = groups.firstOrNull { it.communityId == group.roomId }?.let { groupLabel(it, groups) }
+                                    val said = listOfNotNull(label?.name ?: localizedString("mobile.group_name_unknown"), label?.tells).joinToString(" · ")
                                     Text(
-                                        localizedString("mobile.files_room", "room", shortKey(group.roomId)),
-                                        style = CirisTheme.type.label, color = t.mute,
-                                        modifier = Modifier.padding(top = 8.dp).testable(FilesTags.room(group.roomId)),
+                                        said, style = CirisTheme.type.title, color = t.ink,
+                                        modifier = Modifier.padding(top = 8.dp).testable(FilesTags.room(group.roomId), said),
                                     )
                                 }
                             }
                             items(group.entries, key = { it.attestationId }) { entry ->
+                                if (fromBlocked(entry)) {
+                                    val id = entry.attestationId
+                                    ai.ciris.mobile.shared.ui.components.BlockedLine(
+                                        file = true, tag = FilesTags.blocked(id), showTag = FilesTags.blockedShow(id), open = id in shownAnyway,
+                                    ) { shownAnyway = if (id in shownAnyway) shownAnyway - id else shownAnyway + id }
+                                    if (id !in shownAnyway) return@items
+                                }
                                 val openLabel = localizedString("mobile.files_open")
                                 val whereLabel = localizedString("mobile.files_custody_where")
                                 val held = heldFileText(entry)
+                                val who = fileAuthor(entry, groups.firstOrNull { it.communityId == entry.roomId }, moderation?.myKey)
                                 ItemRow(
                                     glyph = fileGlyph(entry.mediaType),
                                     title = driveEntryTitle(entry),
                                     tag = FilesTags.row(entry.attestationId),
-                                    meta = "${entry.assertedAt.take(10)} · ${shortKey(entry.authorKeyId)}",
+                                    meta = "${messageTime(entry.assertedAt)} · $who",
+                                    metaMono = false,
                                     // A held file is not one that failed to open: it says why it is held, and nothing of where its bytes are.
                                     secondary = if (held == null || entry.unopenedReason == null) byteStateText(entry.byteState) else null,
+                                    secondaryTag = FilesTags.bytes(entry.attestationId),
                                     flags = held?.let { listOf(RowFlag(it, tag = FilesTags.withheld(entry.attestationId))) }.orEmpty() +
                                         // The node said the bytes do not travel with the row, and its policy still names a limit.
                                         if (mayNotOpenOnOtherDevices(entry.bytesInRow, policy.policy)) {
@@ -449,26 +534,29 @@ fun FilesScreen(
                                             // A held file opens by choice (Reveal, below) or not at all; a 0.5 row keeps its Open, which the node refuses.
                                             if (held != null && (entry.unopenedReason != null || !fileOpens(entry))) null
                                             else ReceiptAct(openLabel, "btn_receipt_act_open_${entry.attestationId}") {
-                                                receiptFor = null
+                                                closeReceipt()
                                                 viewModel.openFile(entry)
                                             },
                                             if (custody == null) null else {
                                                 ReceiptAct(whereLabel, CustodyTags.whereAct(entry.attestationId)) {
-                                                    receiptFor = null
+                                                    closeReceipt()
                                                     custody.open(custodyTargetOf(entry))
                                                 }
                                             },
                                         ) + fileActs(
                                             entry = entry,
                                             moderation = moderation,
-                                            onWithdraw = { receiptFor = null; withdrawing = entry },
-                                            onModerate = { receiptFor = null; moderation?.onModerateAuthor?.invoke(entry) },
-                                            onFlag = { c -> receiptFor = null; flagging = entry to c },
-                                            onClearFlag = { receiptFor = null; viewModel.clearFileFlag(entry) },
-                                            onAppeal = { g -> receiptFor = null; appealing = entry to g },
-                                            onRule = { o -> receiptFor = null; ruling = entry to o },
-                                            onReveal = { receiptFor = null; revealing = entry },
+                                            onWithdraw = { closeReceipt(); viewModel.askWithdraw(entry) },
+                                            onModerate = { closeReceipt(); moderation?.onModerateAuthor?.invoke(entry) },
+                                            onFlag = { c -> closeReceipt(); flagging = entry to c },
+                                            onClearFlag = { closeReceipt(); viewModel.clearFileFlag(entry) },
+                                            onAppeal = { g -> closeReceipt(); appealing = entry to g },
+                                            onRule = { o -> closeReceipt(); ruling = entry to o },
+                                            onReveal = { closeReceipt(); revealing = entry },
+                                            onHide = { closeReceipt(); viewModel.hideFile(entry) },
+                                            mine = groups.firstOrNull { it.communityId == entry.roomId }?.let { g -> addedByMe(entry, g, moderation?.myKey) },
                                         ),
+                                        addedBy = who,
                                     ),
                                     onClick = if (!fileOpens(entry)) null else ({
                                         when {
@@ -477,10 +565,11 @@ fun FilesScreen(
                                             else -> viewModel.openFile(entry)
                                         }
                                     }),
-                                    onOpenReceipt = { receiptFor = it },
+                                    onOpenReceipt = openReceipt,
                                 )
                             }
                         }
+                        if (more) item(key = "groups-more") { StateBlock(ListState.Loading, tag = FilesTags.GROUPS_MORE, inline = true) }
                     }
                 }
             }
@@ -508,15 +597,19 @@ fun FilesScreen(
     choosingRoomFor?.let { picked ->
         ModalBottomSheet(onDismissRequest = { choosingRoomFor = null }) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                modifier = Modifier.fillMaxWidth().testableVerticalScroll(name = "files_choose_room").padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(localizedString("mobile.files_choose_room"), style = CirisTheme.type.title, color = t.ink)
-                for (room in viewModel.rooms) {
-                    CirisButton(
-                        label = localizedString("mobile.files_room", "room", shortKey(room)),
-                        tag = FilesTags.pickRoom(room),
-                        onClick = { choosingRoomFor = null; viewModel.addStream(picked, room) },
+                Text(picked.name, style = CirisTheme.type.body, color = t.dim)
+                for (group in groups) {
+                    val label = groupLabel(group, groups)
+                    ItemRow(
+                        glyph = GlyphName.PEOPLE,
+                        title = label.name, titleLines = 3,
+                        secondary = listOfNotNull(groupPeopleWords(group), label.tells).joinToString(" · ").ifEmpty { null },
+                        tag = FilesTags.pickRoom(group.communityId),
+                        onClick = { choosingRoomFor = null; viewModel.addStream(picked, group.communityId) },
                     )
                 }
             }
@@ -524,13 +617,33 @@ fun FilesScreen(
     }
 
     if (!fileViewInline && open !is OpenState.Closed) FileSheet(open, policy, onClose = { viewModel.closeFile() }, onCheckAgain = { viewModel.openFile(it) })
-    receiptFor?.let { r ->
+    receiptFor?.takeIf { details != FileDetailsState.Closed }?.let { r ->
+        val entry = (state as? FilesState.Listed)?.groups?.firstNotNullOfOrNull { g -> g.entries.firstOrNull { it.attestationId == r.id } }
+        val read = (details as? FileDetailsState.Shown)?.details
+        val own = entry?.cohort == FilesCohort.SELF.wire
+        val sharedWith = if (family) household?.name?.takeIf { it.isNotBlank() }
+        else groups.firstOrNull { it.communityId == entry?.roomId }?.let { groupName(it) }?.takeIf { it.isNotBlank() }
         ReceiptSheet(
             receipt = r,
-            onDismiss = { receiptFor = null },
-            holders = { FileHoldersRow(holders, onRetry = { viewModel.retryHolders() }) },
+            title = entry?.let { driveEntryTitle(it) } ?: localizedString("mobile.files_untitled"),
+            onDismiss = closeReceipt,
+            circleLabel = localizedString("mobile.files_shared_with"),
+            circleShown = !own && sharedWith == null, // else the status says it: "Only on your devices", "Shared with {group}"
+            support = listOf("attestation_id" to r.id) + if (read == null) emptyList() else listOf("sha256" to read.sha256, "size" to read.size?.toString(), "format" to read.format),
             extra = {
-                FileDetailsBlock(details, onRetry = { viewModel.retryDetails() })
+                if (details != FileDetailsState.Closed) {
+                    Column(Modifier.fillMaxWidth().testable(FilesTags.DETAILS_STATE, fileDetailsState(details))) {
+                        FileDetailsBlock(
+                            details, onRetry = { viewModel.retryDetails() },
+                            own = own, sharedWith = sharedWith,
+                        )
+                    }
+                }
+                if (holders != FileHoldersState.Closed) {
+                    Column(Modifier.fillMaxWidth().testable(FilesTags.HOLDERS_STATE, fileHoldersState(holders))) {
+                        FileHoldersRow(holders, onRetry = { viewModel.retryHolders() })
+                    }
+                }
                 // Rename, move and replace: every node answers 501 to all three, so they are
                 // not acts here. One line says so, in the node's own sentence for that id.
                 val unavailable = localizedString(REVISION_AWAITS_PERSIST)
@@ -542,11 +655,67 @@ fun FilesScreen(
         )
     }
     custody?.let { FileCustodyHost(it) }
-    FileActDialogs(
-        viewModel = viewModel,
-        state = actState,
-        withdrawing = withdrawing, onWithdrawDone = { withdrawing = null },
-    )
+    FileActDialogs(viewModel = viewModel, state = actState, withdrawing = withdrawAsk)
+}
+
+/** Why there is no household to list: the sentence for the reason the device gave, if any. What broke is in the log. */
+private fun householdsWhy(read: HouseholdsLoad.Failed): ReadFailure =
+    if (read.failure !is ReadFailure.Failed) read.failure
+    else ReadFailure.Failed(null, because = read.refusal?.reasonId?.takeIf { ai.ciris.mobile.shared.api.bundleHas(it) }?.let { ai.ciris.mobile.shared.api.sentenceKeyFor(it) })
+
+/** The state a family tab's household is in, as CSD-007 names it (`household`). */
+private fun filesHouseholdState(load: HouseholdsLoad?, household: FamilyDto?): String = when (load) {
+    null -> "idle"
+    HouseholdsLoad.Loading -> "loading"
+    is HouseholdsLoad.Failed -> if (load.failure is ReadFailure.NotOnThisNode) "refused" else "error"
+    is HouseholdsLoad.Loaded -> if (household == null) "empty" else "populated"
+}
+
+/** The state the listing is in, as CSD-007 names it (`list`). With no household picked nothing was asked. */
+private fun filesListState(state: FilesState): String = when (state) {
+    FilesState.NoRoom -> "idle"
+    FilesState.Loading -> "loading"
+    is FilesState.Failed -> "error"
+    is FilesState.Refused -> "refused"
+    FilesState.Empty -> "empty"
+    is FilesState.Listed -> "populated"
+}
+
+/** The state the open receipt's details are in, as CSD-007 names it (`details`). */
+private fun fileDetailsState(state: FileDetailsState): String = when (state) {
+    FileDetailsState.Closed -> "idle"
+    is FileDetailsState.Loading -> "loading"
+    is FileDetailsState.Failed -> "error"
+    is FileDetailsState.Refused -> "refused"
+    is FileDetailsState.Shown -> "populated"
+}
+
+/** The state the open receipt's "Where the bytes are" is in, as CSD-007 names it (`holders`). */
+private fun fileHoldersState(state: FileHoldersState): String = when (state) {
+    FileHoldersState.Closed -> "idle"
+    is FileHoldersState.Loading -> "loading"
+    is FileHoldersState.Failed -> "error"
+    is FileHoldersState.Refused -> "refused"
+    is FileHoldersState.Shown -> "populated"
+}
+
+/** The state an opened file is in, as CSD-007 names it (`file`): what the sheet draws, one state at a time. */
+private fun openedFileState(open: OpenState): String = when (open) {
+    OpenState.Closed -> "idle"
+    is OpenState.Opening -> "loading"
+    is OpenState.NotOpened, is OpenState.Unreadable -> "error"
+    is OpenState.Refused, is OpenState.TooLarge -> "refused"
+    is OpenState.AwaitingKey -> "waiting"
+    is OpenState.Opened -> "populated"
+}
+
+/** Which of CSD-007's parts the add's line is, by what came of the add. A Stop that came in time leaves no line. */
+private fun addLineTag(add: AddState): String? = when (add) {
+    AddState.Idle -> null
+    is AddState.StoppedRemains -> FilesTags.ADD_STOPPED
+    is AddState.Uploading -> FilesTags.UPLOADING
+    is AddState.Written -> if (add.result.crossed) FilesTags.WRITTEN else FilesTags.WRITTEN_NOBODY
+    is AddState.TooLarge, is AddState.Refused, is AddState.Failed, is AddState.Unknown, is AddState.RecordedNoBytes -> FilesTags.ADD_REFUSAL
 }
 
 /** The reason id every node answers to rename, move and replace (501), and the bundle key of its sentence. */
@@ -557,7 +726,14 @@ internal const val REVISION_AWAITS_PERSIST = "files.revision_awaits_persist"
  * at a time. A member the node did not send is said as not sent, never guessed.
  */
 @Composable
-private fun FileDetailsBlock(state: FileDetailsState, onRetry: () -> Unit) {
+private fun FileDetailsBlock(
+    state: FileDetailsState,
+    onRetry: () -> Unit,
+    /** A file of the person's own, which nobody else has. */
+    own: Boolean = false,
+    /** The group or the household it is in, where its name is known here. */
+    sharedWith: String? = null,
+) {
     when (state) {
         FileDetailsState.Closed -> Unit
         is FileDetailsState.Loading -> StateBlock(ListState.Loading, tag = FilesTags.DETAILS_LOADING, inline = true)
@@ -576,34 +752,24 @@ private fun FileDetailsBlock(state: FileDetailsState, onRetry: () -> Unit) {
         )
         is FileDetailsState.Shown -> {
             val d = state.details
-            val notSent = localizedString("ceg.envelope.not_sent")
             Column(modifier = Modifier.fillMaxWidth().testable(FilesTags.DETAILS_POPULATED, d.status)) {
                 FieldRow(
-                    label = localizedString("mobile.files_details_status"),
-                    value = localizedString(if (d.live) "mobile.files_details_status_live" else "mobile.files_details_status_not_live"),
+                    label = localizedString("mobile.files_details_status"), tag = FilesTags.DETAILS_STATUS,
+                    value = when {
+                        d.live && own -> localizedString("mobile.files_details_status_own")
+                        d.live && sharedWith != null -> localizedString("mobile.files_details_status_shared_with", "group", sharedWith)
+                        d.live -> localizedString("mobile.files_details_status_live")
+                        own -> localizedString("mobile.files_act_removed")
+                        else -> localizedString("mobile.files_details_status_not_live")
+                    },
                     tone = if (d.live) Tone.INK else Tone.DANGER,
                 )
-                FieldRow(
-                    label = localizedString("mobile.files_details_size"),
-                    value = d.size?.let { ai.ciris.mobile.shared.ui.screens.formatBytes(it) } ?: notSent,
-                    tone = if (d.size == null) Tone.DIM else Tone.INK,
-                )
-                FieldRow(
-                    label = localizedString("mobile.files_details_type"),
-                    value = d.format ?: notSent,
-                    tone = if (d.format == null) Tone.DIM else Tone.INK,
-                    mono = d.format != null,
-                )
-                FieldRow(
-                    label = localizedString("mobile.files_details_fingerprint"),
-                    value = d.sha256 ?: notSent,
-                    tone = if (d.sha256 == null) Tone.DIM else Tone.INK,
-                    mono = d.sha256 != null,
-                )
+                // What wasn't sent has no line here: it is named under "For support", and so is the fingerprint.
+                d.size?.let { FieldRow(label = localizedString("mobile.files_details_size"), value = ai.ciris.mobile.shared.ui.screens.formatBytes(it)) }
+                d.format?.let { FieldRow(label = localizedString("mobile.files_details_type"), value = it) }
                 FieldRow(
                     label = localizedString("mobile.files_details_added"),
-                    value = d.assertedAt.take(16).replace('T', ' '),
-                    divider = false,
+                    value = messageTime(d.assertedAt),
                 )
             }
         }
@@ -676,10 +842,18 @@ internal fun holdersText(line: HoldersLine): Pair<String, Tone> = when (line) {
 internal fun custodyTargetOf(entry: DriveEntry): CustodyTarget =
     CustodyTarget(entry.attestationId, entry.cohort, entry.roomId, entry.filename)
 
-/** What happened to the last add, in words. The three facts the server keeps apart stay apart here. */
+/** What happened to one add, in words. The three facts the server keeps apart stay apart here. */
 @Composable
-private fun AddStatus(add: AddState, policy: MediaPolicy, onDismiss: () -> Unit, onCancel: () -> Unit) {
+private fun AddStatus(one: FileAdd, newest: Boolean, policy: MediaPolicy, onDismiss: () -> Unit, onCancel: () -> Unit) {
     val t = CirisTheme.tokens
+    val add = one.state
+    // The add pressed last has the plain tags; one pressed before it that still has a line has its own number behind them.
+    fun ofThis(plain: String) = if (newest) plain else "$plain.${one.id}"
+    val statusTag = ofThis(FilesTags.ADD_STATUS)
+    val sentTag = ofThis(FilesTags.SENT)
+    val otherDevicesTag = ofThis(FilesTags.ADD_OTHER_DEVICES)
+    val stopTag = ofThis(FilesTags.ADD_CANCEL)
+    val closeTag = ofThis(FilesTags.ADD_CLOSE)
     val text: String? = when (add) {
         AddState.Idle -> null
         is AddState.Uploading -> if (add.total > 0) localizedString(
@@ -712,18 +886,25 @@ private fun AddStatus(add: AddState, policy: MediaPolicy, onDismiss: () -> Unit,
     val warn = add is AddState.TooLarge || add is AddState.Refused || add is AddState.Failed ||
         add is AddState.Unknown || add is AddState.RecordedNoBytes || add is AddState.StoppedRemains ||
         (add is AddState.Written && (!add.result.crossed || add.result.excluded.isNotEmpty()))
+    val lineTag = addLineTag(add)?.let { ofThis(it) }
+    // This device's own count of what it has sent, where the line says one.
+    val sent = (add as? AddState.Uploading)?.takeIf { it.total > 0 }?.let { humanBytes(it.sent) }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        CardShell(tag = FilesTags.ADD_STATUS) {
-            Text(text, style = CirisTheme.type.body, color = if (warn) t.danger else t.ink)
+        CardShell(tag = statusTag) {
+            Text(
+                text, style = CirisTheme.type.body, color = if (warn) t.danger else t.ink,
+                modifier = (if (lineTag != null) Modifier.testable(lineTag, text) else Modifier)
+                    .then(if (sent != null) Modifier.testable(sentTag, sent) else Modifier),
+            )
             if (add is AddState.Written && mayNotOpenOnOtherDevices(add.result.bytesInRow, policy)) {
                 val line = localizedString("mobile.files_other_devices")
-                Text(line, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(FilesTags.ADD_OTHER_DEVICES, line))
+                Text(line, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.testable(otherDevicesTag, line))
             }
             if (add is AddState.Uploading) {
-                CirisTextButton(label = localizedString("mobile.files_add_cancel"), tag = "btn_files_add_cancel", onClick = onCancel)
+                CirisTextButton(label = localizedString("mobile.files_add_cancel"), tag = stopTag, onClick = onCancel)
             }
             if (add !is AddState.Uploading) {
-                CirisTextButton(label = localizedString("mobile.files_close"), tag = "btn_files_add_status_close", onClick = onDismiss)
+                CirisTextButton(label = localizedString("mobile.files_close"), tag = closeTag, onClick = onDismiss)
             }
         }
     }
@@ -789,7 +970,8 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
         // "Save a copy" and Close below the sheet's visible edge, with no way to
         // reach them (2026-11-18, Windows, a 49 KB text file in a room).
         Column(
-            modifier = Modifier.fillMaxWidth().testableVerticalScroll(name = "file_view").padding(16.dp),
+            modifier = Modifier.fillMaxWidth().testable(FilesTags.FILE_STATE, openedFileState(open))
+                .testableVerticalScroll(name = "file_view").padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when (open) {
@@ -800,13 +982,14 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                 }
                 is OpenState.NotOpened -> {
                     Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
-                    val held = heldFileText(open.entry).takeIf { open.refusal == null }
-                    if (held == null) Text(byteStateText(open.entry.byteState), style = CirisTheme.type.body, color = t.dim)
-                    Text(
-                        held ?: open.refusal?.let { refusalText(it) } ?: open.message,
-                        style = CirisTheme.type.body, color = t.dim,
-                        modifier = Modifier.testable("file_not_opened"),
-                    )
+                    StateBlock(ListState.Error(localizedString("mobile.files_open_no_answer")), tag = FilesTags.NOT_OPENED, inline = true)
+                }
+                is OpenState.Refused -> {
+                    // An answer, so it is said in its own sentence: the node's reason, or why the file is held. Never the
+                    // look of a read that failed.
+                    Text(driveEntryTitle(open.entry), style = CirisTheme.type.title, color = t.ink)
+                    val why = open.refusal?.let { refusalText(it) } ?: heldFileText(open.entry) ?: byteStateText(open.entry.byteState)
+                    StateBlock(ListState.Empty(why, glyph = GlyphName.LOCK), tag = FilesTags.FILE_REFUSED, inline = true)
                 }
                 is OpenState.TooLarge -> {
                     // Above the whole-read cap: a named state, not an error.
@@ -948,6 +1131,10 @@ data class FileModeration(
     val onModerateAuthor: (DriveEntry) -> Unit,
     /** The viewer holds `review` in this room: they rule on a filed appeal. */
     val isReviewer: Boolean = false,
+    /** The device holds a flagged file back for its room (`room:moderation`): flag, clear and "hide again" on a 0.6 row. */
+    val served: Boolean = false,
+    /** The viewer's own key in this room: a flag is cleared by whoever set it. */
+    val myKey: String? = null,
 )
 
 /**
@@ -967,19 +1154,35 @@ internal fun fileActs(
     onReveal: () -> Unit,
     onAppeal: (String) -> Unit = {},
     onRule: (String) -> Unit = {},
+    onHide: () -> Unit = {},
+    /** Whether the person added it; null where this page can't tell. Only whoever added a file can withdraw it. */
+    mine: Boolean? = null,
 ): List<ReceiptAct> = buildList {
     val id = entry.attestationId
     if (canReveal(entry.unopenedReason, entry.moderation)) {
         add(ReceiptAct(localizedString("mobile.moderation_reveal"), "btn_file_act_reveal_$id", onAct = onReveal))
     }
+    if (moderation?.served == true && entry.moderation?.shownByChoice == true) {
+        add(ReceiptAct(localizedString("mobile.moderation_hide_again"), "btn_file_act_hide_again_$id", onAct = onHide))
+    }
     // No Rename, Move or Replace: the node answers 501 `files.revision_awaits_persist` to all
     // three, so the receipt says so in one line instead ([FilesTags.revisionUnavailable]).
-    add(ReceiptAct(localizedString("mobile.files_act_withdraw"), "btn_file_act_withdraw_$id", onAct = onWithdraw))
+    if (mine != false) add(ReceiptAct(withdrawWord(entry), "btn_file_act_withdraw_$id", onAct = onWithdraw))
     if (moderation != null) {
         val notModerator = if (moderation.isModerator) null else localizedString("mobile.files_act_only_moderator")
         add(ReceiptAct(localizedString("mobile.files_act_moderate_author"), "btn_file_act_moderate_$id", unavailable = notModerator, onAct = onModerate))
-        // On an edition-2 node the item acts stay off here as they do on a message (chatModerationOps; CIRISClient#512).
+        // On an edition-2 node flag and clear go by the word that says a flag holds something, as on a message
+        // (chatModerationOps; CIRISClient#512). It has no appeal, and a report is not one of its flags.
         val itemActs = entry.rowDimension == null
+        if (!itemActs && moderation.served && moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
+            val infohazard = ai.ciris.mobile.shared.ui.screens.FLAG_INFOHAZARD
+            if (entry.moderation?.flag == null) {
+                add(ReceiptAct(ai.ciris.mobile.shared.ui.screens.flagAsLabel(infohazard), "btn_file_act_flag_${infohazard}_$id") { onFlag(infohazard) })
+            }
+            if (entry.moderation?.heldBy(moderation.myKey) == true) {
+                add(ReceiptAct(localizedString("mobile.moderation_clear_flag"), "btn_file_act_clear_flag_$id", onAct = onClearFlag))
+            }
+        }
         // Flag and clear are the moderator's alone and are drawn for nobody else, and
         // a class is offered only where flagging it changes what readers see.
         if (itemActs && moderation.isModerator && entry.cohort != FilesCohort.SELF.wire) {
@@ -1007,7 +1210,8 @@ internal fun fileActs(
         add(ReceiptAct(localizedString("mobile.files_act_takedown"), "btn_file_act_takedown_$id",
             unavailable = localizedString("mobile.files_act_takedown_unavailable")))
     }
-    if (entry.cohort != FilesCohort.SELF.wire) {
+    // Edition 2 serves no report by a member (`moderation.report_not_served`), and names no word for one: none is drawn, as on a message.
+    if (entry.cohort != FilesCohort.SELF.wire && entry.rowDimension == null) {
         add(ReceiptAct(localizedString("mobile.files_act_report"), "btn_file_act_report_$id",
             unavailable = localizedString("mobile.files_act_report_unavailable")))
     }
@@ -1015,30 +1219,45 @@ internal fun fileActs(
 
 /** The withdraw's confirm, and the outcome of the last act by name. */
 @Composable
-private fun FileActDialogs(
-    viewModel: FilesViewModel,
-    state: FileActState,
-    withdrawing: DriveEntry?,
-    onWithdrawDone: () -> Unit,
-) {
-    withdrawing?.let { entry ->
+private fun FileActDialogs(viewModel: FilesViewModel, state: FileActState, withdrawing: WithdrawAsk?) {
+    withdrawing?.let { ask ->
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = onWithdrawDone,
+            onDismissRequest = { viewModel.cancelWithdraw() },
             modifier = Modifier.testable("dialog_file_withdraw"),
-            title = { Text(localizedString("mobile.files_act_withdraw")) },
-            text = { Text(localizedString("mobile.files_withdraw_explain", "name", entry.filename ?: shortKey(entry.attestationId))) },
-            confirmButton = {
-                CirisTextButton(label = localizedString("mobile.files_act_withdraw"), tag = "btn_file_withdraw_confirm",
-                    onClick = { viewModel.withdrawFile(entry); onWithdrawDone() })
+            title = { Text(withdrawWord(ask.entry)) },
+            text = {
+                // Said before the press (CSD-007 section 2.1): who no longer sees it, what the device does with the
+                // contents, and what is left alone. Nothing about the contents that the device did not say.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(localizedString(if (ask.entry.isOwn) "mobile.files_remove_explain" else "mobile.files_withdraw_explain", "name", driveEntryTitle(ask.entry)))
+                    ask.contents?.let {
+                        val said = localizedString(if (ask.entry.isOwn) it.ownBeforeKey else it.beforeKey)
+                        Text(said, modifier = Modifier.testable(FilesTags.WITHDRAW_CONTENTS, said))
+                    }
+                    val own = localizedString("mobile.files_withdraw_own_copy")
+                    Text(own, modifier = Modifier.testable(FilesTags.WITHDRAW_OWN_COPY, own))
+                }
             },
-            dismissButton = { CirisTextButton(label = localizedString("mobile.confirm_cancel"), tag = "btn_file_withdraw_cancel", onClick = onWithdrawDone) },
+            confirmButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OffReason(FilesTags.WITHDRAW_CONFIRM, off = ask.contents == null)
+                    CirisTextButton(
+                        label = withdrawWord(ask.entry), tag = FilesTags.WITHDRAW_CONFIRM,
+                        enabled = ask.contents != null, onClick = { viewModel.confirmWithdraw() },
+                    )
+                }
+            },
+            dismissButton = {
+                CirisTextButton(label = localizedString("mobile.confirm_cancel"), tag = "btn_file_withdraw_cancel", onClick = { viewModel.cancelWithdraw() })
+            },
         )
     }
     val line = when (state) {
         is FileActState.Working -> localizedString("mobile.files_act_working")
         is FileActState.Done -> localizedString(when (state.kind) {
-            FileActState.Kind.WITHDRAW -> ai.ciris.mobile.shared.models.chat.WithdrawEffect.fileSentenceKey(viewModel.withdrawEffect)
+            FileActState.Kind.WITHDRAW -> (state.contents ?: ContentsAfterWithdraw.NOT_KNOWN).let { if (state.entry.isOwn) it.ownAfterKey else it.afterKey }
             FileActState.Kind.REVEAL -> "mobile.files_act_revealed"
+            FileActState.Kind.HIDE -> "mobile.files_act_hidden_again"
             FileActState.Kind.FLAG -> "mobile.files_act_flagged"
             FileActState.Kind.CLEAR_FLAG -> "mobile.files_act_flag_cleared"
             FileActState.Kind.APPEAL -> "mobile.files_act_appealed"
@@ -1047,21 +1266,71 @@ private fun FileActDialogs(
         is FileActState.Refused -> refusalText(state.refusal)
         is FileActState.Unknown -> localizedString(
             when (state.kind) {
-                FileActState.Kind.WITHDRAW -> "mobile.files_act_unknown_withdraw"
+                FileActState.Kind.WITHDRAW -> if (state.entry.isOwn) "mobile.files_act_unknown_remove" else "mobile.files_act_unknown_withdraw"
                 else -> "mobile.files_act_unknown_other"
             },
-            "name", state.entry.filename ?: shortKey(state.entry.attestationId),
+            "name", driveEntryTitle(state.entry),
         )
         FileActState.Idle -> null
     }
     line?.let {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.dismissAct() },
-            modifier = Modifier.testable("dialog_file_act_result"),
+            modifier = Modifier.testable("dialog_file_act_result", it),
             text = { Text(it) },
             confirmButton = { CirisTextButton(label = localizedString("mobile.common_close"), tag = "btn_file_act_result_close", onClick = { viewModel.dismissAct() }) },
         )
     }
+}
+
+/** A file in the person's own room: nobody else has it, so it is removed and not withdrawn. */
+private val DriveEntry.isOwn: Boolean get() = cohort == FilesCohort.SELF.wire
+
+@Composable
+private fun withdrawWord(entry: DriveEntry): String = localizedString(if (entry.isOwn) "mobile.common_remove" else "mobile.files_act_withdraw")
+
+/** What a group is called here, and what tells it from another of the same name; null where the name does it alone. */
+internal class GroupLabel(val name: String, val tells: String?)
+
+/**
+ * A group by its name. One without a name here is said to be that, never called by a piece of its key alone; that piece
+ * stands behind it, and behind two of one name: the day each was founded, and the piece where that is the same too.
+ */
+@Composable
+internal fun groupLabel(room: CommunityRoom, among: List<CommunityRoom>): GroupLabel {
+    fun name(r: CommunityRoom) = groupName(r).trim()
+    val piece = shortKey(room.communityId)
+    val named = name(room)
+    if (named.isEmpty()) return GroupLabel(localizedString("mobile.group_name_unknown"), piece)
+    val same = among.filter { it.communityId != room.communityId && name(it).equals(named, ignoreCase = true) }
+    if (same.isEmpty()) return GroupLabel(named, null)
+    fun day(r: CommunityRoom) = r.foundedAt?.let { at -> runCatching { formatDate(Instant.parse(at)) }.getOrNull() }
+    val founded = day(room)?.let { localizedString("mobile.group_founded", "date", it) }
+    return GroupLabel(named, if (founded == null || same.any { day(it) == day(room) }) listOfNotNull(founded, piece).joinToString(" · ") else founded)
+}
+
+/** How many are in it, as People says it; null where the device sent no count. */
+@Composable
+internal fun groupPeopleWords(room: CommunityRoom): String? =
+    ai.ciris.mobile.shared.ui.screens.groupPeopleLine(room.peopleCount)?.let { (key, n) -> if (n == null) localizedString(key) else localizedString(key, "count", n) }
+
+/** Whether the person added [entry]: their own room, or their key in the group; null where that key isn't known here. */
+internal fun addedByMe(entry: DriveEntry, group: CommunityRoom?, myKey: String?): Boolean? {
+    val key = entry.authorKeyId
+    if (entry.isOwn) return true
+    if (key.isBlank()) return null
+    val mine = listOfNotNull(group?.myKeyId, myKey) + group?.members.orEmpty().filter { it.isMe }.map { it.keyId }
+    return if (mine.isEmpty()) null else key in mine
+}
+
+/** Who added a file: "You", a name this device knows, or that it knows none. Never a key: that is in the details. */
+@Composable
+internal fun fileAuthor(entry: DriveEntry, group: CommunityRoom?, myKey: String?): String {
+    val key = entry.authorKeyId
+    val member = group?.members?.firstOrNull { it.keyId == key }
+    if (addedByMe(entry, group, myKey) == true) return localizedString("mobile.chat_you")
+    return PersonNames.known(key) ?: member?.person?.let { PersonNames.known(it) }
+        ?: member?.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } ?: unnamedPersonTitle()
 }
 
 /** Why [entry] is held behind a moderator's notice, in words, or null when it is not. */

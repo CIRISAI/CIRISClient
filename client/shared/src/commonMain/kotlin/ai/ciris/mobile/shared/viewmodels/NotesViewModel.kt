@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.drive.Note
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -84,6 +85,12 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
     private val _editing = MutableStateFlow<NoteEditing?>(null)
     val editing: StateFlow<NoteEditing?> = _editing.asStateFlow()
 
+    /** The words the open edit began with. */
+    private var editedFrom: String? = null
+
+    /** An open edit has other words than the note. */
+    val hasUnsent: Boolean get() = _editing.value?.let { it.text != editedFrom } == true
+
     private val _editResult = MutableStateFlow<NoteEdit>(NoteEdit.None)
     val editResult: StateFlow<NoteEdit> = _editResult.asStateFlow()
 
@@ -109,7 +116,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
                 // nothing readable arrived: the read failed.
                 if (e.reasonId != null) NotesState.Refused(e) else NotesState.Failed(e.detail)
             } catch (e: Exception) {
-                PlatformLogger.w("NotesVM", "readNotes failed: ${e.message}")
+                PlatformLogger.w("NotesVM", "readNotes failed: ${errorForLog(e)}")
                 NotesState.Failed(e.message)
             }
         }
@@ -144,7 +151,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
                     _writeResult.value = NoteWrite.Refused(e)
                 }
             } catch (e: Exception) {
-                PlatformLogger.w("NotesVM", "writeNote got no answer: ${e.message}")
+                PlatformLogger.w("NotesVM", "writeNote got no answer: ${errorForLog(e)}")
                 _writeResult.value = NoteWrite.NotKnown
                 refresh()
             } finally {
@@ -165,6 +172,7 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
      */
     fun startEdit(note: Note): Boolean {
         if (!note.canEdit || _changing.value) return false
+        editedFrom = note.body.orEmpty()
         _editing.value = NoteEditing(note.attestationId, note.body.orEmpty())
         _editResult.value = NoteEdit.None
         return true

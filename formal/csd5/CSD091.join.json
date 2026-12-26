@@ -7,10 +7,8 @@
  "card": "CSD-091",
  "surface": "chat",
  "registry_draft": 7,
- "distinct_states": 29956,
- "context": [
-  "window"
- ],
+ "distinct_states": 30724,
+ "context": [],
  "locals": {
   "draft": {
    "type": "text",
@@ -21,6 +19,10 @@
    "lives_while": null
   },
   "files_open": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "menu_open": {
    "type": "bool",
    "lives_while": null
   },
@@ -106,7 +108,7 @@
     "room.phase = open or (not room.any and not room.ops and not room.attach)",
     "room.any or not room.ops",
     "room.any or not room.extras",
-    "not room.invite_refused or (room.v62 and room.phase = open)",
+    "not room.invite_refused or (room.v62 and room.phase in [open, invited])",
     "not room.v62 or (room.phase != awaiting and not room.attach)"
    ],
    "via": {
@@ -143,7 +145,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "joining",
+     "present": "joining and not room.invite_refused",
      "enabled": null,
      "per": null
     }
@@ -281,6 +283,35 @@
     "path": "/v1/chat/{}/messages/{}/{}"
    }
   },
+  "hide": {
+   "family": "view_consent:{class}",
+   "verb": "withdraw",
+   "scope": "community",
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "hide_again",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_chat_hide_again.<message>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "populated and room.extras",
+     "enabled": null,
+     "per": "message"
+    }
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/chat/{}/items/{}/hide"
+   }
+  },
   "leave": {
    "family": "membership:{stage}",
    "verb": "attest",
@@ -300,7 +331,7 @@
      },
      "shows": [],
      "sent_from": "action",
-     "present": "room = ok and not room_gone",
+     "present": "room = ok and not room_gone and menu_open",
      "enabled": null,
      "per": null
     }
@@ -337,8 +368,8 @@
     "idle": "room = idle",
     "loading": "room = pending",
     "error": "room = failed",
-    "refused": "room = ok and room.refused",
-    "waiting": "answered and room.phase != open",
+    "refused": "room = ok and (room.refused or (room.invite_refused and room.phase != open))",
+    "waiting": "answered and room.phase != open and not room.invite_refused",
     "empty": "open_room and not room.any",
     "populated": "open_room and room.any"
    }
@@ -392,6 +423,30 @@
    }
   },
   {
+   "id": "inline_file",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_inline_file.<message>"
+   }
+  },
+  {
+   "id": "reply_to",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_reply_to.<message>"
+   }
+  },
+  {
    "id": "invite_not_sent",
    "primitive": "StateBlock",
    "bound_to": {
@@ -441,6 +496,66 @@
    "present": "populated and room.extras",
    "tags": {
     "root": "txt_chat_moderation_note.<message>"
+   }
+  },
+  {
+   "id": "day",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "day",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_day.<day>"
+   }
+  },
+  {
+   "id": "file_name",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_file_name.<message>"
+   }
+  },
+  {
+   "id": "time",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_time.<message>"
+   }
+  },
+  {
+   "id": "blocked",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "row",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_blocked.<row>"
+   }
+  },
+  {
+   "id": "members_unknown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_members_unknown"
    }
   },
   {
@@ -521,6 +636,114 @@
    "present": "revealing",
    "tags": {
     "root": "card_chat_reveal_confirm"
+   }
+  },
+  {
+   "id": "details",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_details"
+   }
+  },
+  {
+   "id": "picture",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_picture"
+   }
+  },
+  {
+   "id": "message_menu",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_message_menu.<message>"
+   }
+  },
+  {
+   "id": "message_menu_why",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_message_menu_why.<message>"
+   }
+  },
+  {
+   "id": "details_signed_by",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_signed_by.<message>"
+   }
+  },
+  {
+   "id": "details_time",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_time"
+   }
+  },
+  {
+   "id": "details_encrypted",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_encrypted"
+   }
+  },
+  {
+   "id": "details_type",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_type"
+   }
+  },
+  {
+   "id": "details_status",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_details_status"
    }
   },
   {

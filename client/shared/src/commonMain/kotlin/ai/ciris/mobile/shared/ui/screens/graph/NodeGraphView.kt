@@ -1,10 +1,13 @@
 package ai.ciris.mobile.shared.ui.screens.graph
 
-import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.DelegationDto
+import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
+import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.viewmodels.ConsentObjectsState
 import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
 import androidx.compose.foundation.Canvas
@@ -14,12 +17,14 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,16 +32,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -58,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
@@ -108,6 +117,14 @@ fun NodeVertexKind.glyph(): ImageVector = when (this) {
     NodeVertexKind.FED_ID -> CIRISIcons.person   // person / identity
     NodeVertexKind.NODE -> CIRISIcons.nodeBox    // server / node box
     NodeVertexKind.AGENT -> CIRISIcons.robot     // robot / agent
+}
+
+/** What the kind is called on screen (panel badge, legend, the glyph's own description). */
+@Composable
+private fun NodeVertexKind.word(): String = when (this) {
+    NodeVertexKind.FED_ID -> localizedString("mobile.chat_you")
+    NodeVertexKind.NODE -> localizedString("mobile.source_device")
+    NodeVertexKind.AGENT -> localizedString("mobile.source_agent")
 }
 
 /**
@@ -217,16 +234,19 @@ fun isAllowedEdge(category: EdgeCategory, source: NodeVertexKind, target: NodeVe
 /**
  * Project the three ViewModels' state into a typed, laid-out node mesh.
  *
- * @param profiles owned / managed nodes (NodeSwitcher).
+ * @param profiles the rows the page draws, one vertex each (NodeSwitcher).
  * @param activeProfileId the currently-active node id.
- * @param delegations device-auth grants — each delegated `client_id` IS an Agent ID.
- * @param consent the bilateral consent:replication state (node A ↔ node B).
+ * @param delegations device-auth grants — each delegated `client_id` IS an Agent ID. Null is a read that has not
+ *   answered: nothing is drawn from it, and the page says so beside the graph.
+ * @param consent the bilateral consent:replication state (node A ↔ node B); a direction is drawn once it was granted.
+ * @param you what the centre vertex is called on screen; the caller localizes it.
  */
 fun buildNodeGraph(
     profiles: List<NodeProfile>,
     activeProfileId: String?,
-    delegations: List<DelegationDto>,
+    delegations: List<DelegationDto>?,
     consent: ConsentObjectsState,
+    you: String,
     ownerKeyId: String? = null,
     /** What the local profile is called on screen, when its stored name is the default one; the caller localizes it. */
     localName: String? = null,
@@ -237,17 +257,13 @@ fun buildNodeGraph(
     fun nodeVid(p: NodeProfile) = "node:${p.id}"
     fun agentVid(clientId: String) = "agent:$clientId"
 
-    // ── Vertex: the user's Fed ID (centre) ──────────────────────────────────
-    // Label with the BOUND OWNER's actual fed-ID (the human, e.g. eric-moore-v1)
-    // when the node is claimed — the friendly name is the key_id minus its
-    // -<fingerprint> suffix (derive_key_id = <label>-<fp>); the full key_id rides
-    // in `keyId` for the detail panel. Falls back to the generic label when the
-    // node is unclaimed (no owner yet).
-    val ownerLabel = ownerKeyId?.takeIf { it.isNotBlank() }?.substringBeforeLast('-')
+    // ── Vertex: the person (centre), always ─────────────────────────────────
+    // [ownerShortName] is the bound owner's name when the device names one; the
+    // full key_id rides in `keyId` for the detail panel.
     vertices += NodeGraphVertex(
         id = FED_ID_VERTEX,
         kind = NodeVertexKind.FED_ID,
-        label = ownerLabel?.let { "$it (Fed ID)" } ?: "You (Fed ID)",
+        label = you,
         keyId = ownerKeyId?.takeIf { it.isNotBlank() },
         radius = 40f,
         color = FedIdColor,
@@ -275,7 +291,7 @@ fun buildNodeGraph(
     }
 
     // ── Vertices: delegated agents (outer ring) ─────────────────────────────
-    val agentIds = delegations.map { it.clientId }.distinct()
+    val agentIds = delegations.orEmpty().map { it.clientId }.distinct()
     val agentCount = agentIds.size.coerceAtLeast(1)
     agentIds.forEachIndexed { i, clientId ->
         // Offset the agent ring so agents interleave between the node spokes.
@@ -314,8 +330,8 @@ fun buildNodeGraph(
 
     // ── STEWARDSHIP: you → node (owner-binding) ─────────────────────────────
     // Source: the steward-binding (delegates_to user→node) projected into
-    // NodeProfile.isOwned. You are responsible FOR the node → always targets a
-    // node → allowed.
+    // NodeProfile.isOwned, which holds only for a node the device's answer lists.
+    // You are responsible FOR the node → always targets a node → allowed.
     profiles.filter { it.isOwned }.forEach { p ->
         addEdge(FED_ID_VERTEX, nodeVid(p), EdgeCategory.STEWARDSHIP)
     }
@@ -342,11 +358,13 @@ fun buildNodeGraph(
 
     // ── CONSENT: node → node (scoped, revocable consent:replication) ─────────
     // A directional, heavily-scoped, easily-revoked data flow A → B and B → A.
+    // A pair the Consent page has only named is no consent: a line is drawn for
+    // a direction that was granted, and for no other.
     val ca = consent.nodeA
     val cb = consent.nodeB
     if (ca != null && cb != null) {
-        addEdge(nodeVid(ca), nodeVid(cb), EdgeCategory.CONSENT, consent.aToB)
-        addEdge(nodeVid(cb), nodeVid(ca), EdgeCategory.CONSENT, consent.bToA)
+        if (consent.aToB == GrantDirectionState.GRANTED) addEdge(nodeVid(ca), nodeVid(cb), EdgeCategory.CONSENT, consent.aToB)
+        if (consent.bToA == GrantDirectionState.GRANTED) addEdge(nodeVid(cb), nodeVid(ca), EdgeCategory.CONSENT, consent.bToA)
     }
 
     // ── TRUST: delegated authority over a whole domain ──────────────────────
@@ -361,6 +379,10 @@ fun buildNodeGraph(
     return NodeGraphData(vertices, safeEdges)
 }
 
+/** The person's name in the key id the device names as its owner: the id is `<label>-<fingerprint>`. Null when it names none. */
+fun ownerShortName(ownerKeyId: String?): String? =
+    ownerKeyId?.takeIf { it.isNotBlank() }?.substringBeforeLast('-')
+
 private fun EdgeCategory.color(): Color = when (this) {
     EdgeCategory.STEWARDSHIP -> StewardshipColor
     EdgeCategory.PARTNERSHIP -> PartnershipColor
@@ -374,7 +396,16 @@ private fun NodeGraphEdge.dashed(): Boolean = when (category) {
     else -> false
 }
 
-/** One plain-English sentence per category, for the legend + detail panel. */
+/** The category's name alone, for a line of the detail panel. */
+@Composable
+private fun EdgeCategory.word(): String = when (this) {
+    EdgeCategory.STEWARDSHIP -> localizedString("mobile.manage_nodes_graph_stewardship")
+    EdgeCategory.PARTNERSHIP -> localizedString("mobile.manage_nodes_graph_partnership")
+    EdgeCategory.CONSENT -> localizedString("mobile.manage_nodes_graph_consent")
+    EdgeCategory.TRUST -> localizedString("mobile.manage_nodes_graph_trust")
+}
+
+/** One plain sentence per category, for the legend. */
 @androidx.compose.runtime.Composable
 private fun EdgeCategory.legendLabel(): String = when (this) {
     EdgeCategory.STEWARDSHIP -> localizedString("mobile.graph_legend_stewardship")
@@ -384,7 +415,8 @@ private fun EdgeCategory.legendLabel(): String = when (this) {
 }
 
 /**
- * The node-mesh graph composable.
+ * The node-mesh graph composable. It asks nothing: it draws the page's rows and
+ * what other pages' reads have answered (CSD-035).
  *
  * Uses the [GraphCanvas]-style canvas renderer for the mesh. NOTE: the agent
  * Interact page's animated neural backdrop ([LiveGraphBackground]) is
@@ -397,29 +429,31 @@ private fun EdgeCategory.legendLabel(): String = when (this) {
 fun NodeGraphView(
     profiles: List<NodeProfile>,
     activeProfileId: String?,
-    delegations: List<DelegationDto>,
+    /** The owner the device names in the page's own read; null while that has not answered, and when it names none. */
+    ownerKeyId: String?,
+    /** Null while the read of the delegations has not answered. */
+    delegations: List<DelegationDto>?,
     consent: ConsentObjectsState,
-    apiClient: CIRISApiClient?,
+    /** A switch is out: no other node can be made active until it is through. */
+    switching: Boolean,
     onSwitchNode: (NodeProfile) -> Unit,
     onRemoveNode: (NodeProfile) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The bound OWNER fed-ID (the human, e.g. eric-moore-v1) for the centre
-    // vertex label. Best-effort; null on an unclaimed node or fetch failure
-    // (the builder then shows the generic "You (Fed ID)").
-    val ownerKeyId by produceState<String?>(initialValue = null, apiClient) {
-        value = apiClient?.let { c -> runCatching { c.getOwnedNodes().owner }.getOrNull() }
-            ?.takeIf { it.isNotBlank() }
-    }
     val localName = localizedString("mobile.identity_node_this")
-    val data = remember(profiles, activeProfileId, delegations, consent, ownerKeyId, localName) {
-        buildNodeGraph(profiles, activeProfileId, delegations, consent, ownerKeyId, localName)
+    val ownerName = ownerShortName(ownerKeyId)
+    val you = if (ownerName == null) {
+        localizedString("mobile.chat_you")
+    } else {
+        localizedString("mobile.manage_nodes_graph_you_named", "name", ownerName)
+    }
+    val data = remember(profiles, activeProfileId, delegations, consent, ownerKeyId, you, localName) {
+        buildNodeGraph(profiles, activeProfileId, delegations, consent, you, ownerKeyId, localName)
     }
     val textMeasurer = rememberTextMeasurer()
 
     var viewport by remember { mutableStateOf(GraphViewport()) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    var centered by remember { mutableStateOf(false) }
     var selectedId by remember { mutableStateOf<String?>(null) }
 
     // Drop a stale selection if the mesh changed underneath us.
@@ -433,15 +467,13 @@ fun NodeGraphView(
             .clip(RoundedCornerShape(12.dp))
             .background(GraphColors.Background)
             .onSizeChanged { sz ->
+                // What is in the middle stays there, first of all the person: the lines above the graph come and go, and with
+                // them its height.
+                viewport = viewport.copy(
+                    offsetX = viewport.offsetX + (sz.width - canvasSize.width) / 2f / viewport.scale,
+                    offsetY = viewport.offsetY + (sz.height - canvasSize.height) / 2f / viewport.scale,
+                )
                 canvasSize = sz
-                if (!centered && sz.width > 0 && sz.height > 0) {
-                    // Centre world-origin in the viewport (scale starts at 1f).
-                    viewport = viewport.copy(
-                        offsetX = sz.width / 2f,
-                        offsetY = sz.height / 2f,
-                    )
-                    centered = true
-                }
             },
     ) {
         // ── (No neural/"rings" backdrop here) ───────────────────────────────
@@ -449,13 +481,13 @@ fun NodeGraphView(
         // visualises an AGENT's cognitive/processing state. This is the fabric
         // NODE mesh card — a node has no agent processing, so the rings must NOT
         // render here. LiveGraphBackground stays intact for the agent-mode
-        // Interact screen; it is simply not drawn on the nodes card. (apiClient
-        // is retained on the signature for callers / future node-side use.)
+        // Interact screen; it is simply not drawn on the nodes card.
 
         // ── Mesh canvas (pan / zoom / tap-select) ───────────────────────────
         Canvas(
             modifier = Modifier
                 .matchParentSize()
+                .testable("canvas_nodes_mesh")
                 .pointerInput(data) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         val newScale = (viewport.scale * zoom).coerceIn(0.3f, 3f)
@@ -531,15 +563,18 @@ fun NodeGraphView(
             val glyphDp = with(density) { (rPx * 1.1f).toDp() }
             val tagKey = (v.keyId ?: v.id).replace(Regex("[^A-Za-z0-9_-]"), "_")
             Box(
+                // From the left in every language, as the canvas draws: counted from the right, a device's own sign and
+                // tap target would stand on another device.
                 modifier = Modifier
-                    .offset { IntOffset((screenX - rPx).roundToInt(), (screenY - rPx).roundToInt()) }
+                    .align(AbsoluteAlignment.TopLeft)
+                    .absoluteOffset { IntOffset((screenX - rPx).roundToInt(), (screenY - rPx).roundToInt()) }
                     .size(sizeDp)
                     .testableClickable("node_graph_node_$tagKey") { selectedId = v.id },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = v.kind.glyph(),
-                    contentDescription = v.kind.name,
+                    contentDescription = v.kind.word(),
                     tint = Color.White,
                     modifier = Modifier.size(glyphDp),
                 )
@@ -574,14 +609,17 @@ fun NodeGraphView(
                         modifier = Modifier.size(14.dp),
                     )
                     Text(
-                        text = "Legend",
+                        text = localizedString("mobile.manage_nodes_graph_legend"),
                         style = MaterialTheme.typography.labelMedium,
                         color = GraphColors.LabelColor,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             } else {
-                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(
+                    Modifier.testable("card_nodes_legend_panel").testableVerticalScroll(name = "nodes_legend").padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     // Header row doubles as the collapse toggle.
                     Row(
                         modifier = Modifier
@@ -590,7 +628,7 @@ fun NodeGraphView(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
-                            text = "Node mesh",
+                            text = localizedString("mobile.manage_nodes_graph_legend"),
                             style = MaterialTheme.typography.labelMedium,
                             color = GraphColors.LabelColor,
                             fontWeight = FontWeight.Bold,
@@ -602,17 +640,17 @@ fun NodeGraphView(
                             modifier = Modifier.size(12.dp),
                         )
                     }
-                    LegendIconRow(NodeVertexKind.FED_ID.glyph(), FedIdColor, "you · Fed ID")
-                    LegendIconRow(NodeVertexKind.NODE.glyph(), NodeColor, "node")
-                    LegendIconRow(NodeVertexKind.AGENT.glyph(), AgentColor, "agent")
+                    LegendIconRow(NodeVertexKind.FED_ID.glyph(), FedIdColor, NodeVertexKind.FED_ID.word())
+                    LegendIconRow(NodeVertexKind.NODE.glyph(), NodeColor, NodeVertexKind.NODE.word())
+                    LegendIconRow(NodeVertexKind.AGENT.glyph(), AgentColor, NodeVertexKind.AGENT.word())
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = "Relationships",
+                        text = localizedString("mobile.manage_nodes_graph_relationships"),
                         style = MaterialTheme.typography.labelSmall,
                         color = GraphColors.LabelColor,
                         fontWeight = FontWeight.Bold,
                     )
-                    // One plain-English sentence per relationship category. TRUST is
+                    // One plain sentence per relationship category. TRUST is
                     // always listed even when no trust objects exist yet, so the
                     // four-category model stays legible.
                     EdgeCategory.entries.forEach { cat -> LegendRow(cat.color(), cat.legendLabel()) }
@@ -636,29 +674,21 @@ fun NodeGraphView(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(8.dp),
+                        .padding(8.dp)
+                        .testable("card_nodes_vertex_panel", v.label),
                     color = GraphColors.BackgroundLight.copy(alpha = 0.96f),
                     shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                 ) {
                     VertexDetailPanel(
                         vertex = v,
                         data = data,
+                        switching = switching,
                         onClose = { selectedId = null },
                         onSwitchNode = onSwitchNode,
                         onRemoveNode = onRemoveNode,
                     )
                 }
             }
-        }
-
-        // ── Empty state ─────────────────────────────────────────────────────
-        if (data.vertices.size <= 1 && profiles.isEmpty()) {
-            Text(
-                text = "No nodes yet — add one to see your mesh.",
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                color = GraphColors.LabelColorMuted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
         }
     }
 }
@@ -680,17 +710,25 @@ private fun LegendIconRow(icon: ImageVector, color: Color, label: String) {
     }
 }
 
+/** The arrow before the other end's name: from here to it, or from it to here. The name stands after the arrow, so to its
+ *  left where one reads from the right, and an arrow is not mirrored by itself. */
+internal fun linkArrow(outgoing: Boolean, reads: LayoutDirection): String =
+    if (outgoing == (reads == LayoutDirection.Ltr)) "→" else "←"
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VertexDetailPanel(
     vertex: NodeGraphVertex,
     data: NodeGraphData,
+    switching: Boolean,
     onClose: () -> Unit,
     onSwitchNode: (NodeProfile) -> Unit,
     onRemoveNode: (NodeProfile) -> Unit,
 ) {
     val incident = data.edges.filter { it.source == vertex.id || it.target == vertex.id }
     Column(
-        modifier = Modifier.padding(16.dp),
+        // It scrolls where the graph is lower than it is: its buttons are at its end.
+        modifier = Modifier.testableVerticalScroll(name = "nodes_vertex_panel").padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
@@ -706,17 +744,24 @@ private fun VertexDetailPanel(
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text = vertex.kind.name,
+                        text = vertex.kind.word(),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                     )
                 }
                 if (vertex.isActive) {
-                    Text("active", style = MaterialTheme.typography.labelSmall, color = GraphColors.LabelColorMuted)
+                    Text(
+                        localizedString("mobile.manage_nodes_active"),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GraphColors.LabelColorMuted,
+                    )
                 }
             }
-            IconButton(onClick = onClose) {
-                Icon(CIRISIcons.close, contentDescription = "Close", tint = GraphColors.LabelColorMuted)
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.testableWithHandler("btn_nodes_vertex_close") { onClose() },
+            ) {
+                Icon(CIRISIcons.close, contentDescription = localizedString("mobile.common_close"), tint = GraphColors.LabelColorMuted)
             }
         }
 
@@ -728,7 +773,7 @@ private fun VertexDetailPanel(
         )
         vertex.keyId?.let {
             Text(
-                text = "key_id: ${it.take(28)}${if (it.length > 28) "…" else ""}",
+                text = localizedString("mobile.accord_ceremony_key_id_label") + ": ${it.take(28)}${if (it.length > 28) "…" else ""}",
                 style = MaterialTheme.typography.labelSmall,
                 color = GraphColors.LabelColorMuted,
             )
@@ -736,18 +781,20 @@ private fun VertexDetailPanel(
 
         if (incident.isNotEmpty()) {
             Spacer(Modifier.height(2.dp))
-            Text("Connections", style = MaterialTheme.typography.labelMedium, color = GraphColors.LabelColorMuted)
+            Text(
+                localizedString("mobile.manage_nodes_graph_connections"),
+                style = MaterialTheme.typography.labelMedium,
+                color = GraphColors.LabelColorMuted,
+            )
             incident.forEach { e ->
                 val outgoing = e.source == vertex.id
                 val otherId = if (outgoing) e.target else e.source
                 val other = data.byId[otherId]?.label ?: otherId
-                val arrow = if (outgoing) "→" else "←"
-                val stateSuffix = e.state?.let { " (${it.name.lowercase()})" } ?: ""
-                val catName = e.category.name.lowercase().replaceFirstChar { it.uppercase() }
+                val arrow = linkArrow(outgoing, LocalLayoutDirection.current)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(e.category.color()))
                     Text(
-                        text = "$arrow $other · $catName$stateSuffix",
+                        text = "$arrow $other · ${e.category.word()}",
                         style = MaterialTheme.typography.labelSmall,
                         color = GraphColors.LabelColorMuted,
                     )
@@ -758,23 +805,28 @@ private fun VertexDetailPanel(
         // Node actions (switch / remove) — reuse the existing NodeSwitcher ops.
         vertex.profile?.let { p ->
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!vertex.isActive) {
                     OutlinedButton(
                         onClick = { onSwitchNode(p) },
-                        modifier = Modifier.testableClickable("btn_graph_node_switch_${p.id}") { onSwitchNode(p) },
+                        enabled = !switching,
+                        modifier = Modifier.testableWithHandler("btn_graph_node_switch_${p.id}", enabled = !switching) { onSwitchNode(p) },
                     ) {
-                        Text("Set active")
+                        Text(localizedString("mobile.manage_nodes_set_active"))
                     }
                 }
                 OutlinedButton(
                     onClick = { onRemoveNode(p); onClose() },
-                    modifier = Modifier.testableClickable("btn_graph_node_remove_${p.id}") { onRemoveNode(p); onClose() },
+                    modifier = Modifier.testableWithHandler("btn_graph_node_remove_${p.id}") { onRemoveNode(p); onClose() },
                 ) {
                     Icon(CIRISIcons.delete, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Remove")
+                    Text(localizedString("mobile.manage_nodes_remove"))
                 }
+            }
+            // The panel is dark in either theme, so the reason takes the panel's own ink.
+            CompositionLocalProvider(LocalContentColor provides GraphColors.LabelColorMuted) {
+                OffReason("btn_graph_node_switch_${p.id}", off = switching && !vertex.isActive)
             }
         }
     }

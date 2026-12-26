@@ -64,82 +64,20 @@ actual class EnvFileUpdater {
                 println("[$TAG] Migrated legacy URLs to new ciris-services infrastructure")
             }
 
-            // Check if we're in CIRIS proxy mode
-            val isCirisProxyMode = CIRISConfig.isCirisProxyUrl(newContent)
-
-            var openaiUpdated = false
-            if (isCirisProxyMode) {
-                // CIRIS proxy mode: Update OPENAI_API_KEY with Apple token
-                println("[$TAG] CIRIS proxy mode detected - updating OPENAI_API_KEY")
-
-                val openaiPattern = Regex("""OPENAI_API_KEY=["']?[^"'\n]*["']?""")
-                if (openaiPattern.containsMatchIn(newContent)) {
-                    newContent = openaiPattern.replace(newContent, """OPENAI_API_KEY="$oauthIdToken"""")
-                    openaiUpdated = true
-                    println("[$TAG] Updated OPENAI_API_KEY")
-                }
-
-                // Also update secondary CIRIS_OPENAI_API_KEY_2 if it points to a CIRIS proxy
-                val secondaryBasePattern = Regex("""CIRIS_OPENAI_API_BASE_2=["']?([^"'\n]*)["']?""")
-                val secondaryBaseMatch = secondaryBasePattern.find(newContent)
-                val secondaryBase = secondaryBaseMatch?.groupValues?.getOrNull(1) ?: ""
-                if (secondaryBase.contains("ciris.ai")) {
-                    val secondaryKeyPattern = Regex("""CIRIS_OPENAI_API_KEY_2=["']?[^"'\n]*["']?""")
-                    if (secondaryKeyPattern.containsMatchIn(newContent)) {
-                        newContent = secondaryKeyPattern.replace(newContent, """CIRIS_OPENAI_API_KEY_2="$oauthIdToken"""")
-                        println("[$TAG] Updated CIRIS_OPENAI_API_KEY_2 (secondary CIRIS proxy)")
-                    }
-                }
+            // Python reads the Google name first, so where that line is there it is kept in step with Apple's.
+            newContent = envWithSignInToken(
+                newContent, oauthIdToken, TokenHandshake.APPLE_TOKEN_VAR, alsoWhereSet = listOf(TokenHandshake.GOOGLE_TOKEN_VAR),
+            )
+            val written = (newContent as NSString).writeToFile(envPath, atomically = true, encoding = NSUTF8StringEncoding, error = null)
+            if (written) {
+                println("[$TAG] .env file updated with a fresh sign-in token")
+                triggerConfigReload()
+                Result.success(true)
             } else {
-                println("[$TAG] BYOK mode detected - preserving user's OPENAI_API_KEY")
-            }
-
-            // Update CIRIS_BILLING_APPLE_ID_TOKEN for billing
-            val billingPattern = Regex("""CIRIS_BILLING_APPLE_ID_TOKEN=["']?[^"'\n]*["']?""")
-            var billingUpdated = false
-
-            if (billingPattern.containsMatchIn(newContent)) {
-                newContent = billingPattern.replace(newContent, """CIRIS_BILLING_APPLE_ID_TOKEN="$oauthIdToken"""")
-                billingUpdated = true
-                println("[$TAG] Updated CIRIS_BILLING_APPLE_ID_TOKEN")
-            } else {
-                // Append if not found
-                newContent += "\nCIRIS_BILLING_APPLE_ID_TOKEN=\"$oauthIdToken\"\n"
-                billingUpdated = true
-                println("[$TAG] Added CIRIS_BILLING_APPLE_ID_TOKEN")
-            }
-
-            // Also update CIRIS_BILLING_GOOGLE_ID_TOKEN with the same token
-            // Python checks this env var first, so it must stay in sync on iOS
-            val googleBillingPattern = Regex("""CIRIS_BILLING_GOOGLE_ID_TOKEN=["']?[^"'\n]*["']?""")
-            if (googleBillingPattern.containsMatchIn(newContent)) {
-                newContent = googleBillingPattern.replace(newContent, """CIRIS_BILLING_GOOGLE_ID_TOKEN="$oauthIdToken"""")
-                println("[$TAG] Updated CIRIS_BILLING_GOOGLE_ID_TOKEN (sync with Apple token)")
-            }
-
-            if (openaiUpdated || billingUpdated) {
-                // Write updated content
-                val nsContent = newContent as NSString
-                val success = nsContent.writeToFile(
-                    envPath,
-                    atomically = true,
-                    encoding = NSUTF8StringEncoding,
-                    error = null
-                )
-
-                if (success) {
-                    println("[$TAG] .env file updated (proxy mode: $isCirisProxyMode)")
-                    triggerConfigReload()
-                    Result.success(true)
-                } else {
-                    Result.failure(Exception("Failed to write .env file"))
-                }
-            } else {
-                println("[$TAG] No updates needed for .env file")
-                Result.success(false)
+                Result.failure(Exception("Failed to write .env file"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Failed to update .env file: ${e.message}")
+            println("[$TAG] Failed to update .env file: ${errorForLog(e)}")
             Result.failure(e)
         }
     }
@@ -163,7 +101,7 @@ actual class EnvFileUpdater {
             )
             println("[$TAG] Config reload signal written to $reloadPath")
         } catch (e: Exception) {
-            println("[$TAG] Failed to write config reload signal: ${e.message}")
+            println("[$TAG] Failed to write config reload signal: ${errorForLog(e)}")
         }
     }
 
@@ -227,10 +165,9 @@ actual class EnvFileUpdater {
                 else -> "other"
             }
 
-            // Check if CIRIS proxy (llmXX.ciris-services-* pattern for future scaling)
-            val isCirisProxy = baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl)
+            val isCirisProxy = usesCirisHostedAi(values, baseUrl)
 
-            println("[$TAG] Parsed LLM config: provider=$provider, baseUrl=$baseUrl, model=$model, " +
+            println("[$TAG] Parsed LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=$model, " +
                     "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy")
 
             EnvLlmConfig(
@@ -241,7 +178,7 @@ actual class EnvFileUpdater {
                 isCirisProxy = isCirisProxy
             )
         } catch (e: Exception) {
-            println("[$TAG] Failed to read .env file: ${e.message}")
+            println("[$TAG] Failed to read .env file: ${errorForLog(e)}")
             null
         }
     }
@@ -270,7 +207,7 @@ actual class EnvFileUpdater {
                 Result.failure(Exception("Failed to delete .env file"))
             }
         } catch (e: Exception) {
-            println("[$TAG] Exception deleting .env file: ${e.message}")
+            println("[$TAG] Exception deleting .env file: ${errorForLog(e)}")
             Result.failure(e)
         }
     }
@@ -297,7 +234,7 @@ actual class EnvFileUpdater {
                 false
             }
         } catch (e: Exception) {
-            println("[$TAG] Error reading token refresh signal: ${e.message}")
+            println("[$TAG] Error reading token refresh signal: ${errorForLog(e)}")
             false
         }
     }
@@ -330,7 +267,7 @@ actual class EnvFileUpdater {
             println("[$TAG] Signing key and data cleared successfully")
             Result.success(true)
         } catch (e: Exception) {
-            println("[$TAG] Error clearing signing key: ${e.message}")
+            println("[$TAG] Error clearing signing key: ${errorForLog(e)}")
             Result.failure(e)
         }
     }
@@ -377,7 +314,7 @@ actual class EnvFileUpdater {
             println("[$TAG] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
-            println("[$TAG] Error clearing data: ${e.message}")
+            println("[$TAG] Error clearing data: ${errorForLog(e)}")
             Result.failure(e)
         }
     }

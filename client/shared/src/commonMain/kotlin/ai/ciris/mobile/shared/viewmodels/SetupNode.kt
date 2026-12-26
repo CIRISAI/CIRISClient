@@ -3,8 +3,8 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.CIRISApiClientProtocol
 import ai.ciris.mobile.shared.api.CapacityAnswer
+import ai.ciris.mobile.shared.api.CaptureSetting
 import ai.ciris.mobile.shared.api.CaptureWrite
-import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.approvals.ClaimAnchorResult
 import ai.ciris.mobile.shared.models.CompleteSetupRequest
 import ai.ciris.mobile.shared.models.NodeOwnershipProbe
@@ -14,6 +14,8 @@ import ai.ciris.mobile.shared.models.federation.AssociateResponse
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
 import ai.ciris.mobile.shared.models.federation.KeysetInspection
 import ai.ciris.mobile.shared.models.federation.MintedIdentity
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 
 /** What the owner's own surface said to a session (CIRISClient#408). */
 enum class OwnerSurface { OPENS, REFUSED, UNKNOWN }
@@ -41,6 +43,13 @@ interface SetupNode {
     suspend fun inspectKeyset(dir: String): KeysetInspection?
     /** `GET /v1/setup/status` on the agent: is setup still required? Null = no answer. */
     suspend fun setupRequired(): Boolean?
+    /** `GET /v1/setup/status` on the node: is its first run still open, whoever it reads as its owner? Null = no answer. */
+    suspend fun nodeFirstRunOpen(): Boolean? = null
+
+    /** `GET /v1/setup/status` on the node: did its former owner release it, and did it erase itself for that? */
+    suspend fun wasReleased(): Boolean = false
+    /** The assistant's own `cognitive_state` in `GET /v1/system/health`: has it not been set up yet? Null = it doesn't say. */
+    suspend fun assistantInSetup(): Boolean? = null
 
     // ── The held browser sign-in (CIRISServer#980): verified by the node, nothing created ───────
     /** The browser URL that starts a held sign-in for [provider], bound to [nonce]. Opening it creates no user, session or claim. */
@@ -76,6 +85,8 @@ interface SetupNode {
         throw UnsupportedOperationException("this node port cannot redeem a held sign-in")
     /** Use [token] for every later call (the owner session). */
     fun useSession(token: String)
+    /** Let the session [useSession] took go: it is not this device's to keep. */
+    fun dropSession() {}
     /**
      * `POST /v1/auth/oauth/link` with [ownerSession] (CIRISClient#436, CIRISServer#992): the provider sign-in chosen
      * at setup reaches the owner. [hold] when there is one, else [idToken]. A port without it answers NotServed,
@@ -96,16 +107,24 @@ interface SetupNode {
     suspend fun ownerSurfaceOpens(): OwnerSurface = OwnerSurface.UNKNOWN
     /** `POST /v1/self/age`. */
     suspend fun setAge(band: String)
+    /** `GET /v1/self/age`: the age band on record for the person whose session is in use. Null = no answer. Never logged. */
+    suspend fun ageOnRecord(): String? = null
     /** `POST /v1/federation/announce`. */
     suspend fun announce()
-    /** Edition 1 only: `POST /v1/federation/consent`, with the person's scoring answer. */
-    suspend fun federationConsent(analyze: Boolean)
+    /**
+     * `GET /v1/config?prefix=net.announce_ownership`: does the node keep the announce? It writes this only once the
+     * owner's statement stands at `federation`, so it says both; the statement alone doesn't, on a device that joined and
+     * had it from the join. False = not set. Null = it doesn't say.
+     */
+    suspend fun announceKept(): Boolean? = null
     /** Edition 2: `POST /v1/self/consent/capacity-analysis {}`. */
     suspend fun grantScoring(): CapacityAnswer
     /** Edition 2: `GET /v1/self/consent/capacity-analysis`, the one re-read after a grant that got no answer. */
     suspend fun readScoring(): CapacityAnswer
     /** `PUT /v1/config/traces.capture {"value": true}` on the node. */
     suspend fun putCapture(): CaptureWrite
+    /** `GET /v1/config/traces.capture` on the node, the one re-read after a write that got no answer. Null = not known. */
+    suspend fun captureOn(): Boolean? = null
     /** `POST /v1/setup/complete` on the agent. */
     suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult
     /**
@@ -113,9 +132,10 @@ interface SetupNode {
      * [lookForMs] is how long to keep looking for a deferral the agent has not opened yet (zero is one look).
      */
     suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult
-    /** After the agent's setup: keep the picked place on the agent. Best effort; no outcome line. */
-    suspend fun persistLocation(location: LocationSearchResult)
 }
+
+/** The node's own setting behind "visible to others": it announces its owner again at every start while this is true. */
+private const val ANNOUNCE_KEPT = "net.announce_ownership"
 
 /** [SetupNode] over the real client, on the LOCAL node (`CIRISApiClient.LOCAL_NODE_URL`). */
 class ClientSetupNode(
@@ -145,6 +165,13 @@ class ClientSetupNode(
     override suspend fun inspectKeyset(dir: String): KeysetInspection? = client?.inspectKeysetFolder(dir = dir)
 
     override suspend fun setupRequired(): Boolean? = api.getSetupStatus().data.setup_required
+
+    override suspend fun nodeFirstRunOpen(): Boolean? = need().nodeSetupRequired(node)
+
+    override suspend fun wasReleased(): Boolean = need().nodeWasReleased(node)
+
+    override suspend fun assistantInSetup(): Boolean? =
+        need().getNodeHealth(node).cognitiveState?.let { it == ai.ciris.mobile.shared.models.COGNITIVE_STATE_SETUP }
 
     override fun heldSignInUrl(provider: String, nonce: String): String =
         client?.oauthHoldLoginUrl(provider, nonce, node) ?: super.heldSignInUrl(provider, nonce)
@@ -176,7 +203,11 @@ class ClientSetupNode(
         ownerUsername = ownerUsername,
         ownerOauthProvider = ownerOauthProvider,
         ownerOauthExternalId = ownerOauthSubject,
-    )
+    ).also { claimed ->
+        // This device claims itself here, so the session in the answer is its own. A claim of another device passes that one's on.
+        val session = claimed.accessToken?.takeIf { it.isNotBlank() }
+        if (session != null) ai.ciris.mobile.shared.auth.deviceAt(node)?.let { need().knowSession(session, it) }
+    }
 
     override suspend fun loginOwner(username: String, password: String): String = need().loginToNode(username, password, node)
 
@@ -187,6 +218,10 @@ class ClientSetupNode(
 
     override fun useSession(token: String) {
         api.setAccessToken(token)
+    }
+
+    override fun dropSession() {
+        client?.clearAccessToken()
     }
 
     override suspend fun linkSignIn(ownerSession: String, provider: String, hold: String?, idToken: String?): ai.ciris.mobile.shared.auth.OwnerLinkAnswer =
@@ -217,12 +252,15 @@ class ClientSetupNode(
         need().setAgeSelf(band = band, localNodeUrl = node)
     }
 
+    override suspend fun ageOnRecord(): String? = need().getAgeSelf(localNodeUrl = node)
+
     override suspend fun announce() {
         need().announceOwnership(localNodeUrl = node)
     }
 
-    override suspend fun federationConsent(analyze: Boolean) {
-        need().authorFederationConsent(analyze = analyze, localNodeUrl = node)
+    override suspend fun announceKept(): Boolean? {
+        val row = need().listConfigs(prefix = ANNOUNCE_KEPT, host = node).configs.firstOrNull { it.key == ANNOUNCE_KEPT } ?: return false
+        return (row.rawValue as? JsonPrimitive)?.booleanOrNull
     }
 
     override suspend fun grantScoring(): CapacityAnswer = need().grantCapacityAnalysis(node)
@@ -231,6 +269,12 @@ class ClientSetupNode(
 
     override suspend fun putCapture(): CaptureWrite = need().putTraceCapture(true, nodeUrl = node)
 
+    override suspend fun captureOn(): Boolean? = when (need().getTraceCapture(node)) {
+        CaptureSetting.ON -> true
+        CaptureSetting.OFF -> false
+        CaptureSetting.NOT_KNOWN -> null
+    }
+
     override suspend fun completeSetup(request: CompleteSetupRequest): SetupCompletionResult = api.completeSetup(request)
 
     override suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
@@ -238,21 +282,5 @@ class ClientSetupNode(
         val a = anchor ?: ai.ciris.mobile.shared.approvals.ClaimAnchor(ai.ciris.mobile.shared.approvals.CIRISApprovalsApi(real))
             .also { anchor = it }
         return a.run(real.baseUrl.trim().trimEnd('/'), lookForMs, onApproving)
-    }
-
-    override suspend fun persistLocation(location: LocationSearchResult) {
-        api.updateUserLocation(
-            LocationResultData(
-                city = location.city,
-                region = location.region,
-                country = location.country,
-                countryCode = location.countryCode,
-                latitude = location.latitude,
-                longitude = location.longitude,
-                population = location.population,
-                timezone = location.timezone,
-                displayName = location.displayName,
-            )
-        )
     }
 }

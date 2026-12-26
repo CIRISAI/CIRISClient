@@ -298,7 +298,7 @@ data class ContactListResponse(
 )
 
 /**
- * How this person became a contact (`contacts:source`, 0.7.8). Absent for one added before that:
+ * How this person became a contact (`contacts:source`, from CIRISServer 0.7.8). Absent for one added before that:
  * then nothing is said. [how] is read as text, so a word added later loses one line and never the list.
  */
 @Serializable
@@ -468,6 +468,17 @@ fun ringCallerName(person: String?, room: String, contacts: List<Contact>): Stri
         contacts.firstOrNull { it.keyId == p || it.fedId == p || it.identity == p }?.knownName()
             ?: ai.ciris.mobile.shared.ceg.PersonNames.known(p)
     } ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }?.knownName()
+
+/**
+ * What a call's room is called NOW: the other person's name where it is a contact's chat ([contactKeyId], or the contact
+ * whose chat [room] is), from what names their tile in the call; else [label], which the room was opened with. On a device
+ * that was just added the name comes after the chat, and it can come during the call.
+ */
+fun callTitle(label: String, contactKeyId: String?, room: String, contacts: List<Contact>): String {
+    val other = contacts.firstOrNull { contactKeyId != null && it.keyId == contactKeyId }
+        ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }
+    return other?.knownName() ?: (contactKeyId ?: other?.keyId)?.let { ai.ciris.mobile.shared.ceg.PersonNames.known(it) } ?: label
+}
 
 /**
  * What the row says about the conversation it opens (CIRISClient#372): open, none yet, or nothing at all

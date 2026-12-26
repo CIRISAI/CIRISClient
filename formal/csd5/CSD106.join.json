@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 24102,
+ "distinct_states": 43760,
  "context": [
   "circle"
  ],
@@ -58,11 +58,15 @@
     },
     "expires": {
      "type": "bool"
+    },
+    "proven": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "inbox.kind = listed or (inbox.place = none and not inbox.affil and not inbox.expires)",
-    "inbox.place != none or (not inbox.affil and not inbox.expires)",
+    "inbox.kind = listed or (inbox.place = none and not inbox.affil and not inbox.expires and not inbox.proven)",
+    "inbox.place != none or (not inbox.affil and not inbox.expires and not inbox.proven)",
     "not inbox.affil or inbox.place = affiliations"
    ],
    "via": {
@@ -89,7 +93,8 @@
       "accepted",
       "accepted_quorum",
       "declined",
-      "expired"
+      "expired",
+      "joined"
      ]
     },
     "withdraw": {
@@ -146,7 +151,8 @@
   "here": "inbox = ok and inbox.kind = listed and ((circle = family and inbox.place = household) or (circle = community and inbox.place in [community, both]) or (circle = affiliations and inbox.place in [affiliations, both]))",
   "rows": "hub and roster = ok and roster.kind = listed and roster.state != none",
   "accepted_row": "rows and roster.state in [accepted, accepted_quorum]",
-  "seat_known": "community_hub and accepted_row and seats = ok and seats.kind = listed"
+  "seat_known": "community_hub and accepted_row and seats = ok and seats.kind = listed",
+  "seat_unread": "community_hub and (seats = failed or (seats = ok and seats.kind = refused))"
  },
  "writes": {
   "accept": {
@@ -187,7 +193,7 @@
      "opened_by": [
       {
        "id": "accept",
-       "present": "here and not inbox.affil",
+       "present": "here",
        "enabled": null,
        "per": "invite",
        "tags": {
@@ -450,6 +456,18 @@
    }
   },
   {
+   "id": "not_from_them",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "inbox"
+   },
+   "per": "invite",
+   "present": "here",
+   "tags": {
+    "root": "txt_layer_family_not_from_them.<invite>"
+   }
+  },
+  {
    "id": "invite_until",
    "primitive": "FieldRow",
    "bound_to": {
@@ -459,6 +477,16 @@
    "present": "here and inbox.expires",
    "tags": {
     "root": "txt_layer_family_invite_until.<invite>"
+   }
+  },
+  {
+   "id": "decline_means",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "here",
+   "tags": {
+    "root": "txt_layer_family_decline_means"
    }
   },
   {
@@ -522,6 +550,18 @@
    }
   },
   {
+   "id": "pending_status",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "roster"
+   },
+   "per": "invite",
+   "present": "rows",
+   "tags": {
+    "root": "txt_layer_family_pending_status.<invite>"
+   }
+  },
+  {
    "id": "pending_until",
    "primitive": "FieldRow",
    "bound_to": {
@@ -562,7 +602,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "community_hub and rows and seats = failed",
+   "present": "seat_unread",
    "tags": {
     "root": "txt_layer_family_seat_read_failed"
    }

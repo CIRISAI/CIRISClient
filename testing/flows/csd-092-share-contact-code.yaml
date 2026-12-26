@@ -8,7 +8,7 @@ description: >-
   claimed and its device is reachable, so the populated card is REQUIRED; the
   no-reachable-device state and the stale-pick refusal cannot be produced on
   this node and stay optional. Every call goes to the NODE URL
-  (contactsNodeUrl), never the agent's.
+  (the device the app is connected to), never the agent's.
 # Floor: `>=0.5.225` — the client that carries the card. The tags
 # (card_contact_code, qr_contact_code, text_contact_code, btn_contact_code_copy,
 # opt_contact_code_nodes_*, row_contact_code_node_*, text_contact_code_included,
@@ -68,7 +68,7 @@ steps:
       - click: btn_own_id_rename
       - wait: input_own_id_name
         wait_ms: 2000
-      - click: btn_own_id_rename_cancel
+      - click: btn_contacts_own_rename_cancel
     expect:
       visible: [card_own_identity, txt_own_id_name, txt_own_id_short, btn_own_id_copy_name, btn_own_id_copy_short, btn_own_id_copy_long, btn_own_id_copy_urn, btn_own_id_rename]
       absent: [input_own_id_name]

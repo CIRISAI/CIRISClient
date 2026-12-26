@@ -1,7 +1,10 @@
 package ai.ciris.mobile.shared.ui.components
 
+import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.*
+import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -10,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,15 +24,69 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
- * Dialog for editing a tool definition.
+ * A field whose value is picked from a list: a press opens it, and a flow may write the value itself. A plain press on a
+ * read-only field never arrives, because the field takes it for its own focus.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SkillMenuField(
+    label: String,
+    tag: String,
+    selected: String,
+    /** Each value and the word for it. */
+    options: List<Pair<String, String>>,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val word = options.firstOrNull { it.first == selected }?.second ?: selected
+    rememberTextInputDriver(tag, selected, onValueChange = onPick)
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = word,
+            onValueChange = {},
+            label = { Text(label) },
+            readOnly = true,
+            singleLine = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor()
+                .testableWithHandler(tag) { expanded = !expanded }
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { (value, optionWord) ->
+                DropdownMenuItem(
+                    text = { Text(optionWord) },
+                    onClick = {
+                        onPick(value)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Dialog for editing a tool definition. [index]: its place in the draft, which is how the draft's check names it too.
  */
 @Composable
 fun ToolEditDialog(
     tool: ToolDefinition,
     isNew: Boolean,
+    index: Int,
     onSave: (ToolDefinition) -> Unit,
     onDismiss: () -> Unit,
-    onAddParameter: () -> Unit,
+    /** Gets the tool as it is typed by now: the parameter's dialog takes this one's place. */
+    onAddParameter: (ToolDefinition) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var name by remember { mutableStateOf(tool.name) }
@@ -36,6 +94,13 @@ fun ToolEditDialog(
     var whenToUse by remember { mutableStateOf(tool.whenToUse) }
     var cost by remember { mutableStateOf(tool.cost.toString()) }
     var parameters by remember { mutableStateOf(tool.parameters) }
+    fun typed() = ToolDefinition(
+        name = name,
+        description = description,
+        whenToUse = whenToUse,
+        cost = cost.toIntOrNull() ?: 0,
+        parameters = parameters
+    )
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -60,12 +125,12 @@ fun ToolEditDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isNew) "Add Tool" else "Edit Tool",
+                        text = localizedString(if (isNew) "mobile.skill_tool_add" else "mobile.common_edit"),
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(CIRISIcons.close, contentDescription = "Close")
+                        Icon(CIRISIcons.close, contentDescription = localizedString("mobile.common_close"))
                     }
                 }
 
@@ -77,56 +142,59 @@ fun ToolEditDialog(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
+                        rememberTextInputDriver("input_tool_name", name) { name = it.lowercase().replace(" ", "_") }
                         OutlinedTextField(
                             value = name,
                             onValueChange = { name = it.lowercase().replace(" ", "_") },
-                            label = { Text("Tool Name") },
-                            placeholder = { Text("get_weather") },
+                            label = { Text(localizedString("mobile.skill_tool_name")) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_name"),
-                            supportingText = { Text("Lowercase, underscores for spaces") }
+                                .testable("input_tool_name", name),
+                            supportingText = { Text(localizedString("mobile.skill_tool_name_hint")) }
                         )
                     }
 
                     item {
+                        rememberTextInputDriver("input_tool_description", description) { description = it }
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
-                            label = { Text("Description") },
-                            placeholder = { Text("What does this tool do?") },
+                            label = { Text(localizedString("mobile.skill_tool_desc")) },
                             minLines = 2,
                             maxLines = 4,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_description")
+                                .testable("input_tool_description", description)
                         )
                     }
 
                     item {
+                        rememberTextInputDriver("input_tool_cost", cost) { cost = it.filter { c -> c.isDigit() } }
                         OutlinedTextField(
                             value = cost,
                             onValueChange = { cost = it.filter { c -> c.isDigit() } },
-                            label = { Text("Cost (credits)") },
+                            label = { Text(localizedString("mobile.skill_tool_cost")) },
+                            supportingText = { Text(localizedString("mobile.skill_tool_cost_hint")) },
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_cost")
+                                .testable("input_tool_cost", cost)
                         )
                     }
 
                     item {
+                        rememberTextInputDriver("input_tool_when_to_use", whenToUse) { whenToUse = it }
                         OutlinedTextField(
                             value = whenToUse,
                             onValueChange = { whenToUse = it },
-                            label = { Text("When to Use") },
-                            placeholder = { Text(ai.ciris.mobile.shared.localization.localizedString("mobile.skill_tool_when_placeholder")) },
+                            label = { Text(localizedString("mobile.skill_tool_when")) },
+                            placeholder = { Text(localizedString("mobile.skill_tool_when_placeholder")) },
                             minLines = 3,
                             maxLines = 6,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testable("input_tool_when_to_use")
+                                .testable("input_tool_when_to_use", whenToUse)
                         )
                     }
 
@@ -134,7 +202,7 @@ fun ToolEditDialog(
                     item {
                         Column {
                             Text(
-                                text = "Parameters",
+                                text = localizedString("mobile.skill_tool_params"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
@@ -142,7 +210,7 @@ fun ToolEditDialog(
 
                             if (parameters.isEmpty()) {
                                 Text(
-                                    "No parameters defined",
+                                    localizedString("mobile.skill_nothing_added"),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -162,17 +230,29 @@ fun ToolEditDialog(
 
                     item {
                         TextButton(
-                            onClick = onAddParameter,
-                            modifier = Modifier.testable("btn_add_parameter")
+                            onClick = { onAddParameter(typed()) },
+                            modifier = Modifier.testableWithHandler("btn_add_parameter") { onAddParameter(typed()) }
                         ) {
                             Icon(CIRISIcons.add, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
-                            Text("Add Parameter")
+                            Text(localizedString("mobile.skill_tool_param_add"))
                         }
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
+
+                // Why Save is off
+                if (name.isBlank()) {
+                    val reason = localizedString("mobile.skill_error_tool_name", "index", (index + 1).toString())
+                    Text(
+                        text = reason,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.End).testable("btn_skills_tool_save__reason", reason)
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
 
                 // Actions
                 Row(
@@ -181,27 +261,17 @@ fun ToolEditDialog(
                 ) {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.testable("btn_cancel_tool")
+                        modifier = Modifier.testableWithHandler("btn_cancel_tool") { onDismiss() }
                     ) {
-                        Text("Cancel")
+                        Text(localizedString("mobile.common_cancel"))
                     }
                     Spacer(Modifier.width(8.dp))
                     Button(
-                        onClick = {
-                            onSave(
-                                ToolDefinition(
-                                    name = name,
-                                    description = description,
-                                    whenToUse = whenToUse,
-                                    cost = cost.toIntOrNull() ?: 0,
-                                    parameters = parameters
-                                )
-                            )
-                        },
+                        onClick = { onSave(typed()) },
                         enabled = name.isNotBlank(),
-                        modifier = Modifier.testable("btn_save_tool")
+                        modifier = Modifier.testableWithHandler("btn_save_tool", enabled = name.isNotBlank()) { onSave(typed()) }
                     ) {
-                        Text("Save Tool")
+                        Text(localizedString("mobile.common_save"))
                     }
                 }
             }
@@ -235,13 +305,13 @@ private fun ParameterListItem(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = " (${parameter.type.value})",
+                        text = " (${localizedString(parameter.type.textKey)})",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (parameter.required) {
                         Text(
-                            text = " *required",
+                            text = " ${localizedString("mobile.common_required")}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.error
                         )
@@ -256,26 +326,25 @@ private fun ParameterListItem(
                 }
                 parameter.default?.let { default ->
                     Text(
-                        text = "Default: $default",
+                        text = "${localizedString("mobile.skill_param_default")}: $default",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
             }
             IconButton(onClick = onDelete) {
-                Icon(CIRISIcons.delete, contentDescription = "Delete")
+                Icon(CIRISIcons.delete, contentDescription = localizedString("mobile.common_delete"))
             }
         }
     }
 }
 
 /**
- * Dialog for editing a tool parameter.
+ * Dialog for a new parameter of a tool.
  */
 @Composable
 fun ParameterEditDialog(
     parameter: ToolParameter,
-    isNew: Boolean,
     onSave: (ToolParameter) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -285,72 +354,44 @@ fun ParameterEditDialog(
     var description by remember { mutableStateOf(parameter.description) }
     var required by remember { mutableStateOf(parameter.required) }
     var default by remember { mutableStateOf(parameter.default ?: "") }
-    var showTypeMenu by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testable("dialog_edit_parameter"),
         title = {
-            Text(if (isNew) "Add Parameter" else "Edit Parameter")
+            Text(localizedString("mobile.skill_tool_param_add"))
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                rememberTextInputDriver("input_param_name", name) { name = it.lowercase().replace(" ", "_") }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.lowercase().replace(" ", "_") },
-                    label = { Text("Parameter Name") },
-                    placeholder = { Text("location") },
+                    label = { Text(localizedString("mobile.skill_tool_param_name")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_name")
+                        .testable("input_param_name", name)
                 )
 
-                // Type dropdown
-                Box {
-                    OutlinedTextField(
-                        value = type.displayName,
-                        onValueChange = {},
-                        label = { Text("Type") },
-                        readOnly = true,
-                        singleLine = true,
-                        trailingIcon = {
-                            Icon(
-                                if (showTypeMenu) CIRISIcons.arrowUp
-                                else CIRISIcons.arrowDown,
-                                contentDescription = null
-                            )
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testable("input_param_type")
-                    )
-                    DropdownMenu(
-                        expanded = showTypeMenu,
-                        onDismissRequest = { showTypeMenu = false }
-                    ) {
-                        ParameterType.entries.forEach { t ->
-                            DropdownMenuItem(
-                                text = { Text(t.displayName) },
-                                onClick = {
-                                    type = t
-                                    showTypeMenu = false
-                                }
-                            )
-                        }
-                    }
-                }
+                SkillMenuField(
+                    label = localizedString("mobile.skill_tool_param_type"),
+                    tag = "input_param_type",
+                    selected = type.value,
+                    options = ParameterType.entries.map { it.value to localizedString(it.textKey) },
+                    onPick = { picked -> ParameterType.entries.find { it.value == picked }?.let { type = it } }
+                )
 
+                rememberTextInputDriver("input_param_description", description) { description = it }
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") },
-                    placeholder = { Text("What is this parameter for?") },
+                    label = { Text(localizedString("mobile.skill_tool_param_desc")) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_description")
+                        .testable("input_param_description", description)
                 )
 
                 Row(
@@ -359,47 +400,50 @@ fun ParameterEditDialog(
                     Checkbox(
                         checked = required,
                         onCheckedChange = { required = it },
-                        modifier = Modifier.testable("checkbox_param_required")
+                        modifier = Modifier.testableWithHandler("checkbox_param_required") { required = !required }
                     )
-                    Text("Required")
+                    Text(localizedString("mobile.common_required"))
                 }
 
+                rememberTextInputDriver("input_param_default", default) { default = it }
                 OutlinedTextField(
                     value = default,
                     onValueChange = { default = it },
-                    label = { Text("Default Value (optional)") },
+                    label = { Text(localizedString("mobile.skill_param_default")) },
+                    supportingText = { Text(localizedString("mobile.common_optional")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_param_default")
+                        .testable("input_param_default", default)
                 )
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        ToolParameter(
-                            name = name,
-                            type = type,
-                            description = description,
-                            required = required,
-                            default = default.ifBlank { null }
-                        )
+            val save = {
+                onSave(
+                    ToolParameter(
+                        name = name,
+                        type = type,
+                        description = description,
+                        required = required,
+                        default = default.ifBlank { null }
                     )
-                },
+                )
+            }
+            Button(
+                onClick = save,
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testable("btn_save_param")
+                modifier = Modifier.testableWithHandler("btn_save_param", enabled = name.isNotBlank()) { save() }
             ) {
-                Text("Save")
+                Text(localizedString("mobile.common_save"))
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testable("btn_cancel_param")
+                modifier = Modifier.testableWithHandler("btn_cancel_param") { onDismiss() }
             ) {
-                Text("Cancel")
+                Text(localizedString("mobile.common_cancel"))
             }
         }
     )
@@ -425,32 +469,32 @@ fun EnvVarEditDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testable("dialog_edit_env_var"),
         title = {
-            Text(if (isNew) "Add Environment Variable" else "Edit Environment Variable")
+            Text(localizedString(if (isNew) "mobile.skill_req_env_add" else "mobile.common_edit"))
         },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                rememberTextInputDriver("input_env_name", name) { name = it.uppercase().replace(" ", "_").replace("-", "_") }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.uppercase().replace(" ", "_").replace("-", "_") },
-                    label = { Text("Variable Name") },
-                    placeholder = { Text("API_KEY") },
+                    label = { Text(localizedString("mobile.community_create_name")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_env_name"),
-                    supportingText = { Text("UPPER_SNAKE_CASE") }
+                        .testable("input_env_name", name),
+                    supportingText = { Text(localizedString("mobile.skill_req_env_hint")) }
                 )
 
+                rememberTextInputDriver("input_env_description", description) { description = it }
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("Description") },
-                    placeholder = { Text("What is this variable used for?") },
+                    label = { Text(localizedString("mobile.skill_tool_param_desc")) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testable("input_env_description")
+                        .testable("input_env_description", description)
                 )
 
                 Row(
@@ -459,15 +503,19 @@ fun EnvVarEditDialog(
                     Checkbox(
                         checked = required,
                         onCheckedChange = { required = it },
-                        modifier = Modifier.testable("checkbox_env_required")
+                        modifier = Modifier.testableWithHandler("checkbox_env_required") { required = !required }
                     )
-                    Text("Required")
+                    Text(localizedString("mobile.common_required"))
                 }
 
+                // Under a card named for passwords, so what is typed here may be one: a flow never reads it back
+                rememberInputSinks("input_env_default", sensitive = true)
+                rememberTextInputDriver("input_env_default", defaultValue) { defaultValue = it }
                 OutlinedTextField(
                     value = defaultValue,
                     onValueChange = { defaultValue = it },
-                    label = { Text("Default Value (optional)") },
+                    label = { Text(localizedString("mobile.skill_param_default")) },
+                    supportingText = { Text(localizedString("mobile.common_optional")) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -476,29 +524,30 @@ fun EnvVarEditDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        EnvVarRequirement(
-                            name = name,
-                            description = description,
-                            required = required,
-                            defaultValue = defaultValue.ifBlank { null }
-                        )
+            val save = {
+                onSave(
+                    EnvVarRequirement(
+                        name = name,
+                        description = description,
+                        required = required,
+                        defaultValue = defaultValue.ifBlank { null }
                     )
-                },
+                )
+            }
+            Button(
+                onClick = save,
                 enabled = name.isNotBlank(),
-                modifier = Modifier.testable("btn_save_env")
+                modifier = Modifier.testableWithHandler("btn_save_env", enabled = name.isNotBlank()) { save() }
             ) {
-                Text("Save")
+                Text(localizedString("mobile.common_save"))
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testable("btn_cancel_env")
+                modifier = Modifier.testableWithHandler("btn_cancel_env") { onDismiss() }
             ) {
-                Text("Cancel")
+                Text(localizedString("mobile.common_cancel"))
             }
         }
     )
@@ -519,81 +568,34 @@ fun AddTagDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier.testable("dialog_add_tag"),
-        title = { Text("Add Tag") },
+        title = { Text(localizedString("mobile.skill_tag_add")) },
         text = {
+            rememberTextInputDriver("input_tag", tag) { tag = it.lowercase().trim() }
             OutlinedTextField(
                 value = tag,
                 onValueChange = { tag = it.lowercase().trim() },
-                label = { Text("Tag") },
-                placeholder = { Text("weather, api, automation...") },
+                label = { Text(localizedString("mobile.skill_tags")) },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testable("input_tag")
+                    .testable("input_tag", tag)
             )
         },
         confirmButton = {
             Button(
                 onClick = { onAdd(tag) },
                 enabled = tag.isNotBlank() && tag !in currentTags,
-                modifier = Modifier.testable("btn_add_tag")
+                modifier = Modifier.testableWithHandler("btn_add_tag", enabled = tag.isNotBlank() && tag !in currentTags) { onAdd(tag) }
             ) {
-                Text("Add")
+                Text(localizedString("mobile.env_add"))
             }
         },
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                modifier = Modifier.testable("btn_cancel_tag")
+                modifier = Modifier.testableWithHandler("btn_cancel_tag") { onDismiss() }
             ) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-/**
- * Confirmation dialog for deleting an item.
- */
-@Composable
-fun ConfirmDeleteDialog(
-    itemType: String,
-    itemName: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = modifier.testable("dialog_confirm_delete"),
-        icon = {
-            Icon(
-                CIRISIcons.warning,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error
-            )
-        },
-        title = { Text("Delete $itemType?") },
-        text = {
-            Text("Are you sure you want to delete \"$itemName\"? This action cannot be undone.")
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error
-                ),
-                modifier = Modifier.testable("btn_confirm_delete")
-            ) {
-                Text("Delete")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testable("btn_cancel_delete")
-            ) {
-                Text("Cancel")
+                Text(localizedString("mobile.common_cancel"))
             }
         }
     )

@@ -54,7 +54,7 @@ class SessionRetryTest {
             node.live -= from
             node.live += to
             delay(lateMs)
-            client.setAccessToken(to)
+            client.setAccessToken(to, from = client.baseUrl)
         }
     }
 
@@ -114,7 +114,7 @@ class SessionRetryTest {
         val node = node()
         node.live += "sess:stored"
         val client = CIRISApiClient(node.url, "sess:stored", node.engine)
-        client.setAccessToken("sess:stored")
+        client.setAccessToken("sess:stored", from = client.baseUrl)
         renewLate(node, client, from = "sess:stored", to = "sess:renewed", lateMs = 200)
         runCurrent()
 
@@ -138,14 +138,14 @@ class SessionRetryTest {
         advanceTimeBy(5_000)
         val connected = vm.isConnected.value
         val pending = vm.waStatus.value?.pendingDeferrals
-        val error = vm.error.value
+        val reads = vm.reads.value
         // Stopped and drained BEFORE asserting: a watch left running on the test scheduler never lets runTest end.
         vm.viewModelScope.coroutineContext.job.cancel()
         advanceUntilIdle()
 
         assertTrue(connected, "the watch's first cycle failed: ${node.answered.map { it.hit.path to it.status }}")
         assertEquals(2, pending)
-        assertNull(error)
+        assertTrue(reads.listRead, "the list was not read: $reads")
         assertEquals(listOf("sess:stored" to 401, "sess:renewed" to 200), node.sent("/v1/wa/status"), "one 401, answered by one retry")
     }
 
@@ -164,7 +164,7 @@ class SessionRetryTest {
         // The session that replaced it is refused as well: that 401 is the answer.
         val node = node()
         val client = CIRISApiClient(node.url, "sess:a", node.engine)
-        client.setAccessToken("sess:b")
+        client.setAccessToken("sess:b", from = client.baseUrl)
 
         assertFailsWith<Exception> { client.getSelfName(localNodeUrl = node.url, token = "sess:a") }
 
@@ -176,7 +176,7 @@ class SessionRetryTest {
         val node = node()
         node.live += "sess:renewed"
         val client = CIRISApiClient(node.url, "sess:stored", node.engine)
-        client.setAccessToken("sess:renewed")
+        client.setAccessToken("sess:renewed", from = client.baseUrl)
 
         // "Is this session live?" about the old one must say no, not be asked again about the new one.
         assertEquals(false, client.sessionLiveness("sess:stored"))

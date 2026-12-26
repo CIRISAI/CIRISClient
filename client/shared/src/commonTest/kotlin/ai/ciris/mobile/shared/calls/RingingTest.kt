@@ -117,6 +117,17 @@ class RingingTest {
         assertEquals(listOf("c-2"), w.ringing.value.map { it.callId })
     }
 
+    @Test fun aRingIsDeclinedOnceAndNotAfterItWasAnswered() = runTest {
+        val t = FakeRing()
+        val w = RingWatcher(t, backgroundScope)
+        w.apply(RingEvent.Ringing(ring("a")))
+        w.decline("a", DeclineReason.DECLINED); w.decline("a", DeclineReason.DECLINED)
+        assertEquals(listOf("a" to DeclineReason.DECLINED), t.declined)
+        w.apply(RingEvent.Ringing(ring("b")))
+        w.answered("b"); w.decline("b", DeclineReason.DECLINED)
+        assertEquals(1, t.declined.size)
+    }
+
     @Test fun answeringStopsTheRingHere() = runTest {
         val w = RingWatcher(FakeRing(), backgroundScope)
         w.apply(RingEvent.Ringing(ring("a")))
@@ -165,6 +176,50 @@ class RingingTest {
         val call = assertIs<CallState.InCall>(s.state.value)
         assertEquals(RungState.BUSY, call.rung["bob"])
         assertEquals(NoAnswer.DECLINED, call.noAnswer)
+    }
+
+    /**
+     * The caller's line said "Ringing Noor…" for the whole of every answered call (2026-12-25, before 0.8.0 was out): nothing took
+     * the ring back when somebody came. The node says `ringing` before or after `attendee_joined`; the end is the same.
+     */
+    @Test fun whoHasComeIntoTheCallIsNotRingingAnyMore() = runTest {
+        val ring = """{"type":"ringing","members":[{"member":"native-bob","person":"bob","state":"ringing"},
+            {"member":"native-cat","person":"cat","state":"ringing"},{"member":"native-dan","person":"dan","state":"declined"}]}"""
+        val bob = """{"type":"attendee_joined","member":"native-bob","person":"bob","node":"n-bob"}"""
+        for (order in listOf(listOf(ring, bob), listOf(bob, ring), listOf(bob, ring, ring))) {
+            val t = FakeCall()
+            val s = CallSession("r", t, backgroundScope)
+            s.join(video = false); runCurrent()
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"ready","frame_budget_bytes":1000}"""))
+            order.forEach { t.socket.inbox.send(CallSocketMessage.Text(it)) }
+            runCurrent()
+            val both = assertIs<CallState.InCall>(s.state.value)
+            // Bob's answer ended the ring at cat's too; what dan said stands.
+            assertEquals(mapOf("dan" to RungState.DECLINED), both.rung, "$order")
+            assertEquals(ai.ciris.mobile.shared.calls.stage.StatusLine.CLOCK, ai.ciris.mobile.shared.calls.stage.statusLine(both, others = 1, reconnecting = 0, slow = false))
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_joined","member":"native-cat","person":"cat","node":"n-cat"}"""))
+            runCurrent()
+            val all = assertIs<CallState.InCall>(s.state.value)
+            assertEquals(mapOf("dan" to RungState.DECLINED), all.rung, "$order")
+            assertEquals(ai.ciris.mobile.shared.calls.stage.StatusLine.CLOCK, ai.ciris.mobile.shared.calls.stage.statusLine(all, others = 2, reconnecting = 0, slow = false))
+            // Gone again, both: nothing says that they ring, and a new ring counts.
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"native-cat","person":"cat","node":"n-cat","reason":"left"}"""))
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"attendee_left","member":"native-bob","person":"bob","node":"n-bob","reason":"left"}"""))
+            runCurrent()
+            assertEquals(mapOf("dan" to RungState.DECLINED), assertIs<CallState.InCall>(s.state.value).rung)
+            t.socket.inbox.send(CallSocketMessage.Text("""{"type":"ringing","members":[{"member":"native-bob","person":"bob","state":"ringing"}]}"""))
+            runCurrent()
+            assertEquals(mapOf("dan" to RungState.DECLINED, "bob" to RungState.RINGING), assertIs<CallState.InCall>(s.state.value).rung)
+        }
+    }
+
+    /** The same where the node names people by their key in the room, as every node since 0.6 does. */
+    @Test fun aRingNamedByAnotherKeyIsStillOver() {
+        val call = CallSession.inCallOf(CallJoinAnswer("c1", "s-me", 1, 244, null, emptyList())).copy(roomKeyed = true)
+        val came = call.named("room-bob", "bob").arrived("room-bob", "n-bob")
+        assertTrue("room-bob" in came.here && "bob" in came.here && "n-bob" in came.here)
+        val rang = call.copy(rung = mapOf("bob" to RungState.RINGING, "room-bob" to RungState.RINGING)).named("room-bob", "bob")
+        assertEquals(emptyMap(), rang.arrived("room-bob", "n-bob").rung)
     }
 
     @Test fun aRingNobodyAnsweredSaysSoAfterTheCallEnds() = runTest {

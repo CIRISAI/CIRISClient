@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.localization
 
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.viewmodels.SupportedLanguage
 import androidx.compose.runtime.*
 import kotlinx.coroutines.flow.StateFlow
@@ -88,8 +89,7 @@ fun localizedString(key: String, paramName: String, paramValue: String): String 
 @Composable
 fun currentLanguageInfo(): SupportedLanguage {
     val localization = LocalLocalization.current
-    return localization?.currentLanguageInfo?.collectAsState()?.value
-        ?: SupportedLanguage("en", "English", "English")
+    return localization?.currentLanguageInfo.readOr(SupportedLanguage("en", "English", "English"))
 }
 
 /**
@@ -111,7 +111,7 @@ fun availableLanguages(): List<SupportedLanguage> {
 @Composable
 fun isLocalizationLoading(): Boolean {
     val localization = LocalLocalization.current
-    return localization?.isLoading?.collectAsState()?.value ?: false
+    return localization?.isLoading.readOr(false)
 }
 
 /**

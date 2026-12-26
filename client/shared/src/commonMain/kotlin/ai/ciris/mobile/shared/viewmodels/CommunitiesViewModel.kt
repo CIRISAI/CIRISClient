@@ -7,10 +7,13 @@ import ai.ciris.mobile.shared.api.RouteNotOnThisHost
 import ai.ciris.mobile.shared.models.federation.CommunityChangeOutcome
 import ai.ciris.mobile.shared.models.federation.CommunityPendingChange
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.sayWhichIsNotes
 import ai.ciris.mobile.shared.models.federation.CommunityRoomMember
 import ai.ciris.mobile.shared.models.federation.Contact
 import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.ui.screens.InviteSupport
 import ai.ciris.mobile.shared.ui.screens.MEMBERSHIP_CONSENT_REQUIRED
 import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
@@ -18,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Instant
 import kotlinx.serialization.json.Json
@@ -90,6 +95,13 @@ class CommunitiesViewModel(
      */
     val peopleLimit: StateFlow<Int?> = _peopleLimit.asStateFlow()
 
+    /**
+     * The group the last act was done to; null when it founded one. What an act came to is said on that group's page and on
+     * the lists, never on another group's page, which can be open by the time the node answers.
+     */
+    private val _outcomeOf = MutableStateFlow<String?>(null)
+    val outcomeOf: StateFlow<String?> = _outcomeOf.asStateFlow()
+
     private val _refusal = MutableStateFlow<CommunityActRefusal?>(null)
     /** The last act the node refused, with its id — never folded into the list's error. */
     val refusal: StateFlow<CommunityActRefusal?> = _refusal.asStateFlow()
@@ -142,7 +154,8 @@ class CommunitiesViewModel(
     /**
      * The owner's person key (`GET /v1/setup/owned-nodes` → `owner`, the same
      * source the household roster uses), read once, and only when a room's
-     * invitations arrive without the node's own `viewer_key_id` (0.5.218).
+     * invitations arrive without the node's own `viewer_key_id` (0.5.218), or
+     * don't arrive.
      * Null when unreadable: Withdraw then falls back to every pending row.
      */
     val myKeyId: StateFlow<String?> = _myKeyId.asStateFlow()
@@ -174,16 +187,20 @@ class CommunitiesViewModel(
     private var contactsRequest = 0L
     private var newestRooms: kotlinx.coroutines.Job? = null
 
-    /** Read the rooms (and the edition and contacts) again. Returns the rooms read, so a page can wait for its own answer. */
+    /**
+     * Read the rooms (and the edition and contacts) again. Returns the rooms read, so a page can wait for its own answer.
+     * The rooms already read stay drawn until the new answer (CSD-102 §2.2, "A re-read in flight").
+     */
     fun refresh(): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
         val request = ++roomsRequest
         val roomsRead = viewModelScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             if (_rooms.value !is CommunityListRead.Loaded) _rooms.value = CommunityListRead.Loading
             val next = try {
-                CommunityListRead.Loaded(apiClient.listCommunities(nodeUrl()).communities)
+                CommunityListRead.Loaded(withoutOwnNotes(apiClient.listCommunities(nodeUrl()).communities))
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listCommunities] ${e.message}")
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                PlatformLogger.w(tag, "[listCommunities] ${errorForLog(e)}")
                 CommunityListRead.Failed(classify(e))
             }
             if (epoch != sessionEpoch) return@launch
@@ -193,15 +210,49 @@ class CommunitiesViewModel(
         }
         newestRooms = roomsRead
         roomsRead.start()
-        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) viewModelScope.launch {
+        readEdition(epoch)
+        loadContacts(epoch)
+        return roomsRead
+    }
+
+    /**
+     * The node lists the person's own notes as a room of one, and says so on the row from 0.7.9 on. Before, the notes' answer names it, and only that tells it from a
+     * group nobody has joined yet, so it is asked where the list holds a room of one. Not answered, the room stays listed.
+     */
+    private suspend fun withoutOwnNotes(rooms: List<CommunityRoom>): List<CommunityRoom> {
+        if (rooms.sayWhichIsNotes()) return rooms.filter { it.isNotesRoom != true }
+        if (rooms.none { it.peopleCount == 1 }) return rooms
+        val notes = try {
+            apiClient.readNotes(nodeUrl()).selfRooms.toSet()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.w(tag, "[readNotes] the notes room isn't known: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+            return rooms
+        }
+        return rooms.filter { it.communityId !in notes }
+    }
+
+    /** The node's edition, asked until it is known: it doesn't change while the app runs. */
+    private fun readEdition(epoch: Long) {
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) editionRead = viewModelScope.launch {
             val e = try { apiClient.getNodeCapabilities(nodeUrl()).edition } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
             }
-            if (epoch == sessionEpoch) _edition.value = e
+            // Two asks can be out at once: one that failed takes away nothing the other has learnt.
+            if (epoch == sessionEpoch && e != ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) _edition.value = e
         }
-        loadContacts(epoch)
-        return roomsRead
+    }
+
+    private var editionRead: kotlinx.coroutines.Job? = null
+
+    /**
+     * Until the edition is known, its read has failed, or a slow one has had its time. What stands under a group goes by
+     * the edition: read before it, it was asked for a second time as soon as the edition came.
+     */
+    suspend fun awaitEdition() {
+        if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) kotlinx.coroutines.withTimeoutOrNull(EDITION_WAIT_MS) { editionRead?.join() }
     }
 
     /** Ask for the contacts again, from the add card's Try again. */
@@ -213,7 +264,7 @@ class CommunitiesViewModel(
             _contactsRead.value = InviteContactsRead.LOADING
             val list = try { apiClient.listContacts(nodeUrl()).contacts } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                PlatformLogger.i(tag, "[listContacts] names unavailable: ${e.message}")
+                PlatformLogger.i(tag, "[listContacts] names unavailable: ${errorForLog(e)}")
                 null
             }
             if (epoch != sessionEpoch || request != contactsRequest) return@launch
@@ -225,25 +276,81 @@ class CommunitiesViewModel(
 
     /** Open one room: the single-room read carries the appointed moderators and the plane counts. */
     fun select(communityId: String) {
+        if (_selected.value != communityId) clearCosignature()
         _selected.value = communityId
         loadDetail(communityId)
     }
 
+    /** The group whose page is open (CSD-103), or null. */
+    private var pageOf: String? = null
+
+    /**
+     * One group's page (CSD-103): the group by its own read, the contacts that name its people, and the edition its doors
+     * go by. Its Refresh is the same ask, so what the page drew before goes until the node has answered. A page just
+     * opened says nothing about an act done before: what the last one came to belongs to the visit it was done in.
+     */
+    fun openGroup(communityId: String) {
+        if (pageOf != communityId) {
+            forgetOutcome(communityId)
+            pageOf = communityId
+        }
+        readEdition(sessionEpoch)
+        loadContacts(sessionEpoch)
+        select(communityId)
+    }
+
+    /** The page of [communityId] is left: nothing of it stays selected, or said, for the page that comes next. */
+    fun closeGroup(communityId: String) {
+        if (pageOf != communityId) return
+        pageOf = null
+        forgetOutcome(communityId)
+        if (_selected.value == communityId) clearSelection()
+    }
+
+    /** What the last act came to goes, if it was this group's. An act still under way says its own when it is answered. */
+    private fun forgetOutcome(communityId: String) {
+        if (_outcomeOf.value == communityId) clearOutcome()
+    }
+
+    /**
+     * While the open group answers that the person is still being seated (409 `community.seating`), ask the same read again
+     * after the time the node gave. Its sentence stays drawn meanwhile. For the page to run while it is on screen.
+     */
+    suspend fun followSeating(communityId: String) {
+        while (true) {
+            var wait: Long? = detail.mapNotNull { seatingWaitMs(it) }.first()
+            // From here on: how long the page has been open before says nothing about how fast the node answers.
+            val pace = PollPace()
+            while (wait != null) {
+                pace.pause(wait)
+                if (_selected.value == communityId) loadDetail(communityId, keep = true).join()
+                wait = seatingWaitMs(detail.value)
+            }
+        }
+    }
+
     fun clearSelection() {
+        clearCosignature()
         _selected.value = null
         _detail.value = CommunityDetailRead.NotAsked
     }
 
-    private fun loadDetail(communityId: String) {
+    /** Bumped per read of one room, so an answer to an older ask is dropped. */
+    private var detailRequest = 0L
+
+    /** [keep]: what is drawn stays until the new answer, for the read after a write (CSD-102 §2.2) and while seating. */
+    private fun loadDetail(communityId: String, keep: Boolean = false): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        viewModelScope.launch {
-            _detail.value = CommunityDetailRead.Loading
+        val request = ++detailRequest
+        return viewModelScope.launch {
+            if (!keep || _detail.value is CommunityDetailRead.NotAsked) _detail.value = CommunityDetailRead.Loading
             val next = try {
                 CommunityDetailRead.Loaded(apiClient.getCommunity(communityId, nodeUrl()))
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 detailFailure(e)
             }
-            if (epoch != sessionEpoch || _selected.value != communityId) return@launch
+            if (epoch != sessionEpoch || request != detailRequest || _selected.value != communityId) return@launch
             _detail.value = next
         }
     }
@@ -256,14 +363,15 @@ class CommunitiesViewModel(
      * why the screen derives it rather than asking.
      */
     fun create(name: String, members: List<String>, protocol: String?) {
-        act("create") {
+        act("create", null) {
             val room = apiClient.createCommunity(
                 name.trim(), tier, members, protocol,
                 nodeUrl = nodeUrl(),
             )
             _applied.value = "create"
             refresh()
-            select(room.communityId)
+            // The hub opens what was founded. A group's page that was opened meanwhile keeps its own group.
+            if (pageOf == null) select(room.communityId)
         }
     }
 
@@ -289,26 +397,29 @@ class CommunitiesViewModel(
     /**
      * Read one room's invitations. Also the node's answer to whether it
      * carries invitations at all: a bare 404 is an older node, where the room
-     * keeps today's direct add.
+     * keeps today's direct add. What was read before goes at once: a row just answered or withdrawn never offers itself
+     * again while the node is asked (CSD-106).
      */
-    fun loadInvites(communityId: String) {
+    fun loadInvites(communityId: String): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        viewModelScope.launch {
-            if (_invites.value[communityId] !is GroupInvitesRead.Loaded) {
-                _invites.value = _invites.value + (communityId to GroupInvitesRead.Loading)
-            }
+        val request = (invitesRequest[communityId] ?: 0) + 1
+        invitesRequest[communityId] = request
+        return viewModelScope.launch {
+            _invites.value = _invites.value + (communityId to GroupInvitesRead.Loading)
             val next = try {
                 val list = apiClient.listCommunityInvites(communityId, nodeUrl())
-                if (list.viewerKeyId.isNullOrBlank() && _myKeyId.value == null) {
-                    _myKeyId.value = runCatching { apiClient.getOwnedNodes(nodeUrl()).owner }.getOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                }
                 GroupInvitesRead.Loaded(list.invites, list.viewerKeyId)
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listCommunityInvites] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                PlatformLogger.w(tag, "[listCommunityInvites] ${errorForLog(e)}")
                 GroupInvitesRead.of(e)
             }
-            if (epoch != sessionEpoch) return@launch
+            // Whatever became of the invitations: the page can't tell the reader's own row without it.
+            if ((next as? GroupInvitesRead.Loaded)?.viewerKeyId.isNullOrBlank() && _myKeyId.value == null) {
+                val mine = ownerKey()
+                if (epoch == sessionEpoch) _myKeyId.value = mine
+            }
+            if (epoch != sessionEpoch || request != invitesRequest[communityId]) return@launch
             _invites.value = _invites.value + (communityId to next)
             when (next) {
                 is GroupInvitesRead.Loaded -> _inviteSupport.value = InviteSupport.INVITES
@@ -318,13 +429,27 @@ class CommunitiesViewModel(
         }
     }
 
+    /** The owner's person key, or null where the node doesn't say. */
+    private suspend fun ownerKey(): String? = try {
+        apiClient.getOwnedNodes(nodeUrl()).owner?.takeIf { it.isNotBlank() }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w(tag, "[getOwnedNodes] the reader's own key isn't known: ${(e as? NodeRefusal)?.reasonId ?: e::class.simpleName}")
+        null
+    }
+
+    /** Bumped per read of a room's invitations, so an answer to an older ask is dropped. */
+    private val invitesRequest = mutableMapOf<String, Int>()
+
     /**
      * Invite [keyId] into the room (0.5.218+). A bare 404 sends nothing in its
      * place — the direct add is a different act — and the roster switches to
-     * offering it, saying why ([INVITES_NOT_ON_THIS_NODE]).
+     * offering it, saying why ([INVITES_NOT_ON_THIS_NODE]). The job returned ends when the node has answered, or has
+     * not, so the page closes its add control then (CSD-103).
      */
-    fun invite(communityId: String, keyId: String) {
-        act("invite") {
+    fun invite(communityId: String, keyId: String): kotlinx.coroutines.Job =
+        act("invite", communityId) {
             val sent = try {
                 apiClient.inviteCommunityMember(communityId, keyId.trim(), null, nodeUrl())
             } catch (e: NodeRefusal) {
@@ -345,9 +470,8 @@ class CommunitiesViewModel(
             _inviteNotice.value = NOTICE_INVITED
             loadInvites(communityId)
         }
-    }
 
-    /** Bumped when an approval is sent, so a decisions read asked for earlier is discarded when it lands. */
+    /** Bumped by every ask and when an approval is sent, so an answer to anything asked for earlier is dropped. */
     private val decisionsGeneration = mutableMapOf<String, Int>()
 
     /** Read the node's decision queue for one room. A failure is its own state, never "nothing to decide". */
@@ -361,17 +485,17 @@ class CommunitiesViewModel(
         }
         if (NotIn06.DECISIONS in _notIn06.value) return
         val epoch = sessionEpoch
-        val generation = decisionsGeneration[communityId] ?: 0
+        val generation = (decisionsGeneration[communityId] ?: 0) + 1
+        decisionsGeneration[communityId] = generation
         viewModelScope.launch {
-            if (_decisions.value[communityId] !is DecisionsRead.Loaded) {
-                _decisions.value = _decisions.value + (communityId to DecisionsRead.Loading)
-            }
+            // Asked again, the last answer goes at once: an Approve already given is never offered a second time (CSD-106).
+            _decisions.value = _decisions.value + (communityId to DecisionsRead.Loading)
             val next = try {
                 DecisionsRead.Loaded(apiClient.listMyDecisions(communityId, nodeUrl()).decisions)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listMyDecisions] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                PlatformLogger.w(tag, "[listMyDecisions] ${errorForLog(e)}")
                 NotIn06.idOf(e)?.let { _notIn06.value = _notIn06.value + it }
                 DecisionsRead.of(e)
             }
@@ -382,28 +506,37 @@ class CommunitiesViewModel(
         }
     }
 
-    /** Bumped when a voice is sent, so a pending read asked for earlier is discarded when it lands. */
+    /** Bumped by every ask and when a voice is sent, so an answer to anything asked for earlier is dropped. */
     private val pendingGeneration = mutableMapOf<String, Int>()
 
-    /** Edition 2: read one room's held widenings and removals. A failure is its own state, never "nothing waiting". */
-    fun loadRoomPending(communityId: String) {
+    /**
+     * Edition 2: read one room's held widenings and removals. A failure is its own state, never "nothing waiting". What was
+     * read before goes at once, as with the invitations: nobody is asked twice for a voice already given (CSD-106).
+     */
+    fun loadRoomPending(communityId: String): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        val generation = pendingGeneration[communityId] ?: 0
-        viewModelScope.launch {
-            if (_roomPending.value[communityId] !is RoomPendingRead.Loaded) {
-                _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
-            }
+        val generation = (pendingGeneration[communityId] ?: 0) + 1
+        pendingGeneration[communityId] = generation
+        return viewModelScope.launch {
+            _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
             val next = try {
                 RoomPendingRead.Loaded(apiClient.listRoomPending(communityId, nodeUrl()).pending)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.w(tag, "[listRoomPending] ${(e as? NodeRefusal)?.reasonId ?: e.message}")
+                PlatformLogger.w(tag, "[listRoomPending] ${errorForLog(e)}")
                 RoomPendingRead.of(e)
             }
             if (epoch != sessionEpoch) return@launch
             if (generation != (pendingGeneration[communityId] ?: 0)) return@launch
             _roomPending.value = _roomPending.value + (communityId to next)
+            // A change the node holds itself waits only as long as the room's own list says so: made, or taken back, it goes.
+            // The list keeps naming a removal whose person has left by themselves since, and it names other people's too.
+            val held = _pending.value[communityId]
+            if (held != null && !heldHere(held) && next is RoomPendingRead.Loaded) {
+                val here = (_detail.value as? CommunityDetailRead.Loaded)?.room?.takeIf { it.communityId == communityId }?.members?.map { it.keyId }
+                if (next.removals.none { it.voiced && (here == null || it.member in here) }) _pending.value = _pending.value - communityId
+            }
         }
     }
 
@@ -417,14 +550,14 @@ class CommunitiesViewModel(
             PlatformLogger.w(tag, "[voiceRoomPending] not edition 2; nothing sent")
             return
         }
-        act("approve_seat") {
+        act("approve_seat", communityId) {
             pendingGeneration[communityId] = (pendingGeneration[communityId] ?: 0) + 1
             _roomPending.value = _roomPending.value + (communityId to RoomPendingRead.Loading)
             try {
                 val out = apiClient.voiceRoomPending(communityId, row, nodeUrl())
                 if (out.concluded) {
                     _inviteNotice.value = NOTICE_SEATED
-                    if (_selected.value == communityId) loadDetail(communityId)
+                    if (_selected.value == communityId) loadDetail(communityId, keep = true)
                     refresh()
                 } else {
                     _inviteNotice.value = NOTICE_SEAT_AWAITING
@@ -445,7 +578,7 @@ class CommunitiesViewModel(
         // Edition 2 has no decision queue: the same approval is a voice on the room's pending row.
         if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) { voiceRoomPending(communityId, decisionId); return }
         if (_edition.value != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1 || NotIn06.DECISIONS in _notIn06.value) return
-        act("approve_seat") {
+        act("approve_seat", communityId) {
             // From the press on, what the queue said before is stale whatever the POST's
             // outcome (a timeout may still have recorded the voice): draw it as unread (no
             // Approve), drop any read in flight, and re-read when the call is over.
@@ -455,7 +588,7 @@ class CommunitiesViewModel(
                 val out = apiClient.answerDecision(decisionId, approve = true, nodeUrl = nodeUrl())
                 if (out.applied) {
                     _inviteNotice.value = NOTICE_SEATED
-                    if (_selected.value == communityId) loadDetail(communityId)
+                    if (_selected.value == communityId) loadDetail(communityId, keep = true)
                     refresh()
                 } else {
                     _inviteNotice.value = NOTICE_SEAT_AWAITING
@@ -474,7 +607,7 @@ class CommunitiesViewModel(
             PlatformLogger.w(tag, "[withdraw] not served on this node; nothing sent")
             return
         }
-        act("withdraw") {
+        act("withdraw", communityId) {
             try {
                 apiClient.withdrawCommunityInvite(communityId, proposalId, nodeUrl())
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -489,8 +622,6 @@ class CommunitiesViewModel(
         }
     }
 
-    fun consumeInviteNotice() { _inviteNotice.value = null }
-
     fun removeMember(communityId: String, keyId: String) =
         governed("remove", communityId) {
             apiClient.removeCommunityMember(communityId, keyId, nodeUrl()).also {
@@ -501,12 +632,12 @@ class CommunitiesViewModel(
         }
 
     fun changeRole(communityId: String, keyId: String, role: String) {
-        if (!governedServed("role")) return
+        if (!governedServed("role", communityId)) return
         governed("role", communityId) { apiClient.changeCommunityRole(communityId, keyId, role.trim(), nodeUrl()) }
     }
 
     fun dissolve(communityId: String) {
-        if (!governedServed("dissolve")) return
+        if (!governedServed("dissolve", communityId)) return
         governed("dissolve", communityId) { apiClient.dissolveCommunity(communityId, nodeUrl()) }
     }
 
@@ -515,9 +646,10 @@ class CommunitiesViewModel(
      * `community.changes_not_in_0_6`). They are sent on edition 1 only; on edition 2 the act says so and
      * sends nothing, and an unread edition asks nothing.
      */
-    private fun governedServed(op: String): Boolean {
+    private fun governedServed(op: String, communityId: String): Boolean {
         if (governanceServed(_edition.value, _notIn06.value)) return true
         if (_edition.value == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 || NotIn06.COMMUNITY_CHANGES in _notIn06.value) {
+            startOutcome(communityId)
             _refusal.value = CommunityActRefusal(op, NotIn06.COMMUNITY_CHANGES, null, 501, answered = true)
         }
         PlatformLogger.w(tag, "[$op] not served on this node; nothing sent")
@@ -526,13 +658,25 @@ class CommunitiesViewModel(
 
     /** Leave: always your own act, never held for a quorum. */
     fun leave(communityId: String) {
-        act("leave") {
-            apiClient.leaveCommunity(communityId, nodeUrl())
-            _applied.value = "leave"
+        act("leave", communityId) {
+            val left = apiClient.leaveCommunity(communityId, nodeUrl())
+            _applied.value = when {
+                left.state == OWN_NOTES -> OWN_NOTES
+                left.everywhere -> "leave"
+                else -> LEFT_HERE
+            }
             _pending.value = _pending.value - communityId
-            clearSelection()
+            afterLeaving(communityId)
             refresh()
         }
+    }
+
+    /**
+     * The person is out of the group, or it is dissolved: its own page asks once more and says so in the node's words
+     * (CSD-103 `gone`); the hub's open card closes. Another group's page, open by the time the node answers, stays.
+     */
+    private fun afterLeaving(communityId: String) {
+        if (pageOf == communityId) loadDetail(communityId) else if (_selected.value == communityId) clearSelection()
     }
 
     /**
@@ -541,15 +685,17 @@ class CommunitiesViewModel(
      * to them — this node applies nothing.
      */
     fun cosign(communityId: String, envelopeText: String) {
-        if (!governedServed("cosign")) return
+        if (!governedServed("cosign", communityId)) return
         val envelope = parseEnvelope(envelopeText)
         if (envelope == null) {
+            startOutcome(communityId)
             _refusal.value = CommunityActRefusal("cosign", MALFORMED_PASTE, null)
             return
         }
-        act("cosign") {
+        act("cosign", communityId) {
             val sig = apiClient.cosignCommunityChange(communityId, envelope, nodeUrl())
-            _cosignature.value = sigJson.encodeToString(JsonElement.serializer(), sig.signature)
+            // It answers what was pasted on this group's card, and is drawn there alone.
+            if (_selected.value == communityId) _cosignature.value = sigJson.encodeToString(JsonElement.serializer(), sig.signature)
         }
     }
 
@@ -558,6 +704,7 @@ class CommunitiesViewModel(
         val p = _pending.value[communityId] ?: return false
         val sig = parseSignature(signatureText)
         if (sig == null) {
+            startOutcome(communityId)
             _refusal.value = CommunityActRefusal("assemble", MALFORMED_PASTE, null)
             return false
         }
@@ -567,7 +714,7 @@ class CommunitiesViewModel(
     }
 
     fun assemble(communityId: String) {
-        if (!governedServed("assemble")) return
+        if (!governedServed("assemble", communityId)) return
         val p = _pending.value[communityId] ?: return
         // A 0.6 node holds the removal itself; there is no envelope to assemble.
         val envelope = p.changeEnvelope ?: return
@@ -580,17 +727,32 @@ class CommunitiesViewModel(
         _pending.value = _pending.value - communityId
     }
 
-    fun consumeApplied() { _applied.value = null }
-    fun clearRefusal() { _refusal.value = null }
+    /**
+     * ONE OUTCOME IS SAID AT A TIME (CSD-102 and CSD-103 `result`): whatever the last act came to is no longer said. One
+     * that is still under way keeps its group ([outcomeOf]) and says its own when the node answers.
+     */
+    fun clearOutcome() {
+        _refusal.value = null
+        _applied.value = null
+        _inviteNotice.value = null
+        _inviteCarryUntil.value = null
+    }
+
+    /** The next act starts, done to the group [of]: what the last one came to goes, whichever line said it. */
+    private fun startOutcome(of: String?) {
+        clearOutcome()
+        _outcomeOf.value = of
+    }
+
     fun clearCosignature() { _cosignature.value = null }
 
     private fun governed(op: String, communityId: String, call: suspend () -> CommunityChangeOutcome) {
-        act(op) {
+        act(op, communityId) {
             when (val out = call()) {
                 is CommunityChangeOutcome.Applied -> {
                     _pending.value = _pending.value - communityId
                     _applied.value = out.result.op.ifBlank { op }
-                    if (out.result.op == "dissolve") clearSelection() else if (_selected.value == communityId) loadDetail(communityId)
+                    if (out.result.op == "dissolve") afterLeaving(communityId) else if (_selected.value == communityId) loadDetail(communityId, keep = true)
                     refresh()
                 }
                 is CommunityChangeOutcome.Pending -> {
@@ -610,13 +772,16 @@ class CommunitiesViewModel(
         }
     }
 
-    private fun act(op: String, block: suspend () -> Unit) {
+    /** [communityId]: the group the act is done to ([outcomeOf]). */
+    private fun act(op: String, communityId: String?, block: suspend () -> Unit): kotlinx.coroutines.Job {
         val epoch = sessionEpoch
-        viewModelScope.launch {
+        return viewModelScope.launch {
             _busy.value = true
-            _refusal.value = null
+            startOutcome(communityId)
             try {
                 block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: NodeRefusal) {
                 if (epoch != sessionEpoch) return@launch
                 // The node said its rooms hold two people: every full room on it stops offering Invite.
@@ -626,7 +791,7 @@ class CommunitiesViewModel(
                 val named = NotIn06.idOf(e) != null
                 _refusal.value = CommunityActRefusal(op, e.reasonId, e.detail, e.statusCode, answered = e.statusCode < 500 || named)
                 // A 5xx is no answer: the write may have happened.
-                if (e.statusCode >= 500 && !named) { refresh(); _selected.value?.let { loadDetail(it) } }
+                if (e.statusCode >= 500 && !named) { refresh(); _selected.value?.let { loadDetail(it, keep = true) } }
                 PlatformLogger.w(tag, "[$op] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
             } catch (e: Exception) {
                 if (epoch != sessionEpoch) return@launch
@@ -635,8 +800,8 @@ class CommunitiesViewModel(
                 _refusal.value = CommunityActRefusal(op, null, null, answered = false)
                 refresh()
                 // The open room too: a role, a co-sign or an assembly may have changed it.
-                _selected.value?.let { loadDetail(it) }
-                PlatformLogger.e(tag, "[$op] ${e.message}", e)
+                _selected.value?.let { loadDetail(it, keep = true) }
+                PlatformLogger.e(tag, "[$op] ${errorForLog(e)}")
             } finally {
                 if (epoch == sessionEpoch) _busy.value = false
             }
@@ -651,9 +816,9 @@ class CommunitiesViewModel(
         _contactsRead.value = InviteContactsRead.NOT_ASKED
         _selected.value = null
         _detail.value = CommunityDetailRead.NotAsked
+        pageOf = null
         _busy.value = false
-        _refusal.value = null
-        _applied.value = null
+        startOutcome(null)
         _pending.value = emptyMap()
         _cosignature.value = null
         _invites.value = emptyMap()
@@ -661,12 +826,13 @@ class CommunitiesViewModel(
         _roomPending.value = emptyMap()
         _notIn06.value = emptySet()
         _inviteSupport.value = InviteSupport.UNKNOWN
-        _inviteNotice.value = null
         _myKeyId.value = null
         _edition.value = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN
     }
 
     companion object {
+        /** How long the page waits for the edition before it asks without it. */
+        private const val EDITION_WAIT_MS = 3_000L
         const val NOTICE_INVITED = "invited"
         const val NOTICE_WITHDRAWN = "withdrawn"
         /** The approval met the room's rule: the person is seated. */
@@ -677,6 +843,32 @@ class CommunitiesViewModel(
         /** A paste that is not JSON of the expected shape. The client's own id, never the node's. */
         const val MALFORMED_PASTE = "mobile.community_paste_malformed"
         const val NOT_FOUND = "community.not_found"
+        /** Server 0.6.10 on: the room is one the person left, or was removed from. */
+        const val LEFT = "community.left"
+        /** [applied]: the person left, and the others don't know it yet. */
+        const val LEFT_HERE = "left_here"
+        /** [applied]: the group is the person's own notes, which nobody leaves. The node changed nothing. */
+        const val OWN_NOTES = "own_notes"
+        const val REMOVED = "community.removed"
+        /** 409 with `Retry-After` (server 0.6.7 on): the invitation is accepted and the room has not seated the person yet. */
+        const val SEATING = "community.seating"
+        private const val SEATING_WAIT_S = 2
+
+        /** How long to wait before a room that is still seating the person is asked again; null for every other answer. */
+        fun seatingWaitMs(read: CommunityDetailRead): Long? =
+            ((read as? CommunityDetailRead.Failed)?.failure as? CommunityReadFailure.Refused)
+                ?.takeIf { it.reasonId == SEATING }
+                ?.let { (it.retryAfterSeconds ?: SEATING_WAIT_S).coerceAtLeast(1) * 1000L }
+
+        /**
+         * Why the person is not in this group (any more), as the node's reason id: they left it, they were removed from it,
+         * or it isn't there, which up to server 0.6.9 was its one answer for all three. Null for every other read.
+         */
+        fun goneBecause(read: CommunityDetailRead): String? = when (read) {
+            CommunityDetailRead.NotFound -> NOT_FOUND
+            is CommunityDetailRead.Failed -> (read.failure as? CommunityReadFailure.Refused)?.reasonId?.takeIf { it == LEFT || it == REMOVED }
+            else -> null
+        }
 
         /** CIRISServer 0.5.246: "A room holds two people for now." (Eric, 2026-11-11; quorum rooms are 0.6). */
         const val TWO_PEOPLE_ONLY = "community.two_people_only"
@@ -718,8 +910,8 @@ class CommunitiesViewModel(
         fun classify(e: Throwable): CommunityReadFailure = when {
             e is RouteNotOnThisHost -> CommunityReadFailure.NotOnThisNode
             e is NodeRefusal && e.statusCode == 404 && e.reasonId == null -> CommunityReadFailure.NotOnThisNode
-            e is NodeRefusal -> CommunityReadFailure.Refused(e.reasonId, e.detail)
-            else -> CommunityReadFailure.Refused(null, null)
+            e is NodeRefusal -> CommunityReadFailure.Refused(e.reasonId, e.detail, e.statusCode, e.retryAfterSeconds)
+            else -> CommunityReadFailure.Failed
         }
 
         fun detailFailure(e: Throwable): CommunityDetailRead =
@@ -736,7 +928,6 @@ class CommunitiesViewModel(
          *   only its founder until somebody accepts.
          * - Chats ([includePairs] true) shows every room of the tier: the communities first, then the
          *   chats between two people.
-         * - The roster (People) is [rosterRoomsFor].
          */
         fun roomsFor(
             rooms: List<CommunityRoom>,
@@ -747,16 +938,6 @@ class CommunitiesViewModel(
             // geographic is still a community room, so it is under Communities (CSD-102 section 1).
             rooms.filter { room -> room.tier == tier && (includePairs || !room.isTwoPersonChat) }
                 .sortedWith(compareBy<CommunityRoom> { it.isTwoPersonChat }.thenBy { it.name.lowercase() }.thenBy { it.communityId })
-
-        /**
-         * The rooms whose roster People draws: every room of the tier but one the node calls a pair,
-         * whose roster IS its identity (`community.pair_room_fixed`), so there is nobody to invite or
-         * remove. A room of two that the node does not call a pair stays here although it is not listed
-         * with the communities: this is where its third person is invited and seated, and a room that
-         * left this list at two people could never become three.
-         */
-        fun rosterRoomsFor(rooms: List<CommunityRoom>, tier: String): List<CommunityRoom> =
-            roomsFor(rooms, tier, includePairs = true).filter { !it.isPair }
 
         /**
          * How many people a Chats row says are in the room. One count is read for every line of it,
@@ -888,8 +1069,10 @@ sealed interface CommunityDetailRead {
 sealed interface CommunityReadFailure {
     /** This node does not serve `/v1/communities` (it predates 0.5.216). A fact about the node. */
     data object NotOnThisNode : CommunityReadFailure
-    /** The node was asked and refused or failed; [reasonId] is its typed id when it sent one. */
-    data class Refused(val reasonId: String?, val detail: String?) : CommunityReadFailure
+    /** The node answered, and the answer is not the list; [reasonId] is its typed id when it sent one, [retryAfterSeconds] its `Retry-After`. */
+    data class Refused(val reasonId: String?, val detail: String?, val statusCode: Int, val retryAfterSeconds: Int? = null) : CommunityReadFailure
+    /** Nothing readable came back. */
+    data object Failed : CommunityReadFailure
 }
 
 /** A refused act, kept with the op that asked, so the screen can say which. */

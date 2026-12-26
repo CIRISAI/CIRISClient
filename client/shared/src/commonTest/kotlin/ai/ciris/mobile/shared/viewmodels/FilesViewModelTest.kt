@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.models.chat.WithdrawEffect
 import ai.ciris.mobile.shared.models.drive.ByteState
 import ai.ciris.mobile.shared.models.drive.DriveEntry
 import ai.ciris.mobile.shared.models.drive.DriveListing
@@ -48,10 +49,35 @@ private class FakeDrive(
     var policy: MediaPolicy? = null,
     var policyError: Exception? = NodeRefusal(null, null, 404),
 ) : DriveApi {
+    /** Each group's files; a group that isn't in it doesn't answer. Null: every read gets [listing]. */
+    var rooms: Map<String, List<DriveEntry>>? = null
+    /** Holds a group's answer back until it is let go. */
+    val roomGates = mutableMapOf<String?, kotlinx.coroutines.CompletableDeferred<Unit>>()
     val writes = mutableListOf<FileWrite>()
     /** What withdraw answers: null is success. */
     var actError: Exception? = null
-    override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) { actError?.let { throw it } }
+    val withdrawn = mutableListOf<String>()
+    /** Holds a withdraw open until completed; the one a press finds here is its own. */
+    var actGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    override suspend fun withdrawFile(attestationId: String, cohort: String, roomId: String?) {
+        withdrawn += attestationId
+        actGate?.await()
+        actError?.let { throw it }
+    }
+
+    /** What the file's room says a withdraw does: the answer, what it throws, and a gate that holds the read open. */
+    var effect: WithdrawEffect? = null
+    var effectError: Exception? = null
+    var effectGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    val effectAsks = mutableListOf<String>()
+    override suspend fun readWithdrawEffect(roomId: String): WithdrawEffect? {
+        effectAsks += roomId
+        val answer = effect
+        val error = effectError
+        effectGate?.await()
+        error?.let { throw it }
+        return answer
+    }
 
     /** `GET /v1/files/{id}/meta`: what it throws (null answers), every id asked, and a gate that holds the read open. */
     var metaError: Exception? = null
@@ -92,13 +118,22 @@ private class FakeDrive(
     /** Every per-file open, as (id, cohort, room) — the query `GET /v1/files/{id}` is sent with. */
     val fileAsks = mutableListOf<Triple<String, String, String?>>()
     var policyReads = 0
+    /** Holds the listing open until completed. */
+    var listGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    /** Holds one file's read open until completed. */
+    var openGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun readDrive(cohort: String?, roomId: String?, limit: Int, after: String?): DriveListing {
         driveReads++
         driveAsks += cohort to roomId
         driveAfters += after
+        roomGates[roomId]?.await()
+        rooms?.let { r -> return DriveListing(entries = r[roomId] ?: throw NodeRefusal(null, null, 502)) }
+        // What this ask will be answered with is fixed when it is made, so two asks in flight can differ.
+        val answer = listing
+        listGate?.await()
         listingError?.let { throw it }
-        return if (pages.isNotEmpty()) pages.removeAt(0) else listing
+        return if (pages.isNotEmpty()) pages.removeAt(0) else answer
     }
     override suspend fun readMediaPolicy(): MediaPolicy {
         policyReads++
@@ -107,6 +142,7 @@ private class FakeDrive(
     }
     override suspend fun readFile(attestationId: String, cohort: String, roomId: String?): OpenedFile {
         fileAsks += Triple(attestationId, cohort, roomId)
+        openGate?.await()
         openError?.let { throw it }
         fileJson?.let { return json.decodeFromString(OpenedFile.serializer(), it) }
         return OpenedFile(attestationId, "text/plain", "a.txt", bytesBase64 = "aGVsbG8=") // "hello"
@@ -191,19 +227,6 @@ class FilesViewModelTest {
     }
 
     @Test
-    fun communityFilesAreGroupedByRoomAndOnlyThisCohortIsListed() {
-        val drive = FakeDrive(listing = DriveListing(entries = listOf(
-            entry("a", "room-2"), entry("b", "room-1"), entry("c", "room-1", at = "2026-09-24T11:00:00Z"),
-            entry("mine", "self", cohort = "self"),
-        )))
-        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY).also { made += it }.also { it.refresh() }
-        val listed = assertIs<FilesState.Listed>(vm.state.value)
-        assertEquals(listOf("room-1", "room-2"), listed.groups.map { it.roomId })
-        assertEquals(listOf("c", "b"), listed.groups[0].entries.map { it.attestationId }, "newest first within a room")
-        assertTrue(listed.groups.none { g -> g.entries.any { it.cohort == "self" } }, "a self row leaked into a community tab")
-    }
-
-    @Test
     fun aNoteIsNotAFileButANamedTextFileIs() {
         // The node lists notes in the self drive; Files must not show them as "Untitled".
         val note = DriveEntry("self", "me", "n", "author", "2026-09-24T10:00:00Z", null, "text/plain; charset=utf-8", "here", "")
@@ -231,6 +254,8 @@ class FilesViewModelTest {
         assertIs<AddState.Written>(vm.add.value)
     }
 
+    // csd-case: CSD-007 add=refused
+    // csd-case: CSD-007 add_result=refused
     @Test
     fun theNodesRefusalIsWhatTheScreenSays() {
         val drive = FakeDrive().apply { streamError = NodeRefusal("drive.too_large", "over the ceiling", 413) }
@@ -248,6 +273,108 @@ class FilesViewModelTest {
             vm.withdrawFile(e)
             assertIs<FileActState.Unknown>(vm.act.value, "withdraw: $err")
             assertEquals(1, drive.driveReads, "the list is read again")
+        }
+    }
+
+    /** "Working…" has a Close. Pressed, it used to let the same withdraw go out a second time while the first was out. */
+    @Test
+    fun anActWhoseLineWasClosedIsStillOutAndTheSamePressSendsNothingMore() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val drive = FakeDrive().apply { actGate = gate }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val a = entry("a", "me", cohort = "self")
+        vm.withdrawFile(a)
+        vm.dismissAct()
+        vm.withdrawFile(a)
+        assertIs<FileActState.Working>(vm.act.value, "it says that it is out")
+        assertEquals(listOf("a"), drive.withdrawn, "and it was sent once")
+        gate.complete(Unit)
+        assertIs<FileActState.Done>(vm.act.value)
+        vm.dismissAct()
+        vm.withdrawFile(a)
+        assertEquals(2, drive.withdrawn.size, "answered: a new press is a new act")
+    }
+
+    @Test
+    fun aFlagOfAnotherKindOnTheSameFileIsAnActOfItsOwn() {
+        val answers = List(2) { kotlinx.coroutines.CompletableDeferred<Unit>() }
+        val sent = mutableListOf<String?>()
+        val drive = object : DriveApi by FakeDrive() {
+            override suspend fun moderateItem(roomId: String, itemId: String, contentClass: String?) { sent += contentClass; answers[sent.size - 1].await() }
+        }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val a = entry("a", "me", cohort = "self")
+        for (kind in listOf("reported", "reported", "infohazard")) { vm.flagFile(a, kind); vm.dismissAct() }
+        assertEquals(listOf<String?>("reported", "infohazard"), sent, "each once")
+        vm.flagFile(a, "infohazard")
+        answers[0].complete(Unit)
+        assertIs<FileActState.Working>(vm.act.value, "the first is answered, and it is the second that is asked about")
+        answers[1].complete(Unit)
+        assertIs<FileActState.Done>(vm.act.value)
+    }
+
+    /** The line says "Withdrawn." and names no file. */
+    @Test
+    fun whatCameOfOneFileIsNeverSaidWhileAnothersActIsOut() {
+        val first = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val second = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val drive = FakeDrive().apply { actGate = first }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.withdrawFile(entry("a", "me", cohort = "self"))
+        vm.dismissAct()
+        drive.actGate = second
+        vm.withdrawFile(entry("b", "me", cohort = "self"))
+        first.complete(Unit)
+        assertEquals("b", assertIs<FileActState.Working>(vm.act.value).entry.attestationId, "b is still out")
+        second.complete(Unit)
+        assertEquals("b", assertIs<FileActState.Done>(vm.act.value).entry.attestationId)
+    }
+
+    /** CIRISClient#701. An upload is on its way for minutes: what became of it waits for the person who left the page. */
+    @Test
+    fun aVisitLeavesNothingForTheNextOneButAnUploadThatIsStillGoing() {
+        val drive = FakeDrive(listing = DriveListing(entries = listOf(entry("a", "me", cohort = "self"))), openError = NodeRefusal("files.withdrawn", "x", 409))
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val a = entry("a", "me", cohort = "self")
+        vm.refresh()
+        vm.addStream(stream(10, name = "done"))
+        val going = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.hold = going
+        vm.addStream(stream(10, name = "going"))
+        vm.openFile(a)
+        vm.openDetails("a")
+        vm.askWithdraw(a)
+        vm.withdrawFile(a)
+        assertIs<FileActState.Done>(vm.act.value)
+        vm.leave()
+        assertEquals(FilesState.Loading, vm.state.value, "nothing is read yet")
+        assertEquals(OpenState.Closed, vm.open.value)
+        assertEquals(FileDetailsState.Closed, vm.details.value)
+        assertNull(vm.withdrawAsk.value)
+        assertEquals(FileActState.Idle, vm.act.value)
+        assertEquals(listOf("going"), vm.adds.value.map { assertIs<AddState.Uploading>(it.state).name })
+
+        drive.streamError = NodeRefusal("files.too_large", "no", 413)
+        going.complete(Unit)
+        vm.refresh()
+        assertEquals("going", assertIs<AddState.Refused>(vm.add.value).name, "nobody has read this yet")
+        vm.leave()
+        assertTrue(vm.adds.value.isEmpty(), "now they have")
+    }
+
+    @Test
+    fun whatAnActOfTheLastVisitDidIsInTheListAndIsNotSaid() {
+        for (err in listOf<Exception?>(null, NodeRefusal("files.not_author", "x", 403), RuntimeException("connection reset"))) {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val drive = FakeDrive().apply { actGate = gate; actError = err }
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            val a = entry("a", "me", cohort = "self")
+            vm.withdrawFile(a)
+            vm.leave()
+            vm.refresh()
+            gate.complete(Unit)
+            assertEquals(FileActState.Idle, vm.act.value, "$err: nobody pressed anything on this visit")
+            assertEquals(FilesState.Empty, vm.state.value, "$err")
         }
     }
 
@@ -497,6 +624,8 @@ class FilesViewModelTest {
         assertEquals(0, drive.driveReads)
     }
 
+    // csd-case: CSD-007 add=failed
+    // csd-case: CSD-007 add_result=failed
     @Test
     fun anAddWithNoAnswerOr5xxIsNotKnownAndTheListIsReadAgain() {
         for (err in listOf<Exception>(RuntimeException("reset"), NodeRefusal("x.y", "boom", 500))) {
@@ -532,11 +661,174 @@ class FilesViewModelTest {
 
     @Test
     fun theFileWithdrawSentenceFollowsTheEffectAndNeverSaysDestroyed() {
-        val key = ai.ciris.mobile.shared.models.chat.WithdrawEffect.Companion::fileSentenceKey
-        fun eff(f: String) = ai.ciris.mobile.shared.models.chat.WithdrawEffect(file = f)
-        assertEquals("mobile.files_act_withdrawn", key(null))
-        assertEquals("mobile.files_act_withdrawn_bytes_removed", key(eff("bytes_removed_except_signer")))
-        assertEquals("mobile.files_act_withdrawn_unknown", key(eff("something_new")))
+        fun after(f: String?) = ContentsAfterWithdraw.of(WithdrawEffect(file = f)).afterKey
+        assertEquals("mobile.files_act_withdrawn", ContentsAfterWithdraw.of(null).afterKey)
+        assertEquals("mobile.files_act_withdrawn", after("bytes_cut_at_author"))
+        assertEquals("mobile.files_act_withdrawn_bytes_removed", after("bytes_removed_except_signer"))
+        assertEquals("mobile.files_act_withdrawn_unknown", after("something_new"))
+        assertEquals("mobile.files_act_withdrawn_unknown", after(null), "an effect that leaves the file out says nothing about it")
+    }
+
+    /** CIRISClient#692: the sheet says what the device does with the contents before the press, and the line after it says the same. */
+    @Test
+    fun aWithdrawSaysBeforeAndAfterWhatHappensToTheContents() {
+        val cases = listOf<Pair<FakeDrive.() -> Unit, ContentsAfterWithdraw>>(
+            { d: FakeDrive -> d.effect = WithdrawEffect("words_removed_except_signer", "bytes_removed_except_signer") } to ContentsAfterWithdraw.REMOVED_EXCEPT_SIGNER,
+            { d: FakeDrive -> d.effect = WithdrawEffect("body_kept", "bytes_cut_at_author") } to ContentsAfterWithdraw.CUT_HERE,
+            { d: FakeDrive -> d.effect = null } to ContentsAfterWithdraw.CUT_HERE,
+            { d: FakeDrive -> d.effect = WithdrawEffect(file = "a_word_from_later") } to ContentsAfterWithdraw.NOT_KNOWN,
+            { d: FakeDrive -> d.effectError = NodeRefusal("community.not_found", "no", 404) } to ContentsAfterWithdraw.NOT_KNOWN,
+            { d: FakeDrive -> d.effectError = RuntimeException("reset") } to ContentsAfterWithdraw.NOT_KNOWN,
+        )
+        for ((given, says) in cases) {
+            val drive = FakeDrive().apply(given)
+            val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+            val file = entry("a", "room-me", cohort = "self")
+            vm.askWithdraw(file)
+            assertEquals(WithdrawAsk(file, says), vm.withdrawAsk.value)
+            assertEquals(listOf("room-me"), drive.effectAsks, "the file's own room says it")
+            assertTrue(drive.withdrawn.isEmpty())
+            vm.confirmWithdraw()
+            assertEquals(listOf("a"), drive.withdrawn)
+            assertEquals(says, assertIs<FileActState.Done>(vm.act.value).contents)
+            assertNull(vm.withdrawAsk.value)
+            vm.confirmWithdraw()
+            assertEquals(1, drive.withdrawn.size, "the sheet is closed: a second press has nothing to send")
+        }
+    }
+
+    @Test
+    fun nothingIsWithdrawnBeforeTheSheetHasSaidItAndTheWaitForThatHasAnEnd() {
+        val drive = FakeDrive().apply { effect = WithdrawEffect(file = "bytes_removed_except_signer"); effectGate = kotlinx.coroutines.CompletableDeferred() }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val file = entry("a", "me", cohort = "self")
+        vm.askWithdraw(file)
+        assertNull(vm.withdrawAsk.value!!.contents)
+        vm.confirmWithdraw()
+        assertTrue(drive.withdrawn.isEmpty() && vm.withdrawAsk.value != null, "the press sends nothing and the sheet stays")
+        dispatcher.scheduler.advanceTimeBy(10_001)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(ContentsAfterWithdraw.NOT_KNOWN, vm.withdrawAsk.value!!.contents, "a device that says nothing doesn't keep the person from withdrawing")
+
+        // Closed, and an answer that comes later opens nothing again.
+        val late = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.effectGate = late
+        vm.askWithdraw(file)
+        vm.cancelWithdraw()
+        late.complete(Unit)
+        assertNull(vm.withdrawAsk.value)
+        assertTrue(drive.withdrawn.isEmpty())
+    }
+
+    /** CIRISClient#699: an answer that is no, by its reason id, is refused; only a read nobody answered was not opened. */
+    // csd-case: CSD-007 file.outcome=refused
+    // csd-case: CSD-007 file=failed
+    @Test
+    fun everyReasonIdIsARefusalAndOnlyAReadWithoutOneFailed() {
+        fun opened(e: Exception): OpenState {
+            val vm = FilesViewModel(FakeDrive(openError = e), FilesCohort.SELF).also { made += it }
+            vm.openFile(entry("x", "self", cohort = "self"))
+            return vm.open.value
+        }
+        for ((id, status) in listOf(
+            "drive.not_fetched" to 409, "drive.not_granted" to 403, "drive.not_in_room" to 404,
+            "files.withdrawn" to 410, "files.bytes_not_held" to 409, "files.not_found" to 404, "files.digest_mismatch" to 500,
+        )) assertEquals(id, assertIs<OpenState.Refused>(opened(NodeRefusal(id, "x", status)), id).refusal?.reasonId)
+        for (e in listOf(NodeRefusal(null, null, 404), NodeRefusal(null, "boom", 502), RuntimeException("Connection refused"))) {
+            assertIs<OpenState.NotOpened>(opened(e), "$e")
+        }
+    }
+
+    @Test
+    fun aFileThatWasClosedWhileItWasBeingReadStaysClosed() {
+        val drive = FakeDrive().apply { openGate = kotlinx.coroutines.CompletableDeferred() }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.openFile(entry("x", "self", cohort = "self"))
+        vm.closeFile()
+        drive.openGate!!.complete(Unit)
+        assertEquals(OpenState.Closed, vm.open.value)
+    }
+
+    @Test
+    fun anOlderReadOfTheListNeverLandsOnANewerOne() {
+        val drive = FakeDrive(listing = DriveListing(entries = listOf(entry("old", "me", cohort = "self"))))
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val slow = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.listGate = slow
+        vm.refresh()
+        drive.listGate = null
+        drive.listing = DriveListing(entries = listOf(entry("new", "me", cohort = "self")))
+        vm.refresh()
+        slow.complete(Unit)
+        assertEquals(listOf("new"), assertIs<FilesState.Listed>(vm.state.value).groups.single().entries.map { it.attestationId })
+    }
+
+    /** CIRISClient#725: the receipt's two answers are this list's; a list that is read again lets them go, and a late one is not drawn. */
+    @Test
+    fun readingTheListAgainLetsTheOpenReceiptGo() {
+        val drive = FakeDrive().apply { custodyAnswer = ai.ciris.mobile.shared.models.drive.CustodyAnswer.V62(ai.ciris.mobile.shared.models.drive.FileCustodyV62()) }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.openDetails("att-1")
+        assertIs<FileDetailsState.Shown>(vm.details.value)
+        vm.refresh()
+        assertEquals(FileDetailsState.Closed, vm.details.value)
+        assertEquals(FileHoldersState.Closed, vm.holders.value)
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.metaGate = gate
+        vm.openDetails("att-1")
+        vm.refresh()
+        gate.complete(Unit)
+        assertEquals(FileDetailsState.Closed, vm.details.value, "an answer for the receipt that went is not drawn")
+    }
+
+    /** CIRISClient#725: a second Add while one goes up is its own write, with its own progress, Stop and outcome. */
+    @Test
+    fun aSecondAddLeavesTheFirstItsProgressItsStopAndItsOutcome() {
+        val drive = FakeDrive().apply { hold = kotlinx.coroutines.CompletableDeferred() }
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        val firstHold = drive.hold!!
+        vm.addStream(stream(1000, name = "one"))
+        val secondHold = kotlinx.coroutines.CompletableDeferred<Unit>()
+        drive.hold = secondHold
+        vm.addStream(stream(2000, name = "two"))
+        assertEquals(listOf("one" to 500L, "two" to 1000L), vm.adds.value.map { a -> (a.state as AddState.Uploading).let { it.name to it.sent } })
+        val (one, two) = vm.adds.value.map { it.id }
+
+        firstHold.complete(Unit)
+        assertEquals("one", assertIs<AddState.Written>(vm.adds.value.first { it.id == one }.state).name, "the first says what became of it")
+        assertIs<AddState.Uploading>(vm.adds.value.first { it.id == two }.state)
+        assertIs<AddState.Uploading>(vm.add.value, "the add pressed last is still going up")
+
+        vm.cancelAdd(two)
+        secondHold.complete(Unit)
+        assertEquals(listOf(one), vm.adds.value.map { it.id }, "the Stop stopped its own add")
+        vm.dismissAdd(one)
+        assertTrue(vm.adds.value.isEmpty())
+        assertEquals(AddState.Idle, vm.add.value)
+    }
+
+    @Test
+    fun pressingAddClearsTheLinesThatHadEndedAndOneThatEndsBehindThePickerKeepsItsOwn() {
+        val drive = FakeDrive()
+        val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
+        vm.addStream(stream(10, name = "done"))
+        vm.clearEndedAdds()
+        assertTrue(vm.adds.value.isEmpty(), "it was on the screen when Add was pressed")
+
+        drive.hold = kotlinx.coroutines.CompletableDeferred()
+        val first = drive.hold!!
+        vm.addStream(stream(10, name = "going"))
+        vm.dismissAdd()
+        assertEquals(1, vm.adds.value.size, "Close belongs to a line that has ended; one going up is stopped, not closed")
+        vm.clearEndedAdds()
+        drive.streamError = NodeRefusal("files.too_large", "no", 413)
+        first.complete(Unit)
+        drive.streamError = null
+        drive.hold = null
+        vm.addStream(stream(10, name = "next"))
+        assertEquals("going", assertIs<AddState.Refused>(vm.adds.value.first().state).name, "it ended while the next one was being picked: its no is still said")
+        assertEquals("next", assertIs<AddState.Written>(vm.add.value).name)
     }
 
     @Test
@@ -587,8 +879,8 @@ class FilesViewModelTest {
         val drive = FakeDrive(openError = NodeRefusal("drive.not_fetched", "on another device", 409))
         val vm = FilesViewModel(drive, FilesCohort.SELF).also { made += it }
         vm.openFile(entry("x", "self", cohort = "self", bytes = "not_fetched"))
-        val notOpened = assertIs<OpenState.NotOpened>(vm.open.value)
-        assertEquals("drive.not_fetched", notOpened.refusal?.reasonId)
+        val refused = assertIs<OpenState.Refused>(vm.open.value)
+        assertEquals("drive.not_fetched", refused.refusal?.reasonId)
     }
 
     @Test
@@ -605,6 +897,7 @@ class FilesViewModelTest {
     }
 
     /** 0.6: a key not held yet, and (server 0.6.4) a large file's parts still arriving, are the same named wait. */
+    // csd-case: CSD-007 file.outcome=waiting
     @Test
     fun onEdition2TheKeyAndThePartsWaitsAreNamedWaitsAndCheckAgainOpens() {
         for ((id, arriving) in listOf("files.key_not_held" to false, "files.chunks_pending" to true, "blob_no_candidate_holder" to true)) {
@@ -642,6 +935,8 @@ class FilesViewModelTest {
         assertEquals(2, drive.fileAsks.size)
     }
 
+    // csd-case: CSD-007 file=ok
+    // csd-case: CSD-007 file.outcome=opened
     @Test
     fun anOpenedFileCarriesItsBytes() {
         val vm = FilesViewModel(FakeDrive(), FilesCohort.SELF).also { made += it }
@@ -779,23 +1074,59 @@ class FilesViewModelTest {
         )
     }
 
+    private fun room(id: String, name: String, people: Int = 3, kind: String = "room", notes: Boolean? = false) =
+        ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = id, name = name, kind = kind, memberCount = people, isNotesRoom = notes)
+
+    /** `GET /v1/drive` holds a person's own rooms alone since 0.6, so the page that read it said "No files" whatever the groups held. */
     @Test
-    fun aCommunityTabReadsTheWholeDriveAndWalksEveryPage() {
-        // `cohort=community` with no room is `400 drive.community_id_required`
-        // on 0.5.217 and 0.5.218, so the tab asks the unfiltered drive (every
-        // admitted room) and keeps the community rows, page after page.
-        val drive = FakeDrive().apply {
-            pages = mutableListOf(
-                DriveListing(entries = listOf(entry("mine", "me", cohort = "self")), resume = "cur-1"),
-                DriveListing(entries = listOf(entry("c1", "room-1"), entry("fam", "fam-1", cohort = "family")), resume = "cur-2"),
-                DriveListing(entries = listOf(entry("c2", "room-2")), resume = null),
-            )
-        }
-        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY).also { made += it }.also { it.refresh() }
-        assertEquals(List<Pair<String?, String?>>(3) { null to null }, drive.driveAsks, "no cohort, no room: the whole drive")
-        assertEquals(listOf(null, "cur-1", "cur-2"), drive.driveAfters)
+    fun theGroupsPageAsksEachGroupForItsFilesAndOffersThoseWithoutAnyToo() {
+        val drive = FakeDrive().apply { rooms = mapOf("g-hill" to listOf(entry("a", "g-hill"), entry("b", "g-hill", at = "2026-09-24T11:00:00Z")), "g-book" to listOf(entry("c", "g-book")), "g-new" to emptyList()) }
+        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"), room("g-new", ""), room("p", "Ann", 2, "pair"), room("n", "self", 1, notes = true))
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }.also { made += it }.also { it.refresh() }
+        assertEquals(setOf<Pair<String?, String?>>("community" to "g-hill", "community" to "g-book", "community" to "g-new"), drive.driveAsks.toSet(), "no chat of two and no notes")
         val listed = assertIs<FilesState.Listed>(vm.state.value)
-        assertEquals(listOf("c1", "c2"), listed.groups.flatMap { g -> g.entries.map { it.attestationId } })
+        assertEquals(listOf("g-book", "g-hill"), listed.groups.map { it.roomId }, "in the order of their names, as on People")
+        assertEquals(listOf("b", "a"), listed.groups[1].entries.map { it.attestationId }, "newest first within a group")
+        assertEquals(listOf("g-book", "g-hill", "g-new"), vm.groups.value.map { it.communityId }, "one without a name is last")
+        assertTrue(vm.unreadGroups.value.isEmpty())
+    }
+
+    /** With many groups they aren't all asked at once: the page's first ones first, and none twice before all have answered. */
+    @Test
+    fun manyGroupsAreAskedAFewAtATimeFromTheTopAndNoneTwice() {
+        val ids = (10..29).map { "g-$it" }
+        val drive = FakeDrive().apply { rooms = ids.associateWith { listOf(entry("f-$it", it)) }; ids.forEach { roomGates[it] = kotlinx.coroutines.CompletableDeferred() } }
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { ids.shuffled().map { room(it, "Group $it") } }.also { made += it }.also { it.refresh() }
+        fun asked() = drive.driveAsks.map { it.second }
+        assertEquals(ids.take(4), asked())
+        drive.roomGates.getValue("g-11").complete(Unit)
+        assertEquals(ids.take(5), asked())
+        assertEquals(FilesState.Loading, vm.state.value, "what stands above it is still out: nothing is drawn that would move")
+        drive.roomGates.getValue("g-10").complete(Unit)
+        assertEquals(listOf("g-10", "g-11"), assertIs<FilesState.Listed>(vm.state.value).groups.map { it.roomId })
+        assertTrue(vm.moreGroups.value)
+        vm.refresh(); vm.refresh()
+        assertEquals(ids.take(6), asked(), "two presses ask nobody a second time")
+        ids.forEach { drive.roomGates.getValue(it).complete(Unit) }
+        assertEquals(ids, asked().take(20))
+        assertEquals(40, asked().size, "once more after the last answer, however often it was pressed")
+        assertEquals(ids, assertIs<FilesState.Listed>(vm.state.value).groups.map { it.roomId })
+        assertFalse(vm.moreGroups.value)
+    }
+
+    @Test
+    fun aGroupThatDidNotAnswerIsNamedAndNeverCountedAsOneWithoutFiles() {
+        val groups = listOf(room("g-hill", "Hill walkers"), room("g-book", "Book club"))
+        val drive = FakeDrive().apply { rooms = mapOf("g-hill" to listOf(entry("a", "g-hill"))) } // the other throws
+        val vm = FilesViewModel(drive, FilesCohort.COMMUNITY) { groups }.also { made += it }.also { it.refresh() }
+        assertIs<FilesState.Listed>(vm.state.value)
+        assertEquals(listOf("g-book"), vm.unreadGroups.value.map { it.communityId })
+        drive.rooms = mapOf("g-hill" to emptyList()); vm.refresh()
+        assertIs<FilesState.Failed>(vm.state.value, "\"No files in your groups yet\" is not known")
+        drive.rooms = mapOf("g-hill" to emptyList(), "g-book" to emptyList()); vm.refresh()
+        assertEquals(FilesState.Empty, vm.state.value); assertTrue(vm.unreadGroups.value.isEmpty())
+        val unknown = FilesViewModel(drive, FilesCohort.COMMUNITY) { throw NodeRefusal(null, null, 502) }.also { made += it }.also { it.refresh() }
+        assertIs<FilesState.Failed>(unknown.state.value, "which groups there are is not known either")
     }
 
     @Test
@@ -863,6 +1194,7 @@ class FilesViewModelTest {
         assertEquals(ByteState.UNREADABLE, Note("n", "2026-09-28T00:00:00Z", "me", null, "unreadable").byteState)
     }
 
+    // csd-case: CSD-007 add=done
     @Test
     fun aWriteReportsWhetherItReachedAnyone() {
         val drive = FakeDrive(written = FileWritten("att", addressed = false, cohort = "self", room = "self", tier = "Local", crossed = false))

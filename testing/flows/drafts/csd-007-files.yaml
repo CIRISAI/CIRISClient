@@ -79,8 +79,8 @@ steps:
       - wait: sheet_receipt
         wait_ms: 2500
     expect:
-      visible: [sheet_receipt, receipt_subject, receipt_attester, receipt_scope, receipt_dimension, receipt_rule, btn_receipt_close]
-      text: {receipt_dimension: "file:v1", receipt_subject: "was not provided", receipt_rule: "was not provided"}
+      visible: [sheet_receipt, txt_receipt_title, receipt_attester, receipt_dimension, txt_receipt_support, btn_receipt_close]
+      text: {txt_receipt_support: "file:v1", txt_receipt_not_provided: "subject_key_ids, consent:scope"}
 
   - step_id: where_the_bytes_are_is_asked_and_answered
     title: The receipt asks who holds the file, and draws the node's answer or says the read failed
@@ -89,7 +89,7 @@ steps:
       for. It now reads GET /v1/files/{id}/custody when it opens: the count the node
       sent, "No device has said it holds this file yet." for an empty list (every file
       on 0.7.1, CIRISPersist#1286), a refusal by its id, or a failed read with its
-      retry. Never the old `receipt_holders` row.
+      retry.
     optional_step: true
     requires:
       visible: [sheet_receipt]
@@ -97,7 +97,7 @@ steps:
       - wait: state_files_holders__populated
         wait_ms: 2500
     expect:
-      absent: [receipt_holders, state_files_holders__loading]
+      absent: [state_files_holders__loading]
       count: {of: "state_files_holders__*", min: 1, max: 1}
 
   - step_id: the_receipt_closes

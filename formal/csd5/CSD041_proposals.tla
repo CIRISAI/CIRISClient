@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 116820 distinct states with this model; TLC
+   The Python explorer reaches 123310 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,7 +16,7 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_budget(s) == [s EXCEPT !.r_budget = "pending", !.c_budget_answer = "-", !.c_budget_headroom = "-"]
 Ask_deferrals(s) == [s EXCEPT !.r_deferrals = "pending", !.c_deferrals_answer = "-", !.c_deferrals_rows = "-", !.c_deferrals_unanchored = "-", !.c_deferrals_kind = "-", !.c_deferrals_approvable = "-", !.c_deferrals_digest = "-", !.c_deferrals_objection = "-", !.c_deferrals_wa_edited = "-", !.c_deferrals_tool = "-", !.c_deferrals_tool_caps = "-", !.c_deferrals_tool_args = "-"]
-Ask_proposals(s) == [s EXCEPT !.r_proposals = "pending", !.c_proposals_answer = "-", !.c_proposals_rows = "-", !.c_proposals_asks = "-", !.c_proposals_issued = "-", !.c_proposals_exceeded = "-", !.c_proposals_unsigned = "-"]
+Ask_proposals(s) == [s EXCEPT !.r_proposals = "pending", !.c_proposals_answer = "-", !.c_proposals_rows = "-", !.c_proposals_asks = "-", !.c_proposals_issued = "-", !.c_proposals_exceeded = "-", !.c_proposals_unsigned = "-", !.c_proposals_outside = "-"]
 Set_decision_result_declined(s) == [s EXCEPT !.l_decision_result = "declined"]
 Set_decision_result_none(s) == [s EXCEPT !.l_decision_result = "none"]
 Set_decision_result_unknown(s) == [s EXCEPT !.l_decision_result = "unknown"]
@@ -26,7 +26,7 @@ Drop_amount(s) == [s EXCEPT !.l_amount = "blank"]
 Drop_budget(s) == [s EXCEPT !.r_budget = "idle", !.c_budget_answer = "-", !.c_budget_headroom = "-"]
 Drop_deferrals(s) == [s EXCEPT !.r_deferrals = "idle", !.c_deferrals_answer = "-", !.c_deferrals_rows = "-", !.c_deferrals_unanchored = "-", !.c_deferrals_kind = "-", !.c_deferrals_approvable = "-", !.c_deferrals_digest = "-", !.c_deferrals_objection = "-", !.c_deferrals_wa_edited = "-", !.c_deferrals_tool = "-", !.c_deferrals_tool_caps = "-", !.c_deferrals_tool_args = "-"]
 Drop_expiry(s) == [s EXCEPT !.l_expiry = "blank"]
-Drop_proposals(s) == [s EXCEPT !.r_proposals = "idle", !.c_proposals_answer = "-", !.c_proposals_rows = "-", !.c_proposals_asks = "-", !.c_proposals_issued = "-", !.c_proposals_exceeded = "-", !.c_proposals_unsigned = "-"]
+Drop_proposals(s) == [s EXCEPT !.r_proposals = "idle", !.c_proposals_answer = "-", !.c_proposals_rows = "-", !.c_proposals_asks = "-", !.c_proposals_issued = "-", !.c_proposals_exceeded = "-", !.c_proposals_unsigned = "-", !.c_proposals_outside = "-"]
 Drop_reason(s) == [s EXCEPT !.l_reason = "blank"]
 Match_deferrals(s) == TRUE
 Match_proposals(s) == TRUE
@@ -66,6 +66,7 @@ Init == st =
          c_proposals_issued |-> "-",
          c_proposals_exceeded |-> "-",
          c_proposals_unsigned |-> "-",
+         c_proposals_outside |-> "-",
          r_budget |-> "idle",
          c_budget_answer |-> "-",
          c_budget_headroom |-> "-",
@@ -78,12 +79,12 @@ Answer_deferrals ==
     /\ \/ st' = Norm([st EXCEPT !.r_deferrals = "failed"])
        \/ \E a \in Answers_deferrals : st' = Norm([st EXCEPT !.r_deferrals = "ok", !.c_deferrals_answer = a.answer, !.c_deferrals_rows = a.rows, !.c_deferrals_unanchored = a.unanchored, !.c_deferrals_kind = a.kind, !.c_deferrals_approvable = a.approvable, !.c_deferrals_digest = a.digest, !.c_deferrals_objection = a.objection, !.c_deferrals_wa_edited = a.wa_edited, !.c_deferrals_tool = a.tool, !.c_deferrals_tool_caps = a.tool_caps, !.c_deferrals_tool_args = a.tool_args])
 
-Answers_proposals == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}, rows : {"false", "true"}, asks : {"false", "true"}, issued : {"false", "true"}, exceeded : {"false", "true"}, unsigned : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ ((~(a.asks = "true")) /\ (~(a.issued = "true")))) /\ ((a.issued = "true") \/ ((~(a.exceeded = "true")) /\ (~(a.unsigned = "true"))))}
+Answers_proposals == {a \in [answer : {"listed", "refused", "declined", "limited", "not_here"}, rows : {"false", "true"}, asks : {"false", "true"}, issued : {"false", "true"}, exceeded : {"false", "true"}, unsigned : {"false", "true"}, outside : {"false", "true"}] : ((a.answer = "listed") \/ (~(a.rows = "true"))) /\ ((~(a.outside = "true")) \/ (((a.rows = "true") /\ (~(a.asks = "true"))) /\ (~(a.issued = "true")))) /\ ((a.rows = "true") \/ ((~(a.asks = "true")) /\ (~(a.issued = "true")))) /\ ((a.issued = "true") \/ ((~(a.exceeded = "true")) /\ (~(a.unsigned = "true"))))}
 
 Answer_proposals ==
     /\ st.r_proposals = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_proposals = "failed"])
-       \/ \E a \in Answers_proposals : st' = Norm([st EXCEPT !.r_proposals = "ok", !.c_proposals_answer = a.answer, !.c_proposals_rows = a.rows, !.c_proposals_asks = a.asks, !.c_proposals_issued = a.issued, !.c_proposals_exceeded = a.exceeded, !.c_proposals_unsigned = a.unsigned])
+       \/ \E a \in Answers_proposals : st' = Norm([st EXCEPT !.r_proposals = "ok", !.c_proposals_answer = a.answer, !.c_proposals_rows = a.rows, !.c_proposals_asks = a.asks, !.c_proposals_issued = a.issued, !.c_proposals_exceeded = a.exceeded, !.c_proposals_unsigned = a.unsigned, !.c_proposals_outside = a.outside])
 
 Answers_budget == {a \in [answer : {"read", "gone", "refused", "declined"}, headroom : {"false", "true"}] : ((a.answer = "read") \/ (~(a.headroom = "true")))}
 
@@ -233,8 +234,19 @@ Inv_L12_decline_from_decline_shown_is_sent ==
 Inv_L12_not_now_from_not_now_shown_is_sent ==
     (st.sheet = "none" /\ ((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ TRUE) =>
     /\ (((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")))
+Inv_L2_proposals_exactly_one_state ==
+    ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"}))) =>
+    /\ ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})))
+    /\ ~((st.r_proposals = "failed") /\ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})))
+Inv_L3_proposals_honest_zero ==
+    ((st.r_proposals = "failed") \/ ((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"}))) =>
+    /\ ((st.r_proposals = "failed") => st.r_proposals = "failed")
+    /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer \in {"refused", "declined", "limited"})) => st.r_proposals = "ok")
 Inv_L3_drawn_only_when_answered ==
-    ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) => st.r_proposals = "ok")
+    (((((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true")))) /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true"))) /\ (st.c_proposals_outside = "true")) => st.r_proposals = "ok")
+    /\ (((((((st.r_deferrals = "ok") /\ (st.r_proposals = "ok")) /\ (st.c_deferrals_answer = "listed")) /\ ((st.c_deferrals_rows = "true") \/ ((st.c_proposals_answer = "listed") /\ (st.c_proposals_rows = "true")))) /\ (((st.r_proposals = "ok") /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true"))) /\ ((st.c_proposals_asks = "true") \/ (st.c_proposals_issued = "true"))) => st.r_proposals = "ok")
+    /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_outside = "true")) => st.r_proposals = "ok")
+    /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) => st.r_proposals = "ok")
     /\ (((((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_asks = "true")) /\ (st.r_budget = "ok")) /\ (st.c_budget_answer = "read")) /\ (st.c_budget_headroom = "true")) => st.r_budget = "ok")
     /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_issued = "true")) => st.r_proposals = "ok")
     /\ ((((((st.l_proposal_open = "true") /\ (st.r_proposals = "ok")) /\ (st.c_proposals_answer = "listed")) /\ (st.c_proposals_rows = "true")) /\ (st.c_proposals_issued = "true")) => st.r_proposals = "ok")

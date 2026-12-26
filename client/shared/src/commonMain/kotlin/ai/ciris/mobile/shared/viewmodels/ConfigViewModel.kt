@@ -2,19 +2,22 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.ConfigEdit
+import ai.ciris.mobile.shared.api.configEdit
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.ui.screens.ConfigItem
 import ai.ciris.mobile.shared.ui.screens.ConfigScreenData
 import ai.ciris.mobile.shared.ui.screens.ConfigSection
+import ai.ciris.mobile.shared.ui.screens.ConfigWriteNote
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * ViewModel for ConfigScreen
@@ -28,12 +31,11 @@ import kotlinx.serialization.json.jsonPrimitive
 class ConfigViewModel(
     private val apiClient: CIRISApiClient,
     /**
-     * This node › Config edits THE NODE's config, whatever the app is attached
-     * to. The agent's `GraphConfigService` is a separate store in the agent's
-     * own graph (CIRISAgent#840 is the fold), so `$baseUrl` would silently edit
-     * the wrong one on a with-AI install (CSD-023).
+     * This node › Config edits THE NODE's config, of the device the app is connected to (CSD-084 section 2.0). The agent's
+     * `GraphConfigService` is a separate store in the agent's own graph (CIRISAgent#840 is the fold); the client asks the
+     * node alone, so its address is never the assistant's (CSD-023).
      */
-    private val nodeUrl: () -> String = { CIRISApiClient.LOCAL_NODE_URL },
+    private val nodeUrl: () -> String = { apiClient.baseUrl },
 ) : ViewModel() {
 
     companion object {
@@ -51,18 +53,12 @@ class ConfigViewModel(
         }
     }
 
-    private fun logDebug(method: String, message: String) = log("DEBUG", method, message)
     private fun logInfo(method: String, message: String) = log("INFO", method, message)
-    private fun logWarn(method: String, message: String) = log("WARN", method, message)
     private fun logError(method: String, message: String) = log("ERROR", method, message)
 
-    // Config data state
+    // What the list's read came to, and the last change or delete
     private val _configData = MutableStateFlow(ConfigScreenData())
     val configData: StateFlow<ConfigScreenData> = _configData.asStateFlow()
-
-    // Loading state
-    private val _isLoading = MutableStateFlow(false)
-    val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
     // Search query
     private val _searchQuery = MutableStateFlow("")
@@ -76,17 +72,10 @@ class ConfigViewModel(
     private val _expandedSections = MutableStateFlow<Set<String>>(emptySet())
     val expandedSections: StateFlow<Set<String>> = _expandedSections.asStateFlow()
 
-    // Error state
-    private val _error = MutableStateFlow<String?>(null)
-    val error: StateFlow<String?> = _error.asStateFlow()
-
-    // Success message
-    private val _successMessage = MutableStateFlow<String?>(null)
-    val successMessage: StateFlow<String?> = _successMessage.asStateFlow()
-    private var dataLoadStarted = false
-
-    /** The last list read, kept for its typed values (an edit writes the same type back). */
-    private var lastRead: List<ConfigItemData> = emptyList()
+    /** Counted up when the page is opened and when it is left: what a change came to belongs to the visit it was sent on. */
+    private var visit = 0
+    private var onPage = false
+    private var reading: Job? = null
 
     init {
         logInfo("init", "ConfigViewModel initialized (data load deferred until startPolling() called)")
@@ -95,62 +84,52 @@ class ConfigViewModel(
     }
 
     /**
-     * Start config data loading.
-     * Must be called explicitly when the screen becomes visible.
+     * The page opens: a visit starts with nothing of the last one, and asks.
      */
     fun startPolling() {
-        val method = "startPolling"
-        if (dataLoadStarted) {
-            logDebug(method, "Data load already started, skipping")
-            return
-        }
-        dataLoadStarted = true
-        logInfo(method, "Starting config data loading")
+        logInfo("startPolling", "Starting config data loading")
+        putBack()
+        onPage = true
         loadConfigs()
     }
 
     /**
-     * Stop polling (for lifecycle management)
+     * The page is left. The read ends here; a change that is still out does not.
      */
     fun stopPolling() {
-        val method = "stopPolling"
-        logInfo(method, "Stopping config polling")
-        dataLoadStarted = false // Allow restart
+        logInfo("stopPolling", "Stopping config polling")
+        putBack()
+        onPage = false
+    }
+
+    private fun putBack() {
+        visit++
+        reading?.cancel()
+        _configData.update { ConfigScreenData(writing = it.writing) }
+        _searchQuery.value = ""
+        _selectedCategory.value = null
+        _expandedSections.value = emptySet()
     }
 
     /**
-     * Load all configurations from API
+     * Ask for the settings. The old answer goes at the press: it is not what this device says now, and a secret that
+     * Show had drawn goes with it (CSD-023).
      */
-    fun loadConfigs() {
+    private fun loadConfigs() {
         val method = "loadConfigs"
-        logInfo(method, "Loading configurations")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            try {
-                val response = apiClient.listConfigs(host = nodeUrl())
-                lastRead = response.configs
-                logDebug(method, "API response received: ${response.configs.size} configs")
-
-                // Organize configs into sections
-                val sections = organizeConfigs(response.configs)
-                logInfo(method, "Organized into ${sections.size} sections")
-
-                _configData.value = ConfigScreenData(
-                    sections = sections,
-                    totalConfigs = response.total
-                )
-            } catch (e: Exception) {
-                logError(method, "Failed to load configs: ${e::class.simpleName}: ${e.message}")
-                _error.value = "Failed to load configurations: ${e.message}"
-                // Carried in the data the screen already receives, and the
-                // stale list is dropped: the failure is the reading now.
-                _configData.value = ConfigScreenData(readFailure = ReadFailure.of(e))
-            } finally {
-                _isLoading.value = false
-            }
+        reading?.cancel()
+        _configData.update { ConfigScreenData(reading = true, writing = it.writing, writeNote = it.writeNote) }
+        reading = viewModelScope.launch {
+            answerTo { apiClient.listConfigs(host = nodeUrl()) }
+                .onSuccess { answer ->
+                    val sections = organizeConfigs(answer.configs)
+                    logInfo(method, "Organized ${answer.configs.size} configs into ${sections.size} sections")
+                    _configData.update { it.copy(reading = false, sections = sections) }
+                }
+                .onFailure { e ->
+                    logError(method, "Failed to load configs: ${errorForLog(e)}")
+                    _configData.update { it.copy(reading = false, readFailure = ReadFailure.of(e).withoutDetail().ofARead()) }
+                }
         }
     }
 
@@ -182,81 +161,45 @@ class ConfigViewModel(
     }
 
     /**
-     * Update a configuration value
+     * Change a setting to what [text] says, in the JSON type it was read with: a boolean stays a boolean (the node does
+     * not coerce "true"), a number a number. Text that is not of that type is not sent, and the dialog says so (CSD-023).
      */
-    fun updateConfig(key: String, value: String) {
-        val method = "updateConfig"
-        logInfo(method, "Updating config: $key")
-
-        viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            try {
-                // Keep the value's type: a boolean key stays a boolean (the node
-                // does not coerce "true"), a number stays a number (CSD-023).
-                val previous = lastRead.firstOrNull { it.key == key }?.rawValue
-                apiClient.updateConfig(
-                    key,
-                    ai.ciris.mobile.shared.api.configValueFor(value, previous),
-                    "Updated via mobile app",
-                    host = nodeUrl(),
-                )
-                logInfo(method, "Config updated successfully")
-                _successMessage.value = "Configuration \"$key\" updated"
-                loadConfigs() // Reload to show updated value
-            } catch (e: Exception) {
-                logError(method, "Failed to update config: ${e::class.simpleName}: ${e.message}")
-                _error.value = "Failed to update configuration: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
-        }
+    fun updateConfig(key: String, text: String) {
+        val item = _configData.value.sections.orEmpty().flatMap { it.items }.firstOrNull { it.key == key } ?: return
+        val edit = configEdit(text, item.value) as? ConfigEdit.Fits ?: return
+        write("updateConfig", key) { apiClient.updateConfig(key, edit.value, "Updated via mobile app", host = nodeUrl()) }
     }
 
     /**
      * Delete a configuration
      */
-    fun deleteConfig(key: String) {
-        val method = "deleteConfig"
-        logInfo(method, "Deleting config: $key")
+    fun deleteConfig(key: String) = write("deleteConfig", key) { apiClient.deleteConfig(key, host = nodeUrl()) }
 
+    /** One change or delete, sent once, and what it came to. One at a time, and none while the list is out. */
+    private fun write(method: String, key: String, send: suspend () -> Unit) {
+        if (_configData.value.loading) return
+        logInfo(method, "Sending: $key")
+        val asked = visit
+        _configData.update { it.copy(writing = true, writeNote = null) }
         viewModelScope.launch {
-            _isLoading.value = true
-            _error.value = null
-
-            try {
-                apiClient.deleteConfig(key, host = nodeUrl())
-                logInfo(method, "Config deleted successfully")
-                _successMessage.value = "Configuration \"$key\" deleted"
-                loadConfigs() // Reload to reflect deletion
-            } catch (e: Exception) {
-                logError(method, "Failed to delete config: ${e::class.simpleName}: ${e.message}")
-                _error.value = "Failed to delete configuration: ${e.message}"
-            } finally {
-                _isLoading.value = false
-            }
+            val failed = answerTo(send).exceptionOrNull()
+            if (failed != null) logError(method, "$key: ${errorForLog(failed)}")
+            val note = failed?.let { if (saidNo(it)) ConfigWriteNote.Refused(it) else ConfigWriteNote.NotKnown }
+            _configData.update { it.copy(writing = false, writeNote = if (asked == visit) note else it.writeNote) }
+            // A no changed nothing. After anything else this device says what is set now.
+            if (onPage && note !is ConfigWriteNote.Refused) loadConfigs()
         }
     }
 
-    /**
-     * Clear error state
-     */
-    fun clearError() {
-        _error.value = null
-    }
-
-    /**
-     * Clear success message
-     */
-    fun clearSuccess() {
-        _successMessage.value = null
-    }
+    /** Edit, Delete or Refresh was pressed: what the last change came to is no longer said. */
+    fun clearWriteNote() = _configData.update { it.copy(writeNote = null) }
 
     /**
      * Refresh configurations
      */
     fun refresh() {
+        if (_configData.value.loading) return
+        clearWriteNote()
         loadConfigs()
     }
 
@@ -298,9 +241,10 @@ class ConfigViewModel(
                     key = config.key,
                     displayValue = config.displayValue,
                     editValue = config.editValue,
-                    updatedAt = config.updatedAt ?: "Unknown",
+                    updatedAt = config.updatedAt,
                     updatedBy = config.updatedBy,
-                    isSensitive = ai.ciris.mobile.shared.api.configMasked(config.key, config.isSensitive)
+                    isSensitive = ai.ciris.mobile.shared.api.configMasked(config.key, config.isSensitive),
+                    value = config.rawValue,
                 )
             )
         }
@@ -316,6 +260,10 @@ class ConfigViewModel(
             }
     }
 }
+
+/** The device names a store it can't open by one id, for a read and for a change, and that id's sentence is about saving. */
+private fun ReadFailure.ofARead(): ReadFailure =
+    if (this is ReadFailure.Failed && because == "config.store_unavailable") copy(because = "config.read_failed") else this
 
 /**
  * Internal data class for config items from API

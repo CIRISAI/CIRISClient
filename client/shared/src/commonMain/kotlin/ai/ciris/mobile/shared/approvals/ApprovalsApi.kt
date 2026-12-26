@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.api.DeferralData
 import ai.ciris.mobile.shared.api.ResolveDeferralData
 import ai.ciris.mobile.shared.api.TicketData
 import ai.ciris.mobile.shared.api.WAStatusData
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 
 /**
@@ -189,7 +190,7 @@ class CIRISApprovalsApi(private val client: CIRISApiClient) : ApprovalsApi {
     } catch (e: Exception) {
         if (isTicketsApiAbsent(e)) {
             // A deployment without the tickets API must still show deferrals.
-            PlatformLogger.d(TAG, "[fetchProposals] no tickets API on this server (${e.message}) — treating as none")
+            PlatformLogger.d(TAG, "[fetchProposals] no tickets API on this server (${errorForLog(e)}) — treating as none")
             emptyList()
         } else {
             // Everything else is rethrown, because swallowing it publishes a
@@ -198,9 +199,9 @@ class CIRISApprovalsApi(private val client: CIRISApiClient) : ApprovalsApi {
             // proposals from the card, the badge and the notifier while the
             // agent goes on waiting for a human. The deferral fetch can still
             // succeed, so nothing else would tell the operator anything is
-            // wrong. Failing loudly leaves the previous list standing and puts
-            // an error on the screen instead.
-            PlatformLogger.e(TAG, "[fetchProposals] failed: ${e::class.simpleName}: ${e.message}")
+            // wrong. Failing loudly leaves the badge what it knew, and the page
+            // says that the proposals could not be read (CSD-041).
+            PlatformLogger.e(TAG, "[fetchProposals] failed: ${errorForLog(e)}")
             throw e
         }
     }
@@ -255,26 +256,30 @@ fun DeferralData.toPendingApproval(): PendingApproval = PendingApproval(
 fun TicketData.toPendingApprovalOrNull(): PendingApproval? {
     if (!BudgetApprovalSeam.isProposal(status, metadata)) return null
     val proposal = BudgetApprovalSeam.parseProposal(metadata)
-    val requested = BudgetApprovalSeam.parseRequestedBudget(metadata)
+    val from = proposal?.proposedBy?.trim()?.takeIf { it.isNotEmpty() } ?: ASSISTANT_ITSELF
+    val own = from == ASSISTANT_ITSELF
+    // Only the AI assistant asks for a budget. From anybody else money is neither drawn nor granted here.
+    val requested = BudgetApprovalSeam.parseRequestedBudget(metadata)?.takeIf { own }
     return PendingApproval(
         id = ticketId,
         kind = ApprovalKind.TICKET_PROPOSAL,
-        title = proposal?.goalDescription?.takeIf { it.isNotBlank() }
+        title = (proposal?.goalDescription?.takeIf { it.isNotBlank() }
             ?: notes?.takeIf { it.isNotBlank() }
-            ?: "$displayType proposal",
-        detail = notes.orEmpty(),
+            ?: "$displayType proposal").let { if (own) it else it.asPlainWords(300) },
+        detail = notes.orEmpty().let { if (own) it else it.asPlainWords(300) },
         createdAt = submittedAt,
         priority = when {
             priority >= 8 -> "high"
             priority >= 5 -> "medium"
             else -> "normal"
         },
-        requestedBy = proposal?.proposedBy ?: "agent",
+        requestedBy = from,
         status = status,
         requestedBudget = requested,
         grantedBudget = BudgetApprovalSeam.parseGrantedBudget(metadata),
         budgetSpend = BudgetApprovalSeam.parseBudgetSpend(metadata),
         proposal = proposal,
+        dataRequest = if (own) null else DataRequest.of(sop, userIdentifier, email),
     )
 }
 
@@ -291,9 +296,12 @@ enum class TicketUpdateOutcome {
     /** 403: this account's role cannot decide a waiting proposal. */
     NOT_ALLOWED,
 
-    /** 409: the ticket is no longer in the expected status; someone else decided first. */
+    /** 409, or a 404 for a ticket that is gone: it is no longer in the expected status; someone else decided first. */
     CHANGED,
 
-    /** Any other failure. */
+    /** A no without a reason of its own. */
     FAILED,
+
+    /** No answer, or a 5xx: it is not known whether the change landed. */
+    UNKNOWN,
 }

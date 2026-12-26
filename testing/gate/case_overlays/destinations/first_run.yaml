@@ -300,9 +300,8 @@ other_ends:
   back_to_the_name:
     card: CSD-147
     ends: "stopped and has_identity and identity_result = refused"
-    why: "the node refused the CIRIS ID, and Back leads to the name on step 1 (CSD-083) with every other answer kept: the
-          node has made and claimed nothing, and the person goes on from there with another name. The card draws it for
-          every refusal; the app only where another name is the answer (CSD-147 `back-only-for-a-taken-name`)"
+    why: "the node refused the CIRIS ID, for whatever reason, and Back leads to the name on step 1 (CSD-083) with every
+          other answer kept: the node has made and claimed nothing, and the person goes on from there"
   owned_by_another:
     card: CSD-147
     ends: "owned"

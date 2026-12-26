@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 10368 distinct states with this model; TLC
+   The Python explorer reaches 17172 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -22,6 +22,7 @@ Set_at_confirm(s) == [s EXCEPT !.l_at = "confirm"]
 Set_at_device_auth(s) == [s EXCEPT !.l_at = "device_auth"]
 Set_at_discovery(s) == [s EXCEPT !.l_at = "discovery"]
 Set_at_discovery_empty(s) == [s EXCEPT !.l_at = "discovery_empty"]
+Set_at_discovery_unread(s) == [s EXCEPT !.l_at = "discovery_unread"]
 Set_at_input(s) == [s EXCEPT !.l_at = "input"]
 Set_at_oauth(s) == [s EXCEPT !.l_at = "oauth"]
 Set_at_ready(s) == [s EXCEPT !.l_at = "ready"]
@@ -29,6 +30,7 @@ Set_at_select(s) == [s EXCEPT !.l_at = "select"]
 Set_dialog_closed(s) == [s EXCEPT !.l_dialog = "closed"]
 Set_dialog_menu(s) == [s EXCEPT !.l_dialog = "menu"]
 Set_dialog_wizard(s) == [s EXCEPT !.l_dialog = "wizard"]
+Set_ticks_missing(s) == [s EXCEPT !.l_ticks = "missing"]
 Set_wizard_error_declined(s) == [s EXCEPT !.l_wizard_error = "declined"]
 Set_wizard_error_none(s) == [s EXCEPT !.l_wizard_error = "none"]
 Set_wizard_error_unknown(s) == [s EXCEPT !.l_wizard_error = "unknown"]
@@ -36,7 +38,10 @@ Start_authorize(s) == [s EXCEPT !.w_authorize = "pending"]
 Drop_adapters(s) == [s EXCEPT !.r_adapters = "idle", !.c_adapters_answer = "-", !.c_adapters_rows = "-", !.c_adapters_reauth = "-"]
 Drop_at(s) == [s EXCEPT !.l_at = "catalog"]
 Drop_authorize(s) == [s EXCEPT !.w_authorize = "idle"]
+Drop_ticks(s) == [s EXCEPT !.l_ticks = "as_served"]
 Drop_types(s) == [s EXCEPT !.r_types = "idle", !.c_types_answer = "-", !.c_types_rows = "-", !.c_types_setup = "-"]
+Drop_url(s) == [s EXCEPT !.l_url = "blank"]
+Drop_value(s) == [s EXCEPT !.l_value = "blank"]
 Drop_wizard_error(s) == [s EXCEPT !.l_wizard_error = "none"]
 Match_adapters(s) == TRUE
 Match_types(s) == TRUE
@@ -45,12 +50,18 @@ Match_types(s) == TRUE
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
 Norm(s) ==
     LET n1 == IF (s.l_dialog = "wizard") THEN s ELSE Drop_at(s)
-        n2 == IF (n1.l_dialog = "wizard") THEN n1 ELSE Drop_wizard_error(n1)
-    IN  n2
+        n2 == IF ((n1.l_dialog = "wizard") /\ (n1.l_at = "select")) THEN n1 ELSE Drop_ticks(n1)
+        n3 == IF ((n2.l_dialog = "wizard") /\ (n2.l_at \in {"discovery", "discovery_empty", "discovery_unread"})) THEN n2 ELSE Drop_url(n2)
+        n4 == IF ((n3.l_dialog = "wizard") /\ (n3.l_at = "input")) THEN n3 ELSE Drop_value(n3)
+        n5 == IF (n4.l_dialog = "wizard") THEN n4 ELSE Drop_wizard_error(n4)
+    IN  n5
 
 Init == st =
         [l_dialog |-> "closed",
          l_at |-> "catalog",
+         l_ticks |-> "as_served",
+         l_url |-> "blank",
+         l_value |-> "blank",
          l_wizard_error |-> "none",
          r_adapters |-> "idle",
          c_adapters_answer |-> "-",
@@ -79,13 +90,36 @@ Answer_types ==
 
 Outcome_authorize ==
     /\ st.w_authorize = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown([st EXCEPT !.w_authorize = "failed"]))} \cup {Set_at_discovery([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_discovery_empty([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_oauth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_device_auth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_select([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_confirm([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_input([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_ready([st EXCEPT !.w_authorize = "done"])} \cup {Set_wizard_error_declined([st EXCEPT !.w_authorize = "done"])})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown([st EXCEPT !.w_authorize = "failed"]))} \cup {Set_at_discovery([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_discovery_empty([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_discovery_unread([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_oauth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_device_auth([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_select([st EXCEPT !.w_authorize = "done"])} \cup {Set_ticks_missing(Set_at_select([st EXCEPT !.w_authorize = "done"]))} \cup {Set_at_confirm([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_input([st EXCEPT !.w_authorize = "done"])} \cup {Set_at_ready([st EXCEPT !.w_authorize = "done"])} \cup {Set_wizard_error_declined([st EXCEPT !.w_authorize = "done"])})}
+
+Edit_manual_url ==
+    /\ st.sheet = "none"
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "discovery_unread"}))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_url /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_url = c]}}
+
+Pick_option ==
+    /\ st.sheet = "none"
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at = "select"))
+    /\ TRUE
+    /\ \E v \in {"as_served", "changed", "missing"} \ {st.l_ticks} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_ticks = v]}}
+
+Edit_config_field ==
+    /\ st.sheet = "none"
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at = "input"))
+    /\ TRUE
+    /\ \E c \in {"blank", "filled"} :
+         /\ ~(c = st.l_value /\ (c = "blank"))
+         /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_value = c]}}
 
 Pick_free_at ==
     /\ st.sheet = "none"
     /\ TRUE
     /\ TRUE
-    /\ \E v \in {"catalog", "none", "discovery", "discovery_empty", "oauth", "device_auth", "select", "confirm", "input", "ready"} \ {st.l_at} :
+    /\ \E v \in {"catalog", "none", "discovery", "discovery_empty", "discovery_unread", "oauth", "device_auth", "select", "confirm", "input", "ready"} \ {st.l_at} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_at = v]}}
 
 Pick_free_dialog ==
@@ -94,6 +128,13 @@ Pick_free_dialog ==
     /\ TRUE
     /\ \E v \in {"closed", "menu", "wizard"} \ {st.l_dialog} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_dialog = v]}}
+
+Pick_free_ticks ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ \E v \in {"as_served", "changed", "missing"} \ {st.l_ticks} :
+         st' \in {Norm(t) : t \in {[st EXCEPT !.l_ticks = v]}}
 
 Pick_free_wizard_error ==
     /\ st.sheet = "none"
@@ -146,13 +187,13 @@ Press_wizard_close ==
 
 Press_wizard_back ==
     /\ st.sheet = "none"
-    /\ (((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "oauth", "device_auth", "select", "confirm", "input", "ready"})) /\ (st.w_authorize # "pending"))
+    /\ (((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "discovery_unread", "oauth", "device_auth", "select", "confirm", "input", "ready"})) /\ (st.w_authorize # "pending"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_types(Set_wizard_error_none(Set_at_catalog(st)))}}
 
 Press_wizard_dismiss ==
     /\ st.sheet = "none"
-    /\ (((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "oauth", "device_auth", "select", "confirm", "input", "ready"})) /\ (st.w_authorize # "pending"))
+    /\ (((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "discovery_unread", "oauth", "device_auth", "select", "confirm", "input", "ready"})) /\ (st.w_authorize # "pending"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_types(Set_dialog_closed(st))}}
 
@@ -162,11 +203,17 @@ Press_stop_sign_in ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Drop_types(Set_dialog_closed(Drop_authorize(st)))}}
 
+Press_open_browser ==
+    /\ st.sheet = "none"
+    /\ (((st.l_dialog = "wizard") /\ (st.l_at = "oauth")) /\ (st.w_authorize = "pending"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_pick_setup ==
     /\ st.sheet = "none"
     /\ ((((st.l_dialog = "wizard") /\ (st.l_at = "catalog")) /\ (((st.r_types = "ok") /\ (st.c_types_answer = "listed")) /\ (st.c_types_rows = "true"))) /\ (st.c_types_setup = "true"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_types(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_types(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
 
 Press_pick_load ==
     /\ st.sheet = "none"
@@ -178,13 +225,19 @@ Press_discovered ==
     /\ st.sheet = "none"
     /\ ((st.l_dialog = "wizard") /\ (st.l_at = "discovery"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_wizard_error_none(st)))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
 
 Press_rescan ==
     /\ st.sheet = "none"
-    /\ ((st.l_dialog = "wizard") /\ (st.l_at = "discovery_empty"))
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery_empty", "discovery_unread"}))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_wizard_error_none(st)))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_at_discovery_unread(Set_wizard_error_none(st))))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_at_discovery_unread(Set_wizard_error_none(st)))})}
+
+Press_submit_url ==
+    /\ st.sheet = "none"
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at \in {"discovery", "discovery_empty", "discovery_unread"}))
+    /\ (st.l_url # "blank")
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
 
 Press_sign_in ==
     /\ st.sheet = "none"
@@ -202,13 +255,19 @@ Press_apply ==
     /\ st.sheet = "none"
     /\ ((st.l_dialog = "wizard") /\ (st.l_at = "confirm"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_wizard_error_none(st)))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
 
 Press_choose_next ==
     /\ st.sheet = "none"
     /\ ((st.l_dialog = "wizard") /\ (st.l_at = "select"))
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_wizard_error_none(st)))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+    /\ (st.l_ticks # "missing")
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
+
+Press_submit_form ==
+    /\ st.sheet = "none"
+    /\ ((st.l_dialog = "wizard") /\ (st.l_at = "input"))
+    /\ (st.l_value # "blank")
+    /\ st' \in {Norm(t) : t \in ({Ask_adapters(Set_wizard_error_unknown(Set_wizard_error_none(st)))} \cup {Set_at_discovery(Set_wizard_error_none(st))} \cup {Set_at_discovery_empty(Set_wizard_error_none(st))} \cup {Set_at_discovery_unread(Set_wizard_error_none(st))} \cup {Set_at_oauth(Set_wizard_error_none(st))} \cup {Set_at_device_auth(Set_wizard_error_none(st))} \cup {Set_at_select(Set_wizard_error_none(st))} \cup {Set_ticks_missing(Set_at_select(Set_wizard_error_none(st)))} \cup {Set_at_confirm(Set_wizard_error_none(st))} \cup {Set_at_input(Set_wizard_error_none(st))} \cup ({Ask_adapters(Set_wizard_error_unknown(Set_at_ready(Set_wizard_error_none(st))))} \cup {Ask_adapters(Set_dialog_closed(Set_wizard_error_none(st)))} \cup {Ask_adapters(Set_wizard_error_declined(Set_at_ready(Set_wizard_error_none(st))))}) \cup {Set_wizard_error_declined(Set_wizard_error_none(st))})}
 
 Press_free_ask_adapters ==
     /\ st.sheet = "none"
@@ -226,8 +285,12 @@ Next ==
     \/ Answer_adapters
     \/ Answer_types
     \/ Outcome_authorize
+    \/ Edit_manual_url
+    \/ Pick_option
+    \/ Edit_config_field
     \/ Pick_free_at
     \/ Pick_free_dialog
+    \/ Pick_free_ticks
     \/ Pick_free_wizard_error
     \/ Press_types_entry
     \/ Press_add
@@ -239,14 +302,17 @@ Next ==
     \/ Press_wizard_back
     \/ Press_wizard_dismiss
     \/ Press_stop_sign_in
+    \/ Press_open_browser
     \/ Press_pick_setup
     \/ Press_pick_load
     \/ Press_discovered
     \/ Press_rescan
+    \/ Press_submit_url
     \/ Press_sign_in
     \/ Press_finish
     \/ Press_apply
     \/ Press_choose_next
+    \/ Press_submit_form
     \/ Press_free_ask_adapters
     \/ Press_free_drop_adapters
 Spec == Init /\ [][Next]_st

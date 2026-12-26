@@ -123,7 +123,8 @@ object Capability {
      * The node forwards every route it does not serve to a folded AI assistant, streamed,
      * WebSockets included (CIRISServer 0.7.4; CIRISServer#1041). A FEATURE, as [CHAT_CALL]. The
      * app sends every route to the node, so on an install with an AI assistant a node without it
-     * is refused ([ai.ciris.mobile.shared.platform.NodeRoutes.gate]); a node-only install needs none.
+     * is refused ([ai.ciris.mobile.shared.platform.NodeRoutes.gate], which refuses a node without an
+     * `edition` on every install); a node-only install needs no feature.
      */
     const val NODE_FORWARDS_AGENT_ROUTES = "node:forwards-agent-routes"
 
@@ -144,24 +145,36 @@ object Capability {
 
     /**
      * The node keeps a request to reach a person and carries on after the screen, the app or the device closes
-     * (0.7.7: pending, CIRISServer; CIRISClient#646). A FEATURE, as [CHAT_CALL]. With it the app says
+     * (from CIRISServer 0.7.7; CIRISClient#646). A FEATURE, as [CHAT_CALL]. With it the app says
      * `connect_request: true` on the add and on the open, and reads where each stands. Without it nothing changes.
      */
     const val CONTACTS_CONNECT_REQUEST = "contacts:connect-request"
 
     /**
      * Removing a contact ends it: the node signs the withdrawals as this person, so the contact goes on all their devices,
-     * and the other person's devices are told (0.7.7: pending, CIRISServer). A FEATURE, as [CHAT_CALL]. Without it a removal
+     * and the other person's devices are told (from CIRISServer 0.7.7). A FEATURE, as [CHAT_CALL]. Without it a removal
      * takes the contact off that device's own list, with nothing signed and nothing sent. The confirm reads this before the act.
      */
     const val CONTACTS_REMOVE_ENDS_CONTACT = "contacts:remove-ends-contact"
 
     /**
      * `POST /v1/chat {"create": false}` says whether there is a chat with a person, and signs, sends and stores nothing
-     * (0.7.8). A FEATURE, as [CHAT_CALL]. Never sent to a node without it: such a node does not
+     * (from CIRISServer 0.7.8). A FEATURE, as [CHAT_CALL]. Never sent to a node without it: such a node does not
      * read the member, and would found the chat and invite. There the lists answer ([ai.ciris.mobile.shared.api.findInLists]).
      */
     const val CHAT_FIND = "chat:find"
+
+    /**
+     * A block that stops a person: `{"trust": "blocked", "refuse": true}` (from CIRISServer 0.7.9; CIRISClient#512, CSD-152).
+     * A FEATURE, as [CHAT_CALL]. Without it `blocked` is a mark on this device, and the app says no more of it.
+     */
+    const val PEER_BLOCK = "peer:block"
+
+    /**
+     * A moderator's flag holds a message back for its room, and each member can choose to see it (from CIRISServer 0.7.9;
+     * CIRISClient#512, CSD-153). A FEATURE, as [CHAT_CALL]. It covers no report by a member, no appeal and none of `/v1/admin`.
+     */
+    const val ROOM_MODERATION = "room:moderation"
 }
 
 /**

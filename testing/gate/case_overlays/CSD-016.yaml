@@ -1,0 +1,22 @@
+# CSD-016, the AI assistant's services: the members the prototype proposes; nothing the card says is changed.
+given:
+  service: service
+  service_type: service
+merge:
+  inputs:
+    reads:
+      services:
+        only_with: agent
+        answers:
+          populated: {real: service, carries: {answer: listed, rows: true}}
+          # routes/system/services.py:89-97: what an assistant with no runtime control service answers
+          empty:     {status: 200, carries: {answer: listed, rows: false},
+                      body: {data: {services: [], total_services: 0, healthy_services: 0, timestamp: "2026-12-24T07:36:40Z"}}}
+          # middleware/held_allowlist.py:81 while the owner's stop stands
+          stopped:   {status: 423, carries: {answer: refused, rows: false},
+                      body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:00:00Z"}}}
+          declined:  {status: 401, body: {detail: "Invalid session token"}, carries: {answer: declined, rows: false}}      # dependencies/auth.py:338; the app then asks the node, which knows the session
+          limited:   {status: 429, carries: {answer: limited, rows: false},                                                # middleware/rate_limiter.py:309
+                      body: {detail: "Too many requests. Please wait 5 seconds before trying again.", error: rate_limit_exceeded, retry_after: 5,
+                             message: "You're sending requests too quickly. The system will be ready again shortly."}}
+          no_route:  {status: 404, carries: {answer: not_here, rows: false}}      # a node with no assistant behind it: a 404 with no body

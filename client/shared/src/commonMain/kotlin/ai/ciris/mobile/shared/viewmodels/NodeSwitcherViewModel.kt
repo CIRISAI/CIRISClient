@@ -1,12 +1,19 @@
 package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.asAgentUser
 // NODE VENDOR DRIFT #28 (restored after the 2.9.28 re-vendor dropped it):
 // the node-switch mode re-derive (CIRISServer#390) needs the gate types back.
 import ai.ciris.mobile.shared.models.ClientMode
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.brainUnconfiguredFrom
 import ai.ciris.mobile.shared.models.clientModeFrom
+import ai.ciris.mobile.shared.models.federation.OwnedNodesDto
+import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
+import ai.ciris.mobile.shared.platform.NodeRoutes
+import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.mayConnect
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.readTextFile
 import ai.ciris.mobile.shared.platform.util.DecodedNodeCode
@@ -14,8 +21,10 @@ import ai.ciris.mobile.shared.platform.util.NodeCodeCodec
 import ai.ciris.mobile.shared.platform.util.NodeCodeException
 import ai.ciris.mobile.shared.platform.writeTextFile
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,6 +58,10 @@ import kotlinx.serialization.json.Json
  */
 class NodeSwitcherViewModel(
     private val apiClient: CIRISApiClient,
+    /** The devices added by hand before the app connected to another device ([added]). */
+    addedBefore: List<NodeProfile> = emptyList(),
+    /** Connects the app to a device as Server Connection does (CSD-084 section 2.0). Null: the client is moved in place. */
+    private val connect: ((NodeProfile) -> Unit)? = null,
     /** The claim-time base-link approval; null = the real client's, built when a claim lands. */
     private val claimAnchorOverride: ai.ciris.mobile.shared.approvals.ClaimAnchor? = null,
     /** Who this client's session is on the attached node (`GET /v1/auth/me`); null = not known. The client's by default. */
@@ -64,11 +77,11 @@ class NodeSwitcherViewModel(
         private const val TAG = "NodeSwitcherVM"
 
         /**
-         * The valid cohort scopes for a node-ownership claim (CIRISServer v0.4.3):
-         * who the owner is adding the node to. CIRISServer validates the
-         * `cohort_scope` body field against exactly these values (else `400`).
+         * Whom a claim is for: the person. A device lists more scopes (`data.cohort_scopes`) than it signs an owner's
+         * statement at (CIRISServer 0.7.8, `src/auth/ownership.rs`, `binding_scope_of`), and a wider one shows others who
+         * owns the device: that is announcing it, which has its own page and its own question (CSD-085).
          */
-        val COHORT_SCOPES = listOf("self", "family", "community")
+        private const val CLAIM_SCOPE = "self"
 
         /** Filename of the node list written to / read from a chosen USB folder. */
         const val NODE_LIST_FILENAME = "ciris-nodes.json"
@@ -116,8 +129,8 @@ class NodeSwitcherViewModel(
      * (or back) left the whole UI branching on the OLD node's answer — stale
      * mode on node switch was a live bug. `CIRISApp` collects this to keep its
      * composable gate (and the startup lights count) in step; the shared API
-     * client's own gate is pushed directly in [switchTo]. Null until a switch
-     * resolves a verdict.
+     * client's own gate is pushed directly in [switchTo]. Null until the device
+     * last switched to has answered: what another one said is not this one's.
      */
     private val _switchedMode = MutableStateFlow<ClientMode?>(null)
     val switchedMode: StateFlow<ClientMode?> = _switchedMode.asStateFlow()
@@ -135,7 +148,7 @@ class NodeSwitcherViewModel(
      * app it is a crash of the switcher's reload). A reader now takes whichever
      * whole list is current.
      */
-    private val sessionProfiles = MutableStateFlow<List<NodeProfile>>(emptyList())
+    private val sessionProfiles = MutableStateFlow(addedBefore)
 
     /**
      * Whether the owned-nodes projection was READ (CSD-035 §2.2). A failed read
@@ -145,6 +158,31 @@ class NodeSwitcherViewModel(
      */
     private val _ownedNodesRead = MutableStateFlow<OwnedNodesRead?>(null)
     val ownedNodesRead: StateFlow<OwnedNodesRead?> = _ownedNodesRead.asStateFlow()
+
+    /**
+     * What the last read answered, or null when it did not answer: whom the device names as owner, and what it lists.
+     * [profiles] is the app's own list and always holds this device, listed or not; this is what the device said.
+     */
+    private val _ownedAnswer = MutableStateFlow<OwnedNodesDto?>(null)
+    val ownedAnswer: StateFlow<OwnedNodesDto?> = _ownedAnswer.asStateFlow()
+
+    /** How many callers wait for the read just now, and what was known before the first of them asked. */
+    private var ownedAskers = 0
+    private var ownedKnown: OwnedNodesRead? = null
+
+    /** A caller that leaves before the answer (the app moved on to another page) leaves things as they were known. */
+    private suspend fun askOwned(): OwnedNodesDto {
+        if (ownedAskers++ == 0) ownedKnown = _ownedNodesRead.value
+        _ownedNodesRead.value = OwnedNodesRead.Loading
+        try {
+            return apiClient.getOwnedNodes()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            if (ownedAskers == 1) _ownedNodesRead.compareAndSet(OwnedNodesRead.Loading, ownedKnown)
+            throw e
+        } finally {
+            ownedAskers--
+        }
+    }
 
     val activeProfile: NodeProfile?
         get() = _profiles.value.firstOrNull { it.id == _activeProfileId.value }
@@ -160,12 +198,17 @@ class NodeSwitcherViewModel(
      * phase (see [switchTo]). Any node the user added this session ([saveProfile] /
      * [connectByNodeCode]) is appended (de-duped). If the local node can't be
      * reached, fall back to a bare local-node entry so the loopback stays usable.
+     *
+     * @return what the node answered, or null when the list could not be read.
      */
-    suspend fun reload() {
+    suspend fun reload(): ai.ciris.mobile.shared.models.federation.OwnedNodesDto? {
         val owned = try {
-            apiClient.getOwnedNodes().also { _ownedNodesRead.value = OwnedNodesRead.Read }
+            askOwned().also { _ownedAnswer.value = it; _ownedNodesRead.value = OwnedNodesRead.Read }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${e.message}) — local node only")
+            PlatformLogger.w(TAG, "[reload] owned-nodes unavailable (${errorForLog(e)}) — local node only")
+            _ownedAnswer.value = null
             _ownedNodesRead.value = switcherReadFailed(e)
             null
         }
@@ -191,7 +234,8 @@ class NodeSwitcherViewModel(
                     // reachable over the mesh by key_id, which is not wired yet.
                     NodeProfile(
                         id = on.keyId,
-                        name = on.keyId,
+                        // The owner's own name for it, where they gave one.
+                        name = on.label?.takeIf { it.isNotBlank() } ?: on.keyId,
                         baseUrl = "",
                         pinnedKeyId = on.keyId,
                         isOwned = true,
@@ -216,7 +260,7 @@ class NodeSwitcherViewModel(
         PlatformLogger.i(
             TAG,
             "[reload] FINAL node list: ${_profiles.value.size} — " +
-                _profiles.value.joinToString { "${it.name}(local=${it.isLocal}, owned=${it.isOwned})" },
+                _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, owned=${it.isOwned})" },
         )
 
         // Keep the current selection if it's still present, else default to local.
@@ -224,17 +268,38 @@ class NodeSwitcherViewModel(
         _activeProfileId.value = _profiles.value.firstOrNull { it.id == current }?.id
             ?: _profiles.value.firstOrNull { it.isLocal }?.id
             ?: _profiles.value.firstOrNull()?.id
+        return owned
     }
 
-    /** The canonical local-node profile, optionally tagged with its CEG key_id. */
+    /**
+     * The canonical local-node profile, tagged with its CEG key_id when the device's answer lists it. Only then is it known
+     * to be this person's: without an answer, or with one that does not list it, nothing says who owns this device.
+     */
     private fun localNodeProfile(keyId: String?): NodeProfile = NodeProfile(
         id = NodeProfile.idFor(CIRISApiClient.LOCAL_NODE_URL),
         name = NodeProfile.LOCAL_STORED_NAME,
         baseUrl = CIRISApiClient.LOCAL_NODE_URL,
         pinnedKeyId = keyId,
         isLocal = true,
-        isOwned = true,
+        isOwned = keyId != null,
     )
+
+    /** A line of this page, in the person's language: what went wrong, or what went right. */
+    private fun said(key: String, vararg params: Pair<String, String>): String =
+        ai.ciris.mobile.shared.localization.LocalizationHelper.getString(key, params.toMap())
+
+    /** What a line calls a node: this device by the bundle's name for it, every other by its own. */
+    private fun shownName(profile: NodeProfile): String =
+        if (profile.isLocal && profile.name == NodeProfile.LOCAL_STORED_NAME) said("mobile.identity_node_this") else profile.name
+
+    private fun profileAt(address: String): NodeProfile? =
+        _profiles.value.firstOrNull { it.baseUrl.isNotBlank() && sameAddress(NodeRoutes.baseFor(it.baseUrl), address) }
+
+    /** What another device is called: the name it has here, else its [address]. */
+    fun nameAt(address: String): String = profileAt(address)?.takeIf { !it.isLocal }?.name ?: address
+
+    /** The devices added by hand in this run of the app. */
+    val added: List<NodeProfile> get() = sessionProfiles.value
 
     /** Insert or replace a session profile in both the in-memory list and the UI flow. */
     private fun upsertSessionProfile(profile: NodeProfile) {
@@ -289,7 +354,7 @@ class NodeSwitcherViewModel(
         PlatformLogger.i(
             TAG,
             "[forgetWipedNode] key=${wiped.keyId ?: "<unknown>"} @ ${wiped.baseUrl} — " +
-                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.name },
+                "node list now ${_profiles.value.size}: " + _profiles.value.joinToString { it.id },
         )
     }
 
@@ -319,9 +384,12 @@ class NodeSwitcherViewModel(
      * applies its token (in memory — the session token is NOT persisted, #125), then
      * marks it active. Screens observing [activeProfileId] should reload their data.
      *
+     * The device is asked first. The app does not go to one whose CIRIS is too old for it ([NodeRoutes.servesOldEdition]):
+     * nothing but the page that turns it away could be drawn there. A device that does not answer is not called old.
+     *
      * REMOTE-by-key_id is OUT OF SCOPE: an owned remote node from the live
      * owned-nodes projection carries no reachable endpoint (`baseUrl == ""`).
-     * Selecting one is refused with a clear "coming soon" message until mesh
+     * Selecting one is refused, and the line says what is missing, until mesh
      * addressing-by-key_id is wired.
      */
     fun switchTo(profile: NodeProfile) {
@@ -331,23 +399,36 @@ class NodeSwitcherViewModel(
         // with no endpoint, so a URL-less node cannot be selected. Nodes added by
         // URL / NodeCode this session DO carry a baseUrl and remain switchable.
         if (profile.baseUrl.isBlank()) {
-            _error.value = "${profile.name} is reachable over the mesh — switching to it is coming soon."
+            _error.value = said("mobile.manage_nodes_switch_no_address", "name" to shownName(profile))
+            return
+        }
+        // Before the first request: `http://` goes to this device and to addresses at home only (CSD-084).
+        val address = NodeRoutes.baseFor(profile.baseUrl)
+        if (!mayConnect(address)) {
+            _error.value = said("mobile.address_not_encrypted", "address" to address, "example" to HOME_ADDRESS_EXAMPLE)
             return
         }
         _isSwitching.value = true
         _error.value = null
         viewModelScope.launch {
             try {
-                PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.name}' @ ${profile.baseUrl} (local=${profile.isLocal})")
-                // The session in hand stays with its node; the profile's own, if it has one, is set below (CSD-084).
-                apiClient.keepSessionWithCurrentNode()
+                val caps = asAgentUser { apiClient.getNodeCapabilities(NodeRoutes.baseFor(profile.baseUrl)) }
+                if (NodeRoutes.servesOldEdition(caps)) {
+                    PlatformLogger.w(TAG, "[switchTo] '${profile.id}' ${NodeRoutes.refusal(caps)}: not switched")
+                    _error.value = if (profile.isLocal) said("mobile.node_too_old_for_app")
+                        else said("mobile.device_too_old_for_app", "name" to profile.name)
+                    return@launch
+                }
+                PlatformLogger.i(TAG, "[switchTo] Switching to node '${profile.id}' @ ${profile.baseUrl} (local=${profile.isLocal})")
+                if (connect != null) return@launch connect.invoke(profile)
                 apiClient.updateBaseUrl(profile.baseUrl)
                 // Apply (or skip) the node's session token on the shared client.
                 // In-memory only — #125 drops cross-launch token persistence.
                 if (profile.isAuthenticated) {
-                    apiClient.setAccessToken(profile.sessionToken!!)
+                    apiClient.setAccessToken(profile.sessionToken!!, from = profile.baseUrl)
                 }
                 val now = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+                _switchedMode.value = null
                 _activeProfileId.value = profile.id
                 _profiles.value = _profiles.value.map {
                     if (it.id == profile.id) it.copy(lastUsedEpochMs = now) else it
@@ -363,15 +444,26 @@ class NodeSwitcherViewModel(
                 PlatformLogger.i(
                     TAG,
                     "[switchTo] active='${profile.id}' — node list (${_profiles.value.size}): " +
-                        _profiles.value.joinToString { "${it.name}(local=${it.isLocal}, active=${it.id == profile.id})" },
+                        _profiles.value.joinToString { "${it.id}(local=${it.isLocal}, active=${it.id == profile.id})" },
                 )
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[switchTo] Failed: ${e.message}", e)
-                _error.value = "Could not switch to ${profile.name}: ${e.message}"
+                PlatformLogger.e(TAG, "[switchTo] Failed: ${errorForLog(e)}")
+                _error.value = said("mobile.manage_nodes_switch_failed", "name" to shownName(profile))
             } finally {
                 _isSwitching.value = false
             }
         }
+    }
+
+    /**
+     * Server Connection moved the app to [address], away from the active device, which is too old for it: the one there is
+     * active from now on. That page asked it, kept its address and moved the client; here it only takes the other's place.
+     */
+    fun movedTo(address: String) {
+        val profile = profileAt(address) ?: run { saveProfile("", address); profileAt(address) } ?: return
+        _switchedMode.value = null
+        _activeProfileId.value = profile.id
+        viewModelScope.launch { deriveModeFor(profile.baseUrl) }
     }
 
     /**
@@ -447,7 +539,7 @@ class NodeSwitcherViewModel(
                     "brainUnconfigured=$brainUnconfigured)",
             )
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${e.message}) — keeping the previous gate")
+            PlatformLogger.w(TAG, "[switchTo] mode probe failed for $baseUrl (${errorForLog(e)}) — keeping the previous gate")
         }
     }
 
@@ -500,8 +592,8 @@ class NodeSwitcherViewModel(
         val parsed = try {
             NODE_LIST_JSON.decodeFromString<ExportedNodeList>(json)
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${e.message}")
-            _error.value = "That file isn't a valid CIRIS node list: ${e.message}"
+            PlatformLogger.w(TAG, "[importNodeListJson] parse failed: ${errorForLog(e)}")
+            _error.value = said("mobile.manage_nodes_usb_not_a_list", "file" to NODE_LIST_FILENAME)
             return 0
         }
         var added = 0
@@ -535,9 +627,9 @@ class NodeSwitcherViewModel(
             val ok = writeTextFile(target, NODE_LIST_FILENAME, exportNodeListJson())
             if (ok) {
                 PlatformLogger.i(TAG, "[saveNodeListToUsb] wrote $count node(s) to $target/$NODE_LIST_FILENAME")
-                _notice.value = "Saved $count node(s) to $NODE_LIST_FILENAME on the USB folder."
+                _notice.value = said("mobile.manage_nodes_usb_saved", "file" to NODE_LIST_FILENAME, "count" to count.toString())
             } else {
-                _error.value = "Couldn't write $NODE_LIST_FILENAME to that folder — saving to USB isn't available on this device yet."
+                _error.value = said("mobile.manage_nodes_usb_not_saved", "file" to NODE_LIST_FILENAME)
             }
         }
     }
@@ -551,20 +643,31 @@ class NodeSwitcherViewModel(
         viewModelScope.launch {
             val json = readTextFile(target, NODE_LIST_FILENAME)
             if (json == null) {
-                _error.value = "No $NODE_LIST_FILENAME found in that folder — or restoring from USB isn't available on this device yet."
+                _error.value = said("mobile.manage_nodes_usb_no_file", "file" to NODE_LIST_FILENAME)
                 return@launch
             }
             val count = importNodeListJson(json)
             if (count > 0) {
-                _notice.value = "Restored $count node(s) from USB."
+                _notice.value = said("mobile.manage_nodes_usb_restored", "file" to NODE_LIST_FILENAME, "count" to count.toString())
             } else if (_error.value == null) {
-                _notice.value = "No switchable nodes found in $NODE_LIST_FILENAME."
+                _notice.value = said("mobile.manage_nodes_usb_none", "file" to NODE_LIST_FILENAME)
             }
         }
     }
 
-    private val _upgradeInProgress = MutableStateFlow(false)
-    val upgradeInProgress: StateFlow<Boolean> = _upgradeInProgress.asStateFlow()
+    private val _fedIdAdd = MutableStateFlow<FedIdAdd>(FedIdAdd.Idle)
+    /** Where Add Federation ID stands. Its own: [error] is Manage Nodes' (CIRISClient#701). */
+    val fedIdAdd: StateFlow<FedIdAdd> = _fedIdAdd.asStateFlow()
+
+    /** Add Federation ID opens: what the last visit came to is put away. An add that is still out stays, and is never sent again. */
+    fun enterAddFedId() {
+        if (_fedIdAdd.value != FedIdAdd.Running) _fedIdAdd.value = FedIdAdd.Idle
+    }
+
+    /** What an add came to ([outcome]) has been said to the person: it is put away, and not said a second time. */
+    fun fedIdAddSaid(outcome: FedIdAdd) {
+        if (outcome != FedIdAdd.Running) _fedIdAdd.compareAndSet(outcome, FedIdAdd.Idle)
+    }
 
     /**
      * **Does the logged-in owner already have a federation ID?** — detected from the
@@ -598,70 +701,82 @@ class NodeSwitcherViewModel(
         label: String? = null,
         announce: Boolean = false,
     ) {
-        if (_upgradeInProgress.value) return
-        _upgradeInProgress.value = true
-        _error.value = null
+        if (_fedIdAdd.value == FedIdAdd.Running) return
+        _fedIdAdd.value = FedIdAdd.Running
         _notice.value = null
-        viewModelScope.launch {
+        viewModelScope.launch { _fedIdAdd.value = addFedId(label, announce) }
+    }
+
+    private suspend fun addFedId(label: String?, announce: Boolean): FedIdAdd {
+        try {
+            // 1) Mint the owner's fed-ID on the local node (owner-gated; uses the
+            //    current owner session). Secure-only — substrate auto-picks custody.
+            //    A validated, non-generic label is passed by the guided flow to
+            //    avoid the ciris-client-user identity collision.
+            apiClient.mintUserIdentity(
+                label = label?.trim()?.ifBlank { null },
+                backend = null,
+                localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
+            )
+            // 2) Re-root the existing node on the just-minted fed-ID (login
+            //    preserved — non-destructive owner-binding model).
+            apiClient.upgradeOwnerToFedId(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+            PlatformLogger.i(TAG, "[upgradeToFedId] node re-rooted on a fed-ID owner-binding")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${errorForLog(e)}")
+            val refusal = refusalOrNoAnswer(e)
+            // No answer: the ID may be there all the same, so this device's list is asked.
+            if (refusal == null) reload()
+            return FedIdAdd.NotAdded(refusal, announceNotSent = announce && refusal == null)
+        }
+
+        // 3) If the user chose to announce, promote the owner-binding
+        //    self→FEDERATION + enable the identity announce. This is UPSTREAM
+        //    of traces/community. The federation sees the binding at once; only
+        //    the node's own identity announce waits for its next start. Non-fatal
+        //    — a failed announce must not undo the (successful) fed-ID upgrade, so
+        //    it is an outcome of its own rather than an error (mirrors first-run
+        //    handling).
+        var said = listOf("mobile.add_fedid_added", "mobile.add_fedid_private")
+        if (announce) {
             try {
-                // 1) Mint the owner's fed-ID on the local node (owner-gated; uses the
-                //    current owner session). Secure-only — substrate auto-picks custody.
-                //    A validated, non-generic label is passed by the guided flow to
-                //    avoid the ciris-client-user identity collision.
-                apiClient.mintUserIdentity(
-                    label = label?.trim()?.ifBlank { null },
-                    backend = null,
-                    localNodeUrl = CIRISApiClient.LOCAL_NODE_URL,
+                val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
+                // The next start only where the answer promises it, as Share my code says it.
+                said = listOf(
+                    "mobile.add_fedid_added",
+                    if (ann.nextStartAnnounced == true) "mobile.contact_code_reach_done_next_start" else "mobile.contact_code_reach_done",
                 )
-                // 2) Re-root the existing node on the just-minted fed-ID (login
-                //    preserved — non-destructive owner-binding model).
-                apiClient.upgradeOwnerToFedId(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
-                PlatformLogger.i(TAG, "[upgradeToFedId] node re-rooted on a fed-ID owner-binding")
-
-                // 3) If the user chose to announce, promote the owner-binding
-                //    self→FEDERATION + enable the identity announce. This is UPSTREAM
-                //    of traces/community; takes effect next boot. Non-fatal — a failed
-                //    announce must not undo the (successful) fed-ID upgrade, so surface
-                //    a soft notice rather than an error (mirrors first-run handling).
-                if (announce) {
-                    try {
-                        val ann = apiClient.announceOwnership(localNodeUrl = CIRISApiClient.LOCAL_NODE_URL)
-                        PlatformLogger.i(
-                            TAG,
-                            "[upgradeToFedId] announced to federation owner=${ann.owner} " +
-                                "scope=${ann.cohortScope} effect=${ann.announceTakesEffect}",
-                        )
-                    } catch (e: Exception) {
-                        PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${e.message}")
-                        _notice.value = "Fed ID added, but announcing to the federation didn't go " +
-                            "through — you can turn on announcing later. (${e.message})"
-                    }
-                }
-
-                // There is no step 4. The reasoning-traces opt-in
-                // (`PUT /v1/my-data/accord-settings`) is the Data card's write
-                // (CSD-039): it used to be issued from here as well, against
-                // `baseUrl` — a host that does not exist on a run-without-AI
-                // install — with the failure swallowed, so a person who ticked
-                // "send traces" was told nothing (CSD-086 §3). One write path,
-                // read back where it is written; the catch-up points at it.
-
-                if (_notice.value == null) {
-                    _notice.value = if (announce) {
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_announced")
-                    } else {
-                        ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.fedid_added_private")
-                    }
-                }
-                reload()
+                PlatformLogger.i(
+                    TAG,
+                    "[upgradeToFedId] announced to federation owner=${ann.owner} " +
+                        "scope=${ann.cohortScope} effect=${ann.announceTakesEffect}",
+                )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[upgradeToFedId] failed: ${e.message}", e)
-                _error.value = "Couldn't upgrade this account to a Fed ID: ${e.message}"
-            } finally {
-                _upgradeInProgress.value = false
+                PlatformLogger.w(TAG, "[upgradeToFedId] federation announce failed (non-fatal): ${errorForLog(e)}")
+                reload()
+                return FedIdAdd.NotAnnounced(refusalOrNoAnswer(e))
             }
         }
+
+        // There is no step 4. The reasoning-traces opt-in
+        // (`PUT /v1/my-data/accord-settings`) is the Data card's write
+        // (CSD-039): it used to be issued from here as well, against
+        // `baseUrl` — a host that does not exist on a run-without-AI
+        // install — with the failure swallowed, so a person who ticked
+        // "send traces" was told nothing (CSD-086 §3). One write path,
+        // read back where it is written; the catch-up points at it.
+
+        _notice.value = said.joinToString(" ") { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
+        reload()
+        return FedIdAdd.Done(said)
     }
+
+    /** The device's no, or null where no answer came: then nothing is known. */
+    private fun refusalOrNoAnswer(e: Exception): NodeRefusal? = (e as? NodeRefusal)?.takeUnless { it.isNoAnswer() }
 
     // ─── Connect-by-NodeCode: decode → connect → identity-pin → claim ─────────
     //
@@ -675,7 +790,38 @@ class NodeSwitcherViewModel(
     private val _bootstrap = MutableStateFlow(NodeBootstrapState())
     val bootstrap: StateFlow<NodeBootstrapState> = _bootstrap.asStateFlow()
 
-    fun clearBootstrap() { _bootstrap.value = NodeBootstrapState() }
+    fun clearBootstrap() { pinRun++; _bootstrap.value = NodeBootstrapState() }
+
+    /**
+     * Which press of Connect & pin the state belongs to. An answer belongs to the code it was asked for: once the code was
+     * edited or its panel closed ([clearBootstrap]), what is still out comes to nothing, neither a line nor a node.
+     */
+    private var pinRun = 0
+
+    /** A code whose node was not added, and why: typed for the page that draws it, in words for the one that draws words. */
+    private fun notPinned(problem: PinProblem, decoded: DecodedNodeCode? = null, address: String? = null) = NodeBootstrapState(
+        decoded = decoded,
+        pinProblem = problem,
+        pinAddress = address,
+        error = said(problem.messageKey, "address" to address.orEmpty(), "example" to HOME_ADDRESS_EXAMPLE),
+        phase = if (problem == PinProblem.NO_ADDRESS) BootstrapPhase.NEED_URL else BootstrapPhase.IDLE,
+    )
+
+    /** The connect step still out (reads only); the Claim page's next opening doesn't wait for it. */
+    private var connectJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * The Claim page opens (CIRISClient#701): what the last visit reached, was told or was refused is put away, and the two
+     * things the page needs first are asked. A claim that is still out stays as it is: it is waited for, never sent again.
+     */
+    fun enterClaim() {
+        if (!_bootstrap.value.claimInProgress) {
+            connectJob?.cancel()
+            clearBootstrap()
+        }
+        readClaimAge()
+        checkLocalSigner()
+    }
 
     /**
      * Derive a reachable base URL from a decoded code's [DecodedNodeCode.transportHint].
@@ -688,6 +834,19 @@ class NodeSwitcherViewModel(
         return raw?.trim()?.trimEnd('/')
     }
 
+    /** Where [code] leads, read from the code alone: nothing is asked. Null for one that doesn't decode or names no address. */
+    fun leadsTo(code: String): CodeLeads? {
+        val decoded = runCatching { NodeCodeCodec.decode(code.trim()) }.getOrNull() ?: return null
+        val address = baseUrlFor(decoded, null) ?: return null
+        val name = _profiles.value.firstOrNull { (it.pinnedKeyId == decoded.keyId || it.id == decoded.keyId) && it.name.isNotBlank() && it.name != it.baseUrl }?.let(::shownName)
+            ?: ai.ciris.mobile.shared.ceg.DeviceNames.of(decoded.keyId)
+        return CodeLeads(hostOf(address), name, refused = !mayConnect(address))
+    }
+
+    /** The scheme, host and port the app goes to: what stands before an `@` is no part of that. */
+    private fun hostOf(address: String): String =
+        address.substringBefore("://") + "://" + address.substringAfter("://").takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
+
     /**
      * Connect to a node from a pasted/scanned NodeCode and identity-pin it.
      *
@@ -699,34 +858,38 @@ class NodeSwitcherViewModel(
      */
     fun connectByNodeCode(code: String, name: String? = null, overrideUrl: String? = null) {
         if (_bootstrap.value.inProgress) return
+        val run = ++pinRun
         // Capture the raw CIRIS-V1- code now: the claim step hands it verbatim to
         // the LOCAL node, which re-decodes + signs the owner-binding delegation.
         _bootstrap.value = NodeBootstrapState(inProgress = true, phase = BootstrapPhase.DECODING, nodeCode = code)
-        viewModelScope.launch {
+        connectJob = viewModelScope.launch {
             val decoded = try {
                 NodeCodeCodec.decode(code)
             } catch (e: NodeCodeException) {
-                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${e.message}")
-                _bootstrap.value = NodeBootstrapState(error = "That is not a valid node code: ${e.message}")
+                PlatformLogger.w(TAG, "[connectByNodeCode] decode failed: ${errorForLog(e)}")
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNDECODABLE)
                 return@launch
             }
 
             val baseUrl = baseUrlFor(decoded, overrideUrl)
             if (baseUrl == null) {
-                _bootstrap.value = NodeBootstrapState(
-                    decoded = decoded,
-                    error = "This code carries no reachable address — enter the node's URL to continue.",
-                    phase = BootstrapPhase.NEED_URL,
-                )
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ADDRESS, decoded)
                 return@launch
             }
 
+            if (!mayConnect(baseUrl)) {
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.UNENCRYPTED, decoded, baseUrl)
+                return@launch
+            }
+
+            if (run != pinRun) return@launch
             _bootstrap.value = _bootstrap.value.copy(decoded = decoded, phase = BootstrapPhase.PINNING)
             try {
                 // Identity-pin: the node must serve back a NodeCode matching the
                 // one we decoded. Refuse on any mismatch (defeats a spoof node).
                 val served = apiClient.getNodeCode(baseUrl)
                 val servedDecoded = NodeCodeCodec.decode(served.code)
+                if (run != pinRun) return@launch
                 // A v3 code also commits to the node's ML-DSA-65 key: the node must serve
                 // the same commitment, or this is not the node the code names (CC 2.6.8).
                 if (!servedCodeMatches(scanned = decoded, served = servedDecoded)) {
@@ -734,10 +897,7 @@ class NodeSwitcherViewModel(
                         TAG,
                         "[connectByNodeCode] PIN MISMATCH: scanned key=${decoded.keyId} served=${servedDecoded.keyId}",
                     )
-                    _bootstrap.value = NodeBootstrapState(
-                        decoded = decoded,
-                        error = "Identity mismatch — the node at $baseUrl is NOT the one this code is for. Refusing to connect.",
-                    )
+                    _bootstrap.value = notPinned(PinProblem.MISMATCH, decoded, baseUrl)
                     return@launch
                 }
 
@@ -750,7 +910,7 @@ class NodeSwitcherViewModel(
                     pinnedPubkeyBase64 = decoded.pubkeyEd25519Base64,
                 )
                 upsertSessionProfile(profile)
-                PlatformLogger.i(TAG, "[connectByNodeCode] pinned node '${profile.name}' @ $baseUrl key=${decoded.keyId}")
+                PlatformLogger.i(TAG, "[connectByNodeCode] pinned node '${profile.id}' @ $baseUrl key=${decoded.keyId}")
                 _bootstrap.value = _bootstrap.value.copy(
                     decoded = decoded,
                     pinnedProfile = profile,
@@ -758,12 +918,11 @@ class NodeSwitcherViewModel(
                     inProgress = false,
                     error = null,
                 )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${e.message}", e)
-                _bootstrap.value = NodeBootstrapState(
-                    decoded = decoded,
-                    error = "Could not reach or verify the node at $baseUrl: ${e.message}",
-                )
+                PlatformLogger.e(TAG, "[connectByNodeCode] connect/pin failed: ${errorForLog(e)}")
+                if (run == pinRun) _bootstrap.value = notPinned(PinProblem.NO_ANSWER, decoded, baseUrl)
             }
         }
     }
@@ -785,13 +944,12 @@ class NodeSwitcherViewModel(
     fun claimAdmin(
         profile: NodeProfile,
         claimPin: String,
-        cohortScope: String = "self",
     ) {
         if (_bootstrap.value.claimInProgress) return
         // A minor band on record: the claim never starts (CIRISClient#357). Not an error, and nothing to retry.
         if (_claimAge.value == ClaimAgeGate.ADULT_REQUIRED) return
         if (!profile.isPinned) {
-            _bootstrap.value = _bootstrap.value.copy(claimError = "This node was not identity-pinned — cannot safely claim it.")
+            _bootstrap.value = _bootstrap.value.copy(claimError = said(PinProblem.UNDECODABLE.messageKey))
             return
         }
         if (claimPin.isBlank()) {
@@ -802,21 +960,13 @@ class NodeSwitcherViewModel(
             )
             return
         }
-        // The cohort scope (self|family|community) is required by the local node;
-        // a missing/invalid value → 400. Validate before the round-trip.
-        if (cohortScope !in COHORT_SCOPES) {
-            _bootstrap.value = _bootstrap.value.copy(
-                claimError = "Choose who this node belongs to (self, family, or community) before claiming it.",
-            )
-            return
-        }
         // The target node's full NodeCode (captured during connect). The local
         // node re-decodes it and signs the owner-binding delegation against it. We
         // need the original CIRIS-V1- string, not just the pinned halves.
         val targetNodeCode = _bootstrap.value.nodeCode
         if (targetNodeCode.isNullOrBlank()) {
             _bootstrap.value = _bootstrap.value.copy(
-                claimError = "Missing the node's code — re-scan or paste the CIRIS-V1- code before claiming.",
+                claimError = said(PinProblem.UNDECODABLE.messageKey),
             )
             return
         }
@@ -825,12 +975,14 @@ class NodeSwitcherViewModel(
             claimError = null,
             claimFailure = null,
             claimErrorDetail = null,
+            claimMaybeYours = false,
+            claimNoAnswer = null,
             claimedRole = null,
             claimAnchor = StepOutcome(),
             claimAnchorTemplate = null,
             claimAnchorDigest = null,
         )
-        viewModelScope.launch { sendClaim(profile, targetNodeCode, claimPin, cohortScope) }
+        viewModelScope.launch { sendClaim(profile, targetNodeCode, claimPin, CLAIM_SCOPE) }
     }
 
     /**
@@ -843,7 +995,7 @@ class NodeSwitcherViewModel(
     internal suspend fun sendClaim(profile: NodeProfile, targetNodeCode: String, claimPin: String, cohortScope: String) {
         run {
             if (ensureClaimAge() == ClaimAgeGate.ADULT_REQUIRED) {
-                PlatformLogger.i(TAG, "[claimAdmin] not started: an adult is required")
+                PlatformLogger.i(TAG, "[claimAdmin] not started")
                 _bootstrap.value = _bootstrap.value.copy(claimInProgress = false)
                 return
             }
@@ -859,6 +1011,7 @@ class NodeSwitcherViewModel(
                     apiClient.claimRemote(nodeCode = code, claimPin = pin, cohortScope = scope, targetUrl = url)
                 }).invoke(targetNodeCode, claimPin.trim(), cohortScope, profile.baseUrl)
                 PlatformLogger.i(TAG, "[claimAdmin] local node claimed ${profile.baseUrl} → role=${resp.role}")
+                if (resp.role != null) claimsUnanswered -= profile.pinnedKeyId
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
                     claimedRole = resp.role,
@@ -871,41 +1024,65 @@ class NodeSwitcherViewModel(
                 // A cancelled scope is not a failed claim.
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[claimAdmin] failed: ${e.message}", e)
-                // An answer is a NodeRefusal (its id, status and body); anything
-                // else is no answer, worded from the exception (CIRISClient#642).
+                PlatformLogger.e(TAG, "[claimAdmin] failed: ${errorForLog(e)}")
+                // An answer is a NodeRefusal with an id, or a 4xx. Anything else (no answer at all, or a 5xx that names no
+                // reason) doesn't say whether the claim landed: this device's own list is asked (CIRISClient#680).
+                val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
+                if (refusal == null || refusal.isNoAnswer()) {
+                    claimWithoutAnAnswer(profile)
+                    return
+                }
                 // FOUR OUTCOMES, NOT TWO. See [ClaimFailure]: a wrong PIN, an
                 // already-owned node, an unreachable target and a malformed
                 // NodeCode need different next actions, and the previous
                 // two-way split (PIN prose, else the raw message) made the
                 // three non-PIN cases indistinguishable to an operator
                 // claiming a fleet. Classified on the server's stable codes.
-                val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal
-                val said = refusal?.let { ai.ciris.mobile.shared.models.claimRefusalText(it.statusCode, it.reasonId, it.body) } ?: e.message
+                val said = ai.ciris.mobile.shared.models.claimRefusalText(refusal.statusCode, refusal.reasonId, refusal.body)
                 val failure = ai.ciris.mobile.shared.models.classifyClaimFailure(said)
+                // This device says the same whether the claim never got to the other one or that one's answer was lost
+                // (CIRISServer 0.7.8, `src/claim_remote.rs`: every failed send is this id): not known either.
+                if (refusal.reasonId == "claim.target_unreachable") {
+                    claimWithoutAnAnswer(profile, failure)
+                    return
+                }
                 _bootstrap.value = _bootstrap.value.copy(
                     claimInProgress = false,
                     claimFailure = failure,
+                    claimMaybeYours = failure == ai.ciris.mobile.shared.models.ClaimFailure.ALREADY_CLAIMED &&
+                        profile.pinnedKeyId in claimsUnanswered,
                     // What was said is KEPT whole alongside the classification,
                     // never replaced by it.
                     claimErrorDetail = said,
-                    claimError = when (failure) {
-                        // By id, through the bundle (#184): the PIN is a file,
-                        // never a console, and an owned node has none at all.
-                        ai.ciris.mobile.shared.models.ClaimFailure.PIN_REJECTED,
-                        ai.ciris.mobile.shared.models.ClaimFailure.ALREADY_CLAIMED ->
-                            ai.ciris.mobile.shared.localization.LocalizationHelper
-                                .getString(failure.messageKey!!)
-                        ai.ciris.mobile.shared.models.ClaimFailure.UNREACHABLE ->
-                            "Could not reach that node to claim it — check the address in its NodeCode and that the node is running."
-                        ai.ciris.mobile.shared.models.ClaimFailure.BAD_NODE_CODE ->
-                            "That NodeCode could not be read — re-scan or re-paste the full CIRIS-V1- code."
-                        ai.ciris.mobile.shared.models.ClaimFailure.UNKNOWN ->
-                            refusal?.let(::unknownClaimRefusal) ?: "Claim failed: ${e.message}"
-                    },
+                    // By id, through the bundle (#184): the PIN is a file,
+                    // never a console, and an owned node has none at all.
+                    claimError = failure.messageKey?.let { ai.ciris.mobile.shared.localization.LocalizationHelper.getString(it) }
+                        ?: unknownClaimRefusal(refusal),
                 )
             }
         }
+    }
+
+    /** The devices (by key) whose claim got no answer: an owner one of them has afterwards can be this person. */
+    private val claimsUnanswered = mutableSetOf<String?>()
+
+    /**
+     * The claim got no answer, so it isn't known whether it landed (CSD-085, CIRISClient#680). This device's own list of
+     * what its owner owns is read once and the page says what it holds, after [because] where this device said why. The
+     * claim is never sent again from here.
+     */
+    private suspend fun claimWithoutAnAnswer(profile: NodeProfile, because: ai.ciris.mobile.shared.models.ClaimFailure? = null) {
+        val asked = _bootstrap.value.copy(claimInProgress = false, claimFailure = because, claimNoAnswer = ClaimAfterNoAnswer.READING)
+        _bootstrap.value = asked
+        val owned = reload()
+        val found = when {
+            owned == null -> ClaimAfterNoAnswer.UNREAD
+            owned.nodes.any { it.keyId == profile.pinnedKeyId } -> ClaimAfterNoAnswer.YOURS
+            else -> ClaimAfterNoAnswer.NOT_LISTED
+        }
+        if (found == ClaimAfterNoAnswer.YOURS) claimsUnanswered -= profile.pinnedKeyId else claimsUnanswered += profile.pinnedKeyId
+        // Only on the claim it is about: the person may have started over while the list was read.
+        _bootstrap.update { if (it === asked) it.copy(claimNoAnswer = found) else it }
     }
 
     /**
@@ -1000,23 +1177,30 @@ class NodeSwitcherViewModel(
      * which has no local runtime at all and therefore cannot claim anything.
      */
     fun checkLocalSigner() {
+        _localSignerReady.value = null
         viewModelScope.launch {
             val ready = runCatching {
                 apiClient.isLocalNodeUp(ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
             }.getOrDefault(false)
             PlatformLogger.i(TAG, "[claimAdmin] local signer ready=$ready")
-            _bootstrap.value = _bootstrap.value.copy(localSignerReady = ready)
-            if (ready) {
-                val declared = apiClient.getNodeCohortScopes(ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL)
-                PlatformLogger.i(TAG, "[claimAdmin] cohort scopes declared=${declared ?: "none (older node)"}")
-                _cohortScopes.value = cohortChoices(declared)
-            }
+            _localSignerReady.value = ready
         }
     }
 
-    private val _cohortScopes = MutableStateFlow(cohortChoices(null))
-    /** The scopes the claim may name, narrowest first; `self` is always first. */
-    val cohortScopes: StateFlow<List<String>> = _cohortScopes.asStateFlow()
+    private val _localSignerReady = MutableStateFlow<Boolean?>(null)
+    /**
+     * Can this device sign a claim at all?
+     *
+     * The owner-binding is built and hybrid-signed by the operator's OWN node --
+     * the app performs no crypto by design -- so claiming requires the local
+     * node to be up. `null` while it is asked, `false` when it is not reachable.
+     *
+     * Asked BEFORE the operator is asked for a NodeCode and a one-time PIN.
+     * Collecting both secrets and only then failing at the POST wastes a
+     * console trip, and the one-time PIN may be consumed or re-read for nothing.
+     * It is about this device and not about one claim, so starting over keeps it.
+     */
+    val localSignerReady: StateFlow<Boolean?> = _localSignerReady.asStateFlow()
 
     // LAST in the class, on purpose. `reload()` writes `_ownerHasFedId`, which is
     // declared far below where this block used to sit, and initializers run in
@@ -1052,19 +1236,24 @@ val MINOR_BANDS: Set<String> = setOf("minor", "under_13", "13_15", "16_17")
 /** Only a minor band on record refuses; `adult`, `unknown` and anything unrecognised do not. */
 fun claimAgeGate(band: String): ClaimAgeGate = if (band in MINOR_BANDS) ClaimAgeGate.ADULT_REQUIRED else ClaimAgeGate.OPEN
 
-/** The three scopes every node's claim routes accept (before CIRISServer#666). */
-val LEGACY_COHORT_SCOPES = listOf("self", "family", "community")
+/**
+ * Why a code's node was not added (CSD-035). The first three are a no: this device can't read the code, the code says no
+ * address, the device at the address is another one. The last is no answer to go by, which is not a no.
+ */
+enum class PinProblem(val messageKey: String) {
+    UNDECODABLE("auth.claim.node_code_invalid"),
+    NO_ADDRESS("mobile.manage_nodes_pin_no_address"),
+    MISMATCH("mobile.manage_nodes_pin_mismatch"),
+    NO_ANSWER("mobile.manage_nodes_pin_no_answer"),
+    /** `http://` to an address that isn't at home: nothing was sent there. */
+    UNENCRYPTED("mobile.address_not_encrypted"),
+}
 
 /**
- * The cohort choices to offer for a claim: the node's own list
- * (`data.cohort_scopes`, widening order) when it declares one that includes
- * `self`, otherwise the three every node accepts. `self` always leads, because
- * a claim is normally `self` and announcing re-signs it at `federation` (CC 3.2).
+ * Where a code leads, before anything is asked: [address], the [name] that device has here, if any, and whether the app
+ * connects to such an address at all ([mayConnect]).
  */
-fun cohortChoices(declared: List<String>?): List<String> {
-    val scopes = declared?.distinct()?.takeIf { "self" in it } ?: return LEGACY_COHORT_SCOPES
-    return listOf("self") + scopes.filter { it != "self" }
-}
+data class CodeLeads(val address: String, val name: String?, val refused: Boolean)
 
 /** Phase of the NodeCode bootstrap, for driving the connect/pin/claim UI. */
 enum class BootstrapPhase { IDLE, DECODING, NEED_URL, PINNING, PINNED }
@@ -1081,6 +1270,9 @@ data class NodeBootstrapState(
     val decoded: DecodedNodeCode? = null,
     /** Set once the node is reached AND identity-pinned; ready to claim/switch. */
     val pinnedProfile: NodeProfile? = null,
+    /** Why the code's node was not added; [pinAddress] is where it was asked for. */
+    val pinProblem: PinProblem? = null,
+    val pinAddress: String? = null,
     val error: String? = null,
     val claimInProgress: Boolean = false,
     /** Non-null on a successful claim (e.g. "SYSTEM_ADMIN"). */
@@ -1097,18 +1289,10 @@ data class NodeBootstrapState(
      * happened, and an unrecognised refusal must still reach the operator.
      */
     val claimErrorDetail: String? = null,
-    /**
-     * Can this device sign a claim at all?
-     *
-     * The owner-binding is built and hybrid-signed by the operator's OWN node --
-     * the app performs no crypto by design -- so claiming requires the local
-     * node to be up. `null` while unchecked, `false` when it is not reachable.
-     *
-     * Checked BEFORE the operator is asked for a NodeCode and a one-time PIN.
-     * Collecting both secrets and only then failing at the POST wastes a
-     * console trip, and the one-time PIN may be consumed or re-read for nothing.
-     */
-    val localSignerReady: Boolean? = null,
+    /** The device has an owner already, and an earlier claim of it got no answer: that owner can be this person. */
+    val claimMaybeYours: Boolean = false,
+    /** The claim got no answer: what this device's own list said about it. `null` when the claim was answered. */
+    val claimNoAnswer: ClaimAfterNoAnswer? = null,
     /** The owner's approval of the signed template's base link, folded into the claim; NONE when nothing was approved. */
     val claimAnchor: StepOutcome = StepOutcome(),
     /** The template the anchor line names, when the profile was seen anchored. */
@@ -1118,6 +1302,34 @@ data class NodeBootstrapState(
 ) {
     val isPinned: Boolean get() = pinnedProfile != null
     val isAdminClaimed: Boolean get() = claimedRole != null
+}
+
+/** Where Add Federation ID stands (CSD-086): one chain, from one confirm. */
+sealed interface FedIdAdd {
+    data object Idle : FedIdAdd
+    /** From the confirm to the end of the chain. */
+    data object Running : FedIdAdd
+    /** All that was asked for went through: the sentences that say so, by key. */
+    data class Done(val words: List<String>) : FedIdAdd
+    /**
+     * The ID was not made, or this device not re-rooted on it: [refusal], or null where no answer came and it isn't known.
+     * [announceNotSent]: it isn't known, and the chain stopped before the announcement the person had said yes to.
+     */
+    data class NotAdded(val refusal: NodeRefusal?, val announceNotSent: Boolean = false) : FedIdAdd
+    /** The ID is added, and the announce did not land: [refusal], or null where no answer came and it isn't known. */
+    data class NotAnnounced(val refusal: NodeRefusal?) : FedIdAdd
+}
+
+/** What this device's own list of owned devices said after a claim that got no answer (CSD-085): each has its own sentence. */
+enum class ClaimAfterNoAnswer(val messageKey: String) {
+    /** The list is being read. */
+    READING("mobile.claim_node_no_answer_not_known"),
+    /** The device is on the list: it is this person's. */
+    YOURS("mobile.claim_node_no_answer_yours"),
+    /** It is not on the list. The other device may still have taken the claim, so this is not a no. */
+    NOT_LISTED("mobile.claim_node_no_answer_not_listed"),
+    /** The list could not be read either. */
+    UNREAD("mobile.claim_node_no_answer_not_known"),
 }
 
 /** One node in the portable USB node-list file ([NodeSwitcherViewModel.NODE_LIST_FILENAME]). */
@@ -1147,11 +1359,13 @@ sealed interface OwnedNodesRead {
 }
 
 /**
- * CSD-035: Manage nodes draws its failure block and the "unverified" note for [OwnedNodesRead.Failed] only,
- * so a refused read (403 `auth.loopback_only`, what a remote device gets) is stored as Failed there; its
- * message carries the node's reason or status.
+ * CSD-035: what a thrown read is on the Nodes page: the device's no with its reason, or a read that failed. Every node this
+ * app serves mounts the route, so a bare 404 is no answer of the device's own ([servedEverywhere]).
  */
-fun switcherReadFailed(e: Throwable): OwnedNodesRead = OwnedNodesRead.Failed(ReadFailure.of(e))
+fun switcherReadFailed(e: Throwable): OwnedNodesRead = when (val read = ownedNodesReadFailed(e)) {
+    is OwnedNodesRead.Failed -> OwnedNodesRead.Failed(read.failure.servedEverywhere())
+    else -> read
+}
 
 /** CSD-132 / CSD-133: classify a thrown owned-nodes read. A refusal by id, or a 401/403, is [OwnedNodesRead.Refused]. */
 fun ownedNodesReadFailed(e: Throwable): OwnedNodesRead =
@@ -1161,20 +1375,32 @@ fun ownedNodesReadFailed(e: Throwable): OwnedNodesRead =
         OwnedNodesRead.Failed(ReadFailure.of(e))
     }
 
-/** What the Nodes list draws above/instead of its rows. */
+/** What the Nodes page draws above/instead of its rows. */
 enum class NodesListBody { LOADING, EMPTY, LIST, LIST_UNVERIFIED }
 
 /**
  * CSD-035 §2.2, pure so it is testable without Compose. A failed projection
  * read draws its rows as UNVERIFIED (the local fallback plus anything added
  * this session) under an error block, never as a plain list: an unreachable
- * local node and a node that owns nothing are different facts.
+ * local node and a node that owns nothing are different facts. While the read
+ * is out there is no list at all: what an earlier read said is not its answer.
  */
-fun nodesListBody(read: OwnedNodesRead?, profiles: List<NodeProfile>): NodesListBody = when {
+fun nodesListBody(read: OwnedNodesRead?, rows: List<NodeProfile>): NodesListBody = when {
     read is OwnedNodesRead.Failed || read is OwnedNodesRead.Refused -> NodesListBody.LIST_UNVERIFIED
-    (read == null || read == OwnedNodesRead.Loading) && profiles.isEmpty() -> NodesListBody.LOADING
-    profiles.isEmpty() -> NodesListBody.EMPTY
+    read == null || read == OwnedNodesRead.Loading -> NodesListBody.LOADING
+    rows.isEmpty() -> NodesListBody.EMPTY
     else -> NodesListBody.LIST
+}
+
+/**
+ * CSD-035: which of the app's own list the Nodes page draws, in the graph and in the list alike. That list always holds this
+ * device, so that the app has somewhere to stand; an answer that [listed] nothing is not a list of one. Beside a node added
+ * this session this device stays, because it is the way back.
+ */
+fun nodesDrawn(read: OwnedNodesRead?, listed: Boolean, profiles: List<NodeProfile>): List<NodeProfile> = when {
+    read == null || read == OwnedNodesRead.Loading -> emptyList()
+    read == OwnedNodesRead.Read && !listed && profiles.all { it.isLocal } -> emptyList()
+    else -> profiles
 }
 
 /**

@@ -73,23 +73,6 @@ val SUPPORTED_LANGUAGES = listOf(
     SupportedLanguage("yo", "Yorùbá", "Yoruba")
 )
 
-/**
- * Location search result from GeoNames database.
- * Used for typeahead autocomplete in the PREFERENCES step.
- */
-data class LocationSearchResult(
-    val city: String,
-    val region: String?,
-    val country: String,
-    val countryCode: String,
-    val latitude: Double,
-    val longitude: Double,
-    val population: Int,
-    val timezone: String?,
-    val displayName: String  // Pre-formatted "City, Region, Country"
-)
-
-
 /** How a step asked of the node ended. */
 @Serializable
 enum class StepOutcomeKind {
@@ -155,11 +138,15 @@ data class SetupCompleteOutcome(
 )
 
 /**
- * The first run's two paths: a NEW CIRIS ID, or this device added to an EXISTING one ("Already use CIRIS on
+ * How the wizard is entered. The first run's two paths: a NEW CIRIS ID, or this device added to an EXISTING one ("Already use CIRIS on
  * another device?", a secondary link on step 1). A live add-device request locks the path until it is cancelled.
  */
 @Serializable
-enum class IdentityPath { NEW, EXISTING }
+enum class IdentityPath {
+    NEW, EXISTING,
+    /** Not a first run: this device has its owner, who is signed in and sets up the AI assistant alone (CIRISClient#743). */
+    OWNER,
+}
 
 
 /** Can this node add a device at all? Learned from `GET /v1/setup/add-device`. */
@@ -229,7 +216,7 @@ data class AddDeviceSetupState(
     val session: String? = null,
     /** The identity being joined, once the approval verified. */
     val ownerKeyId: String? = null,
-    /** The node's `detail` for `failed`, or its English for a refusal. */
+    /** The node's English for an end or a refusal: drawn where the bundle has no line for its id. */
     val detail: String? = null,
     /** The refusal's id (`add_device.*`), when [phase] is [AddDevicePhase.REFUSED]. */
     val refusalReasonId: String? = null,
@@ -240,8 +227,10 @@ data class AddDeviceSetupState(
     val cancelling: Boolean = false,
     /** How the last cancel ended, for the line shown after it. */
     val cancelOutcome: AddDeviceCancelOutcome? = null,
-    /** The node's English when a cancel was refused for another reason (the request stays live). */
+    /** The node's English when a cancel, or the read after one, was refused for another reason (the request stays live). Blank when it gave none. */
     val cancelError: String? = null,
+    /** That refusal's id: its sentence in the person's language comes before the node's English. */
+    val cancelErrorId: String? = null,
     /** The cancel got no answer: it is not known whether the request was withdrawn. The wizard re-reads. */
     val cancelUnsure: Boolean = false,
     /** The re-read after a cancel with no answer found the join still live: the cancel did not land. */
@@ -438,14 +427,17 @@ data class VerifyStatusResponse(
     val loaded: Boolean,
     /** The device's own release. Not CIRISVerify's: that is [verifyVersion]. */
     val version: String? = null,
-    /** The CIRISVerify release the answer was computed with (0.7.7: pending, CIRISServer). */
+    /** The CIRISVerify release the answer was computed with (from CIRISServer 0.7.7). */
     @SerialName("verify_version")
     val verifyVersion: String? = null,
-    /** This device's own software check (0.7.7: pending, CIRISServer). Null when the answer has none. */
+    /** This device's own software check (from CIRISServer 0.7.7). Null when the answer has none. */
     val manifest: SoftwareManifest? = null,
     /** The AI assistant's own software check, the same shape (pending, CIRISAgent). */
     @SerialName("agent_manifest")
     val agentManifest: SoftwareManifest? = null,
+    /** Said by the read, not by the answer: this device answered for itself, so nothing in it is the AI assistant's. */
+    @kotlinx.serialization.Transient
+    val deviceAnswer: Boolean = false,
     /** CIRIS Agent version */
     @SerialName("agent_version")
     val agentVersion: String? = null,

@@ -38,6 +38,10 @@ interface ChatApi {
     /** `POST {nodeUrl}/v1/chat/{id}/messages`. */
     suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult
 
+    /** The same route, answering the message [replyTo] (0.6: `reply_to`, a row id). */
+    suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String): SendChatMessageResult =
+        throw UnsupportedOperationException("reply")
+
     /** The same route, carrying a file already in this room ([body] is its caption, and may be blank). */
     suspend fun sendAttachment(nodeUrl: String, communityId: String, body: String, attachmentId: String): SendChatMessageResult =
         throw UnsupportedOperationException("sendAttachment")
@@ -45,6 +49,10 @@ interface ChatApi {
     /** `POST {nodeUrl}/v1/chat/{id}/items/{itemId}/reveal`: this viewer's own consent to see one flagged item. */
     suspend fun reveal(nodeUrl: String, communityId: String, itemId: String): Unit =
         throw UnsupportedOperationException("reveal")
+
+    /** `POST …/items/{itemId}/hide`: the choice to see it taken back, for this viewer alone (0.7.7). */
+    suspend fun hide(nodeUrl: String, communityId: String, itemId: String): Unit =
+        throw UnsupportedOperationException("hide")
 
     /**
      * A room moderator's decision on one item (0.5.246): `…/items/{itemId}/flag`
@@ -97,10 +105,15 @@ class ClientChatApi(private val client: CIRISApiClient) : ChatApi {
         client.listChatMessages(communityId, nodeUrl = nodeUrl)
     override suspend fun send(nodeUrl: String, communityId: String, body: String): SendChatMessageResult =
         client.sendChatMessage(communityId, body, nodeUrl = nodeUrl)
+    override suspend fun reply(nodeUrl: String, communityId: String, body: String, replyTo: String): SendChatMessageResult =
+        client.sendChatMessage(communityId, body, nodeUrl = nodeUrl, replyTo = replyTo)
     override suspend fun sendAttachment(nodeUrl: String, communityId: String, body: String, attachmentId: String): SendChatMessageResult =
         client.sendChatMessage(communityId, body, attachmentId = attachmentId, nodeUrl = nodeUrl)
     override suspend fun reveal(nodeUrl: String, communityId: String, itemId: String) =
         client.revealRoomItem(communityId, itemId, nodeUrl = nodeUrl)
+
+    override suspend fun hide(nodeUrl: String, communityId: String, itemId: String) =
+        client.hideRoomItem(communityId, itemId, nodeUrl = nodeUrl)
 
     override suspend fun moderateItem(nodeUrl: String, communityId: String, itemId: String, contentClass: String?) =
         client.moderateRoomItem(communityId, itemId, contentClass, nodeUrl = nodeUrl)

@@ -1,0 +1,33 @@
+# Pages that open from another page, one press deeper than the shell's own walk (testing/gate/nav_map.py). `from` is a page
+# that has a walk, or one of this file; `press` is what is pressed there. Without `from` the walk starts at the shell.
+MePage:            {press: [destination_me]}
+MorePage:          {press: [destination_more]}
+NetworkIdentity:   {from: LayerGlobalCommons, press: [tile_federation_identity]}
+NetworkTrustGraph: {from: LayerGlobalCommons, press: [tile_federation_trust_graph]}
+NetworkPeers:      {from: LayerGlobalCommons, press: [tile_federation_peers]}
+NetworkInterfaces: {from: LayerGlobalCommons, press: [tile_federation_interfaces]}
+NetworkQueue:      {from: LayerGlobalCommons, press: [tile_federation_queue]}
+NetworkContent:    {from: LayerGlobalCommons, press: [tile_federation_content]}
+NetworkPeerDetail: {from: NetworkPeers, press: ["peer_row_<peer>"]}
+TrustRoot:         {from: Accord, press: [btn_accord_open_trust_root]}
+VerifyAgent:       {from: ManageNodes, press: [btn_manage_nodes_verify]}
+ClaimNode:         {from: MyDevices, press: [btn_my_devices_claim]}
+# Pages before sign-in. `signed_out`: the walk signs out through the app, so the cases of these pages come after all others and each of
+# them begins with a real sign-in. `back` is what is pressed on a page to come back to the one it opens from.
+Login:             {press: [destination_me, nav_me_id, btn_logout, btn_sign_out_confirm], signed_out: true}
+# `answered`: what the node is made to say, from the start of the app on, for as long as cases of this page run, because the node of a run does
+# not say it, or not always. The rest of the node stays the real one. Here its word for itself, which the page draws: the node of a run is
+# `degraded` while the computer is busy.
+ServerConnection:
+  from: Login
+  press: [btn_server_status]
+  back: [btn_server_back]
+  answered: {GET /v1/system/health: {status: 200, body: {data: {status: ok, role: fabric-node, agent: {folded: false, reachable: false}}}}}
+# Add a CIRIS ID is there only over such an answer: the owner of this device has no CIRIS ID yet. Manage nodes opens on its graph; the
+# button stands over the list.
+AddFederationId:
+  from: ManageNodes
+  press: [btn_nodes_view_list, btn_add_federation_id]
+  answered: {GET /v1/setup/owned-nodes: {status: 200, body: {owner: null, nodes: []}}}
+# The page every start passes through: the app is closed, the answers are armed, and it is started.
+Startup: {start: true}

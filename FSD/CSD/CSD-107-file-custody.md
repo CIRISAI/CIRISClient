@@ -236,7 +236,7 @@ instances:
       refused:          "custody = ok and custody.kind = refused"
       waiting:          "custody = ok and custody.kind = awaiting_key"
       populated:        answered
-    was: {loading: custody_loading, error: custody_error, refused: custody_error, waiting: custody_awaiting_key}
+    was: {loading: custody_loading, error: custody_error, refused: custody_error, waiting: custody_awaiting_key, populated: card_file_custody}
   # The card frame: its own tag is drawn only for an answer.
   - {id: card, primitive: CardShell, present: answered, was: card_file_custody}
   - id: devices
@@ -246,7 +246,7 @@ instances:
     states:
       empty:     "not custody.rows and not custody.counted"
       populated: "custody.rows or custody.counted"
-    was: {empty: custody_empty}
+    was: {empty: custody_empty, populated: text_custody_summary}
   # 0.6 (the Kotlin draws these with their own tags, not the 0.5 ones): what devices reported.
   - id: devices_v62
     primitive: StateBlock
@@ -255,7 +255,7 @@ instances:
     states:
       empty:     "not custody.rows"
       populated: "custody.rows"
-    was: {empty: state_custody_v62_empty}
+    was: {empty: state_custody_v62_empty, populated: txt_custody_v62_summary}
   - {id: summary_v62, primitive: FieldRow, of: custody, present: "answered and v62 and custody.rows", was: txt_custody_v62_summary}
   - {id: device_v62, primitive: ItemRow, of: custody, per: device, present: "answered and v62 and custody.rows", was: "row_custody_v62_device_$key"}
   - {id: holds_v62, primitive: FieldRow, of: custody, per: device, present: "answered and v62 and custody.rows", was: "txt_custody_v62_state_$key"}
@@ -387,7 +387,7 @@ type.
 
 Refusals (each a status and a reason id; a 404 **with** a body is a refusal; a
 404 with no reason id is a read that failed, drawn as `custody_error`). Every id has English
-in `en.json`; the wording is the node's, drawn by id (`localizedString(reasonId)`), with the node's
+in `en.json`, the node's own or worded for the person, drawn by id (`localizedString(reasonId)`), with the node's
 detail under it:
 
 | status | reason id | when |

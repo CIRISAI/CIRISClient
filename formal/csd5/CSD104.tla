@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 10370 distinct states with this model; TLC
+   The Python explorer reaches 7777 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_peer(s) == [s EXCEPT !.r_peer = "pending", !.c_peer_kind = "-", !.c_peer_trust = "-"]
+Ask_peer(s) == [s EXCEPT !.r_peer = "pending", !.c_peer_kind = "-", !.c_peer_trust = "-", !.c_peer_kept = "-"]
 Ask_sas(s) == [s EXCEPT !.r_sas = "pending", !.c_sas_kind = "-", !.c_sas_verified = "-"]
 Set_appearance_open_false(s) == [s EXCEPT !.l_appearance_open = "false"]
 Set_banner_false(s) == [s EXCEPT !.l_banner = "false"]
@@ -39,9 +39,8 @@ Norm(s) ==
         n3 == IF (n2.l_appearance_open = "true") THEN n2 ELSE Drop_bg(n2)
     IN  n3
 
-Init == st \in {
-        [x_window |-> window0,
-         l_appearance_open |-> "false",
+Init == st =
+        [l_appearance_open |-> "false",
          l_icon |-> "blank",
          l_fg |-> "blank",
          l_bg |-> "blank",
@@ -51,18 +50,18 @@ Init == st \in {
          r_peer |-> "idle",
          c_peer_kind |-> "-",
          c_peer_trust |-> "-",
+         c_peer_kept |-> "-",
          r_sas |-> "idle",
          c_sas_kind |-> "-",
          c_sas_verified |-> "-",
-         sheet |-> "none"] :
-        window0 \in {"compact", "wide"}}
+         sheet |-> "none"]
 
-Answers_peer == {a \in [kind : {"found", "not_found", "refused"}, trust : {"trusted", "untrusted", "blocked", "unknown"}] : ((a.kind = "found") \/ (a.trust = "trusted"))}
+Answers_peer == {a \in [kind : {"found", "not_found", "refused"}, trust : {"trusted", "untrusted", "blocked", "unknown"}, kept : {"false", "true"}] : ((a.kind = "found") \/ ((a.trust = "trusted") /\ (~(a.kept = "true"))))}
 
 Answer_peer ==
     /\ st.r_peer = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_peer = "failed"])
-       \/ \E a \in Answers_peer : st' = Norm([st EXCEPT !.r_peer = "ok", !.c_peer_kind = a.kind, !.c_peer_trust = a.trust])
+       \/ \E a \in Answers_peer : st' = Norm([st EXCEPT !.r_peer = "ok", !.c_peer_kind = a.kind, !.c_peer_trust = a.trust, !.c_peer_kept = a.kept])
 
 Answers_sas == {a \in [kind : {"ready", "not_in_directory", "not_mounted"}, verified : {"false", "true"}] : ((a.kind = "ready") \/ (~(a.verified = "true")))}
 
@@ -95,12 +94,6 @@ Edit_bg ==
          /\ ~(c = st.l_bg /\ (c = "blank"))
          /\ st' \in {Norm(t) : t \in {[st EXCEPT !.l_bg = c]}}
 
-Press_back ==
-    /\ st.sheet = "none"
-    /\ (st.x_window = "wide")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
 Press_refresh ==
     /\ st.sheet = "none"
     /\ TRUE
@@ -131,9 +124,15 @@ Press_sas_withdraw ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_sas(Set_outcome_error_failed(st))} \cup {Ask_sas(Set_outcome_error_none(st))} \cup {Ask_sas(Set_outcome_error_refused(st))})}
 
+Press_block ==
+    /\ st.sheet = "none"
+    /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (~(st.c_peer_kept = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_trust_set ==
     /\ st.sheet = "none"
-    /\ ((st.r_peer = "ok") /\ (st.c_peer_kind = "found"))
+    /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.c_peer_kept = "true"))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_peer(Set_banner_true(st))} \cup {Set_banner_false(st)} \cup {Set_banner_true(st)})}
 
@@ -161,12 +160,12 @@ Next ==
     \/ Edit_icon
     \/ Edit_fg
     \/ Edit_bg
-    \/ Press_back
     \/ Press_refresh
     \/ Press_copy_key
     \/ Press_sas_match
     \/ Press_sas_mismatch
     \/ Press_sas_withdraw
+    \/ Press_block
     \/ Press_trust_set
     \/ Press_appearance_expand
     \/ Press_appearance_save
@@ -234,5 +233,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
     /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.r_sas = "ok")) /\ (st.c_sas_kind = "ready")) => st.r_sas = "ok")
     /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.l_mismatch = "true")) /\ (st.c_peer_trust \in {"untrusted", "blocked"})) => st.r_peer = "ok")
-    /\ (((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) => st.r_peer = "ok")
+    /\ ((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (st.c_peer_kept = "true")) => st.r_peer = "ok")
+    /\ (((((st.r_peer = "ok") /\ (st.c_peer_kind = "found")) /\ (~(st.c_peer_kept = "true"))) /\ (st.c_peer_trust = "blocked")) => st.r_peer = "ok")
 ================================================================

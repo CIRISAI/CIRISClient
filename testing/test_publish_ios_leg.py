@@ -16,9 +16,15 @@ Two failures from the v0.5.225 publish run, both on `macos-14` (3-core M1,
     `--self-test` that feeds that exact output through the same expression;
     this file runs it, and proves it goes RED with the fraction left in.
 
-Neither test needs a Mac. The macOS-only half — that the bounded link actually
-fits in 4 GB — is a budget stated in the workflow comment, not a measurement,
-and the publish run is where it gets measured.
+And one from v0.7.2's, on the 14 GB `macos-15-intel`: the client had outgrown
+the link's 8 GB heap, and the release had no framework. A larger heap alone had
+stalled 0.5.227, because a JVM keeps what it once took and LLVM's memory lies
+outside it. So the two links now run on two runners at once, each in a 10 GB heap
+that is given back, and `ios-xcframework` puts them together. Run 51650645732
+linked v0.7.2's sources this way.
+
+None of these tests needs a Mac. What they hold is the arithmetic, the pieces that
+make the heap shrink, and that a link that failed can't be shipped as a framework.
 """
 
 from __future__ import annotations
@@ -57,62 +63,139 @@ def _xmx_gb(token: str) -> float:
     return n if unit == "g" else n / 1024
 
 
-@pytest.fixture(scope="module")
-def mobile_job() -> dict:
-    wf = yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))
-    jobs = [j for j in wf["jobs"].values()
-            if any(e.get("name") == "ios-xcframework"
-                   for e in j.get("strategy", {}).get("matrix", {}).get("include", []))]
-    assert len(jobs) == 1, "expected exactly one job whose matrix carries ios-xcframework"
-    return jobs[0]
+TARGETS = {"IosArm64": "iosArm64", "IosSimulatorArm64": "iosSimulatorArm64"}
 
 
 @pytest.fixture(scope="module")
-def ios_entry(mobile_job) -> dict:
-    return next(e for e in mobile_job["strategy"]["matrix"]["include"] if e["name"] == "ios-xcframework")
+def ios() -> dict:
+    """The three jobs of the iOS framework: is it built already, the links, the framework itself."""
+    jobs = yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))["jobs"]
+    return {n: jobs[n] for n in ("ios-have", "ios-link", "ios-xcframework")}
 
 
-def test_the_ios_leg_bounds_both_jvms(ios_entry):
-    args = str(ios_entry.get("gradle_args", "")).split()
-    assert "--max-workers=1" in args, "the iOS leg must link one target at a time"
-    assert "-Pkotlin.native.disableCompilerDaemon=true" in args, (
-        "without disableCompilerDaemon the link runs inside the Gradle JVM and "
-        "kotlin.native.jvmArgs is never read"
-    )
-    gradle = [a for a in args if a.startswith("-Dorg.gradle.jvmargs=")]
-    native = [a for a in args if a.startswith("-Pkotlin.native.jvmArgs=")]
-    assert len(gradle) == 1 and len(native) == 1, f"one heap each, got {args}"
-    g, n = _xmx_gb(gradle[0]), _xmx_gb(native[0])
-    runner = ios_entry["runner"]
+def _named(job: dict, name: str) -> dict:
+    found = [s for s in job["steps"] if s.get("name") == name]
+    assert len(found) == 1, f"{len(found)} steps named {name!r}"
+    return found[0]
+
+
+def test_each_link_has_a_runner_and_a_heap_that_fits_it(ios):
+    link = ios["ios-link"]
+    legs = link["strategy"]["matrix"]["include"]
+    assert {e["target"]: e["dir"] for e in legs} == TARGETS, "one link per target, and the folder Gradle writes it to"
+    assert link["strategy"]["fail-fast"] is False, "one link failing must not throw the other's hours away"
+    runner = link["runs-on"]
     assert runner in RUNNER_MEMORY_GB, f"unknown runner {runner!r}: add its memory to RUNNER_MEMORY_GB"
-    runner_gb = RUNNER_MEMORY_GB[runner]
-    assert g + n <= runner_gb - HEADROOM_GB, (
-        f"Gradle {g} GB + link {n} GB = {g + n} GB does not fit a {runner_gb} GB {runner} "
-        f"with {HEADROOM_GB} GB headroom (max {runner_gb - HEADROOM_GB})"
+    g, n = _xmx_gb(f"-Xmx{link['env']['GRADLE_HEAP']}"), _xmx_gb(f"-Xmx{link['env']['LINK_HEAP']}")
+    assert g + n <= RUNNER_MEMORY_GB[runner] - HEADROOM_GB, (
+        f"Gradle {g:.1f} GB + link {n} GB does not fit a {RUNNER_MEMORY_GB[runner]} GB {runner} with {HEADROOM_GB} GB headroom"
     )
-    assert n >= KGP_DEFAULT_NATIVE_HEAP_GB, (
-        f"link heap {n} GB is below KGP's own default of {KGP_DEFAULT_NATIVE_HEAP_GB} GB"
-    )
+    assert n >= KGP_DEFAULT_NATIVE_HEAP_GB, f"link heap {n} GB is below KGP's own default of {KGP_DEFAULT_NATIVE_HEAP_GB} GB"
+    assert n > 8, "8 GB ran out on 0.7.2's sources"
     assert n > g, "the link is the memory consumer; Gradle only waits on it"
 
 
-def test_every_gradle_arg_is_a_single_token(ios_entry):
-    """The Build step splices `gradle_args` in unquoted. A value with a space
-    inside a token (`-Xmx4g -XX:...` under one -P) would split into two
-    arguments Gradle cannot parse; keep each token self-contained."""
-    for tok in str(ios_entry["gradle_args"]).split():
-        assert tok.startswith(("-", "--")), f"{tok!r} is not a flag"
-        assert "=" in tok or tok.startswith("--"), f"{tok!r} carries no value"
+def test_the_link_runs_in_its_own_jvm_and_gives_its_heap_back(ios):
+    run = _named(ios["ios-link"], "Link")["run"]
+    assert "--max-workers=1" in run
+    assert "-Pkotlin.native.disableCompilerDaemon=true" in run, (
+        "without disableCompilerDaemon the link runs inside the Gradle JVM and kotlin.native.jvmArgs is never read"
+    )
+    assert '"-Pkotlin.native.jvmArgs=-Xmx$LINK_HEAP $back"' in run, "one quoted argument: Gradle splits the value itself"
+    assert '"-Dorg.gradle.jvmargs=-Xmx$GRADLE_HEAP $back"' in run
+    back = re.search(r'^\s*back="([^"]+)"$', run, re.M).group(1).split()
+    # A periodic collection of G1 is concurrent by default, and a concurrent one does not shrink the heap.
+    assert {"-XX:+UseG1GC", "-XX:-G1PeriodicGCInvokesConcurrent"} <= set(back)
+    assert any(re.fullmatch(r"-XX:G1PeriodicGCInterval=\d+", f) for f in back)
+    assert any(re.fullmatch(r"-XX:MaxHeapFreeRatio=[12]?\d", f) for f in back), "a free ratio near the default keeps the heap"
+    assert '":shared:linkReleaseFramework$TARGET"' in run
+    assert "run_with_watchdog.sh" in run
 
 
-def test_the_build_step_splices_the_args_before_the_task(mobile_job):
-    build = next(s for s in mobile_job["steps"] if s.get("name") == "Build")
-    commands = [ln.strip() for ln in str(build["run"]).splitlines()
-                if ln.strip() and not ln.strip().startswith("#")]
-    gradle = " ".join(ln for ln in commands if "gradlew" in ln)
-    assert "${{ matrix.gradle_args }}" in gradle, "the Build step never passes matrix.gradle_args"
-    assert gradle.index("${{ matrix.gradle_args }}") < gradle.index("${{ matrix.task }}")
-    assert '"${{ matrix.gradle_args }}"' not in gradle, "quoted, it becomes one unknown argument"
+def test_a_framework_is_made_of_two_links_or_of_a_prebuilt_and_is_looked_into(ios):
+    job = ios["ios-xcframework"]
+    assert set(job["needs"]) == {"ios-have", "ios-link"}
+    cond = job["if"]
+    assert "!cancelled()" in cond and "needs.ios-link.result == 'success'" in cond, (
+        "with a prebuilt the links are skipped; with a failed link there is no framework to make")
+    assert "prebuilt == 'true'" in cond
+    assert "prebuilt != 'true'" in ios["ios-link"]["if"], "a prebuilt asks for no Mac"
+    together = _named(job, "Put the two links together")["run"]
+    for t in TARGETS:
+        assert f"-x :shared:linkReleaseFramework{t}" in together, f"{t} would be linked a second time"
+    collect = _named(job, "Collect")["run"]
+    assert "packaging/check_xcframework.py" in collect
+    assert collect.index("check_xcframework.py") < collect.index("zip -qr"), "looked into before it is packed"
+
+
+def test_what_is_attached_is_named_so_and_the_links_are_not(ios):
+    """release-assets attaches every artifact named `mobile-*`."""
+    def uploads(job: dict) -> list[str]:
+        return [s["with"]["name"] for s in job["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact")]
+    assert uploads(ios["ios-link"]) == ["ios-link-${{ matrix.dir }}"]
+    assert uploads(ios["ios-xcframework"]) == ["mobile-ios-xcframework"]
+    jobs = yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))["jobs"]
+    assert uploads(jobs["android"]) == ["mobile-android-aar"]
+    assert set(jobs["release-assets"]["needs"]) == {"android", "ios-xcframework"}
+    assert "always()" in jobs["release-assets"]["if"], "the Android library is not withheld because iOS failed"
+
+
+def test_the_cache_and_the_prebuilt_ask_for_the_same_sources(ios):
+    """packaging/xcframework_key.py names a framework a person's Mac built; the cache's key names one of ours."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("xcframework_key", ROOT / "packaging" / "xcframework_key.py")
+    keys = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(keys)
+    key = _named(ios["ios-link"], "XCFramework cache")["with"]["key"]
+    assert "${{ matrix.target }}" in key, "the two links are two different things"
+    assert re.findall(r"'([^']+)'", key) == [f"{t}/**" for t in keys.TREES] + list(keys.FILES)
+    assert "packaging/xcframework_key.py" in _named(ios["ios-have"], "Look for this tree's key")["run"]
+
+
+def test_the_check_of_the_framework_holds_itself():
+    out = subprocess.run(["python3", str(ROOT / "packaging" / "check_xcframework.py"), "--self-test"], capture_output=True, text=True)
+    assert out.returncode == 0, out.stdout + out.stderr
+
+
+@pytest.mark.parametrize("on_the_index,uploaded,rc", [
+    ("all", "all", 0),
+    ("early", "all", 2),        # 0.7.2: the edge knew three wheels of an earlier upload, and a complete release was called broken
+    ("none", "all", 2),
+    ("early", "early", 1),      # what was uploaded holds no universal wheel: waiting can't mend that
+    ("all", "nothing", 1),
+    ("unreachable", "all", 3),
+])
+def test_the_index_is_asked_for_what_was_uploaded(tmp_path, monkeypatch, capsys, on_the_index, uploaded, rc):
+    import importlib.util
+    import json
+    import sys
+    import urllib.error
+    spec = importlib.util.spec_from_file_location("check_universal_wheel", ROOT / "packaging" / "check_universal_wheel.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    early = [WHEELS[w] for w in ("linux", "windows", "intel")]
+    sets = {"all": early + [WHEELS["arm"], WHEELS["universal"]], "early": early, "none": [], "nothing": []}
+
+    class Answer:
+        def __enter__(self): return self
+        def __exit__(self, *_): return False
+        def read(self):
+            return json.dumps({"files": [{"filename": n, "size": (5 if "none-any" in n else 80) << 20} for n in sets[on_the_index]]}).encode()
+
+    def ask(*_, **__):
+        if on_the_index == "unreachable":
+            raise urllib.error.URLError("no route")
+        return Answer()
+
+    monkeypatch.setattr(check.urllib.request, "urlopen", ask)
+    for n in sets[uploaded]:
+        (tmp_path / n).touch()
+    monkeypatch.setattr(sys, "argv", ["check", "9.8.7", "--uploaded", str(tmp_path)])
+    try:
+        got = check.main()
+    except SystemExit as e:
+        got = e.code
+    assert got == rc, capsys.readouterr().out
 
 
 def test_the_desktop_property_is_not_where_the_bound_lives():
@@ -131,9 +214,8 @@ def test_the_local_build_gives_the_link_its_own_heap():
     """packaging/build_xcframework_local.sh used to keep gradle.properties' heap on the theory that a desktop has
     3-4x the runner's memory. On a 16 GB M4 the release link then ran out inside the Gradle JVM ("GC overhead
     limit exceeded" in linkReleaseFrameworkIosArm64, 0.6.7), so it now uses the same split as publish.yml: the
-    link in its own JVM, Gradle in 2 GB. The link's heap is 11 GB locally, not the leg's 8 GB: on 2026-12-21 two of
-    three local release links on a 17 GB Mac died at -Xmx8g (Java heap space) and 11 GB passed. The leg keeps 8 GB,
-    its budget for the 14 GB runner, which test_the_ios_leg_bounds_both_jvms holds."""
+    link in its own JVM, Gradle in 2 GB. The link's heap is 11 GB locally: on 2026-12-21 two of three local release
+    links on a 17 GB Mac died at -Xmx8g (Java heap space) and 11 GB passed. The leg's own numbers are held above."""
     text = LOCAL_BUILD.read_text(encoding="utf-8")
     assert "-Pkotlin.native.disableCompilerDaemon=true" in text
     assert '"-Pkotlin.native.jvmArgs=-Xmx${LINK_HEAP}"' in text
@@ -188,7 +270,9 @@ def test_a_process_still_for_fewer_windows_than_the_limit_is_not_killed():
     """A paging link advances no CPU for a while and then moves again: one or
     two still heartbeats must not kill it (0.5.227, LLVMContextDispose)."""
     r = _run_watchdog("10", 4)
-    assert "Treating as hung" not in r.stdout + r.stderr, r.stdout
+    # What the watchdog says, on stdout: an older bash (macOS) writes the text of the loop it ends to stderr, this sentence in it.
+    assert "Treating as hung" not in r.stdout, r.stdout
+    assert "probe finished" in r.stdout, r.stdout
 
 
 def test_a_process_still_for_the_full_count_is_treated_as_hung():

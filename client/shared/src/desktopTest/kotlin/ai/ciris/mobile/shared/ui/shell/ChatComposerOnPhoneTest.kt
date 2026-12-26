@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.shell
 
+import ai.ciris.mobile.shared.ui.primitives.ImageComposeScene
 import ai.ciris.mobile.shared.viewmodels.foundBy
 import ai.ciris.mobile.shared.Screen
 import ai.ciris.mobile.shared.api.CIRISApiClient
@@ -20,10 +21,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.use
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -110,7 +109,7 @@ class ChatComposerOnPhoneTest {
         val vm = androidx.compose.runtime.remember {
             UserChatViewModel(CIRISApiClient(baseUrl = "http://agent.invalid:8080"), { "http://node.invalid:4243" }, OneRoom).also { made += it }
         }
-        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", onBack = {}, memberCount = 3)
+        ChatScreen(viewModel = vm, contactKeyId = null, communityId = "room-1", contactLabel = "Room", memberCount = 3)
     }
 
     /** The shell as CIRISApp hosts it on a phone, around [screen]'s content. */

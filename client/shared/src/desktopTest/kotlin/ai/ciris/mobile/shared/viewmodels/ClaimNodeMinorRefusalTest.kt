@@ -3,6 +3,7 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.NodeProfile
 import ai.ciris.mobile.shared.models.federation.ClaimRemoteResponse
+import ai.ciris.mobile.shared.platform.DebugLogBuffer
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
 import ai.ciris.mobile.shared.ui.screens.ClaimNodeScreen
@@ -70,6 +71,7 @@ class ClaimNodeMinorRefusalTest {
     @Test
     fun everyMinorBandOnRecordEndsBeforeTheClaimIsSent() = runBlocking {
         for (band in MINOR_BANDS) {
+            DebugLogBuffer.clear()
             val r = rig(band)
             r.vm.sendClaim(target, "CIRIS-V1-CODE", "1234-5678", "self")
             assertEquals(emptyList(), r.claims, "$band: no claim leaves this device")
@@ -83,6 +85,10 @@ class ClaimNodeMinorRefusalTest {
             r.vm.claimAdmin(target, claimPin = "1234-5678")
             assertEquals(emptyList(), r.claims)
             assertNull(r.vm.bootstrap.value.claimError)
+            // Whoever is given the log for support reads that no claim went out, and not how old the person is.
+            val log = DebugLogBuffer.entries.value.map { it.message }
+            assertTrue(log.any { it == "[claimAdmin] not started" }, "$log")
+            assertEquals(emptyList(), log.filter { "adult" in it || band in it }, band)
         }
     }
 
@@ -120,7 +126,7 @@ class ClaimNodeMinorRefusalTest {
             val seen = FirstRunKit.registered
             assertNotNull(seen["card_claim_node_refused"], "the refusal is drawn: ${seen.keys.sorted()}")
             assertEquals("CIRIS doesn't support accounts for people under 18 yet", seen["card_claim_node_refused__title"]?.text)
-            for (gone in listOf("field_claim_node_code", "field_claim_node_pin", "field_claim_node_displayname", "btn_claim_node_submit", "radio_cohort_self")) {
+            for (gone in listOf("input_claim_node_code", "input_claim_node_pin", "input_claim_node_displayname", "btn_claim_node_submit")) {
                 assertNull(seen[gone], "$gone is not drawn for a refused person")
             }
             assertTrue(TestAutomation.triggerClick("btn_claim_node_refused_help")); s.frames(5)
@@ -141,7 +147,12 @@ class ClaimNodeMinorRefusalTest {
             s.frames(30)
             val seen = FirstRunKit.registered
             assertNull(seen["card_claim_node_refused"])
-            assertNotNull(seen["field_claim_node_code"], "the form is drawn: ${seen.keys.sorted()}")
+            assertNotNull(seen["input_claim_node_code"], "the form is drawn: ${seen.keys.sorted()}")
+            // The node's one-time PIN is typed and never read back.
+            TestAutomation.requestTextInput("input_claim_node_pin", "1234-5678", clearFirst = true); s.frames(5)
+            assertNull(TestAutomation.textInputRequests.value, "the field took the PIN")
+            assertNull(TestAutomation.inputValue("input_claim_node_pin"))
+            assertNull(FirstRunKit.registered["input_claim_node_pin"]?.text)
         }
     }
 

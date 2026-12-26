@@ -11,6 +11,8 @@ import ai.ciris.mobile.shared.ui.primitives.ChipKind
 import ai.ciris.mobile.shared.ui.primitives.ChipSpec
 import ai.ciris.mobile.shared.ui.primitives.CirisButton
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
+import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.QrCode
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
@@ -21,6 +23,7 @@ import ai.ciris.mobile.shared.viewmodels.MakeReachableState
 import ai.ciris.mobile.shared.viewmodels.contactCodeRowTicked
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -83,27 +86,45 @@ fun ContactCodeCard(
             ownBlock()
             Spacer(Modifier.height(10.dp))
         }
-        when (state) {
+        Column(Modifier.testable("state_contacts_share_code", codeState(state))) { when (state) {
             ContactCodeState.Closed -> Unit
             ContactCodeState.Loading -> StateBlock(ListState.Loading, tag = PeopleTags.CODE_LOADING, inline = true)
-            is ContactCodeState.Failed -> StateBlock(
+            // No answer, or none with a reason: said as that, never as a kind of node.
+            ContactCodeState.Failed -> StateBlock(
                 ListState.Error(
                     title = localizedString("mobile.contact_code_error"),
-                    // By id when the node gave one; an id the bundle lacks resolves
-                    // to itself, so the node's English follows as the detail.
-                    // With no id the node did not answer: said as that, never as a kind of node.
-                    body = state.reasonId?.let { localizedString(it) } ?: localizedString("mobile.contact_code_no_answer"),
-                    detail = state.detail?.takeIf { it.isNotBlank() },
+                    body = localizedString("mobile.contact_code_no_answer"),
                 ),
                 tag = PeopleTags.CODE_ERROR,
                 inline = true,
             )
+            // A no is a state of its own, and its id's sentence is all that is said of it.
+            is ContactCodeState.Refused -> StateBlock(
+                ListState.Error(title = localizedString("mobile.contact_code_error"), body = sentenceFor(state.reasonId)),
+                tag = "state_contacts_share_code__refused",
+                inline = true,
+            )
             ContactCodeState.Unreachable -> Unreachable(makeReachable, onMakeReachable)
             is ContactCodeState.Ready -> Populated(state.code, nodesChoice, ticked, refusal, onChoose, onToggleNode)
-        }
+        } }
         Spacer(Modifier.height(8.dp))
         CirisTextButton(localizedString("common_close"), tag = PeopleTags.CODE_CLOSE, onClick = onClose)
     }
+}
+
+/** The bundle's sentence for a reason id, or null when it has none: the id itself is never drawn. */
+@Composable
+private fun sentenceFor(reasonId: String?): String? =
+    reasonId?.let { id -> localizedString(id).takeIf { it != id && it.isNotBlank() } }
+
+/** The code read, as `state_contacts_share_code` says it. */
+private fun codeState(state: ContactCodeState): String = when (state) {
+    ContactCodeState.Closed -> "idle"
+    ContactCodeState.Loading -> "loading"
+    ContactCodeState.Failed -> "error"
+    is ContactCodeState.Refused -> "refused"
+    ContactCodeState.Unreachable -> "empty"
+    is ContactCodeState.Ready -> "populated"
 }
 
 @Composable
@@ -113,30 +134,65 @@ private fun Unreachable(makeReachable: MakeReachableState, onMakeReachable: () -
     val sentence = localizedString("mobile.contact_code_unreachable")
     Text(sentence, style = type.body, color = t.ink, modifier = Modifier.testable(PeopleTags.CODE_UNREACHABLE, sentence))
     Spacer(Modifier.height(8.dp))
+    val busy = makeReachable == MakeReachableState.Busy
+    var asking by remember { mutableStateOf(false) }
     CirisButton(
-        label = if (makeReachable == MakeReachableState.Busy) localizedString("mobile.contact_code_make_reachable_busy")
+        label = if (busy) localizedString("mobile.contact_code_make_reachable_busy")
         else localizedString("mobile.contact_code_make_reachable"),
         tag = PeopleTags.CODE_MAKE_REACHABLE,
-        enabled = makeReachable != MakeReachableState.Busy,
-        onClick = onMakeReachable,
+        enabled = !busy,
+        onClick = { asking = true },
     )
-    val status = when (makeReachable) {
-        // Both halves, because both are true: the binding is wide now, the
-        // network announce waits for the node's next start.
-        is MakeReachableState.Done -> localizedString("mobile.contact_code_made_reachable")
-        is MakeReachableState.Failed -> localizedString("mobile.contact_code_make_reachable_failed") +
-            (makeReachable.detail?.let { " $it" } ?: "")
-        else -> null
-    }
-    status?.let {
-        Spacer(Modifier.height(6.dp))
-        Text(
-            it, style = type.body,
-            color = if (makeReachable is MakeReachableState.Failed) t.danger else t.dim,
-            modifier = Modifier.testable(PeopleTags.CODE_REACHABLE_STATUS, it),
+    // The press opens this and sends nothing: the owner's binding of this device goes out to the whole federation,
+    // and only the yes sends it (CIRISClient#682).
+    if (asking && !busy) {
+        ConfirmSheet(
+            title = localizedString("mobile.contact_code_make_reachable"),
+            facts = listOf(
+                ConfirmFact(localizedString("mobile.contact_code_reach_fact_signs"), localizedString("mobile.contact_code_reach_signs")),
+                ConfirmFact(localizedString("mobile.own_id_rename_fact_who"), localizedString("mobile.announce_who_sees")),
+                ConfirmFact(localizedString("mobile.contact_code_reach_fact_not_yet"), localizedString("mobile.contact_code_reach_not_yet")),
+            ),
+            confirmLabel = localizedString("mobile.contact_code_make_reachable"),
+            onConfirm = { asking = false; onMakeReachable() },
+            onDismiss = { asking = false },
+            tagPrefix = "contacts_share_reach_sheet",
+            note = localizedString("mobile.announce_take_back"),
         )
     }
+    when (makeReachable) {
+        MakeReachableState.Idle, MakeReachableState.Busy -> Unit
+        is MakeReachableState.Done, is MakeReachableState.Refused -> ReachLine(
+            PeopleTags.CODE_REACHABLE_STATUS,
+            when {
+                makeReachable is MakeReachableState.Refused -> reachRefusal(makeReachable.reasonId)
+                // What the device did, and the next start only where its answer promises it (CIRISServer#1059).
+                makeReachable == MakeReachableState.Done(nextStartAnnounced = true) -> localizedString("mobile.contact_code_reach_done_next_start")
+                else -> localizedString("mobile.contact_code_reach_done")
+            },
+            danger = makeReachable is MakeReachableState.Refused,
+        )
+        is MakeReachableState.NotKnown -> {
+            ReachLine("txt_contacts_share_reach_unknown", localizedString("mobile.data_act_no_answer"), danger = true)
+            makeReachable.listed?.let {
+                ReachLine("txt_contacts_share_reach_checked", localizedString(if (it) "mobile.contact_code_reach_found" else "mobile.contact_code_reach_not_found"))
+            }
+        }
+    }
 }
+
+@Composable
+private fun ReachLine(tag: String, line: String, danger: Boolean = false) {
+    val t = CirisTheme.tokens
+    Spacer(Modifier.height(6.dp))
+    Text(line, style = CirisTheme.type.body, color = if (danger) t.danger else t.dim, modifier = Modifier.testable(tag, line))
+}
+
+/** Why the announce was refused, by its id. The anonymous one has a sentence of its own here: the shared one is about a choice in setup. */
+@Composable
+internal fun reachRefusal(reasonId: String?): String =
+    if (reasonId == "setup_anonymous_requires_unannounced") localizedString("mobile.contact_code_reach_anonymous")
+    else sentenceFor(reasonId) ?: localizedString("mobile.contact_code_make_reachable_failed")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -201,7 +257,8 @@ private fun Populated(
         )
     }
     Spacer(Modifier.height(4.dp))
-    Text(localizedString("mobile.contact_code_disclosure"), style = type.body, color = t.dim)
+    val disclosure = localizedString("mobile.contact_code_disclosure")
+    Text(disclosure, style = type.body, color = t.dim, modifier = Modifier.testable("txt_contacts_share_disclosure", disclosure))
 
     // ── Which devices go in: the person's choice ────────────────────────────
     Spacer(Modifier.height(10.dp))

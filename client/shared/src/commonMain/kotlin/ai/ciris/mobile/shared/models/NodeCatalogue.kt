@@ -4,36 +4,20 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
- * **What the node says it offers**: the two ungated catalogue reads.
+ * **What the node says it offers**: the ungated catalogue read.
  *
  * ```text
- * GET /v1/vocabulary   every enumerable wire vocabulary   (CIRISServer src/vocabulary_surface.rs:50)
  * GET /v1/operations   the graded-act ladder, as rows     (CIRISServer src/operations_catalogue.rs:50)
  * ```
  *
- * Both exist so a client stops spelling what the substrate already defines. A
- * hand-copied member compiles and skews: the duty picker offered five duties
- * while persist admitted seven (CIRISClient#108), and `AdminLadderOp` re-derived
- * every column of the ladder with nothing failing when the two disagreed
- * (CIRISClient#109). So pickers and the ladder are built from these reads, and
- * the compiled lists survive only as DISPLAY ORDER, as the labels and message
- * ids the node does not send, and as the fallback on a node that serves
- * neither route, which the screen then says it is using.
+ * It exists so a client stops spelling what the substrate already defines. A
+ * hand-copied member compiles and skews: `AdminLadderOp` re-derived every column
+ * of the ladder with nothing failing when the two disagreed (CIRISClient#109).
+ * So the ladder is built from this read, and the compiled list survives only as
+ * DISPLAY ORDER, as the labels and message ids the node does not send, and as
+ * the fallback on a node that does not serve the route, which the screen then
+ * says it is using.
  */
-
-/**
- * `GET /v1/vocabulary`: `{ "<name>": { "all": [...], "<axis>": [...] } }`.
- *
- * Kept as the map it is on the wire, so a vocabulary or axis added upstream
- * arrives without a client change.
- */
-data class NodeVocabulary(val sets: Map<String, Map<String, List<String>>>) {
-    /** One axis of one vocabulary, or null when the node does not serve it. */
-    fun axis(vocabulary: String, axis: String): List<String>? = sets[vocabulary]?.get(axis)
-
-    /** The scopes a moderation duty may carry (`delegation_scope.moderation`). */
-    val moderationScopes: List<String>? get() = axis("delegation_scope", "moderation")
-}
 
 /** One row of `GET /v1/operations` (`operations_catalogue.rs::get_operations`). */
 @Serializable
@@ -65,7 +49,7 @@ data class OperationsCatalogue(
 /**
  * Where a catalogue-driven control got its members. A screen names the
  * fallback out loud: a compiled list shown as if the node had served it is the
- * silent drift these routes exist to end.
+ * silent drift the route exists to end.
  */
 sealed class CatalogueSource {
     /** The node served it. */
@@ -159,23 +143,5 @@ data class LadderRung(
                         ?: AdminLadderOp.entries.firstOrNull { it.route == row.route },
                 )
             }
-
-        /** The distinct tiers a duty set unlocks: the rungs whose scope it carries. */
-        fun tiersUnlockedBy(rungs: List<LadderRung>, duties: Set<String>): List<Int> =
-            rungs.filter { it.scope != null && it.scope in duties }.map { it.tier }.distinct().sorted()
     }
-}
-
-/**
- * **The duty-conferral menu**, built from what the node serves.
- *
- * [served] is `delegation_scope.moderation`. The compiled [displayOrder] only
- * orders what was served; a served member it does not know goes after, in the
- * node's order, and is offered with its wire token. Null [served] (no read)
- * falls back to [displayOrder], and the screen says so.
- */
-fun dutyMenu(served: List<String>?, displayOrder: List<String>): List<String> {
-    if (served == null) return displayOrder
-    val known = displayOrder.filter { it in served }
-    return known + served.filter { it !in displayOrder }.distinct()
 }

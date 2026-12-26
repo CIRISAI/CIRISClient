@@ -2,6 +2,10 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.ceg.messageTime
+import ai.ciris.mobile.shared.ceg.momentTime
+import ai.ciris.mobile.shared.models.says
+import ai.ciris.mobile.shared.models.AccordHaltSeen
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
 import ai.ciris.mobile.shared.models.ChatMessage
@@ -13,6 +17,9 @@ import ai.ciris.mobile.shared.ui.components.emojiBusColor
 import androidx.compose.material3.Icon
 import ai.ciris.mobile.shared.ui.components.BillingCredentialBanner
 import ai.ciris.mobile.shared.ui.components.SessionExpiredBanner
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
+import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import androidx.compose.ui.graphics.vector.ImageVector
 import ai.ciris.mobile.shared.models.MessageType
 import ai.ciris.mobile.shared.viewmodels.AgentProcessingState
@@ -21,6 +28,9 @@ import ai.ciris.mobile.shared.viewmodels.CreditStatus
 import ai.ciris.mobile.shared.viewmodels.InteractViewModel
 import ai.ciris.mobile.shared.viewmodels.LlmHealthStatus
 import ai.ciris.mobile.shared.viewmodels.ModerationViewModel
+import ai.ciris.mobile.shared.viewmodels.RuntimeHold
+import ai.ciris.mobile.shared.viewmodels.RuntimeRead
+import ai.ciris.mobile.shared.viewmodels.RuntimeRefusal
 import ai.ciris.mobile.shared.viewmodels.TimelineEvent
 import ai.ciris.mobile.shared.viewmodels.TrustStatus
 import ai.ciris.mobile.shared.platform.testableWithHandler
@@ -92,22 +102,20 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.zIndex
 import kotlinx.datetime.Instant
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.SystemWarning
 import ai.ciris.mobile.shared.models.NodeProfile
-import ai.ciris.mobile.shared.viewmodels.ConsentObjectsViewModel
-import ai.ciris.mobile.shared.viewmodels.GrantDirectionState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import ai.ciris.mobile.shared.ui.screens.graph.CellVisualization
+import ai.ciris.mobile.shared.ui.screens.graph.CellDrawn
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.GraphColors
 import ai.ciris.mobile.shared.ui.screens.graph.LiveGraphBackground
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
-import ai.ciris.mobile.shared.ui.screens.graph.VisualizationMode
+import ai.ciris.mobile.shared.ui.theme.CirisShape
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.InteractTheme
 
@@ -145,8 +153,6 @@ fun InteractScreen(
     onAddNode: () -> Unit = {},  // Navigate to add/edit node (reuses ServerConnection)
     // Claim-Ownership: drive the NodeCode + claim-PIN founder flow (Screen.ClaimNode).
     onClaimNode: () -> Unit = {},
-    // Consent-objects card (change #3a): bilateral consent:replication setup.
-    consentObjectsViewModel: ConsentObjectsViewModel? = null,
     // Reverse-quorum moderation (CC 0.5.1 §4.5.13): drives the per-content
     // "⋯ / report" proposal affordance + the 48-hour-window proposal sheet.
     // When null, the affordance is hidden (e.g. previews / minimal hosts).
@@ -178,7 +184,16 @@ fun InteractScreen(
     val agentStatus by viewModel.agentStatus.collectAsState()
     val runtimeHold by viewModel.runtimeHold.collectAsState()
     val runtimeRefusal by viewModel.runtimeRefusal.collectAsState()
-    LaunchedEffect(isConnected) { if (isConnected) viewModel.refreshRuntimeHold() }
+    val runtimeRead by viewModel.runtimeRead.collectAsState()
+    val pausedAtStep by viewModel.pausedAtStep.collectAsState()
+    val accordHalt by viewModel.accordHalt.collectAsState()
+    val historyFailure by viewModel.historyFailure.collectAsState()
+    LaunchedEffect(isConnected) {
+        if (isConnected) {
+            viewModel.refreshRuntimeHold()
+            viewModel.watchAccordHalt()
+        }
+    }
     val isSending by viewModel.isSending.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val processingStatus by viewModel.processingStatus.collectAsState()
@@ -189,9 +204,6 @@ fun InteractScreen(
     val cellVizState by viewModel.cellVizState.collectAsState()
     val busPulses by viewModel.busPulses.collectAsState()
     val gratitudePulses by viewModel.gratitudePulses.collectAsState()
-    val selectionKind by viewModel.selectionKind.collectAsState()
-    val selectionDetail by viewModel.selectionDetail.collectAsState()
-    val selectionAnchorX by viewModel.selectionAnchorX.collectAsState()
     val deferralRippleStartMs by viewModel.deferralRippleStartMs.collectAsState()
 
     // When auth error occurs, navigate to login silently
@@ -259,36 +271,8 @@ fun InteractScreen(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    // Visualization mode state - controls the live graph display
-    var visualizationMode by remember {
-        mutableStateOf(if (liveBackgroundEnabled) VisualizationMode.BACKGROUND else VisualizationMode.OFF)
-    }
-
-    // Sync visualization mode with liveBackgroundEnabled setting changes
-    LaunchedEffect(liveBackgroundEnabled) {
-        visualizationMode = if (liveBackgroundEnabled) {
-            // When enabled, default to BACKGROUND (user can still toggle to FG/OFF)
-            if (visualizationMode == VisualizationMode.OFF) VisualizationMode.BACKGROUND else visualizationMode
-        } else {
-            // When disabled, force OFF
-            VisualizationMode.OFF
-        }
-    }
-
-    // Leaving FG clears any live selection so re-entering is fresh.
-    LaunchedEffect(visualizationMode) {
-        if (visualizationMode != VisualizationMode.FOREGROUND) {
-            viewModel.setSelection(null)
-        }
-    }
-
-    // Effective live background: enabled when visualization mode is not OFF
-    val effectiveLiveBackground = visualizationMode != VisualizationMode.OFF
-
-    // Legacy alias kept for the cylinder-viz path (LiveGraphBackground's
-    // isForegroundMode param). With cell viz, FG is "interactive inspect",
-    // not a fidget — no Column alpha trick, no overlay drag-to-spin.
-    val isFullscreenFidget = visualizationMode == VisualizationMode.FOREGROUND
+    /** The live picture is drawn behind the messages, or not at all. */
+    val effectiveLiveBackground = liveBackgroundEnabled
 
     // Multi-axis rotation for fidget mode (vertical spin - full 360 rotation)
     var verticalRotation by remember { mutableStateOf(0f) }
@@ -313,28 +297,12 @@ fun InteractScreen(
     val energyDecayRate = 0.92f  // Energy decays faster when not spinning fast
     val energyGainMultiplier = 0.15f  // How much velocity contributes to energy (reduced for more flicks needed)
 
-    // Momentum animation loop for cylinder spin and tilt. In FG mode
-    // the whole loop short-circuits and velocity is zeroed — FG is
-    // "pause and explore", so any residual spin from BG must stop
-    // the moment the user flips modes. `rememberUpdatedState` keeps
-    // the loop reading the CURRENT visualization mode rather than the
-    // launch-time capture.
-    val vizModeState = rememberUpdatedState(visualizationMode)
+    // Momentum animation loop for cylinder spin and tilt.
     LaunchedEffect(Unit) {
         while (isActive) {
             // A delay loop, not the frame clock: it would run at 60 Hz in the background.
             ai.ciris.mobile.shared.platform.AppVisibility.awaitAwake()
             kotlinx.coroutines.delay(16)  // ~60 FPS
-
-            if (vizModeState.value == VisualizationMode.FOREGROUND) {
-                // Kill momentum instantly so re-entering BG later doesn't
-                // resume with stale velocity. Don't advance rotation; a
-                // dedicated FG rotate gesture (TODO: 2-finger rotate) is
-                // the only way to spin the cell in this mode.
-                rotationVelocity = 0f
-                spinEnergy = 0f
-                continue
-            }
 
             // Horizontal spin momentum
             if (abs(rotationVelocity) > 0.1f) {
@@ -396,8 +364,9 @@ fun InteractScreen(
         // primitives are built. The gate goes in first so every subsequent
         // change can flip a single branch without touching Interact's layout.
         val cellVizCap = remember { probeCellVizCapability() }
-        // Effective gate = capability AND user hasn't opted out.
-        val useCellViz = cellVizCap.isCapable && !forceClassicViz
+        // Effective gate = capability AND user hasn't opted out. The page that tunes the cell says by the same rule when
+        // it is not drawn (CSD-026).
+        val useCellViz = CellDrawn.of(cellVizCap.isCapable, effectiveLiveBackground, forceClassicViz) == CellDrawn.YES
         LaunchedEffect(cellVizCap, forceClassicViz) {
             PlatformLogger.i(
                 "InteractScreen",
@@ -413,7 +382,7 @@ fun InteractScreen(
         // respect zIndex against sibling Columns (the Canvas overdraws
         // chrome regardless of declared z). By making the viz a child of
         // the chat-area Box, normal Compose layout keeps the status bar,
-        // FG detail panel, banners, and input bar above it by default —
+        // banners, and input bar above it by default —
         // no zIndex gymnastics, no painful layering bugs.
 
         // Main content column with platform-specific keyboard padding.
@@ -436,8 +405,9 @@ fun InteractScreen(
                 llmHealth = llmHealth,
                 creditStatus = creditStatus,
                 trustStatus = trustStatus,
-                onShutdown = { viewModel.shutdown(emergency = false) },
                 runtimeHold = runtimeHold,
+                // Under the accord's halt nobody here can resume the agent (CSD-010 §2.3.2). Pausing it stays possible.
+                halted = accordHalt?.halted == true,
                 onPause = viewModel::pauseAgent,
                 onResume = viewModel::resumeAgent,
                 onTrustShieldClick = onOpenTrustPage,
@@ -446,32 +416,12 @@ fun InteractScreen(
                 onSettingsClick = onOpenSettings,
                 onLLMSettingsClick = onOpenLLMSettings,
                 onSessionsClick = onOpenSessions,
-                theme = theme
+                theme = theme,
+                // The bar holds the brake, so it says which state the runtime is in (CSD-010).
+                modifier = Modifier.testable("state_interact_runtime", runtimeState(runtimeRead, runtimeHold))
             )
 
-            // What the pause is, said with it (CSD-010): the agent holds its
-            // work, messages wait, and a restart of the agent resumes it. The
-            // screen never says it stays paused until the person resumes it,
-            // because today it does not.
-            val runtimeNote = when {
-                runtimeRefusal?.unconfirmed == true -> localizedString("mobile.interact_runtime_unconfirmed")
-                runtimeRefusal != null -> localizedString(
-                    if (runtimeRefusal!!.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused",
-                    "reason", runtimeRefusal!!.reason,
-                )
-                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> localizedString("mobile.interact_paused_note")
-                runtimeHold == ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> localizedString("mobile.interact_runtime_unreadable")
-                else -> null
-            }
-            runtimeNote?.let { note ->
-                Text(
-                    note,
-                    fontSize = 12.sp,
-                    color = theme.textSecondary,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testable("state_interact_runtime", note),
-                )
-            }
+            RuntimeNotes(runtimeHold, runtimeRead, accordHalt, pausedAtStep, runtimeRefusal, color = theme.textSecondary)
 
             // THE DOOR, NOT JUST THE SIGN. sessionExpired is TokenManager's own
             // conclusion that only a person can renew the SESSION; the send
@@ -498,14 +448,14 @@ fun InteractScreen(
                     refreshing = creditStatus.billingCredentialRefreshing,
                     tag = "btn_interact_refresh_billing_signin",
                     provider = if (ai.ciris.mobile.shared.platform.isIOS()) "Apple" else "Google",
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testable("txt_interact_billing_signin"),
                 )
             }
 
             // Node switcher (change #1) — first-class control to hold + switch
             // between fabric nodes (A, B, …). Mirrors the badge-row pattern: a
             // compact pill in a Surface that opens a dropdown of node profiles.
-            if (nodeSwitcherViewModel != null && visualizationMode != VisualizationMode.FOREGROUND) {
+            if (nodeSwitcherViewModel != null) {
                 NodeSwitcherBadge(
                     viewModel = nodeSwitcherViewModel,
                     onAddNode = onAddNode,
@@ -514,24 +464,11 @@ fun InteractScreen(
                 )
             }
 
-            // Consent-objects (bilateral consent:replication) is NOT surfaced on
-            // the Interact main page — the interact surface is just interact. The
-            // consent-objects management lives under Settings → Consent
-            // (Screen.Consent / Screen.ManageConsent), reachable from the nav.
-
-            // FG detail panel is rendered as a side overlay INSIDE the
-            // chat-area Box (see below) rather than inline here, so it
-            // anchors left/right based on where the user tapped instead
-            // of always taking the full width under the status bar.
 
         // Auth error is now handled by LaunchedEffect above - navigates to login silently
 
-        // AI Warning banner — hidden in FG so the cell viz gets a clean
-        // inspect area. The warning is a BG-only ambient reminder; in FG
-        // the user is actively reasoning-about-agent-state, not chatting.
-        if (visualizationMode != VisualizationMode.FOREGROUND) {
-            AIWarningBanner(theme = theme)
-        }
+        // The warning is an ambient reminder.
+        AIWarningBanner(theme = theme)
 
         // Pending deferrals banner - shows when there are human review requests waiting
         if (pendingDeferrals > 0) {
@@ -571,6 +508,7 @@ fun InteractScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .testable("state_interact_history__loading")
                     .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -580,21 +518,7 @@ fun InteractScreen(
 
         // Chat messages container with empty state (from fragment_interact.xml:127-190)
         // Horizontal swipe rotates the background cylinder (fidget spin!)
-        // — but ONLY in BG mode. FG is "pause and explore", so the parent
-        // swipe-to-spin gesture must yield to the cell viz's own pan/zoom
-        // gestures. Without this gate, detectHorizontalDragGestures on the
-        // parent Box captures and `consume()`s pointer events before they
-        // can reach the Canvas's detectTransformGestures / scroll handler.
-        val swipeSpinActive = liveBackgroundEnabled &&
-            visualizationMode != VisualizationMode.FOREGROUND
-        // Only attach pointerInput when the gesture is actually active.
-        // `Modifier.pointerInput { if (false) ... }` still registers a
-        // pointer-event scope in the hit chain and appears to block
-        // propagation to z-siblings below (cell viz Canvas). Using
-        // `Modifier.then(...)` with a conditional Modifier means NO
-        // pointerInput exists in FG — events pass cleanly through to
-        // the Canvas underneath.
-        val swipeSpinModifier = if (swipeSpinActive) {
+        val swipeSpinModifier = if (effectiveLiveBackground) {
             Modifier.pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { isDraggingHorizontal = true },
@@ -616,9 +540,8 @@ fun InteractScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                // clipToBounds so the cell viz's graphicsLayer pan/zoom
-                // can't paint outside this Box — otherwise a FG drag
-                // translates the Canvas up into the status bar area.
+                .testable("state_interact_history", historyState(messages, isLoading, historyFailure))
+                // The picture must not paint over the status bar.
                 .clipToBounds()
                 .then(swipeSpinModifier)
         ) {
@@ -641,20 +564,12 @@ fun InteractScreen(
                         gratitudePulses = gratitudePulses,
                         deferralRippleStartMs = deferralRippleStartMs,
                         pipelineState = pipelineState,
-                        showSignalChannels = visualizationMode == VisualizationMode.FOREGROUND,
-                        onSelection = { kind, xFrac -> viewModel.setSelection(kind, xFrac) },
-                        selection = selectionKind,
                     )
                 } else {
-                    val graphOpacity = when (visualizationMode) {
-                        VisualizationMode.FOREGROUND -> 1.0f
-                        VisualizationMode.BACKGROUND -> 0.85f
-                        VisualizationMode.OFF -> 0f
-                    }
                     LiveGraphBackground(
                         apiClient = apiClient,
                         modifier = Modifier.matchParentSize(),
-                        baseOpacity = graphOpacity,
+                        baseOpacity = 0.85f,
                         eventTrigger = timelineEvents.size,
                         externalRotation = cylinderRotation,
                         externalTilt = verticalRotation,
@@ -662,61 +577,26 @@ fun InteractScreen(
                         spinEnergyThreshold = spinEnergyThreshold,
                         onSpinApartTriggered = { spinEnergy = 0f },
                         pipelineState = pipelineState,
-                        isForegroundMode = isFullscreenFidget,
                         ringColor = colorTheme.tertiary,
                         colorTheme = colorTheme,
                     )
                 }
             }
-            // In BG: chat/empty-state renders OVER the ambient viz.
-            // In FG: chat is suppressed so the viz is the whole middle area.
-            if (visualizationMode != VisualizationMode.FOREGROUND) {
-                if (messages.isEmpty() && !isLoading) {
-                    EmptyStateView(
-                        transparentBackground = liveBackgroundEnabled,
-                        isDarkMode = isDarkMode,
-                    )
-                } else {
-                    ChatMessageList(
-                        messages = visibleMessages,
-                        transparentBackground = liveBackgroundEnabled,
-                        // Only expose the moderation affordance when a VM is wired.
-                        onModerate = if (moderationViewModel != null) {
-                            { id ->
-                                moderationViewModel.reset()
-                                moderationTargetId = id
-                            }
-                        } else null,
-                    )
-                }
-            }
-
-            // FG selection detail panel — side overlay. Anchors on the
-            // OPPOSITE side of where the user tapped so the panel never
-            // covers what you just selected. tap on the right half =>
-            // panel appears on the left, and vice-versa.
-            val sel = selectionKind
-            val anchorX = selectionAnchorX
-            if (visualizationMode == VisualizationMode.FOREGROUND && sel != null) {
-                val panelAlign = if (anchorX >= 0.5f) Alignment.CenterStart
-                    else Alignment.CenterEnd
-                Box(
-                    modifier = Modifier
-                        .align(panelAlign)
-                        .fillMaxWidth(0.42f)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    FgDetailPanel(
-                        selection = sel,
-                        detail = selectionDetail,
-                        theme = theme,
-                        onDismiss = { viewModel.setSelection(null) },
-                        onOpenLLMSettings = onOpenLLMSettings,
-                        onOpenWiseAuthority = onOpenWiseAuthority,
-                        onOpenSystem = onOpenSystem,
-                    )
-                }
-            }
+            // The chat, or why there is none, over the picture.
+            HistoryArea(
+                messages = visibleMessages,
+                isLoading = isLoading,
+                failure = historyFailure,
+                transparentBackground = liveBackgroundEnabled,
+                isDarkMode = isDarkMode,
+                // Only expose the moderation affordance when a VM is wired.
+                onModerate = if (moderationViewModel != null) {
+                    { id ->
+                        moderationViewModel.reset()
+                        moderationTargetId = id
+                    }
+                } else null,
+            )
         }
 
         // Message count indicator (from fragment_interact.xml:192-200)
@@ -790,7 +670,11 @@ fun InteractScreen(
 
         // Emoji legend dialog
         if (showLegend) {
-            EmojiLegendDialog(onDismiss = { viewModel.toggleLegend() })
+            EmojiLegendDialog(
+                onDismiss = { viewModel.toggleLegend() },
+                modifier = Modifier.testable("card_interact_legend"),
+                spins = effectiveLiveBackground && apiClient != null,
+            )
         }
 
         // Bubble overlay - floats up from bottom-left over the entire screen.
@@ -819,9 +703,9 @@ fun InteractScreen(
 
         // Note: ErrorToast, DebugIndicator, and DebugConsole removed for production release
 
-        // Legend button (BG + FG). Anchored to the outer Box's BottomEnd
+        // Legend button. Anchored to the outer Box's BottomEnd
         // so it sits above the cell viz and input bar in both modes.
-        if (visualizationMode != VisualizationMode.OFF) {
+        if (effectiveLiveBackground) {
             VisualizationLegendButton(
                 isExpanded = showVizLegend,
                 onToggle = { showVizLegend = !showVizLegend },
@@ -846,6 +730,130 @@ fun InteractScreen(
     } // End of Box
 }
 
+/** Which state the history's first read is in (CSD-010). Until one has answered, a read that failed is `error`, whatever was sent meanwhile. */
+private fun historyState(messages: List<ChatMessage>, isLoading: Boolean, failure: ReadFailure?): String = when {
+    isLoading -> "loading"
+    failure != null -> "error"
+    messages.isEmpty() -> "empty"
+    else -> "populated"
+}
+
+/**
+ * Which state the runtime read is in (CSD-010). It is asked once the agent is connected and after each press. [hold], and
+ * with it the button, is the last answer and outlives a read that is out or failed; the word is that read's own.
+ */
+private fun runtimeState(read: RuntimeRead, hold: RuntimeHold?): String = when (read) {
+    RuntimeRead.Idle -> "idle"
+    RuntimeRead.Reading -> "loading"
+    is RuntimeRead.Failed -> "error"
+    RuntimeRead.Answered -> if (hold == RuntimeHold.UNREADABLE) "refused" else "populated"
+}
+
+/**
+ * What holds the agent, said under the status bar (CSD-010 §2.3.2): the accord's halt; the owner's pause and the step it
+ * holds the agent at, or that this can't be seen. Why a pause or resume came to nothing is a row of its own.
+ */
+@Composable
+internal fun RuntimeNotes(
+    hold: RuntimeHold?,
+    read: RuntimeRead,
+    halt: AccordHaltSeen?,
+    pausedAtStep: String?,
+    refusal: RuntimeRefusal?,
+    color: Color,
+) {
+    val standing = halt?.takeIf { it.halted }
+    standing?.let { RuntimeNote(if (it.inEffect) "txt_interact_halt" else "txt_interact_halt_unread", haltText(it), color) }
+    when {
+        hold == RuntimeHold.PAUSED -> {
+            // A pause sets the agent's first step, whatever it was doing: that one says nothing of what is held.
+            val step = pausedAtStep?.takeIf { it != "start_round" }?.let { "mobile.step_$it" }?.let { key -> localizedString(key).takeIf { it != key } }
+            RuntimeNote(
+                "state_interact_runtime__populated",
+                listOfNotNull(
+                    // Under a halt no message waits here: it is refused. What the pause then means is what follows the halt.
+                    localizedString(if (standing != null) "mobile.interact_paused_under_halt" else "mobile.interact_paused"),
+                    step?.let { localizedString("mobile.interact_paused_at_step", "step", it) },
+                ).joinToString("\n"),
+                color,
+            )
+        }
+        hold == RuntimeHold.UNREADABLE -> RuntimeNote("state_interact_runtime__refused", localizedString("mobile.interact_runtime_unreadable"), color)
+        // Nothing was ever read. After an answer the last one stands and says enough.
+        hold == null && read is RuntimeRead.Failed -> RuntimeNote(
+            "state_interact_runtime__error",
+            localizedString((read.why as? ReadFailure.Refused)?.textKey ?: "mobile.interact_runtime_unread"),
+            color,
+        )
+    }
+    refusal?.let {
+        val said = if (it.unconfirmed) localizedString("mobile.interact_runtime_unconfirmed") else localizedString(
+            if (it.ofPause) "mobile.interact_pause_refused" else "mobile.interact_resume_refused", "reason", it.reason,
+        )
+        RuntimeNote("txt_interact_runtime_refusal", said, color)
+    }
+}
+
+/** A halt the device reports, by its invocation and its end where it names them; or that the agent couldn't look it up, which is no halt that somebody called. */
+@Composable
+private fun haltText(halt: AccordHaltSeen): String =
+    if (!halt.inEffect) localizedString("mobile.interact_halt_unread")
+    else listOfNotNull(
+        localizedString("mobile.interact_halt_held"),
+        halt.invocationId?.let { localizedString("mobile.accord_halt_invocation", "id", it) },
+        halt.lapsesAt?.let { localizedString("mobile.constitutional_halt_lone_lapses", "time", messageTime(it)) },
+    ).joinToString("\n")
+
+@Composable
+private fun RuntimeNote(tag: String, text: String, color: Color) = Text(
+    text,
+    fontSize = 12.sp,
+    color = color,
+    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testable(tag, text),
+)
+
+/**
+ * The conversation, or why there is none to draw. A history that couldn't be read is never the first-run panel: "nothing
+ * was said yet" and "this couldn't be read" are two different things (CSD-010, CSD/5 L3). What this device has sent
+ * meanwhile is drawn under it.
+ */
+@Composable
+private fun HistoryArea(
+    messages: List<ChatMessage>,
+    isLoading: Boolean,
+    failure: ReadFailure?,
+    transparentBackground: Boolean,
+    isDarkMode: Boolean,
+    onModerate: ((String) -> Unit)?,
+) = when {
+    !isLoading && failure != null -> Column(Modifier.fillMaxSize()) {
+        HistoryUnread(failure, inline = messages.isNotEmpty())
+        if (messages.isNotEmpty()) {
+            ChatMessageList(messages, Modifier.weight(1f), transparentBackground = transparentBackground, onModerate = onModerate)
+        }
+    }
+    !isLoading && messages.isEmpty() -> EmptyStateView(
+        modifier = Modifier.testable("state_interact_history__empty"),
+        transparentBackground = transparentBackground,
+        isDarkMode = isDarkMode,
+    )
+    else -> ChatMessageList(messages, transparentBackground = transparentBackground, onModerate = onModerate)
+}
+
+/** The page has no Refresh, it asks again by itself: so it says that, in place of the shared block's "try refreshing". */
+@Composable
+private fun HistoryUnread(failure: ReadFailure, inline: Boolean) {
+    val because = (failure as? ReadFailure.Refused)?.textKey ?: (failure as? ReadFailure.Failed)?.because
+    val said = localizedString(because ?: "mobile.interact_history_unread")
+    StateBlock(
+        state = if (failure is ReadFailure.Refused) ListState.Empty(said, glyph = GlyphName.LOCK) else ListState.Error(title = said),
+        tag = "state_interact_history__error",
+        // A ground of its own: behind it may be the live picture, and the block's inks are the app theme's.
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp).background(CirisTheme.tokens.raised, CirisShape.card),
+        inline = inline,
+    )
+}
+
 /**
  * Enhanced status bar with:
  * - Connection status (local server)
@@ -861,8 +869,8 @@ private fun EnhancedStatusBar(
     llmHealth: LlmHealthStatus,
     creditStatus: CreditStatus,
     trustStatus: TrustStatus,
-    onShutdown: () -> Unit,
-    runtimeHold: ai.ciris.mobile.shared.viewmodels.RuntimeHold?,
+    runtimeHold: RuntimeHold?,
+    halted: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onTrustShieldClick: () -> Unit,
@@ -913,7 +921,7 @@ private fun EnhancedStatusBar(
                     onClick = onTrustShieldClick,
                     theme = theme
                 )
-                if (llmHealth.isCirisProxy && creditStatus.isLoaded) {
+                if (llmHealth.isCirisProxy && creditStatus.isLoaded && creditStatus.counted) {
                     CreditsIndicator(
                         credits = creditStatus,
                         onClick = onCreditsClick,
@@ -927,6 +935,8 @@ private fun EnhancedStatusBar(
             // A blank state is no state: nothing is drawn in its place.
             if (status.isNotBlank()) Surface(
                 onClick = onSessionsClick,
+                modifier = Modifier.testableWithHandler("btn_interact_open_sessions") { onSessionsClick() }
+                    .testable(tag = "btn_interact_open_sessions", text = localizedCognitiveState(status)),
                 shape = RoundedCornerShape(4.dp),
                 color = Color.Transparent
             ) {
@@ -939,11 +949,13 @@ private fun EnhancedStatusBar(
             }
             // The stop is a PAUSE (CSD-010): one step, no confirm, and its way
             // back is this same button while paused. A sign-in that may not read
-            // the runtime is offered neither press. The tag keeps its old name
-            // for the pause so existing flows still find the brake.
+            // the runtime is offered neither press. Under the accord's halt a
+            // resume does nothing, so none is offered; a pause still holds when
+            // the halt ends, so the brake stays. The tag keeps its old name for
+            // the pause so existing flows still find the brake.
             when (runtimeHold) {
-                ai.ciris.mobile.shared.viewmodels.RuntimeHold.UNREADABLE -> Unit
-                ai.ciris.mobile.shared.viewmodels.RuntimeHold.PAUSED -> Button(
+                RuntimeHold.UNREADABLE -> Unit
+                RuntimeHold.PAUSED -> if (!halted) Button(
                     onClick = onResume,
                     modifier = Modifier
                         .height(26.dp)
@@ -991,6 +1003,8 @@ private fun NodeSwitcherBadge(
     val activeId by viewModel.activeProfileId.collectAsState()
     val isSwitching by viewModel.isSwitching.collectAsState()
     var expanded by remember { mutableStateOf(false) }
+    // Why a switch pressed here did not go through is said here; what the Devices page was told is not.
+    var pressedHere by remember { mutableStateOf(false) }
 
     val active = profiles.firstOrNull { it.id == activeId }
     // The chip names the device itself ("This device" for the local one, the
@@ -1007,7 +1021,7 @@ private fun NodeSwitcherBadge(
                 onClick = { expanded = true },
                 shape = RoundedCornerShape(4.dp),
                 color = theme.textAccent.copy(alpha = 0.12f),
-                modifier = Modifier.testableClickable("btn_node_switcher") { expanded = true },
+                modifier = Modifier.testableWithHandler("btn_node_switcher") { expanded = true },
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
@@ -1063,12 +1077,19 @@ private fun NodeSwitcherBadge(
                         },
                         onClick = {
                             expanded = false
-                            if (profile.id != activeId) viewModel.switchTo(profile)
+                            if (profile.id != activeId) {
+                                pressedHere = true
+                                viewModel.switchTo(profile)
+                            }
                         },
                     )
                 }
                 DropdownMenuItem(
                     text = { Text(localizedString("mobile.node_switcher_add"), fontSize = 13.sp, color = theme.textAccent) },
+                    modifier = Modifier.testableWithHandler("btn_node_connect_entry") {
+                        expanded = false
+                        onAddNode()
+                    },
                     onClick = {
                         expanded = false
                         onAddNode()
@@ -1083,7 +1104,10 @@ private fun NodeSwitcherBadge(
                             fontWeight = FontWeight.Bold,
                         )
                     },
-                    modifier = Modifier.testableClickable("btn_node_claim_entry") {},
+                    modifier = Modifier.testableClickable("btn_node_claim_entry") {
+                        expanded = false
+                        onClaimNode()
+                    },
                     onClick = {
                         expanded = false
                         onClaimNode()
@@ -1092,157 +1116,7 @@ private fun NodeSwitcherBadge(
             }
         }
     }
-}
-
-/**
- * Consent-objects card (change #3a).
- *
- * Drives the bilateral `consent:replication` setup across the two connected
- * nodes. Fetches each node's self-key-record, then POSTs `/v1/federation/peering`
- * in each direction (A grants to B, B grants to A). The grant is ratified iff
- * both directions are granted; both are shown independently.
- */
-@Composable
-private fun ConsentObjectsCard(
-    viewModel: ConsentObjectsViewModel,
-    theme: InteractTheme,
-    modifier: Modifier = Modifier,
-) {
-    val state by viewModel.state.collectAsState()
-
-    Surface(
-        color = theme.surface,
-        shape = RoundedCornerShape(8.dp),
-        shadowElevation = if (theme.isDark) 0.dp else 1.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = "🤝", fontSize = 16.sp, modifier = Modifier.padding(end = 6.dp))
-                Text(
-                    text = "Consent objects",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = theme.textPrimary,
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                if (state.isRatified) {
-                    Text(
-                        text = "Ratified ✓",
-                        fontSize = 11.sp,
-                        color = theme.statusConnected,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-
-            Text(
-                text = "Bilateral consent:replication across two nodes.",
-                fontSize = 11.sp,
-                color = theme.textSecondary,
-                modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-            )
-
-            // Node A / Node B
-            NodeRow("A", state.nodeA?.shownName(), state.nodeA?.baseUrl, theme)
-            NodeRow("B", state.nodeB?.shownName(), state.nodeB?.baseUrl, theme)
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Both directions
-            GrantDirectionRow("A → B  (capacity:)", state.aToB, theme)
-            GrantDirectionRow("B → A  (health:)", state.bToA, theme)
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Button(
-                onClick = { viewModel.runBilateralPeering() },
-                enabled = state.canRun,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .testableClickable("btn_consent_peering") { viewModel.runBilateralPeering() },
-            ) {
-                if (state.isRunning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = Color.White,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                }
-                Text(
-                    text = if (state.isRunning) "Setting up consent…" else "Set up bilateral consent",
-                    fontSize = 12.sp,
-                )
-            }
-
-            state.message?.let {
-                Text(
-                    text = it,
-                    fontSize = 11.sp,
-                    color = if (state.isRatified) theme.statusConnected else theme.textSecondary,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            state.error?.let {
-                Text(
-                    text = it,
-                    fontSize = 11.sp,
-                    color = theme.statusDisconnected,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NodeRow(
-    tag: String,
-    name: String?,
-    url: String?,
-    theme: InteractTheme,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 1.dp),
-    ) {
-        Text(
-            text = "Node $tag:",
-            fontSize = 11.sp,
-            color = theme.textSecondary,
-            modifier = Modifier.width(56.dp),
-        )
-        Text(
-            text = if (name != null) "$name (${url ?: "?"})" else "— not selected —",
-            fontSize = 11.sp,
-            color = if (name != null) theme.textPrimary else theme.statusWarning,
-        )
-    }
-}
-
-@Composable
-private fun GrantDirectionRow(
-    label: String,
-    state: GrantDirectionState,
-    theme: InteractTheme,
-) {
-    val (symbol, color) = when (state) {
-        GrantDirectionState.GRANTED -> "✓" to theme.statusConnected
-        GrantDirectionState.FAILED -> "✗" to theme.statusDisconnected
-        GrantDirectionState.IN_PROGRESS -> "…" to theme.statusWarning
-        GrantDirectionState.IDLE -> "•" to theme.textSecondary
-    }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(vertical = 1.dp),
-    ) {
-        Text(text = symbol, fontSize = 12.sp, color = color, modifier = Modifier.width(20.dp))
-        Text(text = label, fontSize = 11.sp, color = theme.textPrimary)
-    }
+    if (pressedHere) NodesWrongLine(viewModel)
 }
 
 /**
@@ -1283,7 +1157,8 @@ private fun LlmHealthIndicator(
         val displayName = when {
             health.provider == "unknown" -> "..."
             isMockLlm -> "[!]MOCK"
-            health.isCirisProxy -> "CIRIS"
+            health.isCirisProxy || health.provider == "ciris" -> "CIRIS"
+            health.provider == "none" -> localizedString("mobile.settings_not_set")
             health.provider == "openai" -> "OpenAI"
             health.provider == "anthropic" -> "Anthr"
             health.provider == "google" || health.provider == "google_ai" -> "Google"
@@ -1325,7 +1200,7 @@ private fun CreditsIndicator(
     Surface(
         onClick = onClick,
         color = Color.Transparent,
-        modifier = modifier.testableClickable("btn_credits") { onClick() }
+        modifier = modifier.testableWithHandler("btn_credits") { onClick() }
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -1339,12 +1214,12 @@ private fun CreditsIndicator(
             // Priority: paid credits > free uses > daily free uses > 0 with renewal time
             val creditsText = when {
                 credits.creditsRemaining > 0 -> "${credits.creditsRemaining}"
-                credits.freeUsesRemaining > 0 -> "Free: ${credits.freeUsesRemaining}"
-                credits.dailyFreeUsesRemaining > 0 -> "Daily: ${credits.dailyFreeUsesRemaining}"
+                credits.freeUsesRemaining > 0 -> localizedString("mobile.interact_credits_free", mapOf("count" to credits.freeUsesRemaining.toString()))
+                credits.dailyFreeUsesRemaining > 0 -> localizedString("mobile.interact_credits_today", mapOf("count" to credits.dailyFreeUsesRemaining.toString()))
                 else -> {
                     // Show renewal time when out of credits
                     val hoursUntil = credits.hoursUntilRenewal()
-                    if (hoursUntil > 0) "[t]${hoursUntil}h" else "0"
+                    if (hoursUntil > 0) localizedString("mobile.interact_credits_renew", mapOf("hours" to hoursUntil.toString())) else "0"
                 }
             }
             val creditsColor = when {
@@ -1396,7 +1271,7 @@ private fun TrustShield(
         onClick = onClick,
         shape = RoundedCornerShape(4.dp),
         color = shieldColor.copy(alpha = 0.15f),
-        modifier = modifier.testableClickable("btn_trust_shield") { onClick() }
+        modifier = modifier.testableWithHandler("btn_trust_shield") { onClick() }
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
@@ -1425,79 +1300,6 @@ private fun TrustShield(
                 color = shieldColor,
                 maxLines = 1
             )
-        }
-    }
-}
-
-/**
- * Legacy connection status bar with shutdown controls
- * From fragment_interact.xml:10-63
- */
-@Composable
-private fun ConnectionStatusBar(
-    isConnected: Boolean,
-    status: String,
-    onShutdown: () -> Unit,
-    onEmergencyStop: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        color = Color.White,
-        shadowElevation = 2.dp,
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(8.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Status dot (from fragment_interact.xml:21-25)
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .background(
-                        color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444),
-                        shape = CircleShape
-                    )
-            )
-
-            // Status text (from fragment_interact.xml:27-35)
-            Text(
-                text = if (isConnected) localizedString("mobile.interact_connected") else localizedString("mobile.interact_disconnected"),
-                modifier = Modifier.weight(1f),
-                fontSize = 14.sp,
-                color = if (isConnected) Color(0xFF10B981) else Color(0xFFEF4444)
-            )
-
-            // Shutdown button (from fragment_interact.xml:37-48)
-            OutlinedButton(
-                onClick = onShutdown,
-                modifier = Modifier
-                    .height(32.dp)
-                    .testableClickable("btn_shutdown_legacy") { onShutdown() },
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFFEF4444)
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text("Shutdown", fontSize = 11.sp)
-            }
-
-            // Emergency stop button (from fragment_interact.xml:50-61)
-            Button(
-                onClick = onEmergencyStop,
-                modifier = Modifier
-                    .height(32.dp)
-                    .testableClickable("btn_emergency_stop_legacy") { onEmergencyStop() },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFEF4444)
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-            ) {
-                Text("STOP", fontSize = 11.sp, color = Color.White)
-            }
         }
     }
 }
@@ -1674,7 +1476,7 @@ private fun SystemWarningBanner(
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = warning.message,
+            text = warning.says { localizedString(it) },
             fontSize = 12.sp,
             color = textColor,
             fontWeight = FontWeight.Medium,
@@ -1730,7 +1532,7 @@ private fun EmptyStateView(
         // Icon placeholder (from fragment_interact.xml:153-158)
         Icon(
             imageVector = CIRISIcons.welcome,
-            contentDescription = "CIRIS Agent",
+            contentDescription = null, // the welcome under it says it
             modifier = Modifier.size(64.dp).padding(bottom = 24.dp),
             tint = titleColor
         )
@@ -1954,7 +1756,7 @@ private fun UserChatBubble(
                     )
                 }
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = stampColor
                 )
@@ -2050,7 +1852,7 @@ private fun AgentChatBubble(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = formatTimestamp(message.timestamp),
+                    text = messageTime(message.timestamp.toString()),
                     fontSize = 10.sp,
                     color = Color(0xFF9CA3AF)
                 )
@@ -2278,7 +2080,7 @@ private fun ActionBubble(
 
                         // Timestamp
                         Text(
-                            text = formatTimestamp(message.timestamp),
+                            text = messageTime(message.timestamp.toString()),
                             fontSize = 9.sp,
                             color = Color(0xFF9CA3AF),
                             modifier = Modifier.align(Alignment.End)
@@ -2468,18 +2270,6 @@ private fun ActionExpandedDetails(
  * From fragment_interact.xml:243-291
  */
 /**
- * Format timestamp to "h:mm a" format in local timezone
- */
-private fun formatTimestamp(timestamp: Instant): String {
-    val localDateTime = timestamp.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val amPm = if (hours < 12) "AM" else "PM"
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')} $amPm"
-}
-
-/**
  * Chat input bar with agent state icon, attachment button, and file preview strip
  */
 @Composable
@@ -2526,6 +2316,11 @@ internal fun ChatInputBarWithBubbles(
                 )
             }
 
+            // Why a press does nothing while the composer itself is on (CSD/5 L5). Over the row, so that the field does
+            // not move under the finger when the first letter takes the line away.
+            if (enabled && !canAttachMore) ComposerReason("btn_attach", localizedString("mobile.interact_attach_full"), theme)
+            if (enabled && !hasContent) ComposerReason("btn_send", localizedString("mobile.interact_send_needs_content"), theme)
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2546,12 +2341,12 @@ internal fun ChatInputBarWithBubbles(
                     enabled = enabled && canAttachMore,
                     modifier = Modifier
                         .size(36.dp)
-                        .testableClickable("btn_attach") { onAttach() }
+                        .testableClickable("btn_attach", enabled = enabled && canAttachMore) { onAttach() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.add,
                         contentDescription = localizedString("mobile.interact_attach_file"),
-                        tint = if (enabled) theme.textSecondary else theme.inputButtonDisabled,
+                        tint = if (enabled && canAttachMore) theme.textSecondary else theme.inputButtonDisabled,
                         // Read-only automation tag: where the paperclip's limits came
                         // from (AttachmentPolicySource.probe). The with-AI files flow
                         // skips only on the bare-404 words (CIRISClient#217).
@@ -2608,7 +2403,7 @@ internal fun ChatInputBarWithBubbles(
                             },
                             shape = CircleShape
                         )
-                        .testableClickable("btn_send") { onSend() }
+                        .testableClickable("btn_send", enabled = enabled && hasContent) { onSend() }
                 ) {
                     Icon(
                         imageVector = CIRISIcons.send,
@@ -2620,6 +2415,15 @@ internal fun ChatInputBarWithBubbles(
         }
     }
 }
+
+/** Why the control under [tagPrefix] is off, on a line of its own that may wrap. Tag `<tagPrefix>__reason`. */
+@Composable
+private fun ComposerReason(tagPrefix: String, reason: String, theme: InteractTheme) = Text(
+    reason,
+    fontSize = 12.sp,
+    color = theme.textSecondary,
+    modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).testable("${tagPrefix}__reason", reason),
+)
 
 /**
  * Horizontal strip showing attached file previews with remove buttons
@@ -2639,6 +2443,7 @@ private fun AttachmentPreviewStrip(
         files.forEachIndexed { index, file ->
             AttachmentChip(
                 file = file,
+                index = index,
                 onRemove = { onRemove(index) },
                 modifier = Modifier.testable("attachment_chip_$index")
             )
@@ -2652,6 +2457,7 @@ private fun AttachmentPreviewStrip(
 @Composable
 private fun AttachmentChip(
     file: PickedFile,
+    index: Int,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -2683,7 +2489,7 @@ private fun AttachmentChip(
             }
             IconButton(
                 onClick = onRemove,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp).testableWithHandler("btn_interact_remove_attachment.$index") { onRemove() }
             ) {
                 Icon(
                     imageVector = CIRISIcons.close,
@@ -2753,12 +2559,15 @@ private fun MessageAttachmentRow(
             tint = tintColor,
             modifier = Modifier.size(12.dp)
         )
-        val typeLabel = when {
-            hasImages && hasDocs -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-            hasImages -> "$attachmentCount image${if (attachmentCount > 1) "s" else ""}"
-            hasDocs -> "$attachmentCount document${if (attachmentCount > 1) "s" else ""}"
-            else -> "$attachmentCount file${if (attachmentCount > 1) "s" else ""}"
-        }
+        val one = attachmentCount == 1
+        val typeLabel = localizedString(
+            when {
+                hasImages && !hasDocs -> if (one) "mobile.interact_image_count" else "mobile.interact_images_count"
+                hasDocs && !hasImages -> if (one) "mobile.interact_document_count" else "mobile.interact_documents_count"
+                else -> if (one) "mobile.interact_file_count" else "mobile.interact_files_count"
+            },
+            mapOf("count" to attachmentCount.toString()),
+        )
         Text(
             text = typeLabel,
             fontSize = 10.sp,
@@ -2841,6 +2650,9 @@ private fun localizedCognitiveState(state: String): String {
         "DREAM" -> localizedString("mobile.interact_state_dream")
         "WAKEUP" -> localizedString("mobile.interact_state_wakeup")
         "SHUTDOWN" -> localizedString("mobile.interact_state_shutdown")
+        // The app's own two: before the AI assistant has said its state, and while it doesn't answer.
+        "INITIALIZING..." -> localizedString("mobile.status_initializing")
+        "DISCONNECTED" -> localizedString("mobile.interact_disconnected")
         else -> state  // Fallback to original if unknown
     }
 }
@@ -2877,7 +2689,7 @@ private fun AgentStateIcon(
             state == AgentProcessingState.PROCESSING -> Color(0xFFDBEAFE)
             else -> Color(0xFFD1FAE5)
         },
-        modifier = modifier.size(40.dp).testableClickable("btn_agent_state") { onClick() }
+        modifier = modifier.size(40.dp).testableWithHandler("btn_agent_state") { onClick() }
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -3029,7 +2841,7 @@ private fun CaughtBubblesPanel(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Caught (${bubbles.size})",
+                    text = localizedString("mobile.interact_kept", mapOf("count" to bubbles.size.toString())),
                     fontSize = 11.sp,
                     color = theme.textSecondary
                 )
@@ -3037,7 +2849,7 @@ private fun CaughtBubblesPanel(
                     onClick = onClearAll,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                 ) {
-                    Text(text = "Clear", fontSize = 10.sp, color = theme.textMuted)
+                    Text(text = localizedString("mobile.interact_clear"), fontSize = 10.sp, color = theme.textMuted)
                 }
             }
             bubbles.takeLast(6).reversed().forEach { b ->
@@ -3088,7 +2900,7 @@ private fun BubbleNet(
     Surface(
         onClick = onToggle,
         color = theme.timelineBackground,
-        modifier = modifier.fillMaxWidth().testableClickable("btn_toggle_timeline") { onToggle() }
+        modifier = modifier.fillMaxWidth().testableWithHandler("btn_toggle_timeline") { onToggle() }
     ) {
         Column {
             // Collapsed view - horizontal row of recent emojis
@@ -3138,6 +2950,7 @@ private fun BubbleNet(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .testable("card_interact_timeline")
                         .heightIn(max = 200.dp)
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
@@ -3190,10 +3003,11 @@ private fun TimelineRow(
     ) {
         // Timestamp - use theme color for readability
         Text(
-            text = formatTimelineTimestamp(event.timestamp),
+            text = momentTime(Instant.fromEpochMilliseconds(event.timestamp)),
             fontSize = 10.sp,
             color = theme.timelineText,
-            modifier = Modifier.width(60.dp)
+            // As wide as the time where larger text needs it: a number does not break in two.
+            modifier = Modifier.widthIn(min = 60.dp)
         )
 
         // Emoji
@@ -3204,7 +3018,7 @@ private fun TimelineRow(
 
         // Action name - use theme color for readability
         Text(
-            text = event.eventType,
+            text = stepName(event),
             fontSize = 11.sp,
             color = theme.timelineText
         )
@@ -3212,16 +3026,22 @@ private fun TimelineRow(
 }
 
 /**
- * Format timestamp for timeline (h:mm:ss)
+ * A step by the name the legend gives it, an action by the action's own. A step the legend doesn't know keeps the
+ * device's word: none is made up for it.
  */
-private fun formatTimelineTimestamp(epochMillis: Long): String {
-    val instant = Instant.fromEpochMilliseconds(epochMillis)
-    val localDateTime = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-    val hours = localDateTime.hour
-    val minutes = localDateTime.minute
-    val seconds = localDateTime.second
-    val displayHours = if (hours == 0) 12 else if (hours > 12) hours - 12 else hours
-    return "$displayHours:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+@Composable
+private fun stepName(event: TimelineEvent): String = when (event.eventType) {
+    "thought_start" -> localizedString("mobile.interact_legend_thought_start")
+    "snapshot_and_context" -> localizedString("mobile.interact_legend_snapshot")
+    "dma_results" -> localizedString("mobile.interact_legend_dma")
+    "idma_result" -> localizedString("mobile.interact_legend_idma")
+    "aspdma_result" -> localizedString("mobile.interact_legend_action_selection")
+    "tsaspdma_result" -> localizedString("mobile.interact_legend_tsaspdma")
+    "verb_second_pass_result" -> localizedString("mobile.interact_step_second_pass")
+    "conscience_result" -> localizedString("mobile.interact_legend_conscience")
+    "llm_call" -> localizedString("mobile.interact_step_llm_call")
+    "action_result" -> getActionTitle(ActionType.fromSymbol(event.emoji)?.let { ActionDetails(it) })
+    else -> event.eventType.split("_").joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 }
 
 /**
@@ -3230,7 +3050,9 @@ private fun formatTimelineTimestamp(epochMillis: Long): String {
 @Composable
 private fun EmojiLegendDialog(
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** There is a picture behind the chat, so a swipe turns it. */
+    spins: Boolean = false,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3323,18 +3145,18 @@ private fun EmojiLegendDialog(
                 LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_processing_icon"))
                 LegendRow(CIRISIcons.disconnected, localizedString("mobile.interact_legend_disconnected"))
 
-                Spacer(modifier = Modifier.height(8.dp))
-
                 // Gestures — kept in the legend so the interact surface itself
                 // stays clean of nagging hint overlays.
-                Text(
-                    text = "Gestures",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LegendRow(CIRISIcons.processing, "Swipe the background to spin the visualization")
-                LegendRow(CIRISIcons.play, "Tap the VIZ toggle to expand the scene to full screen")
+                if (spins) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = localizedString("mobile.interact_legend_gestures"),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LegendRow(CIRISIcons.processing, localizedString("mobile.interact_legend_swipe"))
+                }
             }
         },
         confirmButton = {
@@ -3425,7 +3247,7 @@ private fun VisualizationLegendButton(
                         // Same block as the login and startup screens, so a bundle from here
                         // is comparable with a bundle from there.
                         Text(
-                            text = "Diagnostics",
+                            text = localizedString("network.diagnostics.title"),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = theme.textPrimary
@@ -3507,394 +3329,6 @@ private fun VisualizationLegendItem(
             text = description,
             fontSize = 9.sp,
             color = theme.textMuted
-        )
-    }
-}
-
-/**
- * FG detail panel — the transparency surface that opens when the user
- * taps a selectable element on the frozen cell diagram in Foreground
- * mode (FSD §12). Renders a compact summary of *this* element's live
- * state alongside a deeplink to the existing full-detail screen (e.g.
- * Adapters, Memory, System, LLM Settings) for drill-in.
- *
- * Framing discipline (per CIRIS accord):
- *   - Transparency by default — the element's live fields are visible,
- *     not hidden behind expert toggles.
- *   - Incompleteness is first-class — a NucleusShell with no recent
- *     events reads as "no recent activity" not as an error.
- *   - No anthropomorphizing. Panels narrate *what the system did by
- *     design*, never what the agent "feels" or "wants".
- *   - No surveillance framing — never "monitoring" / "tracking" /
- *     "profile" language for adapter channels.
- *
- * Hosts the kind-tagged content below the chat-bar area so it shares
- * vertical rhythm with the existing Interact chrome. A close button
- * dismisses back to the plain cell view.
- */
-@Composable
-private fun FgDetailPanel(
-    selection: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind,
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail?,
-    theme: InteractTheme,
-    onDismiss: () -> Unit,
-    onOpenLLMSettings: () -> Unit,
-    onOpenWiseAuthority: () -> Unit,
-    onOpenSystem: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = theme.surface.copy(alpha = 0.96f),
-        shadowElevation = if (theme.isDark) 0.dp else 4.dp,
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            // Header row: kind label + dismiss button.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = kindLabel(selection),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = theme.textPrimary,
-                )
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier.testableClickable("btn_fg_detail_close") { onDismiss() },
-                ) {
-                    Text(
-                        text = "✕",
-                        fontSize = 14.sp,
-                        color = theme.textMuted,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
-
-            // Body — kind-specific rendering against the live detail.
-            when (val d = detail) {
-                null, is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Loading -> {
-                    Text(
-                        text = d?.summaryLine ?: "Loading…",
-                        fontSize = 12.sp,
-                        color = theme.textSecondary,
-                    )
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Error -> {
-                    Text(
-                        text = d.summaryLine,
-                        fontSize = 12.sp,
-                        color = theme.statusDisconnected,
-                    )
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.AdapterPort -> {
-                    AdapterPortBody(detail = d, theme = theme)
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.BusArc -> {
-                    BusArcBody(
-                        detail = d,
-                        theme = theme,
-                        onOpenLLMSettings = onOpenLLMSettings,
-                        onOpenWiseAuthority = onOpenWiseAuthority,
-                    )
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusShell -> {
-                    NucleusShellBody(detail = d, theme = theme)
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusCore -> {
-                    NucleusCoreBody(detail = d, theme = theme, onOpenSystem = onOpenSystem)
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Mote -> {
-                    MoteBody(detail = d, theme = theme)
-                }
-                is ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Gratitude -> {
-                    GratitudeBody(detail = d, theme = theme)
-                }
-            }
-        }
-    }
-}
-
-private fun kindLabel(kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind): String = when (kind) {
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort ->
-        "Adapter · ${kind.adapterType}"
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc ->
-        "${kind.bus.name} bus"
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell ->
-        "Pipeline stage · ${kind.eventType.replace('_', ' ')}"
-    ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusCore ->
-        "Agent core"
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.CytoplasmMote ->
-        "Memory node · ${kind.scope}"
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel ->
-        "Signal channel · ${kind.bus.name}"
-    is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote ->
-        "Signalled gratitude"
-}
-
-@Composable
-private fun AdapterPortBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.AdapterPort,
-    theme: InteractTheme,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DetailRow(label = "id", value = detail.adapterId, theme = theme)
-        DetailRow(
-            label = "status",
-            value = if (detail.isRunning) "running" else "stopped",
-            theme = theme,
-        )
-        DetailRow(label = "messages", value = "${detail.messagesProcessed}", theme = theme)
-        if (detail.errorsCount > 0) {
-            DetailRow(
-                label = "errors",
-                value = "${detail.errorsCount}",
-                theme = theme,
-                valueColor = theme.statusDisconnected,
-            )
-        }
-        detail.lastError?.let {
-            DetailRow(label = "last error", value = it.take(80), theme = theme,
-                valueColor = theme.statusDisconnected)
-        }
-        detail.lastActivity?.let {
-            DetailRow(label = "last activity", value = it, theme = theme)
-        }
-    }
-}
-
-@Composable
-private fun BusArcBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.BusArc,
-    theme: InteractTheme,
-    onOpenLLMSettings: () -> Unit,
-    onOpenWiseAuthority: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (detail.llmProviders.isNotEmpty()) {
-            Text(
-                text = "${detail.llmProviders.size} provider(s)",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = theme.textPrimary,
-            )
-            detail.llmProviders.forEach { p ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(
-                                color = if (p.healthy) theme.statusConnected
-                                    else theme.statusDisconnected,
-                                shape = CircleShape,
-                            ),
-                    )
-                    Text(text = p.name, fontSize = 11.sp, color = theme.textPrimary)
-                    Text(
-                        text = "· cb=${p.circuitBreakerState}",
-                        fontSize = 10.sp,
-                        color = theme.textMuted,
-                    )
-                    if (p.rateLimited) {
-                        Text(
-                            text = "· rate-limited",
-                            fontSize = 10.sp,
-                            color = theme.trustLevel4,
-                        )
-                    }
-                }
-            }
-        } else {
-            DetailRow(label = "messages sent", value = "${detail.messagesSent}", theme = theme)
-            DetailRow(
-                label = "avg latency",
-                value = "${detail.averageLatencyMs.toInt()} ms",
-                theme = theme,
-            )
-            DetailRow(label = "queue", value = "${detail.queueDepth}", theme = theme)
-            if (detail.errorsLastHour > 0) {
-                DetailRow(
-                    label = "errors/h",
-                    value = "${detail.errorsLastHour}",
-                    theme = theme,
-                    valueColor = theme.statusDisconnected,
-                )
-            }
-        }
-
-        // Deeplink to the matching full screen.
-        val (label, action) = when (detail.bus) {
-            ai.ciris.mobile.shared.ui.screens.graph.CellBus.LLM ->
-                "Open LLM settings" to onOpenLLMSettings
-            ai.ciris.mobile.shared.ui.screens.graph.CellBus.WISE ->
-                "Open Wise Authority" to onOpenWiseAuthority
-            else -> null to null
-        }
-        if (label != null && action != null) {
-            Surface(
-                shape = RoundedCornerShape(4.dp),
-                color = theme.textAccent.copy(alpha = 0.15f),
-                modifier = Modifier.testableClickable("btn_fg_detail_open") { action() },
-            ) {
-                Text(
-                    text = label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = theme.textAccent,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NucleusShellBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusShell,
-    theme: InteractTheme,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (detail.recentEvents.isEmpty()) {
-            Text(
-                text = "No recent activity on this stage.",
-                fontSize = 12.sp,
-                color = theme.textMuted,
-            )
-        } else {
-            detail.recentEvents.asReversed().forEach { ev ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Icon(
-                        imageVector = emojiToIconOrDefault(ev.emoji),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = emojiBusColor(ev.emoji)
-                    )
-                    Text(
-                        text = ev.payload ?: "(no payload)",
-                        fontSize = 11.sp,
-                        color = theme.textPrimary,
-                        lineHeight = 14.sp,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NucleusCoreBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.NucleusCore,
-    theme: InteractTheme,
-    onOpenSystem: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DetailRow(label = "cognitive state", value = detail.cognitiveState, theme = theme)
-        DetailRow(label = "system", value = detail.systemStatus, theme = theme)
-        DetailRow(
-            label = "services",
-            value = "${detail.servicesOnline}/${detail.servicesTotal}",
-            theme = theme,
-        )
-        Surface(
-            shape = RoundedCornerShape(4.dp),
-            color = theme.textAccent.copy(alpha = 0.15f),
-            modifier = Modifier.testableClickable("btn_fg_detail_open_system") { onOpenSystem() },
-        ) {
-            Text(
-                text = "Open system",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = theme.textAccent,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MoteBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Mote,
-    theme: InteractTheme,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DetailRow(label = "id", value = detail.nodeId.take(24), theme = theme)
-        DetailRow(label = "type", value = detail.nodeType ?: "—", theme = theme)
-        DetailRow(label = "scope", value = detail.scope, theme = theme)
-        detail.attributesJson?.let {
-            Text(
-                text = it.take(300),
-                fontSize = 10.sp,
-                color = theme.textMuted,
-                lineHeight = 13.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun GratitudeBody(
-    detail: ai.ciris.mobile.shared.viewmodels.InteractViewModel.SelectionDetail.Gratitude,
-    theme: InteractTheme,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = detail.summaryLine,
-            fontSize = 12.sp,
-            color = theme.textSecondary,
-        )
-        if (detail.recentCompletions.isNotEmpty()) {
-            detail.recentCompletions.forEach { line ->
-                Text(
-                    text = "- $line",
-                    fontSize = 11.sp,
-                    color = theme.textPrimary,
-                    lineHeight = 14.sp,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    value: String,
-    theme: InteractTheme,
-    valueColor: Color? = null,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            color = theme.textMuted,
-            modifier = Modifier.weight(0.45f),  // Flexible width instead of fixed 100.dp
-        )
-        Text(
-            text = value,
-            fontSize = 11.sp,
-            color = valueColor ?: theme.textPrimary,
-            modifier = Modifier.weight(0.55f),  // Takes remaining space
         )
     }
 }

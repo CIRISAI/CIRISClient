@@ -1,0 +1,115 @@
+# The accord page on a home of today: its node is 0.7.x, edition 2 (GET /v1/federation/conformance), and the app was handed that
+# before the page opened. So the page starts on `other`, not on the card's first value `one`. What is asked of an edition 1 node
+# only (the canonical servers' three lists, `drill`, `announce`, `concur`) waits for a home with such a node; there the page starts on `one`.
+# family, populated: drawn as card_accordfamily_<id> by the shared card (ui/components/Attestation.kt:424), which no state can name.
+tags:
+  holder: ["card_holder_$ref"]              # ui/components/Attestation.kt:424, the card every attestation is drawn as
+  invocation: ["card_invocation_$id"]
+  details_open: ["card_accordfamily_$id", "card_holder_$id", "card_invocation_$id"]     # a press on the card itself opens its details
+  cosign_open: ["mi_op_cosign_$id"]         # Attestation.kt:366: in the row's own menu (card_menu_<id>), so a closed menu shows no such tag
+  open_drill: [mi_new_drill]                # the rows of [+ New]: Attestation.kt:685 `mi_new_${action.id}`
+  open_halt: [mi_new_halt]
+  open_announce: [mi_new_announce]
+  key_label: ["input_scrub_key_label_$act"]
+  usb_folder: ["input_scrub_usb_$act"]
+  sheet_close: ["btn_scrub_cancel_$act"]
+merge:
+  inputs:
+    local:
+      edition: {init: other}
+    reads:
+      family:
+        asked: [open]                       # no control asks it: the page does, when it opens
+        answers:
+          absent: {real: device, carries: {kind: absent}}                 # 0.7.8 has no such route: 404, no body
+          live:                                                           # an older server: 0.5.255 accord.rs:1068
+            status: 200
+            body: {family_key_id: humanity-accord, family_name: HUMANITY_ACCORD, consensus_protocol: "quorum:2/3", entrenched: true,
+                   founded_at: "2026-05-01T00:00:00Z", members: [{key_id: A1, role: founder}, {key_id: B1, role: founder}, {key_id: C1, role: founder}]}
+            carries: {kind: live}
+          store_unread: {status: 503, body: {error: "store: database is locked"}, carries: {kind: refused}}    # accord.rs:1072 there: no reason id
+      roster:
+        asked: [open]
+        answers:
+          listed: {real: device, carries: {kind: listed, holders: true}}                             # three, from the shipped root
+          nobody: {status: 200, body: {holders: []}, carries: {kind: listed, holders: false}}        # a node before its genesis: persist ask/accord_root.rs:443
+          not_served: {status: 404, carries: {kind: not_mounted, holders: false}}
+          not_judged: {status: 503, keyed_on: reason_id, reasons: [accord.holders_not_judged], carries: {kind: not_judged, holders: false}}     # accord_invoke.rs:191
+      invocations:
+        asked: [open]
+        answers:
+          none: {real: device, carries: {kind: listed, pending: false}}
+          not_served: {status: 404, carries: {kind: not_mounted, pending: false}}                    # a 0.6 or 0.7 node up to 0.7.6
+          waits: {status: 409, keyed_on: reason_id, reasons: [accord.history_waiting], carries: {kind: refused, pending: false}}
+          one_waiting:                      # accord_waiting.rs:396-434, 147: a halt's confirmation one holder signed, and a second one must
+            status: 200
+            body:
+              invocations:
+                - {invocation_kind: "lifecycle:confirmed", invocation_id: &row 5c1f0b7e2d9a4c3886f1e07b2a6d9c54e3f8b1a07d6c2e95481f3a0b9c7d6e21, quorum_met: false, valid_signers: [&one "urn:ietf:params:oauth:ckt:sha-256:lu4E9zfCraWxZAUp6akry3PzMJjGSAX9xvv-iktfqjk"],
+                   quorum_threshold: 2, roster_member_ids: [*one, &two "urn:ietf:params:oauth:ckt:sha-256:mkABfy3E4WaNxm51g02c43ZODhR3EAxaPxpnZGSpMt0", &three "urn:ietf:params:oauth:ckt:sha-256:t22YNA-ICKYKWyyYJ8clnnufqynYg1KFoW0IVsTruAo"],
+                   who_may_voice: [*two, *three],
+                   row_id: *row, kind: confirmed, signer: *one, signer_holder: true, asserted_at_ms: 1797836400000, asserted_at: "2026-12-21T07:00:00+00:00", accord_root: humanity-accord, withdrawn: false}
+              halt_standing: &reading "Whether a halt is in force is this node's own reading: its fuse runs on this node's own elapsed time, so another node may read the same halt differently (CC 3.3.4)."
+            carries: {kind: listed, pending: true}
+      lists:                                # on this home the history alone: the canonical servers' lists are asked of an edition 1 node only
+        asked: [open]
+        answers:
+          none: {real: device, carries: {kind: listed, any: false, standing: false}}
+          not_served: {status: 404, carries: {kind: not_mounted, any: false, standing: false}}       # a 0.6 or 0.7 node up to 0.7.6
+          waits: {status: 409, keyed_on: reason_id, reasons: [accord.history_waiting], carries: {kind: refused, any: false, standing: false}}
+          a_halt_and_a_drill:               # accord_waiting.rs:147, 331-363, oldest first. The halt has ended, and is said to the app only
+            status: 200
+            body:
+              since_ms: 0
+              events:
+                - {row_id: 2f7d90b1c46e4a85b3d8c1f05e92a7643bb0d1f8e5a94c7726c3e08d5f1a9b64, kind: halt, invocation_kind: CONSTITUTIONAL, signer: *one, signer_holder: true,
+                   asserted_at_ms: 1797750000000, asserted_at: "2026-12-20T07:00:00+00:00", accord_root: humanity-accord, withdrawn: false,
+                   in_force_here: false, standing_reading: this_node}
+                - {row_id: &drill 9b2e41c07d5f4a1883c6de2f90b7a45c1e6d3f8a02b94c7758ea1d6f3c0b8a97, kind: drill, invocation_kind: drill, signer: *one, signer_holder: true,
+                   asserted_at_ms: 1797836400000, asserted_at: "2026-12-21T07:00:00+00:00", accord_root: humanity-accord, withdrawn: false}
+              drills:
+                - {event_type: drill, invocation_id: *drill, recorded_at: "2026-12-21T07:00:00+00:00", instant: asserted_at, signers: [*one], quorum_threshold: 1, message: null}
+              announcements: []
+              halt_standing: *reading
+            carries: {kind: listed, any: true, standing: true}
+      halt:
+        asked: [open]
+        answers:
+          clear: {real: device, carries: {standing: clear}}
+          in_force:                         # accord_halt_status.rs:260-287, 384-405. Said to the app only: nothing is halted
+            status: 200
+            body: {halted: true, lapsed: false,
+                   halt: {source: held_row, family_key_id: humanity-accord, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5,
+                          received_at: "2026-12-24T07:30:00+00:00", confirmed: false, fuse_remaining_ms: 86000000, latch: null},
+                   latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [], release_token_path: null, held_read_age_ms: 120, error: null}
+            carries: {standing: in_force}
+          unreadable:                       # accord_halt_status.rs:355-372, the words of accord_halt.rs:278: nobody knows whether it is halted
+            status: 200
+            body: {halted: null, lapsed: false, halt: null, latch_path: /home/ciris/HUMANITY_ACCORD_HALT, record: null, releases: [],
+                   release_token_path: null, held_read_age_ms: 120, error: "read halt latch /home/ciris/HUMANITY_ACCORD_HALT: Permission denied (os error 13)"}
+            carries: {standing: unreadable}
+    # A halt, a drill, an announcement and a concurrence are signed on a holder's key and reach every device: no run lets one through.
+    # What the server says is written here for the day the dialogs can be filled. On this home New offers `drill_node` and `halt`
+    # only, and five things stand between the page and their button: New, the menu's row, the holder, the key's label, the USB
+    # folder (the app also waits for a PIN, which the card leaves out on purpose). `drill`, `announce` and `concur` are offered by an
+    # edition 1 node only; 0.7.8 has no route for the last two.
+    writes:
+      drill:    {needs: edition_one, never: "a drill is signed on a holder's own key and sent to every device of the accord"}
+      announce: {needs: edition_one, never: "an announcement is signed on a holder's own key and sent to every device of the accord"}
+      concur:   {needs: edition_one, never: "it is a holder's signature on a halt or a drill that is waiting"}
+      drill_node:
+        sent_by: opener                     # the dialog's button sends (gap holder-sheet-no-confirm-drill)
+        never: "a drill is signed on a holder's own key and sent to every device of the accord"
+        done:                               # accord_invoke.rs:161-172 over accord_halt_status.rs:209
+          status: 200
+          body: {family: invocation, new: true, latched: false, held: false, kind: drill, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5,
+                 holder: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24", statement_hex: d2845820a1}
+        refused: {status: 409, keyed_on: reason_id, reasons: [accord.invoke.wrong_key, accord.waiting]}            # accord_invoke.rs:146
+      halt:
+        sent_by: opener                     # gap holder-sheet-no-confirm-halt
+        never: "a halt is signed on a holder's own key and stops every device of the accord"
+        done:
+          status: 200
+          body: {family: invocation, new: true, latched: true, held: false, kind: halt, invocation_id: inv-0f7c1d2e3a4b5c6d7e8f90a1b2c3d4e5,
+                 holder: "urn:ietf:params:oauth:ckt:sha-256:gJ_mKrazbcPvLdLlrA09iuj08KjDuuaAOXFcgItEC24", statement_hex: d2845820a1}
+        refused: {status: 409, keyed_on: reason_id, reasons: [accord.invoke.wrong_key, accord.waiting]}

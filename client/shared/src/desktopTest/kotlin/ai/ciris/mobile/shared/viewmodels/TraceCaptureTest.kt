@@ -129,7 +129,8 @@ class TraceCaptureTest {
     }
 
     // The AGENT's base is not the node's: a write that went to the agent's host would show here.
-    private fun api(node: Node) = CIRISApiClient("http://agent.test:8080", "owner-tok", node.engine)
+    private fun api(node: Node) = CIRISApiClient("http://agent.test:8080", null, node.engine)
+        .also { it.setAccessToken("owner-tok", from = "http://node.test:4243") } // the owner's session is the node's
 
     // ── The wire readers ─────────────────────────────────────────────────────
 

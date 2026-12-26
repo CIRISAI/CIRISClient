@@ -1,5 +1,8 @@
 package ai.ciris.mobile.shared
+import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.models.federation.displayName
+import ai.ciris.mobile.shared.models.federation.knownName
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.isIOS
 import ai.ciris.mobile.shared.platform.openUrlInBrowser
 import ai.ciris.mobile.shared.platform.PlatformBackHandler
@@ -7,11 +10,17 @@ import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.probeFederationIdentity
+import ai.ciris.mobile.shared.auth.keepSession
+import ai.ciris.mobile.shared.auth.keepsUnknownSession
+import ai.ciris.mobile.shared.auth.keptSession
 import ai.ciris.mobile.shared.auth.BillingCredentialRefreshOutcome
-import ai.ciris.mobile.shared.auth.BrowserSignInResult
+import ai.ciris.mobile.shared.auth.LoginOutcome
+import ai.ciris.mobile.shared.auth.LoginSignIn
+import ai.ciris.mobile.shared.auth.OwnerSaid
 import ai.ciris.mobile.shared.auth.SilentSignInResult
 import ai.ciris.mobile.shared.auth.TokenManager
 import ai.ciris.mobile.shared.auth.TokenState
@@ -19,9 +28,15 @@ import ai.ciris.mobile.shared.auth.adoptBillingIdToken
 import ai.ciris.mobile.shared.auth.asAppStore
 import ai.ciris.mobile.shared.auth.asRememberStore
 import ai.ciris.mobile.shared.auth.asSignInLockStore
+import ai.ciris.mobile.shared.auth.browserSignIn
 import ai.ciris.mobile.shared.auth.collectBrowserSignIn
+import ai.ciris.mobile.shared.auth.loginOutcomeOf
+import ai.ciris.mobile.shared.auth.nativeSignIn
 import ai.ciris.mobile.shared.auth.newAppNonce
+import ai.ciris.mobile.shared.auth.ownerOfThisDevice
+import ai.ciris.mobile.shared.auth.providerOffered
 import ai.ciris.mobile.shared.auth.refreshBillingCredentialFromBrowser
+import ai.ciris.mobile.shared.auth.waitUntilAssistantWorks
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.PythonRuntime
 import ai.ciris.mobile.shared.platform.PythonRuntimeProtocol
@@ -31,6 +46,10 @@ import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.LOOPBACK_HOST
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 import ai.ciris.mobile.shared.platform.syncBackendFromEnv
+import ai.ciris.mobile.shared.viewmodels.NodeOwnerReads
+import ai.ciris.mobile.shared.viewmodels.OwnerAnswer
+import ai.ciris.mobile.shared.viewmodels.askOwner
+import ai.ciris.mobile.shared.viewmodels.askOwnerOnce
 import ai.ciris.mobile.shared.viewmodels.conversationKnownOpen
 import ai.ciris.mobile.shared.viewmodels.isUnfinished
 import ai.ciris.mobile.shared.viewmodels.waitsFrom
@@ -40,16 +59,19 @@ import ai.ciris.mobile.shared.platform.createSecureStorage
 import ai.ciris.mobile.shared.platform.getOAuthProviderName
 import ai.ciris.mobile.shared.platform.getOAuthProviderId
 import ai.ciris.mobile.shared.platform.platformLog
-import ai.ciris.mobile.shared.models.NodeOwnership
-import ai.ciris.mobile.shared.models.nodeOwnershipFrom
 import ai.ciris.mobile.shared.localization.LocalLocalization
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.Words
 import ai.ciris.mobile.shared.localization.createLocalizationResourceLoader
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.platform.folderForLog
+import ai.ciris.mobile.shared.platform.wordsForLog
+import ai.ciris.mobile.shared.ui.components.AdapterWizardActions
 import ai.ciris.mobile.shared.ui.components.AdapterWizardDialog
 import ai.ciris.mobile.shared.ui.components.CIRISSignet
 import ai.ciris.mobile.shared.ui.components.SkillImportDialog
+import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.screens.*
 import ai.ciris.mobile.shared.viewmodels.AdaptersViewModel
 import ai.ciris.mobile.shared.viewmodels.AuditViewModel
@@ -100,8 +122,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -276,7 +300,13 @@ interface PurchaseLauncher {
     }
 
     /**
-     * Load available products from the store.
+     * Redeem again, with [authToken], every payment the store has taken whose credits were never added. Each one's
+     * outcome arrives as a purchase's does. iPhone only: Android redeems its own when the app comes back to the front.
+     */
+    fun redeemUnfinished(authToken: String) {}
+
+    /**
+     * Load available products from the store. An empty list with a [getErrorMessage] is a store that did not answer.
      * @param onResult Callback with list of available products
      */
     fun loadProducts(onResult: (List<ProductInfo>) -> Unit) {
@@ -302,32 +332,50 @@ interface PurchaseLauncher {
 }
 
 /**
- * Typed purchase errors for robust error handling and retry logic.
+ * What a purchase came to (CSD-056). Two parties answer one: the platform's store, before any money has moved, and the
+ * redeem, after the store has taken it. Each result says whose answer it is, because what a person must know is whether
+ * they were charged, and nobody may be led to pay twice.
  */
-sealed class PurchaseError {
-    data class AuthRequired(val message: String = "Sign in required") : PurchaseError()
-    data class TokenExpired(val message: String = "Session expired") : PurchaseError()
-    data class ServerError(val statusCode: Int, val message: String) : PurchaseError()
-    data class NetworkError(val message: String) : PurchaseError()
-    data class StoreError(val message: String) : PurchaseError()
-
-    fun toUserMessage(): String = when (this) {
-        is AuthRequired -> "Please sign in to make purchases"
-        is TokenExpired -> "Session expired. Please try your purchase again."
-        is ServerError -> "Server error ($statusCode). Please try again."
-        is NetworkError -> "Network error. Check your connection."
-        is StoreError -> message
-    }
+sealed class PurchaseResultType {
+    /** Paid, and the credits were added. */
+    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
+    /** The person closed the store's sheet. */
+    data object Cancelled : PurchaseResultType()
+    /** The store said no, or its sheet never opened: nothing was charged. */
+    data object NotTaken : PurchaseResultType()
+    /** There was no valid sign-in to redeem with, so the store was never opened: nothing was charged. */
+    data object SignInFirst : PurchaseResultType()
+    /** The store broke off without an answer: whether it took a payment is not known here. */
+    data object StoreSilent : PurchaseResultType()
+    /** The store holds the payment and has not taken it yet: a parent's approval, a slow payment. */
+    data object Pending : PurchaseResultType()
+    /**
+     * Paid, and the redeem answered no: the credits were not added. [credentialLapsed]: its no was about the provider's
+     * token, which a fresh sign-in renews.
+     */
+    data class NotCredited(val credentialLapsed: Boolean = false) : PurchaseResultType()
+    /** Paid, and the redeem gave no answer: the credits may or may not have been added. */
+    data object CreditUnknown : PurchaseResultType()
 }
 
 /**
- * Result of a purchase attempt
+ * A payment the store has taken and whose redeem did not succeed, by the HTTP [status] the redeem was answered with, 0 for
+ * no answer. An answer below 500 is a no; anything else says nothing about the credits.
  */
-sealed class PurchaseResultType {
-    data class Success(val creditsAdded: Int, val newBalance: Int) : PurchaseResultType()
-    data class Error(val message: String, val errorType: PurchaseError? = null) : PurchaseResultType()
-    object Cancelled : PurchaseResultType()
-}
+fun notRedeemed(status: Int, credentialLapsed: Boolean = false): PurchaseResultType =
+    if (status in 200..499) PurchaseResultType.NotCredited(credentialLapsed) else PurchaseResultType.CreditUnknown
+
+/** Redeem a payment the store has taken with [ask], through the AI assistant, and say what it came to. */
+suspend fun redeemed(ask: suspend () -> ai.ciris.mobile.shared.api.GooglePlayVerifyData): PurchaseResultType =
+    try {
+        val answer = ask()
+        if (answer.success) PurchaseResultType.Success(answer.creditsAdded, answer.newBalance) else PurchaseResultType.NotCredited()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        val status = (e as? ai.ciris.mobile.shared.api.AnsweredError)?.status ?: 0
+        notRedeemed(status, credentialLapsed = ai.ciris.mobile.shared.viewmodels.isBillingCredentialRefusal(e))
+    }
 
 /**
  * Callback for purchase results
@@ -381,6 +429,9 @@ fun CIRISApp(
             appSession = session,
             startAgain = { notice ->
                 onTokenUpdated?.invoke("")
+                // Started over or erased, and not only connected to another device: nobody stays signed in anywhere.
+                if (!session.elsewhere.goesOn) { session.elsewhere.signIns.clear(); session.elsewhere.devices = emptyList() }
+                session.elsewhere.goesOn = false
                 startAgain(notice)
             },
         )
@@ -417,6 +468,7 @@ private fun CIRISAppSession(
     // again, while every `viewModel { X(apiClient) }` below is kept by the Activity's store with the client it
     // was built on. The new composition then renewed the stored session on ITS client (the node revokes the one
     // it renews), and every kept view model went on polling with the revoked one until the process ended.
+    val inBrowser = ai.ciris.mobile.shared.platform.getPlatform() == ai.ciris.mobile.shared.platform.Platform.WEB
     val apiClient = viewModel { ApiClientHolder(CIRISApiClient(nodeBaseUrl, accessToken)) }.client
 
     // ONE BASE FOR EVERY ROUTE: THE NODE'S READ API (CIRISServer#1041; the owner's decision of
@@ -497,7 +549,7 @@ private fun CIRISAppSession(
                     PlatformLogger.w(TAG, "Failed to sync language to backend")
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "Error syncing language to backend: ${e.message}")
+                PlatformLogger.e(TAG, "Error syncing language to backend: ${errorForLog(e)}")
             }
         }
         // Always update previous language after processing
@@ -556,6 +608,8 @@ private fun CIRISAppSession(
 
     // Navigation state
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Startup) }
+    // This device was added to its person's others in this run of the app: calls don't ring here for about a minute.
+    var deviceAddedAt by remember { mutableStateOf<kotlin.time.TimeMark?>(null) }
     // A screen recreated while the process lived (CIRISClient#459). `currentScreen`
     // is this composition's; the process keeps the route (ScreenResume). What it
     // held when this composition began is where the person was. The first landing
@@ -569,8 +623,13 @@ private fun CIRISAppSession(
             heldAtCreation = null
         }
     }
+    // Which page opened Interface, for its way back (CSD-026).
+    LaunchedEffect(currentScreen) { InterfaceDoor.shown(currentScreen) }
     // Once signed in, the owner's own name is read from the node (0.6.7) or stated to it once.
     val pastSignIn = currentScreen != Screen.Startup && currentScreen != Screen.Login && currentScreen != Screen.Setup
+    // "Set up the AI assistant again" was pressed before this start (CSD-022): signed in again, its steps open by themselves.
+    val assistantSetupDue = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.AssistantSetupDue.stored(secureStorage) }
+    var assistantSetupFrom by remember { mutableStateOf<Screen>(homeTarget()) }
     LaunchedEffect(pastSignIn) {
         if (pastSignIn) ai.ciris.mobile.shared.ceg.OwnNameSync.run(apiClient)
     }
@@ -589,6 +648,15 @@ private fun CIRISAppSession(
     // session so returning to Interact doesn't re-trigger it.
     var addFederationIdReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
     var fedIdCatchupPrompted by remember { mutableStateOf(false) }
+
+    // Where Verify a build was opened from: Manage nodes, or a row of AI assistants you own. Every back returns there.
+    var verifyAgentReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
+    /** Which page opened Claim a node: its Back returns there (CSD-085). */
+    var claimReturnScreen by remember { mutableStateOf<Screen>(Screen.ManageNodes) }
+    fun openClaim() {
+        claimReturnScreen = currentScreen
+        currentScreen = Screen.ClaimNode
+    }
 
     // `/screen` is reported from INSIDE the screen host (ReportComposedScreen in
     // mainScreenContent), not from here. A LaunchedEffect on `currentScreen`
@@ -625,7 +693,13 @@ private fun CIRISAppSession(
             // for the manual entry, Interact for the post-login auto-present.
             is Screen.AddFederationId -> addFederationIdReturnScreen
 
-            is Screen.VizSettings -> Screen.Settings
+            is Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false)
+
+            is Screen.ServerConnection -> serverConnectionBack(hasSession = currentAccessToken != null && !appSession.elsewhere.asks, home = homeTarget())
+
+            is Screen.VerifyAgent -> verifyAgentReturnScreen
+
+            is Screen.ClaimNode -> claimReturnScreen
 
             // Federation sub-screens (reached from Global Commons hub tiles) go
             // back to the Global Commons layer hub. Phase B (2026-05-31): retarget
@@ -639,8 +713,8 @@ private fun CIRISAppSession(
             is Screen.NetworkQueue,
             is Screen.NetworkDiagnostics,
             is Screen.NetworkContent -> Screen.LayerGlobalCommons
-            // Peer detail (parameterised) goes back to the peer list, not the hub
-            is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+            // Peer detail (parameterised) goes back to where the peer was opened, the list or the graph, not the hub
+            is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
 
             // Contacts goes back to the picker source (Delegations) or home
             is Screen.Contacts -> {
@@ -690,19 +764,15 @@ private fun CIRISAppSession(
     // CIRISClient#408: why Login shows after a setup that ended with no owner session here (a bundle key).
     var setupNoticeKey by remember { mutableStateOf<String?>(null) }
 
-    // Login state
-    var isLoginLoading by remember { mutableStateOf(false) }
-    var loginStatusMessage by remember { mutableStateOf<String?>(null) }
-    var loginErrorMessage by remember { mutableStateOf(appSession.notice) }
-
-    // 2.9.2 personal-install owner-hint recovery state. ownerHint is
-    // refreshed lazily — once via GET /v1/auth/owner-hint when the
-    // Login screen first renders, then again from the 403 detail body
-    // if a sign-in attempt fails with auth_personal_install_observer_
-    // blocked. observerBlocked = true means render the structured
-    // recovery card instead of the small red error line.
-    var ownerHint by remember { mutableStateOf<ai.ciris.mobile.shared.models.OwnerHint?>(null) }
-    var observerBlocked by remember { mutableStateOf(false) }
+    // The sign-in that is out from the Login screen, and what the last one (or the last erase) left. It is the app's:
+    // a computer's browser sign-in goes on while Server connection is open.
+    val loginSignIn = remember {
+        LoginSignIn(
+            coroutineScope,
+            // This session began with an erase that left a CIRIS running: the first sign-in screen says so.
+            appSession.notice?.let { LoginOutcome.ResetFailed(Words("mobile.login_erase_all_still_running", mapOf("address" to it))) },
+        )
+    }
 
     // Federation-ID-first startup. The owner's federation identity lives in this
     // device's LOCAL node (its keyring/substrate), NOT the app — the app holds no
@@ -786,15 +856,17 @@ private fun CIRISAppSession(
     val staySignedIn = remember {
         ai.ciris.mobile.shared.auth.StaySignedIn(
             routes = object : ai.ciris.mobile.shared.auth.RememberRoutes {
-                override suspend fun remember(bearer: String) = apiClient.issueRememberToken(bearer)
-                override suspend fun session(rememberToken: String) = apiClient.sessionFromRememberToken(rememberToken)
-                override suspend fun forget(rememberToken: String, bearer: String?) = apiClient.forgetRememberToken(rememberToken, bearer)
+                override suspend fun remember(bearer: String, at: String) = apiClient.issueRememberToken(bearer, at)
+                override suspend fun session(rememberToken: String, at: String) = apiClient.sessionFromRememberToken(rememberToken, at)
+                override suspend fun forget(rememberToken: String, bearer: String?, at: String) = apiClient.forgetRememberToken(rememberToken, bearer, at)
             },
             store = secureStorage.asRememberStore(),
             // Per machine: never against a node reached over the network (the routes are loopback only).
             allowed = {
                 signInLock.state.value.signInOnce && ai.ciris.mobile.shared.platform.isLoopbackUrl(apiClient.baseUrl)
             },
+            at = { apiClient.baseUrl },
+            own = { CIRISApiClient.LOCAL_NODE_URL },
             gate = {
                 ai.ciris.mobile.shared.auth.authRouteGate(
                     apiClient.getSigninState(apiClient.baseUrl), ai.ciris.mobile.shared.auth.OwnerSigninRoute.REMEMBER,
@@ -816,12 +888,14 @@ private fun CIRISAppSession(
     var signInSheetError by remember { mutableStateOf<String?>(null) }
     // Hold a session: on the client, in this composition, in secure storage, and
     // for MainActivity's BillingManager — the four places every sign-in path sets.
+    // The host asks the device it started with (its purchases): it is told of that one's sessions and of no other's.
+    fun tellHost(session: String) { if (apiClient.sessionMayGoTo(nodeRoutes.value, session)) onTokenUpdated?.invoke(session) }
     val adoptSession: suspend (String) -> Unit = { token ->
         apiClient.setAccessToken(token)
         currentAccessToken = token
-        onTokenUpdated?.invoke(token)
-        secureStorage.saveAccessToken(token)
-            .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${e.message}") }
+        tellHost(token)
+        secureStorage.keepSession(token, apiClient.sessionDevice(token))
+            .onFailure { e -> PlatformLogger.w(TAG, "[auth] could not keep the session in secure storage: ${errorForLog(e)}") }
     }
     // AN ENDED SESSION IS REPLACED WHILE THE APP RUNS (CIRISClient#443). The launch traded the remember token
     // for a session; a session that ended later (an owner session lives a day) showed "invalid or expired"
@@ -953,14 +1027,15 @@ private fun CIRISAppSession(
 
                         // Set the CIRIS token on the API client
                         apiClient.setAccessToken(cirisToken)
-                        onTokenUpdated?.invoke(cirisToken) // Notify MainActivity for BillingManager
+                        tellHost(cirisToken) // Notify MainActivity for BillingManager
+                        staySignedIn.goesOn(cirisToken)
                         currentAccessToken = cirisToken
                         apiClient.logTokenState() // Debug: confirm token was set
 
                         // Save CIRIS token to secure storage (not the Google ID token!)
-                        secureStorage.saveAccessToken(cirisToken)
+                        secureStorage.keepSession(cirisToken, apiClient.sessionDevice(cirisToken))
                             .onSuccess { PlatformLogger.i(TAG, " Refreshed CIRIS token saved to secure storage") }
-                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save refreshed CIRIS token: ${e.message}") }
+                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save refreshed CIRIS token: ${errorForLog(e)}") }
 
                         // Update .env file with fresh OAuth ID token for billing
                         PlatformLogger.i(TAG, " Writing OAuth ID token to .env for Python billing...")
@@ -968,7 +1043,7 @@ private fun CIRISAppSession(
                             .onSuccess { updated ->
                                 if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
                             }
-                            .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${e.message}") }
+                            .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${errorForLog(e)}") }
 
                         // Wait for Python to detect .config_reload and reload .env
                         // ResourceMonitor checks every 1 second, so 1.5s should be sufficient
@@ -978,7 +1053,7 @@ private fun CIRISAppSession(
 
                         tokenExchangeComplete = true
                     } catch (e: Exception) {
-                        PlatformLogger.e(TAG, " Failed to exchange refreshed OAuth token: ${e::class.simpleName}: ${e.message}")
+                        PlatformLogger.e(TAG, " Failed to exchange refreshed OAuth token: ${errorForLog(e)}")
                         tokenExchangeComplete = true // Mark complete even on failure to unblock waiting code
                         // On failure, the user may need to re-authenticate
                     }
@@ -995,7 +1070,7 @@ private fun CIRISAppSession(
                 coroutineScope.launch {
                     envFileUpdater.updateEnvWithToken(idToken)
                         .onSuccess { platformLog(TAG, "[INFO][billing] fresh $provider ID token written to .env; .config_reload tripped; the session is untouched") }
-                        .onFailure { e -> platformLog(TAG, "[ERROR][billing] could not write the fresh $provider ID token to .env: ${e.message}") }
+                        .onFailure { e -> platformLog(TAG, "[ERROR][billing] could not write the fresh $provider ID token to .env: ${errorForLog(e)}") }
                 }
             }
 
@@ -1093,6 +1168,7 @@ private fun CIRISAppSession(
             logout = { done -> settingsViewModel.logout(done) },
             // The remember token is forgotten first (CIRISClient#436), with the session still live to vouch for it.
             forgetRemembered = { then ->
+                appSession.elsewhere.signedOut()
                 coroutineScope.launch {
                     staySignedIn.forget(currentAccessToken)
                     then()
@@ -1115,7 +1191,7 @@ private fun CIRISAppSession(
     // Google; iOS with Apple. Names the credential in the credits sentences.
     val billingProvider = if (isIOS()) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
-        BillingViewModel(apiClient, nodeRoutes.value, billingProvider)
+        BillingViewModel(apiClient)
     }
 
     // THE ANSWER NOBODY COLLECTED (CIRISClient#59). TokenManager reaches the
@@ -1202,15 +1278,15 @@ private fun CIRISAppSession(
                         }
                     } else {
                         val nonce = newAppNonce()
-                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
-                        platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: $signInUrl")
+                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, apiClient.baseUrl)
+                        platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: ${signInUrl.substringBefore('?')}")
                         if (!openUrlInBrowser(signInUrl)) {
-                            platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: $signInUrl")
+                            platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: ${signInUrl.substringBefore('?')}")
                         }
                         refreshBillingCredentialFromBrowser(
                             signIn = {
                                 collectBrowserSignIn(
-                                    poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeRoutes.value, allowUnbound = allowUnbound) },
+                                    poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, apiClient.baseUrl, allowUnbound = allowUnbound) },
                                     nonce = nonce,
                                     log = { platformLog(TAG, "[INFO][billing] $it") },
                                 )
@@ -1221,7 +1297,7 @@ private fun CIRISAppSession(
                         )
                     }
                 } catch (e: Exception) {
-                    platformLog(TAG, "[ERROR][billing] refresh threw ${e::class.simpleName}: ${e.message}")
+                    platformLog(TAG, "[ERROR][billing] refresh threw ${errorForLog(e)}")
                     BillingCredentialRefreshOutcome.Failed(e.message ?: e::class.simpleName ?: "unknown")
                 }
                 if (outcome is BillingCredentialRefreshOutcome.Refreshed) {
@@ -1239,7 +1315,7 @@ private fun CIRISAppSession(
         SessionsViewModel(apiClient)
     }
     val adaptersViewModel: AdaptersViewModel = viewModel {
-        AdaptersViewModel(apiClient, nodeRoutes.value)
+        AdaptersViewModel(apiClient, apiClient.baseUrl)
     }
     val wiseAuthorityViewModel: WiseAuthorityViewModel = viewModel {
         // secureStorage persists the notification dedupe set, so restarting the
@@ -1286,13 +1362,36 @@ private fun CIRISAppSession(
     val servicesViewModel: ServicesViewModel = viewModel {
         ServicesViewModel(apiClient)
     }
+    // Made after the one that asks for it.
+    var nodesNow: () -> NodeSwitcherViewModel = { error("not made yet") }
+    val nameOfDevice: (String) -> String = { address -> nodesNow().nameAt(address) }
     val serverConnectionViewModel: ServerConnectionViewModel = viewModel {
-        ServerConnectionViewModel(apiClient, pythonRuntime, secureStorage)
+        ServerConnectionViewModel(
+            apiClient, pythonRuntimeProtocol, secureStorage,
+            mayLeave = { address -> appSession.askToLeave(nameOfDevice(address)) },
+            beginAt = { address ->
+                // Who is signed in here stays so while the app runs, for the way back; the device alone is asked with it.
+                ai.ciris.mobile.shared.auth.deviceAt(apiClient.baseUrl)?.let { left ->
+                    val session = apiClient.getAccessToken()?.takeIf { apiClient.sessionDevice(it) == left }
+                    // Two of one computer are one device to a session: of the one that is left nothing goes along to the other.
+                    appSession.elsewhere.left(left, session.takeIf { ai.ciris.mobile.shared.auth.deviceAt(address) != left })
+                }
+                appSession.elsewhere.devices = nodesNow().added
+                appSession.elsewhere.goesOn = true
+                startAgain(null)
+            },
+        )
     }
     // Node switcher (change #1) + consent-objects (change #3a)
     val nodeSwitcherViewModel: NodeSwitcherViewModel = viewModel {
-        NodeSwitcherViewModel(apiClient)
+        NodeSwitcherViewModel(apiClient, addedBefore = appSession.elsewhere.devices, connect = { device ->
+            device.sessionToken?.takeIf { device.isAuthenticated }?.let { session ->
+                ai.ciris.mobile.shared.auth.deviceAt(device.baseUrl)?.let { appSession.elsewhere.signIns[it] = session }
+            }
+            serverConnectionViewModel.connectTo(ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(device.baseUrl))
+        })
     }
+    nodesNow = { nodeSwitcherViewModel }
     // NODE VENDOR DRIFT #28 (restored after the 2.9.28 re-vendor dropped it):
     // keep the node-vs-agent gate in step across node switches (CIRISServer#390).
     // The startup probe answered for the ORIGINAL node; a switch to a different
@@ -1309,56 +1408,29 @@ private fun CIRISAppSession(
             }
         }
     }
-    // WHAT THE ACTIVE NODE DECLARES IT CAN DO.
-    //
-    // Keyed on the ACTIVE PROFILE, not the `nodeBaseUrl` parameter.
-    // `NodeSwitcherViewModel.switchTo` repoints `apiClient.baseUrl` and
-    // `activeProfileId`; the CIRISApp parameter is fixed for the composition and
-    // never moves. Keying on it meant the probe did not re-run on a switch and
-    // the verify screen's per-node state never reset — so one registry's
-    // registered/revoked verdict could be presented as the selected node's
-    // answer (Codex, PR #20). The VM's own docs say it: reacting to
-    // `activeProfile` is the screen's responsibility.
-    //
-    // This is the second time I have reached for the immutable parameter where
-    // the mutable value was needed; the reset home resolution was the first.
+    // WHAT THE DEVICE IN USE DECLARES IT CAN DO.
     val activeProfileId by nodeSwitcherViewModel.activeProfileId.collectAsState()
-    // ONLY AFTER AN EXPLICIT SWITCH. `reload()` synthesizes an initial profile
-    // hard-coded to 127.0.0.1:4243, so preferring `activeProfile` outright
-    // replaced the CONFIGURED node — the browser origin on wasm, CIRIS_NODE_URL
-    // on desktop — with localhost when nobody had switched anything
-    // (Codex, PR #20). The previous revision used a parameter that never
-    // changes; this one used a default that was never chosen. Neither is "the
-    // node in use", which is what the first profile id lets us tell apart.
-    // A LATCH, NOT A COMPARISON. Inferring "did a switch happen" from
-    // `activeProfileId != firstProfileId` makes switching away and BACK to the
-    // first profile indistinguishable from never having switched — so the probe
-    // restored the startup URL while `apiClient` pointed at the profile the
-    // operator had just chosen (Codex, PR #20). Choosing the local profile
-    // deliberately is a real choice and must be honoured as one.
-    //
-    // Once a switch has occurred the operator owns the selection, permanently.
-    val firstProfileId = remember { mutableStateOf<String?>(null) }
-    var hasSwitchedNode by remember { mutableStateOf(false) }
-    LaunchedEffect(activeProfileId) {
-        if (firstProfileId.value == null) {
-            firstProfileId.value = activeProfileId
-        } else if (activeProfileId != firstProfileId.value) {
-            hasSwitchedNode = true
-        }
-    }
-    val switched = hasSwitchedNode
-    val effectiveNodeUrl = if (switched) {
-        nodeSwitcherViewModel.activeProfile?.baseUrl?.takeIf { it.isNotBlank() }
-            ?.let { ai.ciris.mobile.shared.platform.NodeRoutes.baseFor(it) } ?: nodeRoutes.value
-    } else {
-        nodeRoutes.value
+    // ONE DEVICE ANSWERS (CSD-084 section 2.0): the one the client asks, whoever set it. It is set once, before this
+    // session shows anything (the address Server Connection kept); connecting to another begins a session of its own.
+    val inUse by apiClient.address.collectAsState()
+    // It isn't the device in the person's hand, whose own pages say so (ThisDeviceOnly). A browser has none in hand.
+    val elsewhere = !inBrowser && ai.ciris.mobile.shared.auth.deviceAt(inUse) != ai.ciris.mobile.shared.auth.deviceAt(CIRISApiClient.LOCAL_NODE_URL)
+    LaunchedEffect(inUse, elsewhere) { if (elsewhere) nodeSwitcherViewModel.movedTo(inUse) }
+    // Another port of this computer counts as this device ([elsewhere]), and yet its CIRIS isn't the app's own.
+    val awayFromOwn = !inBrowser && serverConnectionViewModel.awayFromOwn(inUse)
+    // By the name it has on the Devices page, which can be read later than this is drawn.
+    val devicesKnown by nodeSwitcherViewModel.profiles.collectAsState()
+    val nameInUse = remember(devicesKnown, inUse) { nameOfDevice(inUse) }
+    val inHand = when {
+        inBrowser -> ai.ciris.mobile.shared.ui.shell.InHand.Browser
+        elsewhere -> ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere(nameInUse) { serverConnectionViewModel.disconnect() }
+        else -> ai.ciris.mobile.shared.ui.shell.InHand.Connected
     }
 
     // A phone pointed at a node on another machine keeps sign-in as it was
     // (CIRISClient#386): the setting reads fixed ON there.
-    LaunchedEffect(effectiveNodeUrl) {
-        signInLock.setNodeIsLocal(ai.ciris.mobile.shared.platform.isLoopbackUrl(effectiveNodeUrl))
+    LaunchedEffect(inUse) {
+        signInLock.setNodeIsLocal(ai.ciris.mobile.shared.platform.isLoopbackUrl(inUse))
     }
 
     // BACKGROUND AND BACK (CIRISClient#386, #387). With "Require sign-in every
@@ -1374,10 +1446,14 @@ private fun CIRISAppSession(
                     // The trust chip is read again on the way back (CIRISClient#456): a read that failed
                     // while the app was away is not what the person comes back to.
                     interactViewModel.onAppForeground()
-                    if (signInLock.onForeground() && isSignedInSurface(currentScreen)) {
+                    val asks = signInLock.onForeground()
+                    if (signInLock.wasAwayLong) appSession.elsewhere.signedOut()
+                    if (asks && currentAccessToken != null) {
                         platformLog(TAG, "[INFO][auth] back after more than five minutes with sign-in every time on — Login")
                         signInSheetReason = null
-                        currentScreen = Screen.Login
+                        // Also where Server connection is open: its way back leads to Login then.
+                        appSession.elsewhere.asksAgain()
+                        if (isSignedInSurface(currentScreen)) currentScreen = Screen.Login
                     } else if (signInLock.state.value.changeable) {
                         coroutineScope.launch {
                             // Inside the client's gate (CIRISClient#455): the node revokes the session it
@@ -1386,6 +1462,7 @@ private fun CIRISAppSession(
                             apiClient.sessionGate.settling {
                                 sessionRenewal.renewIfDue(currentAccessToken)?.let { renewed ->
                                     platformLog(TAG, "[INFO][auth] session renewed on return to the foreground")
+                                    staySignedIn.goesOn(renewed)
                                     adoptSession(renewed)
                                 }
                             }
@@ -1402,30 +1479,28 @@ private fun CIRISAppSession(
     // A one-shot probe strands the UI: UNREACHABLE and UNDETERMINED are both
     // transient, the copy tells the operator to try again, and nothing could.
     var capabilityProbeAttempt by remember { mutableStateOf(0) }
-    var nodeCapabilities by remember(effectiveNodeUrl) {
+    var nodeCapabilities by remember(inUse) {
         mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE)
     }
+    // Whether that question is out right now. The rest of the app goes on with the last answer; Verify a build
+    // says that it is being asked, and draws nothing from before (CSD-087).
+    var capabilitiesAsked by remember(inUse) { mutableStateOf(true) }
     // What a view model reads the node through. `nodeCapabilities` above is a NEW state each time the
     // node URL changes, and a `viewModel { }` lambda is built once: one that read it directly would
     // keep the FIRST node's edition after a switch and send a 0.5 request to a 0.6 node.
     val capsNow = androidx.compose.runtime.rememberUpdatedState(nodeCapabilities)
-    // THE REQUIREMENT, BY FEATURE (CIRISServer#1041; server 0.7.4). Every route goes to the node, so on
-    // an install with an AI assistant the node must forward the assistant's routes. One whose node
-    // does not is refused below, before anything is drawn, rather than half-working.
+    // THE REQUIREMENT, BY THE NODE'S OWN ANSWER (NodeRoutes.gate): it names its `edition`, which a node of the
+    // 0.5 line does not. And every route goes to the node (CIRISServer#1041; server 0.7.4), so on an install with
+    // an AI assistant it must forward the assistant's routes. One that does not is refused below, before anything
+    // is drawn, rather than half-working.
     val agentRoutesGate = ai.ciris.mobile.shared.platform.NodeRoutes.gate(
-        assistantInstalled = (assistantNamed && !switched) || clientMode?.isAgent == true || brainPresent == true,
+        assistantInstalled = ai.ciris.mobile.shared.api.hasAssistant(
+            mode = if (elsewhere) switchedMode else clientMode,
+            foundHere = assistantNamed || brainPresent == true,
+            another = elsewhere,
+        ),
         caps = nodeCapabilities,
     )
-    LaunchedEffect(agentRoutesGate) {
-        if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-            platformLog(
-                TAG,
-                "[WARN][node-too-old] ${nodeRoutes.value} does not name " +
-                    "${ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES} on an install " +
-                    "with an AI assistant: node v${nodeVersion ?: "unknown"}, app v${ai.ciris.mobile.shared.models.CLIENT_VERSION}",
-            )
-        }
-    }
     val setupHasAgent = brainPresent == true
     val setupViewModel: SetupViewModel =
         viewModel(key = "setup-$setupHasAgent") {
@@ -1454,11 +1529,20 @@ private fun CIRISAppSession(
                 },
             )
         }
+    LaunchedEffect(pastSignIn, currentAccessToken, brainUnconfigured, setupHasAgent) {
+        if (!pastSignIn || currentAccessToken == null || !brainUnconfigured || !setupHasAgent) return@LaunchedEffect
+        if (!ai.ciris.mobile.shared.ui.screens.SettingsPlanes.offersSetUp(apiClient.baseUrl, signedIn = true)) return@LaunchedEffect
+        if (!assistantSetupDue.isDue()) return@LaunchedEffect
+        platformLog(TAG, "[INFO] the assistant's settings were cleared to set it up again → Screen.Setup")
+        assistantSetupFrom = homeTarget()
+        setupViewModel.beginForOwner()
+        currentScreen = Screen.Setup
+    }
     // Set HA addon mode if running in Home Assistant addon context
     if (isHAAddonMode) {
         setupViewModel.setHAAddonMode(true)
     }
-    LaunchedEffect(effectiveNodeUrl, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch) {
+    LaunchedEffect(inUse, activeProfileId, capabilityProbeAttempt, nodeReprobeEpoch) {
         // Asked again until the node answers (CIRISClient#254): UNREACHABLE on a
         // cold launch usually means "not bound yet", and nobody should have to
         // press a retry to find that out.
@@ -1466,14 +1550,18 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.api.NodeReprobe.untilAnswered<ai.ciris.mobile.shared.models.capability.NodeCapabilities>(
             answered = { !it.unreachable && !it.undetermined },
             onResult = { caps ->
-                nodeCapabilities = caps
-                val line = "[INFO][caps] $effectiveNodeUrl declares ${caps.declared?.size ?: "nothing"}" +
+                nodeCapabilities = ai.ciris.mobile.shared.api.knownAfter(caps, nodeCapabilities)
+                capabilitiesAsked = false
+                val line = "[INFO][caps] $inUse declares ${caps.declared?.size ?: "nothing"}" +
                     if (caps.unreachable) " (unreachable)" else "" +
                     if (caps.undetermined) " (undetermined)" else ""
                 if (line != lastLine) platformLog(TAG, line)
                 lastLine = line
             },
-        ) { apiClient.getNodeCapabilities(effectiveNodeUrl) }
+        ) {
+            capabilitiesAsked = true
+            apiClient.getNodeCapabilities(inUse)
+        }
     }
 
     // Login shown or shown again while the node has not answered: ask now,
@@ -1512,12 +1600,7 @@ private fun CIRISAppSession(
         if (currentScreen != homeTarget()) return@LaunchedEffect
         val authenticated = currentAccessToken != null || isHAAddonMode
         if (!authenticated || fedIdCatchupPrompted) return@LaunchedEffect
-        try {
-            nodeSwitcherViewModel.reload()
-        } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[fed-id-catchup] owned-nodes reload failed: ${e.message}")
-        }
-        if (nodeSwitcherViewModel.ownerHasFedId.value == false) {
+        if (homeOffersFederationId(nodeSwitcherViewModel)) {
             fedIdCatchupPrompted = true
             addFederationIdReturnScreen = homeTarget()
             PlatformLogger.i(TAG, "[fed-id-catchup] legacy owner has no fed-ID — auto-presenting Add Federation ID")
@@ -1550,13 +1633,8 @@ private fun CIRISAppSession(
         // nodeBaseUrl, not the api base: the federation warnings this screen
         // surfaces are the NODE's (CIRISServer#490), and a folded agent's brain
         // answers on a different port.
-        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, { nodeRoutes.value })
+        ai.ciris.mobile.shared.viewmodels.IdentityManagementViewModel(apiClient, { apiClient.baseUrl })
     }
-    // Removing a contact is a NODE route signed with the person's pen. On a
-    // with-AI install apiClient.baseUrl is the agent, which does not proxy it
-    // (CIRISAgent#1213), so the model is handed the node — the active one, read
-    // at call time, since a switch can move it while this model lives.
-    val contactsNodeUrl = androidx.compose.runtime.rememberUpdatedState(effectiveNodeUrl)
     // "Add a device" on the device the person already has (CSD-094, CIRISServer
     // 0.5.231 `/v1/self/device-requests`): the owner's routes on the ACTIVE
     // node, read at call time like contacts, because this model outlives a
@@ -1565,14 +1643,14 @@ private fun CIRISAppSession(
     // held changes, on the ACTIVE node read at call time like the approvals.
     val selfRosterViewModel: ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.SelfRosterViewModel(
-            ai.ciris.mobile.shared.api.ClientSelfRoster(apiClient) { contactsNodeUrl.value },
+            ai.ciris.mobile.shared.api.ClientSelfRoster(apiClient) { CIRISApiClient.LOCAL_NODE_URL },
             // On edition 2 the roster routes answer 503 until persist re-sources them (CSD-095).
             edition = { capsNow.value.edition },
         )
     }
     val approveDeviceViewModel: ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ApproveDeviceViewModel(
-            ai.ciris.mobile.shared.api.ClientAddDeviceOwner(apiClient) { contactsNodeUrl.value },
+            ai.ciris.mobile.shared.api.ClientAddDeviceOwner(apiClient) { CIRISApiClient.LOCAL_NODE_URL },
         )
     }
     // A revoke held by the roster (occurrences_held) is THIS device's evict proposal.
@@ -1602,11 +1680,11 @@ private fun CIRISAppSession(
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         if (!consentSessionAuthenticated(currentAccessToken, isHAAddonMode)) contactOpens.clear()
     }
-    LaunchedEffect(effectiveNodeUrl) { contactOpens.nodeIs(effectiveNodeUrl) }
+    LaunchedEffect(inUse) { contactOpens.nodeIs(inUse) }
     val contactsViewModel: ContactsViewModel = viewModel {
         // The node URL as a provider: the contact code, the add and the removal go
         // to the NODE; with an agent at the api base it does not serve them (CIRISAgent#1213).
-        ContactsViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens,
+        ContactsViewModel(apiClient, nodeUrl = { apiClient.baseUrl }, edition = { capsNow.value.edition }, opens = contactOpens,
             removalEndsContact = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT) })
     }
     // A contact that ended leaves its chat a room, where the node says a removal does that (CSD-091).
@@ -1619,7 +1697,11 @@ private fun CIRISAppSession(
     val ownIdentityViewModel: ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.OwnIdentityViewModel(
             ai.ciris.mobile.shared.viewmodels.ClientOwnIdentityApi(apiClient),
-        ) { contactsNodeUrl.value }
+        ) { apiClient.baseUrl }
+    }
+    // Somebody without a name, about to go into a group, is told how the others will see them (CSD-106).
+    val ownNameHint = remember(inUse, currentAccessToken) {
+        ai.ciris.mobile.shared.ui.components.OwnNameHint(ownIdentityViewModel) { currentScreen = Screen.IdentityManagement }
     }
     val ownIdentityBlock: @Composable () -> Unit = {
         val own by ownIdentityViewModel.identity.collectAsState()
@@ -1640,7 +1722,7 @@ private fun CIRISAppSession(
     val contactRequestsViewModel: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel(
             api = ai.ciris.mobile.shared.api.ClientContactRequestsApi(apiClient),
-            nodeUrl = { contactsNodeUrl.value },
+            nodeUrl = { apiClient.baseUrl },
             onAccepted = { contactsViewModel.refreshContacts() },
             opens = contactOpens,
         )
@@ -1650,7 +1732,7 @@ private fun CIRISAppSession(
     // show the last circle's files in the next. Every drive route is the
     // NODE's (src/drive.rs), read at the active node like contacts, never
     // the api base (CIRISAgent#1213).
-    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient, { capsNow.value.edition }) { contactsNodeUrl.value } }
+    val drive = remember(apiClient) { ai.ciris.mobile.shared.api.ClientDrive(apiClient, { capsNow.value.edition }) { apiClient.baseUrl } }
     val selfFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-self") {
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.SELF)
     }
@@ -1658,7 +1740,10 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.FAMILY)
     }
     val communityFilesViewModel: ai.ciris.mobile.shared.viewmodels.FilesViewModel = viewModel(key = "files-community") {
-        ai.ciris.mobile.shared.viewmodels.FilesViewModel(drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY)
+        ai.ciris.mobile.shared.viewmodels.FilesViewModel(
+            drive, ai.ciris.mobile.shared.viewmodels.FilesCohort.COMMUNITY,
+            groupsOf = { apiClient.listCommunities(apiClient.baseUrl).communities },
+        )
     }
     val notesViewModel: ai.ciris.mobile.shared.viewmodels.NotesViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.NotesViewModel(drive)
@@ -1689,7 +1774,7 @@ private fun CIRISAppSession(
     // cleared with the session like the contacts above.
     val householdsViewModel: ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.HouseholdsViewModel(
-            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, { nodeRoutes.value }),
+            ai.ciris.mobile.shared.api.ClientHouseholds(apiClient, { apiClient.baseUrl }),
             edition = { capsNow.value.edition },
             unreachable = { capsNow.value.unreachable },
         )
@@ -1704,10 +1789,10 @@ private fun CIRISAppSession(
     // Local community has no rooms of its own: it is not available yet (CSD-102 section 1), and
     // every room, whoever founded it, is under Communities.
     val communityViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-community") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { nodeRoutes.value }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "community") { apiClient.baseUrl }
     }
     val affiliationsViewModel: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel = viewModel(key = "communities-affiliations") {
-        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { nodeRoutes.value }
+        ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel(apiClient, "affiliations") { apiClient.baseUrl }
     }
     // The Chats list of the destinations shell (CSD-110, CIRISClient#382): every conversation, read in separate
     // reads. Made here and asked only when that list is drawn, which is the destinations shell's (every app's since CIRISClient#547).
@@ -1715,17 +1800,17 @@ private fun CIRISAppSession(
         ai.ciris.mobile.shared.viewmodels.ChatsViewModel(
             object : ai.ciris.mobile.shared.viewmodels.ChatsApi {
                 override var catchingUp: ai.ciris.mobile.shared.api.CatchingUp? = null
-                override suspend fun rooms() = apiClient.listCommunities(nodeRoutes.value).also { catchingUp = it.catchingUp }.communities
-                override suspend fun find(keyId: String) = contactOpens.look(contactsNodeUrl.value, keyId)
+                override suspend fun rooms() = apiClient.listCommunities(apiClient.baseUrl).also { catchingUp = it.catchingUp }.communities
+                override suspend fun find(keyId: String) = contactOpens.look(apiClient.baseUrl, keyId)
                 override fun asked(keyId: String) =
-                    contactOpens.states.value[ai.ciris.mobile.shared.viewmodels.ContactOpens.Key(contactsNodeUrl.value, keyId)].isUnfinished()
+                    contactOpens.states.value[ai.ciris.mobile.shared.viewmodels.ContactOpens.Key(apiClient.baseUrl, keyId)].isUnfinished()
                 override suspend fun notes() = drive.readNotes()
                 override suspend fun agentHistory() { apiClient.getMessages(1) }
-                override suspend fun contacts() = apiClient.listContacts(nodeRoutes.value).contacts
+                override suspend fun contacts() = apiClient.listContacts(apiClient.baseUrl).contacts
                 override suspend fun startChat(keyId: String) =
                     // At the node the chat screen will enter it on, so the two are one request.
-                    contactOpens.openOrThrow(contactsNodeUrl.value, keyId, ai.ciris.mobile.shared.viewmodels.OpenWhy.NEW_CHAT)
-                override suspend fun leave(communityId: String) { apiClient.leaveCommunity(communityId, nodeRoutes.value) }
+                    contactOpens.openOrThrow(apiClient.baseUrl, keyId, ai.ciris.mobile.shared.viewmodels.OpenWhy.NEW_CHAT)
+                override suspend fun leave(communityId: String) { apiClient.leaveCommunity(communityId, apiClient.baseUrl) }
             },
             hasAgent = { clientMode?.isAgent ?: false },
         )
@@ -1735,7 +1820,7 @@ private fun CIRISAppSession(
     // an answer given on one is gone from the others. Node-owned, owner-gated.
     val invitationsViewModel: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.InvitationsViewModel(
-            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, { nodeRoutes.value }),
+            ai.ciris.mobile.shared.api.ClientMembershipInvites(apiClient, { apiClient.baseUrl }),
         )
     }
     LaunchedEffect(currentAccessToken) {
@@ -1749,9 +1834,6 @@ private fun CIRISAppSession(
     // The room whose card opened Moderation (CSD-102 → CSD-065); Moderation's
     // community picker hands it back once, so that room arrives filled in.
     var moderationCommunity by remember { mutableStateOf<String?>(null) }
-    // The group whose page is open (CSD-103 §1): set by its row on People under the destinations shell.
-    var groupPage by remember { mutableStateOf<String?>(null) }
-    var groupPageName by remember { mutableStateOf<String?>(null) }
     // The consent model is reset HERE and nowhere else: every way out of a
     // session — the three logout menus, InteractScreen.onSessionExpired,
     // Billing's onSignInAgain — clears the token, and a reset wired to some of
@@ -1761,14 +1843,33 @@ private fun CIRISAppSession(
     // Assistant ingress the token stays null by design, and reading that as a
     // logout reset the card right after its load and never started it.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
-        consentObjectsViewModel.sessionChanged(consentSessionAuthenticated(currentAccessToken, isHAAddonMode))
+        // It pairs the device in the person's hand with another of theirs: connected elsewhere there is nothing to ask it.
+        consentObjectsViewModel.sessionChanged(consentSessionAuthenticated(currentAccessToken, isHAAddonMode) && inHand == ai.ciris.mobile.shared.ui.shell.InHand.Connected)
     }
     // A node switch moves the node under the same app-scoped model: the list it
     // shows is the OLD node's, and a Remove on it would DELETE at the new one
     // (Codex, PR #115). Tell the model, which drops the list and re-reads.
-    LaunchedEffect(effectiveNodeUrl) {
+    LaunchedEffect(inUse) {
         contactsViewModel.nodeChanged()
         contactRequestsViewModel.nodeChanged()
+    }
+    // Blocking a person (CSD-152): one panel for every page a person is met on, and who is blocked on this device.
+    val blockPersonViewModel: ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel(
+            ai.ciris.mobile.shared.viewmodels.ClientBlockPerson(apiClient) { apiClient.baseUrl },
+            served = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.PEER_BLOCK) },
+            onChanged = {
+                contactsViewModel.refreshContacts()
+                contactRequestsViewModel.load()
+                invitationsViewModel.recheck()
+                chatsViewModel.poll()
+            },
+        )
+    }
+    LaunchedEffect(inUse, currentAccessToken) { blockPersonViewModel.clearSessionState() }
+    // What is flagged in the chat that is open (CSD-153).
+    val flaggedItemsViewModel: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel(ai.ciris.mobile.shared.viewmodels.ClientFlaggedItems(apiClient) { apiClient.baseUrl })
     }
     // User-to-user chat — a two-member community whose messages ARE CEG
     // attestations (rendered through the same AttestationCard as every other
@@ -1776,7 +1877,8 @@ private fun CIRISAppSession(
     val userChatViewModel: ai.ciris.mobile.shared.viewmodels.UserChatViewModel = viewModel {
         // The chat routes are the NODE's (CSD-091), so the model follows the
         // same active-node provider as People (CIRISAgent#1213).
-        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { contactsNodeUrl.value }, edition = { capsNow.value.edition }, opens = contactOpens)
+        ai.ciris.mobile.shared.viewmodels.UserChatViewModel(apiClient, nodeUrl = { apiClient.baseUrl }, edition = { capsNow.value.edition }, opens = contactOpens,
+            moderationServed = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.ROOM_MODERATION) })
     }
     // Back in front: a request that did not leave, or may not have, is asked once more. After the lock's own observer
     // above, so where the way back is Login nothing is asked.
@@ -1790,11 +1892,6 @@ private fun CIRISAppSession(
         appLifecycle.addObserver(observer)
         onDispose { appLifecycle.removeObserver(observer) }
     }
-    // Delegate moderation duty — the co-scrubbed conferral of slash/moderate/review
-    // onto another self, with the sub-delegation depth stated up front.
-    val dutyConferralViewModel: ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.DutyConferralViewModel(apiClient) { capsNow.value.edition }
-    }
     val accordViewModel: ai.ciris.mobile.shared.viewmodels.AccordViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.AccordViewModel(apiClient, edition = { capsNow.value.edition })
     }
@@ -1806,13 +1903,6 @@ private fun CIRISAppSession(
     val trustRootViewModel: ai.ciris.mobile.shared.viewmodels.TrustRootViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.TrustRootViewModel(apiClient)
     }
-    val provisionAccordHolderViewModel:
-        ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.ProvisionAccordHolderViewModel(apiClient)
-    }
-    val accordCeremonyViewModel: ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.AccordCeremonyViewModel(apiClient)
-    }
     val safetyViewModel: ai.ciris.mobile.shared.viewmodels.SafetyViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.SafetyViewModel(apiClient)
     }
@@ -1820,7 +1910,7 @@ private fun CIRISAppSession(
         SkillImportViewModel(apiClient)
     }
     val skillStudioViewModel: SkillStudioViewModel = viewModel {
-        SkillStudioViewModel(apiClient)
+        SkillStudioViewModel(apiClient, readHeldAgain = { skillImportViewModel.fetchImportedSkills() })
     }
     val auditViewModel: AuditViewModel = viewModel {
         AuditViewModel(apiClient)
@@ -1839,28 +1929,22 @@ private fun CIRISAppSession(
     val configViewModel: ConfigViewModel = viewModel {
         ConfigViewModel(apiClient)
     }
-    // CIRISServer #346/#365 — the mesh-config plane, rendered at the head of
-    // the Config screen and kept walled off from the node's own config plane.
-    val meshConfigViewModel: ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel = viewModel {
-        ai.ciris.mobile.shared.viewmodels.MeshConfigViewModel(apiClient)
-    }
     // CIRISServer #367 — the commons (reverse quorum).
     val commonsViewModel: ai.ciris.mobile.shared.viewmodels.CommonsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.CommonsViewModel(apiClient)
     }
     val consentViewModel: ConsentViewModel = viewModel {
-        ConsentViewModel(apiClient)
+        ConsentViewModel(apiClient, requestsOut = ai.ciris.mobile.shared.models.PartnershipRequestsOnDevice(secureStorage))
     }
-    // The person's own consent record (CSD-054) is app-scoped, and its screen
-    // shows the record it holds while it reloads: without this the next
-    // signer-in read the previous owner's stream for the whole reload. Same
+    // The person's own consent record (CSD-054) is app-scoped: without this it
+    // held the previous owner's stream after they had signed out. Same
     // key and condition as the Manage Consent reset above (PR #116): under
     // Home Assistant ingress the token stays null by design and is a session.
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         consentViewModel.sessionChanged(consentSessionAuthenticated(currentAccessToken, isHAAddonMode))
     }
     val systemViewModel: SystemViewModel = viewModel {
-        SystemViewModel(apiClient)
+        SystemViewModel(apiClient, edition = { capsNow.value.edition })
     }
     val runtimeViewModel: RuntimeViewModel = viewModel {
         RuntimeViewModel(apiClient)
@@ -1892,19 +1976,19 @@ private fun CIRISAppSession(
             forgetSession = { everything -> ai.ciris.mobile.shared.auth.forgetEndedSession(secureStorage.asAppStore(), everything) },
             // The capture switch is the node's own row on edition 2 (CSD-039 section 2.2).
             edition = { capsNow.value.edition },
-            nodeUrl = { contactsNodeUrl.value },
+            nodeUrl = { apiClient.baseUrl },
         )
     }
     val networkViewModel: NetworkViewModel = viewModel {
         NetworkViewModel(apiClient)
     }
 
-    // Set up purchase result callback — routes through handlePurchaseResult for typed error handling
+    // What a purchase came to goes to the Billing page. After that, on an iPhone: a payment the store has taken and nobody
+    // credited is redeemed again whenever a valid sign-in is there (CSD-056; Android does its own on resume).
     LaunchedEffect(purchaseLauncher) {
-        purchaseLauncher?.setOnPurchaseResult { result ->
-            PlatformLogger.i(TAG, " Purchase result: $result")
-            billingViewModel.handlePurchaseResult(result)
-        }
+        val store = purchaseLauncher ?: return@LaunchedEffect
+        store.setOnPurchaseResult { result -> billingViewModel.handlePurchaseResult(result) }
+        ai.ciris.mobile.shared.viewmodels.redeemWhenSignedIn(tokenManager.currentToken, tokenManager::isTokenValid, store)
     }
 
     // Watch startup phase to check first-run when ready
@@ -1935,12 +2019,14 @@ private fun CIRISAppSession(
      * nothing to commit and latching one is what rendered a real agent as a bare
      * node for a whole session.
      */
+    var ownEdition by remember { mutableStateOf(ai.ciris.mobile.shared.models.capability.NodeCapabilities.UNREACHABLE.edition) }
+    val elsewhereNow = androidx.compose.runtime.rememberUpdatedState(elsewhere).let { { it.value } }
     suspend fun commitGate(
         probe: ai.ciris.mobile.shared.models.ModeProbe,
         health: ai.ciris.mobile.shared.api.NodeHealth,
     ) {
         var mode = probe.mode
-        if (mode.isNode) {
+        if (mode.isNode && !elsewhereNow()) {
             // Bare node health — ask the brain whether it is running on top.
             // KEPT for pre-0.5.168 nodes and split deployments where the
             // brain has its own port. brainUnconfigured is passed here
@@ -1954,15 +2040,17 @@ private fun CIRISAppSession(
                     )
                 }
                 .onFailure { e ->
-                    platformLog(TAG, "[DEBUG][gate] brain health absent (${e.message?.take(60)}) — bare NODE")
+                    platformLog(TAG, "[DEBUG][gate] brain health absent (${errorForLog(e)}) — bare NODE")
                 }
         }
-        clientMode = mode
+        // Of the device in hand. Connected to another, what the app draws is that one's to say (movedTo, below).
+        if (!elsewhereNow()) clientMode = mode
         // The wizard's question, from the same probe. See setupHasAgent.
         brainPresent = probe.brainPresent
         platformLog(TAG, "[INFO][gate] brainPresent=${probe.brainPresent} (folded/reachable, independent of readiness)")
         // Node mode has no 22 cognitive service lights — drive the count
         // from the gate rather than the hardcoded agent default.
+        if (elsewhereNow()) return
         startupViewModel.setClientMode(mode)
         // Push the gate into the shared API client so EVERY poller that
         // shares it stops calling AGENT-only endpoints (history / billing
@@ -1981,8 +2069,9 @@ private fun CIRISAppSession(
     /**
      * One attempt at the gate probe: read the node's `/v1/system/health`, derive
      * the three-state probe and COMMIT it. Throws when there is nothing to commit,
-     * and the message names what failed. That message is what the splash's
-     * error shows (CIRISClient#149).
+     * and the message names what failed, for the log. An AI assistant that stays
+     * silent is [ai.ciris.mobile.shared.viewmodels.AssistantSilent]: the splash's
+     * error says that in the person's words (CSD-080 section 2.2).
      */
     suspend fun probeGateOnce() {
         val nh = apiClient.getNodeHealth(CIRISApiClient.LOCAL_NODE_URL)
@@ -1993,8 +2082,14 @@ private fun CIRISAppSession(
         // assistant's routes the assistant's own SETUP in this same folded health answers; the node's
         // /v1/setup/status there is about the node. Elsewhere the setup status is asked as before.
         // A failed read answers false, i.e. no downgrade. Read on every attempt, inline or retried.
-        val forwards = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
-            .hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
+        val declared = apiClient.getNodeCapabilities(CIRISApiClient.LOCAL_NODE_URL)
+        // The gate's answer too: the start goes on from here to Setup or Login, and the read above, which waits between
+        // its attempts, could say half a minute later that this device is too old for them.
+        if (!declared.unreachable && ai.ciris.mobile.shared.viewmodels.sameAddress(CIRISApiClient.LOCAL_NODE_URL, inUse)) {
+            nodeCapabilities = declared
+        }
+        if (!declared.unreachable) ownEdition = declared.edition
+        val forwards = declared.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.NODE_FORWARDS_AGENT_ROUTES)
         brainUnconfigured = ai.ciris.mobile.shared.models.brainUnconfiguredFrom(
             forwardsAgentRoutes = forwards,
             cognitiveState = nh.cognitiveState,
@@ -2010,7 +2105,7 @@ private fun CIRISAppSession(
             role = nh.role,
         )
         if (p.undetermined) {
-            throw IllegalStateException(
+            throw ai.ciris.mobile.shared.viewmodels.AssistantSilent(
                 "the agent is folded into this node but not answering yet " +
                     "(folded=${nh.agentFolded}, reachable=${nh.agentReachable})",
             )
@@ -2027,7 +2122,7 @@ private fun CIRISAppSession(
      * one was retried for 60 s and then dropped. Both now go through
      * [StartupViewModel.awaitBrainProbe]. It uses the node bind's backoff and
      * deadline, puts a waiting line on the splash, and past the deadline shows
-     * an error naming the failure, with Retry.
+     * an error with Retry.
      *
      * It stays off the startup path, because nothing in routing needs the
      * answer (CIRISClient#48: 62 s of nothing to touch when it was inline). It
@@ -2052,8 +2147,42 @@ private fun CIRISAppSession(
     // Bumped by the node-wait Retry; a key here so Retry re-runs this check (CIRISClient#149).
     val nodeWaitRetries by startupViewModel.nodeWaitRetries.collectAsState()
 
+    // The error's Retry is the whole launch again (CSD-080 section 2.2, `retry`): what the last one was told about this
+    // node is let go here too, before the new start asks.
+    val launches by startupViewModel.launches.collectAsState()
+    val launchesAtCreation = remember { startupViewModel.launches.value }
+    LaunchedEffect(launches) {
+        if (launches != launchesAtCreation) {
+            gateProbeJob?.cancel()
+            clientMode = null
+            brainPresent = null
+            isFirstRun = null
+        }
+    }
+    // A CIRIS that ends or does not answer while a reset or an erase is still to be checked did not come back after it
+    // (CSD-039). One this app did not start (not on this machine) stays down until its operator starts it: said as
+    // stopped, never as a failed reset.
+    SideEffect {
+        startupViewModel.notBack = {
+            dataManagementViewModel.resetCheck.due()?.let { (kind, message) ->
+                ai.ciris.mobile.shared.viewmodels.notBack(
+                    kind, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
+                    remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value), detail = message,
+                )
+            }
+        }
+    }
+    /**
+     * Where the question whether this device has an owner goes: to the backend itself where that is the node alone, else
+     * to the live node address. Never to a parameter fixed at the start: on a run-without-AI install the one named
+     * `nodeBaseUrl` was the port of an AI assistant that had already handed off, and 61 asks went there (CIRISClient#48).
+     */
+    fun ownerAskedAt(): String =
+        if (ActiveBackend.endpoint == NODE_ONLY_ENDPOINT) ActiveBackend.endpoint.baseUrl(LOOPBACK_HOST) else nodeRoutes.value
+
     LaunchedEffect(phase, nodeWaitRetries) {
         if (phase == StartupPhase.READY && !checkingFirstRun) {
+            serverConnectionViewModel.awaitRestored() // which device this session is about
             checkingFirstRun = true
             platformLog(TAG, "[INFO] Startup READY, checking first-run status...")
 
@@ -2134,7 +2263,7 @@ private fun CIRISAppSession(
                 // cleared either, so SAY WHICH IT IS (CIRISClient#48).
                 platformLog(
                     TAG,
-                    "[WARN][gate] clientMode probe failed: ${e.message?.take(80)} " +
+                    "[WARN][gate] clientMode probe failed: ${errorForLog(e)} " +
                         "— gate stays ${clientMode ?: "unset"}",
                 )
                 launchGateProbe("first gate probe unresolved")
@@ -2188,84 +2317,79 @@ private fun CIRISAppSession(
 
                 // Keep the startup timer/spinner alive during the hold.
                 startupViewModel.setKeepTimerAlive(true)
-                startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_reconfiguring"))
+                startupViewModel.setStatusKey("mobile.status_reconfiguring")
+                startupViewModel.onOwnerAsked()
 
-                val maxReconfigPolls = 240 // ~4 minutes at 1s cadence
-                var reconfigPolls = 0
-                var routed = false
-                while (reconfigPolls < maxReconfigPolls) {
-                    // THE LIVE ADDRESS, re-read each poll (#52). Read from the
-                    // frozen parameter this loop polled a dead agent port ~180
-                    // times while the node was serving, logging "Restarting your
-                    // node…" and never exiting — on macOS, which is slow enough
-                    // that the hand-off lands before the first poll.
-                    //
-                    // AND THE RECONCILED ONE (CIRISClient#66): re-reading was
-                    // not enough while the launcher's pin named the agent — the
-                    // pin never moved, so every re-read named the same closed
-                    // port. reconcileLocalNode follows the hand-off once the pin
-                    // stops answering and the node's address serves.
-                    val holdNodeUrl = CIRISApiClient.reconcileLocalNode { isNodeReachable(it) }
-                    if (isNodeReachable(holdNodeUrl)) {
-                        val ownership = probeNodeOwnership(holdNodeUrl)
-                        if (ownership.isOwned) {
-                            // Back + owned (claimed OR legacy-owned) → configured.
-                            // The reload invalidated the setup token, so the owner
-                            // must sign back in. A legacy-owned node is then
-                            // re-rooted on a fed-ID by the Add Federation ID
-                            // catch-up (POST /v1/self/upgrade-owner) — never by
-                            // re-running the wizard.
-                            platformLog(TAG, "[INFO] Node back + $ownership after reconfigure → Login")
-                            // NODE VENDOR DRIFT #25: tell the login screen WHY it is
-                            // being shown — setup succeeded and the restart
-                            // invalidated the session BY DESIGN (CIRISServer#393).
-                            // Without this the screen is indistinguishable from a
-                            // failure.
-                            justCompletedSetup = true
-                            // AND THE TOKEN IS DEAD (Codex, PR #6). The restart
-                            // invalidated the session — that is what the banner
-                            // above exists to explain — but the in-memory token
-                            // stayed non-null, so anything asking "is a session
-                            // open?" got yes and sent the user to a node that
-                            // then rejected them. Clear it where it dies.
-                            currentAccessToken = null
-                            isFirstRun = false
-                            reconfiguring = false
-                            startupViewModel.setKeepTimerAlive(false)
-                            currentScreen = Screen.Login
-                            routed = true
-                            break
-                        }
+                // THE LIVE ADDRESS, found again at each turn (#52). Read from the
+                // frozen parameter this polled a dead agent port ~180
+                // times while the node was serving, logging "Restarting your
+                // node…" and never exiting — on macOS, which is slow enough
+                // that the hand-off lands before the first poll.
+                //
+                // AND THE RECONCILED ONE (CIRISClient#66): re-reading was
+                // not enough while the launcher's pin named the agent — the
+                // pin never moved, so every re-read named the same closed
+                // port. reconcileLocalNode follows the hand-off once the pin
+                // stops answering and the node's address serves.
+                var holdNodeUrl = CIRISApiClient.LOCAL_NODE_URL
+                // Four minutes by the clock. Back, and it did not say: asked again at the next turn, never taken for a
+                // new device. A no stays one, and is drawn.
+                val said = askOwner(
+                    NodeOwnerReads { holdNodeUrl }, limitMs = 240_000L, everyMs = 1_000L,
+                    up = {
+                        holdNodeUrl = CIRISApiClient.reconcileLocalNode { isNodeReachable(it) }
+                        isNodeReachable(holdNodeUrl)
+                    },
+                ) { asked ->
+                    // Re-assert the stable status (a stray poller may have
+                    // overwritten it) — do NOT setPhase() here, that would
+                    // cancel this LaunchedEffect.
+                    if (asked % 10 == 0) startupViewModel.setStatusKey("mobile.status_reconfiguring")
+                }
+                reconfiguring = false
+                when (said) {
+                    OwnerAnswer.Owned -> {
+                        // Back + owned (claimed OR legacy-owned) → configured.
+                        // The reload invalidated the setup token, so the owner
+                        // must sign back in. A legacy-owned node is then
+                        // re-rooted on a fed-ID by the Add Federation ID
+                        // catch-up (POST /v1/self/upgrade-owner) — never by
+                        // re-running the wizard.
+                        platformLog(TAG, "[INFO] Node back + owned after reconfigure → Login")
+                        // NODE VENDOR DRIFT #25: tell the login screen WHY it is
+                        // being shown — setup succeeded and the restart
+                        // invalidated the session BY DESIGN (CIRISServer#393).
+                        // Without this the screen is indistinguishable from a
+                        // failure.
+                        justCompletedSetup = true
+                        // AND THE TOKEN IS DEAD (Codex, PR #6). The restart
+                        // invalidated the session — that is what the banner
+                        // above exists to explain — but the in-memory token
+                        // stayed non-null, so anything asking "is a session
+                        // open?" got yes and sent the user to a node that
+                        // then rejected them. Clear it where it dies.
+                        currentAccessToken = null
+                        isFirstRun = false
+                        startupViewModel.onOwnerRead()
+                        startupViewModel.setKeepTimerAlive(false)
+                        currentScreen = Screen.Login
+                    }
+                    OwnerAnswer.FirstRun -> {
                         // Reachable, no ROOT WA and no owner-binding → genuinely fresh.
                         platformLog(TAG, "[INFO] Node back but FRESH after reconfigure → Setup (first-run)")
                         isFirstRun = true
-                        reconfiguring = false
+                        startupViewModel.onOwnerRead()
                         startupViewModel.setKeepTimerAlive(false)
                         currentScreen = Screen.Setup
-                        routed = true
-                        break
                     }
-                    if (reconfigPolls % 10 == 0) {
-                        // Re-assert the stable status (a stray poller may have
-                        // overwritten it) — do NOT setPhase() here, that would
-                        // cancel this LaunchedEffect.
-                        startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_reconfiguring"))
+                    is OwnerAnswer.Refused, is OwnerAnswer.NotKnown -> {
+                        // It did not come back, or does not say — surface it, not a bounce.
+                        platformLog(TAG, "[ERROR] After setup, whether this device has an owner is not known")
+                        // Clear the latch, as the unreachable branch below does: the error's Retry restarts CIRIS and
+                        // reaches READY again, and only a clear latch lets that READY run the launch's checks.
+                        checkingFirstRun = false
+                        startupViewModel.onOwnerUnread(CIRISApiClient.LOCAL_NODE_URL, said, NodeOwnerReads(::ownerAskedAt))
                     }
-                    kotlinx.coroutines.delay(1000)
-                    reconfigPolls++
-                }
-
-                if (!routed) {
-                    // Rebind never completed — surface a clear timeout, not a bounce.
-                    platformLog(TAG, "[ERROR] Node did not come back after reconfigure within timeout")
-                    reconfiguring = false
-                    // Clear the latch, as the unreachable branch below does: the error's Retry restarts CIRIS and
-                    // reaches READY again, and only a clear latch lets that READY run the launch's checks.
-                    checkingFirstRun = false
-                    startupViewModel.setKeepTimerAlive(false)
-                    startupViewModel.onErrorDetected(
-                        LocalizationHelper.getString("mobile.status_reconfiguring_timeout")
-                    )
                 }
                 return@LaunchedEffect
             }
@@ -2273,19 +2397,22 @@ private fun CIRISAppSession(
             // Check if this is first run via API
             // Keep timer running and show status while waiting for backend
             startupViewModel.setKeepTimerAlive(true)
-            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_checking_setup"))
+            startupViewModel.setStatusKey("mobile.status_checking_setup")
+            startupViewModel.onOwnerAsked()
 
-            isFirstRun = checkFirstRunStatus(
-                apiBaseUrl = nodeRoutes.value,
-                nodeBaseUrl = nodeRoutes.value,
-                maxRetries = 60,  // Wait up to 30 seconds (60 * 500ms)
-                onStatusUpdate = { status ->
-                    startupViewModel.setStatus(status)
-                }
-            )
+            // Up to 30 seconds of asking. No answer and a no are both `null` here, and neither is a new device.
+            val owner = askOwner(NodeOwnerReads(::ownerAskedAt)) { asked ->
+                startupViewModel.setStatusKey("mobile.startup_waiting_backend", mapOf("attempt" to asked.toString()))
+            }
+            isFirstRun = when (owner) {
+                OwnerAnswer.FirstRun -> true
+                OwnerAnswer.Owned -> false
+                is OwnerAnswer.Refused, is OwnerAnswer.NotKnown -> null
+            }
 
+            if (isFirstRun != null) startupViewModel.onOwnerRead()
             startupViewModel.setKeepTimerAlive(false)
-            platformLog(TAG, "[INFO] First run check result: $isFirstRun")
+            platformLog(TAG, "[INFO] First run check result: $isFirstRun ($owner)")
             // A reset or wipe is checked by what the node answers now, not by what its answer said (CSD-039).
             // A CIRIS this app did not start never answers as a first run (its settings are its container's): there the
             // check reads the old session and `claimed` instead (CSD-039).
@@ -2305,34 +2432,14 @@ private fun CIRISAppSession(
             }
 
             if (isFirstRun == null) {
-                // Server unreachable after all retries - show error
-                platformLog(TAG, "[ERROR] Backend unreachable, cannot determine setup status")
+                // The question has no answer - show the error, with its Retry
+                platformLog(TAG, "[ERROR] whether this device has an owner is not known")
                 // Clear the latch so the error's Retry (which restarts startup and
                 // reaches READY again) re-runs this check instead of skipping it.
                 checkingFirstRun = false
                 // After a reset or wipe a node that could not finish clearing refuses to start (CSD-039): said as
-                // that, with what its console said where the app kept it, else what to do.
-                val due = runCatching { dataManagementViewModel.resetCheck.due() }.getOrNull()
-                if (due != null) {
-                    // A CIRIS this app did not start (not on this machine) stays down after a reset until its
-                    // operator starts it: said as stopped, never as a failed reset.
-                    val remote = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value)
-                    val nb = ai.ciris.mobile.shared.viewmodels.notBack(
-                        due.first, pythonRuntimeProtocol.recentOutput, ai.ciris.mobile.shared.platform.isDesktop(),
-                        remote = remote, detail = due.second,
-                    )
-                    val lines = buildList {
-                        add(LocalizationHelper.getString(nb.headline))
-                        if (nb.tail.isNotEmpty()) {
-                            add(LocalizationHelper.getString("mobile.data_check_not_back_output") + "\n" + nb.tail.joinToString("\n"))
-                        }
-                        nb.hint?.let { add(LocalizationHelper.getString(it)) }
-                        nb.detail?.let { add(it) }
-                    }
-                    startupViewModel.onErrorDetected(lines.joinToString("\n\n"))
-                } else {
-                    startupViewModel.onErrorDetected("Backend unreachable. Please restart the app.")
-                }
+                // that, with what its console said where the app kept it, else what to do (StartupViewModel.notBack).
+                startupViewModel.onOwnerUnread(ownerAskedAt(), owner, NodeOwnerReads(::ownerAskedAt))
                 return@LaunchedEffect
             } else if (isFirstRun == true) {
                 // First run: a device with no owner opens the wizard, never Login
@@ -2354,7 +2461,7 @@ private fun CIRISAppSession(
                 // Not first run + HA addon mode - ingress handles auth via HTTP headers
                 // No client-side token needed - backend extracts user from Ingress-Token header
                 platformLog(TAG, "[INFO] Not first run in HA Addon mode - using ingress auth directly")
-                startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_ready"))
+                startupViewModel.setStatusKey("mobile.status_ready")
                 interactViewModel.startPolling()
                 currentScreen = homeTarget()
             } else {
@@ -2362,7 +2469,7 @@ private fun CIRISAppSession(
                 platformLog(TAG, "[INFO] Not first run, attempting to load and validate stored token")
                 // NOTE: Don't change phase here - it would restart the LaunchedEffect and cancel this coroutine!
                 // Just update the status message which is shown on the startup screen
-                startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_authenticating"))
+                startupViewModel.setStatusKey("mobile.status_authenticating")
 
                 // #125 (stateless client): do NOT auto-restore a persisted session
                 // token on boot. The token is kept in memory only for the live
@@ -2387,22 +2494,27 @@ private fun CIRISAppSession(
                 val lockAtLaunch = signInLock.state.value
                 val tokenResult = try {
                     kotlinx.coroutines.withTimeout(5000) {
-                        val kept = if (currentAccessToken == null && lockAtLaunch.signInOnce) {
-                            secureStorage.getAccessToken().getOrNull()
+                        // Signed in there earlier in this run: the way back to a device asks for nothing.
+                        val before = ai.ciris.mobile.shared.auth.deviceAt(apiClient.baseUrl)?.let { device ->
+                            appSession.elsewhere.signIns[device]?.also { apiClient.knowSession(it, device) }
+                        }
+                        val kept = if (currentAccessToken == null && before == null && lockAtLaunch.signInOnce) {
+                            // Of the device the app asks now, and of no other: an unknown one is signed in to again.
+                            secureStorage.keptSession()?.takeIf { it.from == ai.ciris.mobile.shared.auth.deviceAt(apiClient.baseUrl) }
+                                ?.also { apiClient.knowSession(it.token, it.from) }?.token
                         } else null
-                        val tried = ai.ciris.mobile.shared.auth.sessionToTry(lockAtLaunch, currentAccessToken, kept)
+                        val tried = ai.ciris.mobile.shared.auth.sessionToTry(lockAtLaunch, currentAccessToken ?: before, kept)
                         if (kept != null && tried == kept) {
                             platformLog(TAG, "[INFO][auth] sign-in-once: opening the session kept on this device")
+                            staySignedIn.goesOn(kept)
                         }
                         Result.success<String?>(tried)
                     }
                 } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                    startupViewModel.setStatus("Token load timeout!")
                     platformLog(TAG, "[ERROR] Token loading timed out after 5 seconds")
                     Result.failure<String?>(Exception("Token loading timed out"))
                 } catch (e: Exception) {
-                    startupViewModel.setStatus("Token load error: ${e.message?.take(30)}")
-                    platformLog(TAG, "[ERROR] Token loading failed: ${e.message}")
+                    platformLog(TAG, "[ERROR] Token loading failed: ${errorForLog(e)}")
                     Result.failure<String?>(e)
                 }
 
@@ -2426,12 +2538,14 @@ private fun CIRISAppSession(
                                 // A refused session still goes down the path below (the provider's silent
                                 // renewal, the phone's sheet): the remember token adds a way in, never removes one.
                                 platformLog(TAG, "[INFO][auth] stay signed in: ${launch.resume}" + if (tried == null) " — the sign-in screen" else " — the launch check decides")
+                                // It would have been opened without asking before the app kept note of whose it is: say why it asks.
+                                if (tried == null && lockAtLaunch.signInOnce && secureStorage.keepsUnknownSession()) setupNoticeKey = "mobile.login_once_more"
                                 tried
                             }
                         }
                         if (storedToken != null) {
                             platformLog(TAG, "[INFO] Keeping this process's live session (${storedToken.length} chars)")
-                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_token_loaded"))
+                            startupViewModel.setStatusKey("mobile.status_token_loaded")
 
                             // Check token validity and refresh if needed
                             // NOTE: storedToken is a CIRIS access token, not a Google ID token
@@ -2439,7 +2553,7 @@ private fun CIRISAppSession(
                             // which gets a Google ID token, then onTokenRefreshed callback
                             // exchanges it for a new CIRIS token
                             tokenExchangeComplete = true // Assume no exchange needed initially
-                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_checking_expiry"))
+                            startupViewModel.setStatusKey("mobile.status_checking_expiry")
                             val tokenValid = tokenManager.checkAndRefreshToken(storedToken)
 
                             if (tokenValid) {
@@ -2447,27 +2561,22 @@ private fun CIRISAppSession(
                                 if (!tokenExchangeComplete) {
                                     // Token was refreshed - wait for Google->CIRIS exchange to complete
                                     PlatformLogger.i(TAG, " Token was refreshed, waiting for CIRIS token exchange...")
-                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_refreshing_token"))
+                                    startupViewModel.setStatusKey("mobile.status_refreshing_token")
                                     var waitCount = 0
                                     while (!tokenExchangeComplete && waitCount < 50) {
                                         kotlinx.coroutines.delay(100)
                                         waitCount++
-                                        if (waitCount % 10 == 0) {
-                                            startupViewModel.setStatus("Token exchange... ${waitCount/10}s")
-                                        }
                                     }
                                     if (tokenExchangeComplete) {
                                         PlatformLogger.i(TAG, " Token exchange completed")
-                                        startupViewModel.setStatus("Token exchange complete")
                                     } else {
                                         PlatformLogger.w(TAG, " Token exchange timed out")
-                                        startupViewModel.setStatus("Token exchange timeout")
                                     }
                                 } else {
                                     // Token was valid without refresh - but we need to verify it works with the backend
                                     // (backend may have restarted, invalidating old tokens)
                                     PlatformLogger.i(TAG, " Stored token not expired, verifying with backend...")
-                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_verifying_token"))
+                                    startupViewModel.setStatusKey("mobile.status_verifying_token")
                                     // Renew it while it is live, so a phone used daily never
                                     // meets a sign-in (auth/SessionRenewal).
                                     //
@@ -2486,7 +2595,7 @@ private fun CIRISAppSession(
                                     // to revoke is sent on one request only, the renewal itself.
                                     val renewed = if (signInLock.state.value.changeable) {
                                         apiClient.sessionGate.settling {
-                                            sessionRenewal.renewIfDue(storedToken)?.also { adoptSession(it) }
+                                            sessionRenewal.renewIfDue(storedToken)?.also { staySignedIn.goesOn(it); adoptSession(it) }
                                         }
                                     } else null
                                     if (renewed == null) apiClient.setAccessToken(storedToken)
@@ -2508,12 +2617,11 @@ private fun CIRISAppSession(
                                         }
                                         val status = apiClient.getSystemStatus()
                                         PlatformLogger.i(TAG, " Token verified OK - backend status: ${status.status}")
-                                        startupViewModel.setStatus("Token verified OK")
                                         // Token verified OK - use it.
                                         if (renewed != null) {
                                             platformLog(TAG, "[INFO][auth] session renewed at launch")
                                         } else {
-                                            onTokenUpdated?.invoke(storedToken)
+                                            tellHost(storedToken)
                                             currentAccessToken = storedToken
                                         }
                                         apiClient.logTokenState()
@@ -2521,33 +2629,28 @@ private fun CIRISAppSession(
                                         val errorMsg = e.message ?: ""
                                         if (errorMsg.contains("401") || errorMsg.contains("Unauthorized", ignoreCase = true)) {
                                             PlatformLogger.w(TAG, " Token rejected by backend (401) - triggering refresh")
-                                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_token_rejected"))
+                                            startupViewModel.setStatusKey("mobile.status_refreshing_token")
                                             tokenManager.on401Error()
                                             // Wait for refresh to complete - callback will set apiClient token
                                             var refreshWait = 0
                                             while (refreshWait < 50 && !tokenManager.needsInteractiveLogin.value) {
                                                 kotlinx.coroutines.delay(100)
                                                 refreshWait++
-                                                if (refreshWait % 10 == 0) {
-                                                    startupViewModel.setStatus("Refreshing... ${refreshWait/10}s")
-                                                }
                                                 // Check if token exchange completed (callback sets this)
                                                 if (tokenExchangeComplete && currentAccessToken != storedToken) {
                                                     PlatformLogger.i(TAG, " Token exchange completed after refresh")
-                                                    startupViewModel.setStatus("Token refreshed!")
                                                     break
                                                 }
                                             }
                                             // Token was refreshed by callback - don't overwrite with old token
                                             apiClient.logTokenState()
                                         } else {
-                                            PlatformLogger.w(TAG, " Backend check failed (non-auth): ${e.message}")
-                                            startupViewModel.setStatus("Backend error: ${e.message?.take(30)}")
+                                            PlatformLogger.w(TAG, " Backend check failed (non-auth): ${errorForLog(e)}")
                                             // Non-401 error - use stored token anyway (unless it was
                                             // renewed above: the renewed one is already held everywhere,
                                             // and the stored one is revoked).
                                             if (renewed == null) {
-                                                onTokenUpdated?.invoke(storedToken)
+                                                tellHost(storedToken)
                                                 currentAccessToken = storedToken
                                             }
                                             apiClient.logTokenState()
@@ -2560,9 +2663,8 @@ private fun CIRISAppSession(
                                 // The status message is sufficient for user feedback
                                 // Keep timer running during backend polling
                                 startupViewModel.setKeepTimerAlive(true)
-                                startupViewModel.setStatus(
-                                    if (shouldWaitForAgent()) LocalizationHelper.getString("mobile.status_waiting_agent")
-                                    else LocalizationHelper.getString("mobile.status_connecting")
+                                startupViewModel.setStatusKey(
+                                    if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting",
                                 )
 
                                 // Poll for WORK state with timeout
@@ -2576,7 +2678,7 @@ private fun CIRISAppSession(
                                     // NODE mode, or a gate that has not answered yet — either
                                     // way there is no cognitive brain / WORK state to wait for.
                                     PlatformLogger.i(TAG, " No agent to wait for (clientMode=${clientMode ?: "unprobed"}) — skipping WORK-state wait")
-                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_ready"))
+                                    startupViewModel.setStatusKey("mobile.status_ready")
                                     agentReady = true
                                 }
 
@@ -2586,12 +2688,11 @@ private fun CIRISAppSession(
                                         val health = apiClient.getSystemHealth()
                                         if (health.degradedMode) {
                                             PlatformLogger.i(TAG, " Degraded mode detected - no working LLM provider")
-                                            startupViewModel.setStatus("Running in limited mode (no LLM)")
                                             inDegradedMode = true
                                             agentReady = true  // Skip waiting for WORK state
                                         }
                                     } catch (e: Exception) {
-                                        PlatformLogger.d(TAG, " Could not check degraded mode: ${e.message?.take(30)}")
+                                        PlatformLogger.d(TAG, " Could not check degraded mode: ${errorForLog(e)}")
                                     }
                                 }
 
@@ -2603,7 +2704,7 @@ private fun CIRISAppSession(
 
                                         if (cogState != lastState) {
                                             PlatformLogger.i(TAG, " Agent state: $cogState")
-                                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString())))
+                                            startupViewModel.setStatus(ai.ciris.mobile.shared.auth.waitingInState(cogState))
                                             lastState = cogState
                                         }
 
@@ -2615,8 +2716,8 @@ private fun CIRISAppSession(
                                     } catch (e: Exception) {
                                         // Server not ready yet, keep polling
                                         if (pollAttempts % 10 == 0) {
-                                            PlatformLogger.d(TAG, " Waiting for server... (${e.message?.take(30)})")
-                                            startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_connecting_backend"))
+                                            PlatformLogger.d(TAG, " Waiting for server... (${errorForLog(e)})")
+                                            startupViewModel.setStatusKey("mobile.status_connecting_backend")
                                         }
                                     }
                                     kotlinx.coroutines.delay(200)
@@ -2625,13 +2726,13 @@ private fun CIRISAppSession(
 
                                 if (!agentReady) {
                                     PlatformLogger.w(TAG, " Agent did not reach WORK state within timeout, proceeding anyway")
-                                    startupViewModel.setStatus(LocalizationHelper.getString("mobile.status_agent_ready_timeout"))
+                                    startupViewModel.setStatusKey("mobile.status_agent_ready_timeout")
                                 } else {
                                     // `shouldWaitForAgent`, not `isAgentMode`: this line
                                     // reports the OUTCOME of the wait above, and on an
                                     // unprobed gate that wait was skipped after setting
                                     // "Node ready" — the agent default contradicted it.
-                                    startupViewModel.setStatus(LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.backend_live" else "mobile.status_ready"))
+                                    startupViewModel.setStatusKey(if (shouldWaitForAgent()) "mobile.backend_live" else "mobile.status_ready")
                                 }
 
                                 // Brief pause to show ready state. Not for a screen recreated
@@ -2679,14 +2780,12 @@ private fun CIRISAppSession(
                             }
                         } else {
                             platformLog(TAG, "[WARN] No stored token found, redirecting to login")
-                            startupViewModel.setStatus("No stored token, login required")
-                            kotlinx.coroutines.delay(500)
                             currentScreen = Screen.Login
                         }
                     }
                     .onFailure { e ->
-                        platformLog(TAG, "[ERROR] Failed to load stored token: ${e::class.simpleName}: ${e.message}")
-                        startupViewModel.setStatus("Token error: ${e.message?.take(30)}")
+                        platformLog(TAG, "[ERROR] Failed to load stored token: ${errorForLog(e)}")
+                        startupViewModel.setStatusKey("mobile.startup_sign_in_unread")
                         kotlinx.coroutines.delay(1000) // Show error briefly
                         currentScreen = Screen.Login
                     }
@@ -2717,8 +2816,11 @@ private fun CIRISAppSession(
     CompositionLocalProvider(
         LocalLocalization provides localizationManager,
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
+        ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blockPersonViewModel,
+        ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ownNameHint,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
+            ai.ciris.mobile.shared.ui.components.BlockPersonHost(blockPersonViewModel)
             // The system bars' icons read on the ground the app draws, not on the system's theme: the root says the
             // theme's ground, and a screen with its own (the navy startup screen) says its own above it.
             ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = ground == Ground.INSTRUMENT)
@@ -2728,8 +2830,30 @@ private fun CIRISAppSession(
             resetCheckResult?.let { checked ->
                 ai.ciris.mobile.shared.ui.screens.ResetCheckSheet(checked) { resetCheckResult = null }
             }
-            if (agentRoutesGate == ai.ciris.mobile.shared.platform.NodeRoutes.Gate.NODE_TOO_OLD) {
-                ai.ciris.mobile.shared.ui.screens.NodeTooOldForAppScreen()
+            // Test mode's pretend call, in place of the app until it is left (CSD-134 §2.8).
+            if (ai.ciris.mobile.shared.ui.screens.pretendCallDrawn()) return@CirisTheme
+            // The gate, for the device in use and for the one Server Connection moved the app to, at this start or an earlier one.
+            if (ai.ciris.mobile.shared.ui.screens.turnedAway(
+                    client = apiClient,
+                    inUse = ai.ciris.mobile.shared.api.DeviceAt(inUse, nodeCapabilities),
+                    gate = agentRoutesGate,
+                    again = nodeReprobeEpoch,
+                    nodes = nodeSwitcherViewModel,
+                    connection = serverConnectionViewModel,
+                    deviceVersion = nodeVersion,
+                    onLeft = {
+                        // The device still set may have been updated meanwhile.
+                        nodeReprobeEpoch++
+                        // The session in hand is the left device's: sign in on this one.
+                        if (currentAccessToken != null && apiClient.sessionToSend() == null && isSignedInSurface(currentScreen)) {
+                            currentAccessToken = null
+                            currentScreen = Screen.Login
+                        }
+                    },
+                )
+            ) {
+                // A press there can end something too, and waits for this answer.
+                appSession.leaving?.let { ai.ciris.mobile.shared.ui.shell.ConnectLeaves(it) }
                 return@CirisTheme
             }
             // ─── 2.9.4 — Epistemic Commons sidebar shell ─────────────────────
@@ -2742,12 +2866,16 @@ private fun CIRISAppSession(
                 currentScreen !is Screen.MeshUpgraded &&
                 currentScreen !is Screen.Setup &&
                 currentScreen !is Screen.ServerConnection
+            ai.ciris.mobile.shared.ui.screens.FedIdResultSheet(
+                nodeSwitcherViewModel, onItsPage = currentScreen is Screen.AddFederationId, onManageNodes = currentScreen is Screen.ManageNodes,
+            )
             // CIRIS Capacity Score state — hoisted from InteractViewModel so
-            // HealthReputationScreen renders the same StateFlow that drives
+            // HealthReputationScreen renders the same read that drives
             // the cell-viz dials. Anti-Goodhart constraint per FSD-002 §4.7:
             // operator-facing render only; never re-injected into the agent
             // context.
-            val capacityForCard by interactViewModel.cellVizState.collectAsState()
+            val capacityForCard by interactViewModel.capacity.collectAsState()
+            LaunchedEffect(clientMode, activeProfileId) { if (clientMode?.isAgent == true) interactViewModel.askCapacityUnlessHeld() }
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
 
             // Ringing (CSD-134; CIRISServer 0.5.255): while signed in to a node that serves
@@ -2756,8 +2884,8 @@ private fun CIRISAppSession(
             val callsServed = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL) &&
                 nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING)
             val ringScope = rememberCoroutineScope()
-            val ringWatcher = remember(effectiveNodeUrl) {
-                ai.ciris.mobile.shared.calls.RingWatcher(apiClient.ringTransport(effectiveNodeUrl), ringScope)
+            val ringWatcher = remember(inUse) {
+                ai.ciris.mobile.shared.calls.RingWatcher(apiClient.ringTransport(inUse), ringScope)
             }
             DisposableEffect(ringWatcher, callsServed, showSidebar) {
                 if (callsServed && showSidebar) ringWatcher.start()
@@ -2767,26 +2895,29 @@ private fun CIRISAppSession(
             // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
             // Held by the app, not by the call screen: looking at another room keeps the
             // call, which is then the call bar on every screen. On a phone the background still
-            // leaves it; a desktop window's ON_STOP (minimised, or another window took focus) does
-            // not (ActiveCalls.backgroundLeavesCall, CIRISClient#584).
+            // leaves it; a desktop window's ON_STOP (minimised) does not: its pictures stop and the
+            // sound goes on (ActiveCalls.inSight, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
             // Its camera and microphone are not a view model's: a call still on when the session ends is left.
             DisposableEffect(appSession, activeCalls) {
-                val leave = { activeCalls.leave() }
+                val leave = { activeCalls.leave(); activeCalls.leftSeen() } // nothing of it is said to whoever signs in next
                 appSession.endings += leave
                 onDispose { appSession.endings -= leave }
             }
             val activeCall by activeCalls.active.collectAsState()
-            val activeCallState = activeCall?.call?.state?.collectAsState()?.value
+            val activeCallState = activeCall?.call?.state.readOr(null)
             val onActiveCallScreen = activeCall != null &&
                 (currentScreen as? Screen.Call)?.room?.communityId == activeCall?.room
             LaunchedEffect(activeCall, activeCallState, onActiveCallScreen) { activeCalls.endedAway(onActiveCallScreen) }
-            LaunchedEffect(effectiveNodeUrl) { activeCalls.nodeChanged(effectiveNodeUrl) }
+            LaunchedEffect(inUse) { activeCalls.nodeChanged(inUse) }
+            SideEffect { appSession.hasUnsent = { userChatViewModel.hasUnsent || interactViewModel.hasUnsent || notesViewModel.hasUnsent } }
+            SideEffect { appSession.inCall = { activeCalls.active.value?.let { ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(it.call.state.value) } == true } }
             run {
                 val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
                 DisposableEffect(lifecycle, activeCalls) {
                     val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.backgrounded()
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) activeCalls.inSight(false)
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_START) activeCalls.inSight(true)
                     }
                     lifecycle.addObserver(observer)
                     onDispose { lifecycle.removeObserver(observer) }
@@ -2800,9 +2931,14 @@ private fun CIRISAppSession(
                 if (activeCalls.needsConfirm(target.room.communityId)) secondCall = target
                 else currentScreen = target
             }
+            fun titleNow(room: Screen.UserChat, contacts: List<ai.ciris.mobile.shared.models.federation.Contact>) =
+                ai.ciris.mobile.shared.models.federation.callTitle(room.contactLabel, room.contactKeyId, room.communityId, contacts)
             secondCall?.let { target ->
+                val contacts by contactsViewModel.contacts.collectAsState()
                 ai.ciris.mobile.shared.ui.screens.SecondCallConfirm(
-                    currentRoom = activeCall?.label ?: "",
+                    currentRoom = activeCall?.let { held ->
+                        activeCallRoute?.takeIf { it.communityId == held.room }?.let { titleNow(it, contacts) } ?: held.label
+                    } ?: "",
                     onLeaveAndJoin = { activeCalls.leave(); secondCall = null; currentScreen = target },
                     onStay = { secondCall = null },
                 )
@@ -2816,23 +2952,24 @@ private fun CIRISAppSession(
                 val heldSkills by skillImportViewModel.importedSkills.collectAsState()
                 val pendingRemoval by skillImportViewModel.pendingRemoval.collectAsState()
                 val showPasteDoor by skillImportViewModel.showImportDialog.collectAsState()
-                val importPhase by skillImportViewModel.importPhase.collectAsState()
                 val skillMdContent by skillImportViewModel.skillMdContent.collectAsState()
                 val sourceUrl by skillImportViewModel.sourceUrl.collectAsState()
-                val skillPreview by skillImportViewModel.preview.collectAsState()
+                val skillScan by skillImportViewModel.scan.collectAsState()
+                val importingSkill by skillImportViewModel.importing.collectAsState()
                 val importResult by skillImportViewModel.importResult.collectAsState()
-                val isSkillLoading by skillImportViewModel.isLoading.collectAsState()
-                val skillError by skillImportViewModel.error.collectAsState()
-                LaunchedEffect(Unit) { skillImportViewModel.fetchImportedSkills() }
+                val importedSkill by skillImportViewModel.imported.collectAsState()
+                val removeResult by skillImportViewModel.removeResult.collectAsState()
+                LaunchedEffect(Unit) { skillImportViewModel.enter() }
+                // A door left open goes with the screen; Adapters opens it just before this one is drawn.
+                DisposableEffect(Unit) { onDispose { skillImportViewModel.closeImportDialog() } }
                 if (showPasteDoor) {
                     SkillImportDialog(
-                        phase = importPhase,
                         skillMdContent = skillMdContent,
                         sourceUrl = sourceUrl,
-                        preview = skillPreview,
+                        scan = skillScan,
+                        importing = importingSkill,
                         importResult = importResult,
-                        isLoading = isSkillLoading,
-                        error = skillError,
+                        imported = importedSkill,
                         onContentChanged = { skillImportViewModel.updateSkillMdContent(it) },
                         onSourceUrlChanged = { skillImportViewModel.updateSourceUrl(it) },
                         onPreview = { skillImportViewModel.previewSkill() },
@@ -2860,8 +2997,10 @@ private fun CIRISAppSession(
                     heldSkills = {
                         ai.ciris.mobile.shared.ui.screens.SkillsHeldSection(
                             state = heldSkills,
+                            removeResult = removeResult,
                             onPaste = { skillImportViewModel.openImportDialog() },
-                            onRemove = { skillImportViewModel.requestRemoval(it) }
+                            onRemove = { skillImportViewModel.requestRemoval(it) },
+                            onRefresh = { skillImportViewModel.fetchImportedSkills() }
                         )
                     },
                     onNavigateBack = {
@@ -2910,50 +3049,46 @@ private fun CIRISAppSession(
             // Screen.Adapters: out of the screen switch for the same reason as the call's screen below.
             val adaptersScreenContent: @Composable () -> Unit = {
                 val adaptersList by adaptersViewModel.adapters.collectAsState()
-                val isAdaptersConnected by adaptersViewModel.isConnected.collectAsState()
                 val isAdaptersLoading by adaptersViewModel.isLoading.collectAsState()
-                val adaptersStatusMessage by adaptersViewModel.statusMessage.collectAsState()
                 val adaptersOperationInProgress by adaptersViewModel.operationInProgress.collectAsState()
                 val adaptersListFailure by adaptersViewModel.listFailure.collectAsState()
-                // Wizard state
-                val showWizardDialog by adaptersViewModel.showWizardDialog.collectAsState()
-                val loadableAdapters by adaptersViewModel.loadableAdapters.collectAsState()
-                val wizardSession by adaptersViewModel.wizardSession.collectAsState()
-                val wizardError by adaptersViewModel.wizardError.collectAsState()
-                val wizardLoading by adaptersViewModel.wizardLoading.collectAsState()
-                val discoveredItems by adaptersViewModel.discoveredItems.collectAsState()
-                val discoveryExecuted by adaptersViewModel.discoveryExecuted.collectAsState()
+                val adapterActNote by adaptersViewModel.actNote.collectAsState()
+                val adapterWizard by adaptersViewModel.wizard.collectAsState()
                 // Expansion state
                 val expandedAdapterIds by adaptersViewModel.expandedAdapterIds.collectAsState()
                 val adapterDetails by adaptersViewModel.adapterDetails.collectAsState()
+                // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
+                val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
+                    ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
+                        ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
+                    )
+                }
 
-                PlatformLogger.d("CIRISApp", "[Screen.Adapters] Rendering adapters screen: " +
-                        "adapters=${adaptersList.size}, connected=$isAdaptersConnected, " +
-                        "isLoading=$isAdaptersLoading, operationInProgress=$adaptersOperationInProgress")
-
-                // Fetch adapters immediately and start polling when screen is visible
+                // A visit of the page: it asks at once and then again and again, and starts with nothing of the last one.
                 DisposableEffect(Unit) {
                     PlatformLogger.i("CIRISApp", "[Screen.Adapters] Fetching adapters and starting polling")
-                    adaptersViewModel.fetchAdapters()  // Immediate fetch on screen entry
-                    adaptersViewModel.startPolling()   // Then poll for updates
+                    adaptersViewModel.startPolling()
+                    connectorsVm.startVisit()
                     onDispose {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Stopping adapter polling")
                         adaptersViewModel.stopPolling()
+                        connectorsVm.startVisit()
                     }
                 }
-
-                // Log status messages
-                LaunchedEffect(adaptersStatusMessage) {
-                    if (adaptersStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Status: $adaptersStatusMessage")
-                    }
+                // The connectors stand under the list's answer, and are asked for when they are first drawn: not by the
+                // section itself, which leaves the screen and comes back whenever the list scrolls.
+                val connectorsShown = ai.ciris.mobile.shared.ui.screens.adaptersBody(adaptersList.size, isAdaptersLoading, adaptersListFailure) !=
+                    ai.ciris.mobile.shared.ui.screens.AdaptersBody.LOADING
+                LaunchedEffect(connectorsShown) {
+                    if (connectorsShown && !adaptersViewModel.isLoading.value) connectorsVm.loadOnce()
                 }
 
                 AdaptersScreen(
                     adapters = adaptersList,
                     listFailure = adaptersListFailure,
-                    isConnected = isAdaptersConnected,
-                    isLoading = isAdaptersLoading || adaptersOperationInProgress,
+                    isLoading = isAdaptersLoading,
+                    isActing = adaptersOperationInProgress,
+                    actNote = adapterActNote,
                     expandedAdapterIds = expandedAdapterIds,
                     adapterDetails = adapterDetails,
                     onToggleExpanded = { adapterId ->
@@ -2972,6 +3107,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Reloading adapter: $adapterId")
                         adaptersViewModel.reloadAdapter(adapterId)
                     },
+                    onAskRemove = adaptersViewModel::clearActNote,
                     onRemoveAdapter = { adapterId ->
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Removing adapter: $adapterId")
                         adaptersViewModel.removeAdapter(adapterId)
@@ -2983,6 +3119,7 @@ private fun CIRISAppSession(
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] User triggered refresh")
                         adaptersViewModel.refresh()
+                        connectorsVm.refresh()
                     },
                     onImportSkill = {
                         // CSD-015: the paste door lives on the Skills card now
@@ -2995,85 +3132,36 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Adapters] Skill Studio requested")
                         currentScreen = Screen.SkillStudio
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Adapters] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    // Connectors (CSD-020 §7): database credentials handed to the SQL adapter.
                     connectorsSection = {
-                        val connectorsVm: ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel = viewModel {
-                            ai.ciris.mobile.shared.viewmodels.AdapterConnectorsViewModel(
-                                ai.ciris.mobile.shared.viewmodels.connectorsBackendOf(apiClient),
-                            )
-                        }
-                        LaunchedEffect(Unit) { connectorsVm.load() }
                         ai.ciris.mobile.shared.ui.screens.AdapterConnectorsSection(
                             list = connectorsVm.list.collectAsState().value,
                             tests = connectorsVm.tests.collectAsState().value,
                             removeRefused = connectorsVm.removeRefused.collectAsState().value,
                             onTest = { id -> connectorsVm.test(id) },
+                            onAskRemove = connectorsVm::clearRemoval,
                             onRemove = { id -> connectorsVm.remove(id) },
                         )
                     },
                 )
 
-                // Adapter wizard dialog - show when dialog is open OR when there's an error to display
-                val currentOauthUrl by adaptersViewModel.oauthUrl.collectAsState()
-                val awaitingOAuthCallback by adaptersViewModel.awaitingOAuthCallback.collectAsState()
-                val selectOptions by adaptersViewModel.selectOptions.collectAsState()
-
-                if (showWizardDialog || wizardError != null) {
-                    AdapterWizardDialog(
-                        loadableAdapters = loadableAdapters,
-                        wizardSession = wizardSession,
-                        isLoading = wizardLoading,
-                        error = wizardError,
-                        discoveredItems = discoveredItems,
-                        discoveryExecuted = discoveryExecuted,
-                        oauthUrl = currentOauthUrl,
-                        awaitingOAuthCallback = awaitingOAuthCallback,
-                        selectOptions = selectOptions,
-                        onSelectType = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected type: $adapterType")
-                            adaptersViewModel.startWizard(adapterType)
-                        },
-                        onLoadDirectly = { adapterType ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Loading directly: $adapterType")
-                            adaptersViewModel.loadAdapterDirectly(adapterType)
-                        },
-                        onSubmitStep = { stepData ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting step with ${stepData.size} fields")
-                            adaptersViewModel.submitWizardStep(stepData)
-                        },
-                        onSelectDiscoveredItem = { item ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Selected discovered item: ${item.label}")
-                            adaptersViewModel.selectDiscoveredItem(item)
-                        },
-                        onSubmitManualUrl = { url ->
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Submitting manual URL: $url")
-                            adaptersViewModel.submitManualUrl(url)
-                        },
-                        onRetryDiscovery = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Retrying discovery")
-                            adaptersViewModel.executeDiscoveryStep()
-                        },
-                        onInitiateOAuth = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Initiating OAuth")
-                            adaptersViewModel.initiateOAuthStep()
-                        },
-                        onCheckOAuthStatus = {
-                            adaptersViewModel.checkOAuthOnResume()
-                        },
-                        onBack = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Back pressed")
-                            adaptersViewModel.wizardBack()
-                        },
-                        onDismiss = {
-                            PlatformLogger.i("CIRISApp", "[AdapterWizard] Dialog dismissed")
-                            adaptersViewModel.closeWizard()
-                        }
+                val wizardActions = remember(adaptersViewModel) {
+                    AdapterWizardActions(
+                        onSelectType = adaptersViewModel::startWizard,
+                        onLoadDirectly = adaptersViewModel::loadAdapterDirectly,
+                        onSubmitFields = adaptersViewModel::submitWizardStep,
+                        onSubmitSelection = adaptersViewModel::submitSelection,
+                        onConfirm = adaptersViewModel::confirmWizard,
+                        onApply = adaptersViewModel::applyConfiguration,
+                        onSelectDiscoveredItem = adaptersViewModel::selectDiscoveredItem,
+                        onSubmitManualUrl = adaptersViewModel::submitManualUrl,
+                        onRescan = adaptersViewModel::executeDiscoveryStep,
+                        onSignIn = adaptersViewModel::initiateOAuthStep,
+                        onCheckSignIn = adaptersViewModel::checkOAuthOnResume,
+                        onBack = adaptersViewModel::wizardBack,
+                        onDismiss = adaptersViewModel::closeWizard,
                     )
                 }
+                adapterWizard?.let { AdapterWizardDialog(it, wizardActions) }
             }
             // Screen.WiseAuthority: out of the screen switch for the same reason as the call's screen below.
             val wiseAuthorityScreenContent: @Composable () -> Unit = {
@@ -3081,8 +3169,7 @@ private fun CIRISAppSession(
                 val deferrals by wiseAuthorityViewModel.deferrals.collectAsState()
                 val isWALoading by wiseAuthorityViewModel.isLoading.collectAsState()
                 val isResolving by wiseAuthorityViewModel.isResolving.collectAsState()
-                val waError by wiseAuthorityViewModel.error.collectAsState()
-                val waSuccess by wiseAuthorityViewModel.successMessage.collectAsState()
+                val approvalsReads by wiseAuthorityViewModel.reads.collectAsState()
                 val approvals by wiseAuthorityViewModel.approvals.collectAsState()
                 val budgetCapability by wiseAuthorityViewModel.budgetCapability.collectAsState()
                 val selectedBudgetState by wiseAuthorityViewModel.selectedBudgetState.collectAsState()
@@ -3101,27 +3188,17 @@ private fun CIRISAppSession(
                         "status=${waStatus?.serviceHealthy}, deferrals=${deferrals.size}, " +
                         "isLoading=$isWALoading, isResolving=$isResolving")
 
-                // Log status/error messages
-                LaunchedEffect(waError) {
-                    if (waError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.WiseAuthority] Error: $waError")
-                    }
-                }
-                LaunchedEffect(waSuccess) {
-                    if (waSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Success: $waSuccess")
-                        wiseAuthorityViewModel.clearSuccess()
-                    }
-                }
-
                 val waAlertsBlocked by wiseAuthorityViewModel.notificationsBlocked.collectAsState()
                 val deferralMeta by wiseAuthorityViewModel.deferralMeta.collectAsState()
                 val identityOutcome by wiseAuthorityViewModel.identityOutcome.collectAsState()
+                val proposalDecision by wiseAuthorityViewModel.proposalDecision.collectAsState()
                 WiseAuthorityScreen(
                     waStatus = waStatus,
                     deferrals = deferrals,
+                    reads = approvalsReads,
                     deferralMeta = deferralMeta,
                     identityOutcome = identityOutcome,
+                    proposalDecision = proposalDecision,
                     onResolveIdentity = { deferralId, resolution, guidance, subject ->
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Resolving identity deferral: $deferralId -> $resolution")
                         wiseAuthorityViewModel.resolveIdentityDeferral(deferralId, resolution, guidance, subject)
@@ -3138,10 +3215,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] User triggered refresh")
                         wiseAuthorityViewModel.refresh()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.WiseAuthority] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
                     approvals = approvals,
                     budgetCapability = budgetCapability,
                     // Grant + spend ledger + remaining trust envelope for the
@@ -3157,7 +3230,7 @@ private fun CIRISAppSession(
                     onGrantBudget = { approvalId, amount, currency, expiryHours, reason, promote, overGrantConfirmed ->
                         PlatformLogger.i(
                             "CIRISApp",
-                            "[Screen.WiseAuthority] Granting budget $amount $currency on $approvalId " +
+                            "[Screen.WiseAuthority] Granting a budget on $approvalId " +
                                 "(promote=$promote, overGrantConfirmed=$overGrantConfirmed)"
                         )
                         wiseAuthorityViewModel.grantBudget(
@@ -3196,16 +3269,16 @@ private fun CIRISAppSession(
                 val roomId = call.room.communityId
                 val callVm = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
                     // The call already held for this room (the person came back to it), else a new one.
-                    val held = activeCalls.callFor(roomId, effectiveNodeUrl)
-                    held ?: remember(roomId, effectiveNodeUrl) {
+                    val held = activeCalls.callFor(roomId, inUse)
+                    held ?: remember(roomId, inUse) {
                         val real = ai.ciris.mobile.shared.calls.media.platformCallMediaDevices()
                         ai.ciris.mobile.shared.viewmodels.CallViewModel(
                             room = roomId,
-                            transport = { scope -> apiClient.callTransport(effectiveNodeUrl, scope) },
+                            transport = { scope -> apiClient.callTransport(inUse, scope) },
                             devices = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
                                 ai.ciris.mobile.shared.calls.media.TestModeDevices(real, kotlinx.coroutines.GlobalScope)
                             } else real,
-                            relayNode = ai.ciris.mobile.shared.calls.RelayNode.of(effectiveNodeUrl),
+                            relayNode = ai.ciris.mobile.shared.calls.RelayNode.of(inUse),
                         )
                     }
                 } else null
@@ -3213,31 +3286,36 @@ private fun CIRISAppSession(
                 // joining or joined, as the call bar; one never joined, or ended, is let go here.
                 LaunchedEffect(callVm) {
                     if (callVm != null) {
-                        activeCalls.hold(roomId, effectiveNodeUrl, call.room.contactLabel, callVm)
+                        activeCalls.hold(roomId, inUse, call.room.contactLabel, callVm)
                         activeCallRoute = call.room
                     }
                 }
                 DisposableEffect(callVm) { onDispose { callVm?.let { activeCalls.screenLeft(it) } } }
                 val contacts by contactsViewModel.contacts.collectAsState()
+                val title = titleNow(call.room, contacts)
                 CallScreen(
                     answer = call.answer,
                     roomPeople = call.room.memberCount,
                     alertOffered = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING),
-                    roomLabel = call.room.contactLabel,
+                    roomLabel = title,
                     onBack = { currentScreen = call.room },
+                    onLeave = { activeCalls.leave(); currentScreen = call.room },
                     call = callVm,
-                    nameOf = { person -> contacts.firstOrNull { it.keyId == person }?.aliasOverride },
-                    // The room's chat, messages and files, beside the call. Nothing here
-                    // leaves the call screen: leaving it would end the call.
-                    chat = { onClose ->
+                    nameOf = { person -> contacts.firstOrNull { it.keyId == person || it.fedId == person || it.identity == person }?.knownName() },
+                    // Someone added after the contacts were read (CSD-134 §2.8): read them again.
+                    onUnnamed = { contactsViewModel.refreshContacts() },
+                    messages = ai.ciris.mobile.shared.ui.screens.messagesWhileInCall(
+                        userChatViewModel, call.room.communityId, call.room.contactLabel, call.room.memberCount,
+                    ),
+                    // The room's chat, messages and files, with the call. The panel around it has the button that closes it.
+                    chat = {
                         ChatScreen(
                             viewModel = userChatViewModel,
                             contactKeyId = call.room.contactKeyId,
                             communityId = call.room.communityId,
-                            contactLabel = call.room.contactLabel,
+                            contactLabel = title,
                             memberCount = call.room.memberCount,
                             contactEnded = chatGoesOnWithout(call.room.contactKeyId),
-                            onBack = onClose,
                             custody = fileCustodyViewModel,
                             roomFiles = { room ->
                                 ai.ciris.mobile.shared.viewmodels.FilesViewModel(
@@ -3252,21 +3330,22 @@ private fun CIRISAppSession(
             }
             // The bar: on every screen but the call's own, while the call goes on.
             val callBar: @Composable () -> Unit = {
+                val left by activeCalls.lastLeft.collectAsState()
+                left?.let { ai.ciris.mobile.shared.ui.screens.CallLeftUnconfirmed(it, onClose = activeCalls::leftSeen) }
                 val held = activeCall
                 if (held != null && !onActiveCallScreen && activeCallState != null &&
                     ai.ciris.mobile.shared.calls.ActiveCalls.goesOn(activeCallState)
                 ) {
+                    val contacts by contactsViewModel.contacts.collectAsState()
+                    val room = activeCallRoute?.takeIf { it.communityId == held.room }
+                        ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label)
                     ai.ciris.mobile.shared.ui.screens.CallBar(
-                        roomLabel = held.label,
+                        roomLabel = titleNow(room, contacts),
                         call = held.call,
-                        onReturn = {
-                            currentScreen = Screen.Call(
-                                room = activeCallRoute?.takeIf { it.communityId == held.room }
-                                    ?: Screen.UserChat(contactKeyId = null, communityId = held.room, contactLabel = held.label),
-                            )
-                        },
+                        onReturn = { currentScreen = Screen.Call(room = room) },
                         onLeave = { activeCalls.leave() },
                     )
+                    ai.ciris.mobile.shared.ui.screens.SeenInTheChat(held.call, held.room, (currentScreen as? Screen.UserChat)?.communityId, userChatViewModel)
                 }
             }
 
@@ -3457,9 +3536,8 @@ private fun CIRISAppSession(
                         },
                         onClaimNode = {
                             platformLog(TAG, "[INFO] Opening ClaimNode to claim a node by NodeCode + PIN")
-                            currentScreen = Screen.ClaimNode
+                            openClaim()
                         },
-                        consentObjectsViewModel = consentObjectsViewModel,
                         apiClient = apiClient,
                         liveBackgroundEnabled = liveBackgroundEnabled,
                         forceClassicViz = forceClassicViz,
@@ -3490,10 +3568,10 @@ private fun CIRISAppSession(
                     contactEnded = chatGoesOnWithout(route.contactKeyId),
                     accept = route.accept,
                     chats = chatsViewModel,
-                    // Back to where the room was opened from (CSD-091).
-                    onBack = { currentScreen = route.from ?: Screen.Contacts },
                     // Leave (CSD-091): once the node answered, back to where the room was opened from, which re-reads its list.
-                    onLeft = { currentScreen = route.from ?: Screen.Contacts },
+                    onLeft = { left -> chatsViewModel.tellLeft(left); currentScreen = route.from ?: Screen.Contacts },
+                    flagged = flaggedItemsViewModel,
+                    pictures = { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, apiClient.baseUrl) },
                     // "Where is this file" on a row that is a file (CSD-107).
                     custody = fileCustodyViewModel,
                     // The room's files panel (CSD-091, CSD-110): this room's drive only.
@@ -3523,11 +3601,12 @@ private fun CIRISAppSession(
                     founding = communityViewModel,
                     hasAgent = clientMode?.isAgent ?: false,
                     invitations = invitationsViewModel,
+                    addedAt = deviceAddedAt.takeIf { nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL_RING) },
                     removalKeepsChat = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REMOVE_ENDS_CONTACT),
                     onOpenPairChat = { room, contact ->
                         // The list this row came from names the contact: they are one again.
                         contactsViewModel.contactAgain(contact.keyId)
-                        if (room.memberCount >= 2) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
+                        if (room.memberCount >= 2) contactOpens.knownOpen(apiClient.baseUrl, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = room.communityId,
@@ -3585,9 +3664,8 @@ private fun CIRISAppSession(
                             founding = communityViewModel,
                             invitations = invitationsViewModel,
                             onOpenGroup = { room ->
-                                groupPage = room.communityId
-                                groupPageName = ai.ciris.mobile.shared.viewmodels.groupName(room)
-                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster else Screen.CommunityRoster
+                                val name = ai.ciris.mobile.shared.viewmodels.groupName(room)
+                                currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster(room.communityId, name) else Screen.CommunityRoster(room.communityId, name)
                             },
                         )
                     }
@@ -3604,7 +3682,7 @@ private fun CIRISAppSession(
                     },
                     chats = chatsViewModel,
                     onOpenChat = { contact, roomId, accept ->
-                        if (contact.conversationKnownOpen()) contactOpens.knownOpen(contactsNodeUrl.value, contact.keyId)
+                        if (contact.conversationKnownOpen()) contactOpens.knownOpen(apiClient.baseUrl, contact.keyId)
                         currentScreen = Screen.UserChat(
                             contactKeyId = contact.keyId,
                             communityId = roomId,
@@ -3631,7 +3709,6 @@ private fun CIRISAppSession(
                     // Tiers 0-4 of /v1/admin/* — the enforcement ladder.
                     ladderViewModel = adminLadderViewModel,
                     nodeEdition = nodeCapabilities.edition,
-                    onBack = { currentScreen = Screen.Interact },
                     // The delegate-moderate-duty flow lives on Rules › Delegations
                     // (CSD-001's read view was folded into it, CSD-055).
                     onOpenDelegation = { currentScreen = Screen.Delegations },
@@ -3680,16 +3757,24 @@ private fun CIRISAppSession(
                 invitations = invitationsViewModel,
             )
             // ── Communities and affiliations (CSD-103): People and Chats ──
-            // The page is one group's, the one whose row on People opened it (CSD-103 §1).
+            // The page is one group's, the one whose row on People opened it (CSD-103 §1); with none it is People.
             // The group itself (its rule, Leave, Moderation; CSD-102, CSD-065) is on the same page (CIRISClient#547).
-            Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                communityViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
-            Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
-                affiliationsViewModel, group = groupPage,
-                onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
-            )
+            is Screen.CommunityRoster -> {
+                val opened = (currentScreen as Screen.CommunityRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    communityViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
+            is Screen.AffiliationsRoster -> {
+                val opened = (currentScreen as Screen.AffiliationsRoster).group
+                if (opened == null) LaunchedEffect(Unit) { currentScreen = Screen.Contacts }
+                else ai.ciris.mobile.shared.ui.screens.CommunityRosterScreen(
+                    affiliationsViewModel, group = opened,
+                    onOpenModeration = { id -> moderationCommunity = id; currentScreen = Screen.Moderation },
+                )
+            }
             // Households (CSD-101): the roster on Family › People.
             Screen.HouseholdMembers -> ai.ciris.mobile.shared.ui.screens.HouseholdMembersScreen(
                 viewModel = householdsViewModel,
@@ -3760,8 +3845,11 @@ private fun CIRISAppSession(
                     brainUnconfigured = brainUnconfigured,
                     // CSD-022 §6.1: the agent's plane follows the probed mode.
                     hasAgent = clientMode?.isAgent ?: false,
+                    signedIn = currentAccessToken != null,
                     onSetUpAgent = {
                         platformLog(TAG, "[INFO] user chose to set up the agent from node mode → Screen.Setup")
+                        assistantSetupFrom = Screen.Settings
+                        setupViewModel.beginForOwner()
                         currentScreen = Screen.Setup
                     },
                     onNavigateBack = { currentScreen = homeTarget() },
@@ -3802,101 +3890,21 @@ private fun CIRISAppSession(
             Screen.VizSettings -> {
                 VizSettingsScreen(
                     viewModel = settingsViewModel,
-                    onBack = {
-                        PlatformLogger.i(TAG, "[Screen.VizSettings] Navigating back to Settings")
-                        currentScreen = Screen.Settings
-                    }
+                    onBack = { currentScreen = interfaceBack(InterfaceDoor.from, hasAgent = clientMode?.isAgent ?: false) },
                 )
             }
 
             Screen.Billing -> {
-                val currentBalance by billingViewModel.currentBalance.collectAsState()
-                val products by billingViewModel.products.collectAsState()
-                val isBillingLoading by billingViewModel.isLoading.collectAsState()
-                val billingError by billingViewModel.errorMessage.collectAsState()
-                val billingSessionExpired by billingViewModel.sessionExpired.collectAsState()
-                val billingCredentialStale by billingViewModel.billingCredentialStale.collectAsState()
-                val billingRefreshInProgress by billingViewModel.billingRefreshInProgress.collectAsState()
-                val billingSuccess by billingViewModel.successMessage.collectAsState()
-                val isByokMode by billingViewModel.isByokMode.collectAsState()
+                val billing by billingViewModel.state.collectAsState()
 
-                // Load balance when entering billing screen
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.Billing] Loading balance on screen entry")
-                    billingViewModel.loadBalance()
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Billing] Rendering billing screen: " +
-                        "balance=$currentBalance, products=${products.size}, " +
-                        "isByok=$isByokMode, isLoading=$isBillingLoading")
-
-                // Display snackbar for error/success messages
-                LaunchedEffect(billingError) {
-                    if (billingError != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Billing] Error: $billingError")
-                    }
-                }
-                LaunchedEffect(billingSuccess) {
-                    if (billingSuccess != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Success: $billingSuccess")
-                    }
-                }
+                // Each visit asks anew: nothing the last one read is drawn (CSD-056).
+                LaunchedEffect(purchaseLauncher) { billingViewModel.enter(purchaseLauncher) }
 
                 BillingScreen(
-                    currentBalance = currentBalance,
-                    products = products,
-                    isLoading = isBillingLoading,
-                    errorMessage = billingError,
-                    onProductClick = { product ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Product clicked: ${product.productId}")
-                        billingViewModel.onProductSelected(product) { selectedProduct ->
-                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Launching purchase for: ${selectedProduct.productId}")
-                            if (purchaseLauncher != null) {
-                                billingViewModel.onPurchaseStarted(selectedProduct.productId)
-                                coroutineScope.launch {
-                                    val maxRetries = 2
-                                    var attempt = 0
-
-                                    while (attempt < maxRetries) {
-                                        attempt++
-                                        val oauthToken = tokenManager.ensureValidToken()
-                                        if (oauthToken != null) {
-                                            PlatformLogger.i("CIRISApp", "[Screen.Billing] Token valid, launching purchase (attempt $attempt)")
-                                            purchaseLauncher.launchPurchaseWithAuth(selectedProduct.productId, oauthToken)
-                                            return@launch
-                                        }
-
-                                        if (attempt < maxRetries) {
-                                            PlatformLogger.w("CIRISApp", "[Screen.Billing] Token null on attempt $attempt, forcing refresh...")
-                                            // A purchase needs the BILLING credential: its staleness is
-                                            // a credits state, never a session sign-in (CIRISClient#171,
-                                            // #386). This was on401Error(), the SESSION door.
-                                            tokenManager.onBillingCredentialRejected()
-                                            delay(2000)
-                                        }
-                                    }
-
-                                    PlatformLogger.e("CIRISApp", "[Screen.Billing] All token attempts exhausted ($maxRetries)")
-                                    billingViewModel.onPurchaseError("Please sign in to make purchases")
-                                }
-                            } else {
-                                PlatformLogger.w("CIRISApp", "[Screen.Billing] No purchase launcher available")
-                                billingViewModel.onPurchaseError("In-app purchases not available on this platform")
-                            }
-                        }
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] User triggered refresh")
-                        billingViewModel.refresh()
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Billing] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    },
-                    onDismissError = {
-                        billingViewModel.clearError()
-                    },
-                    sessionExpired = billingSessionExpired,
+                    state = billing,
+                    onBuy = billingViewModel::buy,
+                    onRefresh = billingViewModel::refresh,
+                    onNavigateBack = { currentScreen = Screen.Interact },
                     // The same door Interact's 401 path has always opened: drop
                     // the session and go to Login, where the browser sign-in
                     // that mints a fresh token starts (CIRISClient#59). For the
@@ -3911,8 +3919,6 @@ private fun CIRISAppSession(
                             currentScreen = Screen.Login
                         }
                     },
-                    billingCredentialStale = billingCredentialStale,
-                    billingRefreshInProgress = billingRefreshInProgress,
                     onRefreshBillingCredential = refreshBillingCredential,
                     billingProvider = billingProvider,
                 )
@@ -3921,9 +3927,8 @@ private fun CIRISAppSession(
             Screen.Consent -> {
                 val consentData by consentViewModel.consentData.collectAsState()
                 val isConsentLoading by consentViewModel.isLoading.collectAsState()
-                val consentError by consentViewModel.error.collectAsState()
 
-                // Start/stop polling based on screen visibility
+                // Each visit asks anew (CSD-054); leaving stops the poll.
                 DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Consent] Starting consent polling")
                     consentViewModel.startPolling()
@@ -3933,36 +3938,15 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(consentError) {
-                    consentError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Consent] Consent error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Consent] Rendering consent screen: " +
-                        "streams=${consentData.availableStreams.size}, isLoading=$isConsentLoading")
-
                 ConsentScreen(
                     consentData = consentData,
                     isLoading = isConsentLoading,
-                    onStreamSelect = { streamId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Stream selected: $streamId")
-                        consentViewModel.changeStream(streamId)
-                    },
-                    onRequestPartnership = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] Request partnership")
-                        consentViewModel.requestPartnership()
-                    },
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Consent] User triggered refresh")
-                        consentViewModel.refresh()
-                    },
+                    onStreamSelect = consentViewModel::changeStream,
+                    onRequestPartnership = consentViewModel::requestPartnership,
+                    onRefresh = consentViewModel::refresh,
                     onNavigateBack = { currentScreen = Screen.Interact },
-                    // The partnership queue (CSD-054 §7).
-                    partnershipQueue = consentViewModel.partnershipQueue.collectAsState().value,
+                    writeOutcome = consentViewModel.writeOutcome.collectAsState().value,
                     partnershipOptions = consentViewModel.partnershipOptions.collectAsState().value,
-                    partnershipHistories = consentViewModel.partnershipHistory.collectAsState().value,
-                    onTogglePartnershipHistory = { userId -> consentViewModel.togglePartnershipHistory(userId) },
                 )
             }
 
@@ -3971,54 +3955,67 @@ private fun CIRISAppSession(
                 // ConsentObjectsViewModel for the bilateral consent:replication
                 // peering; links to the existing user-data Consent surface.
                 PlatformLogger.d(TAG, "[Screen.ManageConsent] Rendering manage-consent screen")
-                ManageConsentScreen(
-                    viewModel = consentObjectsViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    onOpenUserConsent = { currentScreen = Screen.Consent },
-                    // The reasoning-traces opt-in is the Data card's (CSD-039):
-                    // one write path, one door. This screen only points at it.
-                    onOpenDataSharing = { currentScreen = Screen.DataManagement },
-                    // Revoke: whether the node mounts the route is asked of the
-                    // node at runtime (ConsentObjectsViewModel), not decided here.
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    ManageConsentScreen(
+                        viewModel = consentObjectsViewModel,
+                        onBack = { currentScreen = Screen.Interact },
+                        onOpenUserConsent = { currentScreen = Screen.Consent },
+                        hasAgent = clientMode?.isAgent ?: false,
+                        // The reasoning-traces opt-in is the Data card's (CSD-039):
+                        // one write path, one door. This screen only points at it.
+                        onOpenDataSharing = { currentScreen = Screen.DataManagement },
+                        // Revoke: whether the node mounts the route is asked of the
+                        // node at runtime (ConsentObjectsViewModel), not decided here.
+                    )
+                }
             }
 
             Screen.Delegations -> {
                 // Delegations card (Manage group): who the owner has authorized to
                 // act on-behalf (active device-auth grants) + approve-new / revoke.
                 PlatformLogger.d(TAG, "[Screen.Delegations] Rendering delegations screen")
-                DelegationsScreen(
-                    viewModel = delegationsViewModel,
-                    // Placed under Rules in every circle: its placement answers
-                    // back. Interact is agent-only and not in a node's tree.
-                    onBack = { currentScreen = placedBackTarget(Screen.Delegations, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    onOpenContacts = {
-                        contactsPickerSourceScreen = Screen.Delegations
-                        contactsViewModel.selectPeer(null) // clear any prior selection
-                        currentScreen = Screen.Contacts
-                    },
-                    pickedIdentityKeyId = pickedDelegationKeyId,
-                    onPickedIdentityConsumed = { pickedDelegationKeyId = null },
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    DelegationsScreen(
+                        viewModel = delegationsViewModel,
+                        // Placed under Rules in every circle: its placement answers
+                        // back. Interact is agent-only and not in a node's tree.
+                        onBack = { currentScreen = placedBackTarget(Screen.Delegations, clientMode?.isAgent ?: false) ?: homeTarget() },
+                        onOpenContacts = {
+                            contactsPickerSourceScreen = Screen.Delegations
+                            contactsViewModel.selectPeer(null) // clear any prior selection
+                            currentScreen = Screen.Contacts
+                        },
+                        pickedIdentityKeyId = pickedDelegationKeyId,
+                        onPickedIdentityConsumed = { pickedDelegationKeyId = null },
+                    )
+                }
             }
 
             Screen.OwnedAgents -> {
-                ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
-                    viewModel = identityManagementViewModel,
-                    onClaim = { currentScreen = Screen.ClaimNode },
-                    onVerify = { currentScreen = Screen.VerifyAgent },
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    ai.ciris.mobile.shared.ui.screens.OwnedAgentsScreen(
+                        viewModel = identityManagementViewModel,
+                        onClaim = ::openClaim,
+                        onVerify = {
+                            verifyAgentReturnScreen = Screen.OwnedAgents
+                            currentScreen = Screen.VerifyAgent
+                        },
+                    )
+                }
             }
             Screen.MyDevices -> {
-                ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
-                    viewModel = identityManagementViewModel,
-                    onAddDevice = { currentScreen = Screen.IdentityManagement },
-                    onClaim = { currentScreen = Screen.ClaimNode },
-                    // CSD-149 §2.11, CIRISClient#544: My devices opens on this page, and CSD-094's card and
-                    // CSD-095's held changes are drawn on it.
-                    approveDevice = approveDeviceViewModel,
-                    selfRoster = selfRosterViewModel,
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
+                        viewModel = identityManagementViewModel,
+                        onAddDevice = { currentScreen = Screen.IdentityManagement },
+                        onClaim = ::openClaim,
+                        // CSD-149 §2.11, CIRISClient#544: My devices opens on this page, and CSD-094's card and
+                        // CSD-095's held changes are drawn on it.
+                        approveDevice = approveDeviceViewModel,
+                        selfRoster = selfRosterViewModel,
+                        onOpenThisDevice = { currentScreen = entryPage(ShellEntry.MORE_DEVICE, ShellDestination.MORE) },
+                    )
+                }
             }
             is Screen.RemoteNode -> {
                 val remote = currentScreen as Screen.RemoteNode
@@ -4050,6 +4047,7 @@ private fun CIRISAppSession(
                     signInMethod = settingsViewModel.signInMethod.collectAsState().value,
                     securityRow = requireSignInRow,
                     ownIdentity = ownIdentityBlock,
+                    inHand = inHand,
                 )
             }
 
@@ -4059,7 +4057,6 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ChildSafety] Rendering child-safety screen")
                 ChildSafetyScreen(
                     viewModel = safetyViewModel,
-                    onBack = { currentScreen = Screen.Interact },
                 )
             }
 
@@ -4071,11 +4068,14 @@ private fun CIRISAppSession(
                     resetClearsAssistantFiles = nodeCapabilities.hasFeature(
                         ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_CLEARS_ASSISTANT_FILES,
                     ),
-                    hostedElsewhere = !ai.ciris.mobile.shared.platform.isLoopbackUrl(nodeRoutes.value),
+                    hostedElsewhere = !ai.ciris.mobile.shared.platform.isLoopbackUrl(apiClient.baseUrl),
                     resetEndsOwnership = nodeCapabilities.hasFeature(
                         ai.ciris.mobile.shared.models.capability.Capability.NODE_RESET_ENDS_OWNERSHIP,
                     ),
-                    readHalted = { runCatching { apiClient.getAccordHaltStatus(nodeRoutes.value) }.getOrNull()?.halted == true },
+                    readHalted = { runCatching { apiClient.getAccordHaltStatus(apiClient.baseUrl) }.getOrNull()?.halted == true },
+                    // What can't be undone stands only on a page that is surely about this device: not at another port of it.
+                    connectedTo = if (elsewhere || awayFromOwn) nameInUse else null,
+                    onHome = { serverConnectionViewModel.disconnect() },
                     onNavigateBack = {
                         PlatformLogger.i(TAG, "[Screen.DataManagement] Navigating back to Interact")
                         currentScreen = Screen.Interact
@@ -4097,7 +4097,7 @@ private fun CIRISAppSession(
                                     apiClient.postLocalShutdown()
                                     PlatformLogger.i(TAG, "[Screen.DataManagement] local-shutdown sent")
                                 } catch (e: Exception) {
-                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${e.message}")
+                                    PlatformLogger.e(TAG, "[Screen.DataManagement] local-shutdown error (expected): ${errorForLog(e)}")
                                 }
                                 // Also call pythonRuntime.shutdown() to clear internal state
                                 // (off this thread: it waits for the process to end and its ports to be free)
@@ -4160,6 +4160,7 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.ME, (currentScreen as Screen.MePage).entry),
                     hasAgent = clientMode?.isAgent ?: false,
                     onOpen = { target -> currentScreen = target },
+                    blockedPeople = { ai.ciris.mobile.shared.ui.components.BlockedPeopleCard() },
                 )
             }
             // Any other screen is another destination's (destinationOf).
@@ -4188,7 +4189,8 @@ private fun CIRISAppSession(
                     onNavigateBack = {
                         platformLog(TAG, "[Screen.Help] Navigating back to Interact")
                         currentScreen = Screen.Interact
-                    }
+                    },
+                    deviceVersion = nodeVersion,
                 )
             }
 
@@ -4200,6 +4202,10 @@ private fun CIRISAppSession(
                 val exportDestinations by telemetryViewModel.exportDestinations.collectAsState()
                 val showDestinationDialog by telemetryViewModel.showDestinationDialog.collectAsState()
                 val editingDestination by telemetryViewModel.editingDestination.collectAsState()
+                val destinationsLoading by telemetryViewModel.destinationsLoading.collectAsState()
+                val writingDestination by telemetryViewModel.writing.collectAsState()
+                val destinationWriteOutcome by telemetryViewModel.writeOutcome.collectAsState()
+                val testingDestination by telemetryViewModel.testing.collectAsState()
                 val testResult by telemetryViewModel.testResult.collectAsState()
 
                 // Start/stop polling and load destinations based on screen visibility
@@ -4232,8 +4238,12 @@ private fun CIRISAppSession(
                     },
                     // Export destinations
                     exportDestinations = exportDestinations,
+                    destinationsLoading = destinationsLoading,
+                    writing = writingDestination,
+                    writeOutcome = destinationWriteOutcome,
                     showDestinationDialog = showDestinationDialog,
                     editingDestination = editingDestination,
+                    testing = testingDestination,
                     testResult = testResult,
                     onAddDestination = {
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Adding export destination")
@@ -4247,18 +4257,19 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Deleting destination: $id")
                         telemetryViewModel.deleteDestination(id)
                     },
-                    onToggleDestination = { id ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Toggling destination: $id")
-                        telemetryViewModel.toggleDestinationEnabled(id)
+                    onSetDestinationEnabled = { id, enabled ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Setting destination $id enabled=$enabled")
+                        telemetryViewModel.setDestinationEnabled(id, enabled)
                     },
                     onTestDestination = { id ->
                         PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Testing destination: $id")
                         telemetryViewModel.testDestination(id)
                     },
                     onSaveDestination = { dest ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving destination: ${dest.name}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Telemetry] Saving a destination")
                         telemetryViewModel.saveDestination(dest)
                     },
+                    onClearWriteOutcome = { telemetryViewModel.clearWriteOutcome() },
                     onDismissDialog = {
                         PlatformLogger.d("CIRISApp", "[Screen.Telemetry] Dismissing destination dialog")
                         telemetryViewModel.dismissDestinationDialog()
@@ -4273,8 +4284,7 @@ private fun CIRISAppSession(
                 val currentCognitiveState by sessionsViewModel.currentState.collectAsState()
                 val isSessionsLoading by sessionsViewModel.isLoading.collectAsState()
                 val isTransitioning by sessionsViewModel.isTransitioning.collectAsState()
-                val sessionStatusMessage by sessionsViewModel.statusMessage.collectAsState()
-                val sessionErrorMessage by sessionsViewModel.errorMessage.collectAsState()
+                val sessionTransition by sessionsViewModel.transition.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4290,18 +4300,6 @@ private fun CIRISAppSession(
                         "state=$currentCognitiveState, isLoading=$isSessionsLoading, " +
                         "isTransitioning=$isTransitioning")
 
-                // Log status/error messages
-                LaunchedEffect(sessionStatusMessage) {
-                    if (sessionStatusMessage != null) {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Status: $sessionStatusMessage")
-                    }
-                }
-                LaunchedEffect(sessionErrorMessage) {
-                    if (sessionErrorMessage != null) {
-                        PlatformLogger.w("CIRISApp", "[Screen.Sessions] Error: $sessionErrorMessage")
-                    }
-                }
-
                 SessionsScreen(
                     currentState = currentCognitiveState,
                     isLoading = isSessionsLoading || isTransitioning,
@@ -4313,10 +4311,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Sessions] User triggered refresh")
                         sessionsViewModel.refresh()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Sessions] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
+                    transition = sessionTransition,
                 )
             }
 
@@ -4342,7 +4337,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(servicesError) {
                     servicesError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Services] Services error: $error")
+                        PlatformLogger.e(TAG, "[Screen.Services] Services error: ${error.length} characters")
                     }
                 }
 
@@ -4366,14 +4361,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Services] User triggered diagnose")
                         servicesViewModel.runDiagnostics()
                     },
-                    onResetCircuitBreakers = { serviceType ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Reset circuit breakers: $serviceType")
-                        servicesViewModel.resetCircuitBreakers(serviceType)
-                    },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.Services] Navigating back to Interact")
-                        currentScreen = Screen.Interact
-                    }
                 )
             }
 
@@ -4390,15 +4377,9 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(auditState.error) {
-                    auditState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Audit] Audit error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.Audit] Rendering audit screen: " +
                         "entries=${auditState.entries.size}, total=${auditState.totalEntries}, " +
-                        "isLoading=${auditState.isLoading}, error=${auditState.error}")
+                        "isLoading=${auditState.isLoading}, listed=${auditState.listed}")
 
                 AuditScreen(
                     auditState = auditState,
@@ -4411,10 +4392,9 @@ private fun CIRISAppSession(
                         auditViewModel.loadMore()
                     },
                     onFilterChange = { filter ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed: $filter")
+                        PlatformLogger.i("CIRISApp", "[Screen.Audit] Filter changed")
                         auditViewModel.updateFilter(filter)
-                    },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Audit, clientMode?.isAgent ?: false) ?: homeTarget() }
+                    }
                 )
             }
 
@@ -4433,12 +4413,12 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(logsState.error) {
                     logsState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: $error")
+                        PlatformLogger.e(TAG, "[Screen.Logs] Logs error: ${error::class.simpleName}")
                     }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Logs] Rendering logs screen: " +
-                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error}")
+                        "logs=${logsState.logs.size}, isLoading=${logsState.isLoading}, error=${logsState.error != null}")
 
                 val logsDownload by logsViewModel.download.collectAsState()
                 LogsScreen(
@@ -4459,14 +4439,13 @@ private fun CIRISAppSession(
                         logsViewModel.updateFilter(filter)
                     },
                     onSearchChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Logs] Search changed (${query.length} characters)")
                         logsViewModel.updateSearch(query)
                     },
                     onToggleAutoScroll = {
                         PlatformLogger.i("CIRISApp", "[Screen.Logs] Toggle auto-scroll")
                         logsViewModel.toggleAutoScroll()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Logs, clientMode?.isAgent ?: false) ?: homeTarget() },
                 )
             }
 
@@ -4479,12 +4458,6 @@ private fun CIRISAppSession(
                     onDispose {
                         PlatformLogger.i(TAG, "[Screen.Transport] Disposing")
                         transportViewModel.stopPolling()
-                    }
-                }
-
-                LaunchedEffect(transportState.error) {
-                    transportState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Transport] error: $error")
                     }
                 }
 
@@ -4516,26 +4489,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(memoryState.error) {
-                    memoryState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Memory] Memory error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Memory] Rendering memory screen: " +
-                        "searchResults=${memoryState.searchResults.size}, timeline=${memoryState.timelineNodes.size}, " +
-                        "isLoading=${memoryState.isLoading}, error=${memoryState.error}")
-
                 MemoryScreen(
                     memoryState = memoryState,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] User triggered refresh")
                         memoryViewModel.refresh()
                     },
-                    onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Memory] Search: $query")
-                        memoryViewModel.search(query)
-                    },
+                    onSearch = { query -> memoryViewModel.search(query) },
                     onFilterChange = { filter ->
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Filter changed: $filter")
                         memoryViewModel.updateFilter(filter)
@@ -4548,7 +4508,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Clear selection")
                         memoryViewModel.clearSelection()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Memory, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onSwitchToGraph = {
                         PlatformLogger.i("CIRISApp", "[Screen.Memory] Switching to graph view")
                         currentScreen = Screen.GraphMemory
@@ -4561,10 +4520,12 @@ private fun CIRISAppSession(
                 val graphFilter by graphMemoryViewModel.filter.collectAsState()
                 val graphStats by graphMemoryViewModel.stats.collectAsState()
 
-                LaunchedEffect(Unit) {
+                DisposableEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.GraphMemory] Loading graph data on screen entry")
                     graphMemoryViewModel.setCanvasSize(800f, 600f) // Default size, will be updated
                     graphMemoryViewModel.loadGraphData()
+                    // The next visit asks again: it does not open on this one's picture.
+                    onDispose { graphMemoryViewModel.dropPicture() }
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.GraphMemory] Rendering graph screen: " +
@@ -4612,8 +4573,8 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Stopping simulation")
                         graphMemoryViewModel.stopSimulation()
                     },
-                    onNavigateBack = {
-                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Navigating back to Memory list")
+                    onSwitchToList = {
+                        PlatformLogger.i("CIRISApp", "[Screen.GraphMemory] Switching to the memory list")
                         currentScreen = Screen.Memory
                     }
                 )
@@ -4621,11 +4582,9 @@ private fun CIRISAppSession(
 
             Screen.Config -> {
                 val configData by configViewModel.configData.collectAsState()
-                val isConfigLoading by configViewModel.isLoading.collectAsState()
                 val configSearchQuery by configViewModel.searchQuery.collectAsState()
                 val configSelectedCategory by configViewModel.selectedCategory.collectAsState()
                 val configExpandedSections by configViewModel.expandedSections.collectAsState()
-                val configError by configViewModel.error.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4637,23 +4596,13 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(configError) {
-                    configError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Config] Config error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Config] Rendering config screen: " +
-                        "sections=${configData.sections.size}, isLoading=$isConfigLoading")
-
                 ConfigScreen(
                     configData = configData,
-                    isLoading = isConfigLoading,
                     searchQuery = configSearchQuery,
                     selectedCategory = configSelectedCategory,
                     expandedSections = configExpandedSections,
                     onSearchQueryChange = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Config] Search changed (${query.length} characters)")
                         configViewModel.updateSearchQuery(query)
                     },
                     onCategorySelect = { category ->
@@ -4664,6 +4613,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Toggle section: $section")
                         configViewModel.toggleSection(section)
                     },
+                    onAskChange = configViewModel::clearWriteNote,
                     onUpdateConfig = { key, value ->
                         PlatformLogger.i("CIRISApp", "[Screen.Config] Update config: $key (value not logged)")
                         configViewModel.updateConfig(key, value)
@@ -4676,8 +4626,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Config] User triggered refresh")
                         configViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Config, clientMode?.isAgent ?: false) ?: homeTarget() },
-                    meshConfigViewModel = meshConfigViewModel,
                 )
             }
 
@@ -4691,8 +4639,7 @@ private fun CIRISAppSession(
             Screen.System -> {
                 val systemData by systemViewModel.systemData.collectAsState()
                 val isSystemLoading by systemViewModel.isLoading.collectAsState()
-                val systemError by systemViewModel.error.collectAsState()
-                // The operator surface (GET /v1/node/state) — CIRISServer#369/#370.
+                // What the node says of itself (GET /v1/node/state) — CIRISServer#912, and #369/#370 on 0.5.
                 val nodeStateReadout by systemViewModel.nodeState.collectAsState()
 
                 // The agent half is asked only when an agent is attached (CSD-025).
@@ -4715,12 +4662,6 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(systemError) {
-                    systemError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.System] System error: $error")
-                    }
-                }
-
                 PlatformLogger.d("CIRISApp", "[Screen.System] Rendering system screen: " +
                         "health=${systemData.health}, agent=${systemData.agentAttached}, isLoading=$isSystemLoading")
 
@@ -4733,6 +4674,7 @@ private fun CIRISAppSession(
                             )
                         }
                     } else null,
+                    noAssistant = clientMode?.isNode == true,
                     systemData = systemData,
                     isLoading = isSystemLoading,
                     // CSD-024/025: one runtime control, and it is Runtime's.
@@ -4754,14 +4696,12 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.VerifyAgent] caps=${nodeCapabilities.state(ai.ciris.mobile.shared.models.capability.Capability.REGISTRY_LOOKUP)}")
                 VerifyAgentScreen(
                     capabilities = nodeCapabilities,
-                    nodeUrl = effectiveNodeUrl,
-                    onLookup = { hash -> apiClient.lookupAgentHash(hash, effectiveNodeUrl) },
+                    asking = capabilitiesAsked,
+                    nodeUrl = inUse,
+                    onLookup = { hash -> apiClient.lookupAgentHash(hash, inUse) },
                     onRetryProbe = { capabilityProbeAttempt++ },
-                    // homeTarget, not Interact: on a bare node the landing
-                    // surface is Contacts and Interact is not in the sidebar, so
-                    // returning there drops a node user onto a screen their node
-                    // cannot serve (Codex, PR #20).
-                    onBack = { currentScreen = Screen.ManageNodes },
+                    // The screen that opened this one, as the shell's own back does.
+                    onBack = { currentScreen = verifyAgentReturnScreen },
                 )
             }
 
@@ -4771,15 +4711,17 @@ private fun CIRISAppSession(
                 // NodeSwitcherViewModel.connectByNodeCode → claimAdmin. Reuses
                 // the long-lived hardware federation identity probed at startup.
                 PlatformLogger.d(TAG, "[Screen.ClaimNode] Rendering claim-ownership screen")
-                ClaimNodeScreen(
-                    viewModel = nodeSwitcherViewModel,
-                    onBack = { currentScreen = Screen.Interact },
-                    // Claim a second node (A then B): clear bootstrap is handled
-                    // inside the screen; staying on ClaimNode re-renders fresh.
-                    onClaimedAnother = { currentScreen = Screen.ClaimNode },
-                    // Consent-objects card lives on the Interact main page.
-                    onProceedToConsent = { currentScreen = Screen.Interact },
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    ClaimNodeScreen(
+                        viewModel = nodeSwitcherViewModel,
+                        onBack = { currentScreen = claimReturnScreen },
+                        // Claim a second node (A then B): clear bootstrap is handled
+                        // inside the screen; staying on ClaimNode re-renders fresh.
+                        onClaimedAnother = { currentScreen = Screen.ClaimNode },
+                        // Consent-objects card lives on the Interact main page.
+                        onProceedToConsent = { currentScreen = Screen.Interact },
+                    )
+                }
             }
 
             Screen.ManageNodes -> {
@@ -4790,8 +4732,11 @@ private fun CIRISAppSession(
                 ManageNodesScreen(
                     viewModel = nodeSwitcherViewModel,
                     onBack = { currentScreen = Screen.Interact },
-                    onClaimNode = { currentScreen = Screen.ClaimNode },
-                    onVerifyAgent = { currentScreen = Screen.VerifyAgent },
+                    onClaimNode = ::openClaim,
+                    onVerifyAgent = {
+                        verifyAgentReturnScreen = Screen.ManageNodes
+                        currentScreen = Screen.VerifyAgent
+                    },
                     // Catch-up: legacy owner (no fed-ID) → guided Add Federation ID.
                     // Manual entry returns to Manage Nodes (vs. the login auto-
                     // present, which returns to Interact).
@@ -4799,32 +4744,12 @@ private fun CIRISAppSession(
                         addFederationIdReturnScreen = Screen.ManageNodes
                         currentScreen = Screen.AddFederationId
                     },
-                    // Graph-view data sources: delegations (you → agent),
-                    // consent:replication (node ↔ node), plus the shared API
-                    // client that powers the live neural background.
+                    // Graph-view data sources: delegations (you → agent) and
+                    // consent:replication (node ↔ node), as far as their own
+                    // pages have read them; this page asks for neither.
                     delegationsViewModel = delegationsViewModel,
                     consentObjectsViewModel = consentObjectsViewModel,
-                    apiClient = apiClient,
                 )
-            }
-
-            Screen.DutyConferral -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersNewAction("confer_duty", nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Delegate moderation duty, reached from the Accord card. Confer
-                    // slash / moderate / review on another self, stating in one control
-                    // whether — and how far — they may pass the duty on. Co-scrubbed by
-                    // the accord holders; the node signs, the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.DutyConferral] Rendering duty conferral screen")
-                    DutyConferralScreen(
-                        viewModel = dutyConferralViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
             }
 
             Screen.Accord -> {
@@ -4832,15 +4757,15 @@ private fun CIRISAppSession(
                 // surface — entrenched family + quorum:2/3 holder roster + pending
                 // invocations (CC 4.2.1 per-kind styling) with owner-gated concur.
                 PlatformLogger.d(TAG, "[Screen.Accord] Rendering accord screen")
-                AccordScreen(
+                if (inBrowser) ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {}
+                else AccordScreen(
                     viewModel = accordViewModel,
+                    inHand = inHand,
                     finalGenesis = finalGenesisViewModel,
                     onBack = { currentScreen = Screen.Interact },
-                    // Found-a-new-accord CTA — shown only when no family exists yet.
-                    onStartCeremony = { currentScreen = Screen.AccordCeremony },
-                    onConferDuty = { currentScreen = Screen.DutyConferral },
                     onOpenTrustRoot = { currentScreen = Screen.TrustRoot },
-                    nodeEdition = nodeCapabilities.edition,
+                    // The page is the device in hand's, and so is what it can do.
+                    nodeEdition = if (elsewhere) ownEdition else nodeCapabilities.edition,
                 )
             }
 
@@ -4849,57 +4774,17 @@ private fun CIRISAppSession(
                 // posture, roots, adopt a seed, un-trust. Loopback-only on the node
                 // (CIRISServer#652); the screen says so off the node's machine.
                 LaunchedEffect(nodeCapabilities.edition) { trustRootViewModel.setNodeEdition(nodeCapabilities.edition) }
-                TrustRootScreen(
-                    viewModel = trustRootViewModel,
-                    onBack = { currentScreen = Screen.Accord },
-                    nodeUrl = ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL,
-                )
-            }
-
-            Screen.AccordCeremony -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    TrustRootScreen(
+                        viewModel = trustRootViewModel,
                         onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Genesis ceremony (CIRISServer #41): the foolproof guided wizard
-                    // that stands up a NEW mesh's 2-of-3 human kill-switch — 6 keys
-                    // (3 primaries + 3 cold spares), cosign, assemble. The app holds no
-                    // keys; the re-inserted YubiKey signs via the loopback endpoints.
-                    PlatformLogger.d(TAG, "[Screen.AccordCeremony] Rendering accord genesis ceremony")
-                    AccordCeremonyScreen(
-                        viewModel = accordCeremonyViewModel,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                }
-            }
-
-            Screen.ProvisionAccordHolder -> {
-                if (!ai.ciris.mobile.shared.models.federation.AccordEditionGate.offersInAppCeremony(nodeCapabilities.edition)) {
-                    ai.ciris.mobile.shared.ui.screens.AccordEditionNoticeScreen(
-                        edition = nodeCapabilities.edition,
-                        onBack = { currentScreen = Screen.Accord },
-                    )
-                } else {
-                    // Provision Accord Holder (Manage group): the foolproof guided flow
-                    // that mints a portable-2FA accord-holder identity from an already-
-                    // FIPS-approved YubiKey + a chosen ML-DSA USB path. Drives the
-                    // loopback POST /v1/accord/provision-holder; the app holds no keys.
-                    PlatformLogger.d(TAG, "[Screen.ProvisionAccordHolder] Rendering provision-holder screen")
-                    ProvisionAccordHolderScreen(
-                        viewModel = provisionAccordHolderViewModel,
-                        onBack = { currentScreen = Screen.Accord },
+                        nodeUrl = ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL,
                     )
                 }
             }
 
             Screen.Runtime -> {
                 val runtimeData by runtimeViewModel.runtimeData.collectAsState()
-                val isRuntimeLoading by runtimeViewModel.isLoading.collectAsState()
-                val runtimeError by runtimeViewModel.error.collectAsState()
-                val isRuntimeAdmin by runtimeViewModel.isAdmin.collectAsState()
-                val runtimeAdminRefused by runtimeViewModel.adminRefused.collectAsState()
 
                 // Start/stop polling based on screen visibility
                 DisposableEffect(Unit) {
@@ -4911,20 +4796,8 @@ private fun CIRISAppSession(
                     }
                 }
 
-                LaunchedEffect(runtimeError) {
-                    runtimeError?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Runtime] Runtime error: $error")
-                    }
-                }
-
-                PlatformLogger.d("CIRISApp", "[Screen.Runtime] Rendering runtime screen: " +
-                        "processorState=${runtimeData.processorState}, cognitiveState=${runtimeData.cognitiveState}, isLoading=$isRuntimeLoading")
-
                 RuntimeScreen(
                     runtimeData = runtimeData,
-                    isLoading = isRuntimeLoading,
-                    isAdmin = isRuntimeAdmin,
-                    adminRefused = runtimeAdminRefused,
                     onPause = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Pause runtime")
                         runtimeViewModel.pauseRuntime()
@@ -4937,6 +4810,7 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] Single step")
                         runtimeViewModel.singleStep()
                     },
+                    onAskStep = runtimeViewModel::clearActNote,
                     onRefresh = {
                         PlatformLogger.i("CIRISApp", "[Screen.Runtime] User triggered refresh")
                         runtimeViewModel.refresh()
@@ -4950,13 +4824,7 @@ private fun CIRISAppSession(
 
                 LaunchedEffect(Unit) {
                     PlatformLogger.i(TAG, "[Screen.Users] Loading users on screen entry")
-                    usersViewModel.refresh()
-                }
-
-                LaunchedEffect(usersState.error) {
-                    usersState.error?.let { error ->
-                        PlatformLogger.e(TAG, "[Screen.Users] Users error: $error")
-                    }
+                    usersViewModel.enter()
                 }
 
                 PlatformLogger.d("CIRISApp", "[Screen.Users] Rendering users screen: " +
@@ -4969,8 +4837,9 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Users] User triggered refresh")
                         usersViewModel.refresh()
                     },
+                    onQueryChange = { usersViewModel.editSearch(it) },
                     onSearch = { query ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search: $query")
+                        PlatformLogger.i("CIRISApp", "[Screen.Users] Search (${query.length} characters)")
                         usersViewModel.updateSearch(query)
                     },
                     onFilterChange = { filter ->
@@ -4992,8 +4861,7 @@ private fun CIRISAppSession(
                     onPreviousPage = {
                         PlatformLogger.i("CIRISApp", "[Screen.Users] Previous page")
                         usersViewModel.previousPage()
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 
@@ -5025,7 +4893,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Ticket selected: ${ticket?.ticketId}")
                         ticketsViewModel.selectTicket(ticket)
                     },
-                    onNavigateBack = { currentScreen = Screen.Interact },
                     onShowCreateDialog = { sop ->
                         PlatformLogger.i("CIRISApp", "[Screen.Tickets] Show create dialog for SOP: $sop")
                         ticketsViewModel.showCreateTicketDialog(sop)
@@ -5035,7 +4902,7 @@ private fun CIRISAppSession(
                         ticketsViewModel.hideCreateTicketDialog()
                     },
                     onCreateTicket = { sop, email, userIdentifier, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop, email=$email")
+                        PlatformLogger.i("CIRISApp", "[Screen.Tickets] Create ticket: sop=$sop")
                         ticketsViewModel.createTicket(sop, email, userIdentifier, notes)
                     }
                 )
@@ -5061,7 +4928,6 @@ private fun CIRISAppSession(
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] User triggered refresh")
                         schedulerViewModel.refresh()
                     },
-                    onNavigateBack = { currentScreen = placedBackTarget(Screen.Scheduler, clientMode?.isAgent ?: false) ?: homeTarget() },
                     onShowCreateDialog = {
                         PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Show create dialog")
                         schedulerViewModel.showCreateTaskDialog()
@@ -5071,12 +4937,12 @@ private fun CIRISAppSession(
                         schedulerViewModel.hideCreateTaskDialog()
                     },
                     onCreateTask = { name, goalDescription, triggerPrompt, deferUntil, scheduleCron ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: name=$name, recurring=${scheduleCron != null}")
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Create task: recurring=${scheduleCron != null}")
                         schedulerViewModel.createTask(name, goalDescription, triggerPrompt, deferUntil, scheduleCron)
                     },
-                    onCancelTask = { taskId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: $taskId")
-                        schedulerViewModel.cancelTask(taskId)
+                    onCancelTask = { task ->
+                        PlatformLogger.i("CIRISApp", "[Screen.Scheduler] Cancel task: ${task.taskId}")
+                        schedulerViewModel.cancelTask(task)
                     }
                 )
             }
@@ -5112,8 +4978,7 @@ private fun CIRISAppSession(
                     },
                     onProviderFilter = { provider ->
                         toolsViewModel.filterByProvider(provider)
-                    },
-                    onNavigateBack = { currentScreen = Screen.Interact }
+                    }
                 )
             }
 
@@ -5146,7 +5011,7 @@ private fun CIRISAppSession(
                         environmentInfoViewModel.showAddDialog(true)
                     },
                     onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating item: $name")
+                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
                         environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
                     },
                     onDeleteItem = { nodeId ->
@@ -5155,7 +5020,8 @@ private fun CIRISAppSession(
                     },
                     onDismissAddDialog = {
                         environmentInfoViewModel.showAddDialog(false)
-                    }
+                    },
+                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
                 )
             }
 
@@ -5175,7 +5041,9 @@ private fun CIRISAppSession(
             // ─── 2.9.4 — New Epistemic Commons surfaces ──────────────────────
             Screen.HealthReputation -> {
                 ai.ciris.mobile.shared.ui.screens.HealthReputationScreen(
-                    state = capacityForCard,
+                    reading = capacityForCard,
+                    noAssistant = clientMode?.isNode == true,
+                    onRetry = interactViewModel::askCapacityUnlessHeld,
                     onIssueClick = { url -> uriHandler.openUri(url) },
                 )
             }
@@ -5210,9 +5078,7 @@ private fun CIRISAppSession(
                     familyRead = accordViewModel.familyRead.collectAsState().value,
                     rosterRead = accordViewModel.rosterRead.collectAsState().value,
                     onRefresh = { accordViewModel.refresh() },
-                    onNavigateBack = { currentScreen = Screen.LayerGlobalCommons },
-                    onOpenAccordCeremony = { currentScreen = Screen.AccordCeremony },
-                    onOpenProvisionHolder = { currentScreen = Screen.ProvisionAccordHolder },
+                    onReadArmedAgain = { accordViewModel.recheckHalt() },
                     onIssueClick = { url -> uriHandler.openUri(url) },
                     nodeEdition = nodeCapabilities.edition,
                 )
@@ -5222,7 +5088,7 @@ private fun CIRISAppSession(
             // back-nav here.
             Screen.LayerGlobalCommons -> {
                 ai.ciris.mobile.shared.ui.screens.NetworkScreen(
-                    viewModel = networkViewModel,
+                    apiClient = apiClient,
                     // The agent's network mode is set in Settings, its one door
                     // (CSD-051 §3); a bare node has no mode, so no link.
                     hasAgent = clientMode?.isAgent == true,
@@ -5252,7 +5118,7 @@ private fun CIRISAppSession(
             // same peer list in the same three tiers (canonical / trusted / the rest).
             Screen.NetworkTrustGraph -> ai.ciris.mobile.shared.ui.screens.federation.NetworkTrustGraphScreen(
                 apiClient = apiClient,
-                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId) },
+                onPeerClick = { keyId -> currentScreen = Screen.NetworkPeerDetail(keyId, from = Screen.NetworkTrustGraph) },
                 onIssueClick = { url -> uriHandler.openUri(url) },
             )
             Screen.NetworkPeers -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeersScreen(
@@ -5264,7 +5130,6 @@ private fun CIRISAppSession(
             is Screen.NetworkPeerDetail -> ai.ciris.mobile.shared.ui.screens.federation.NetworkPeerDetailScreen(
                 apiClient = apiClient,
                 keyId = (currentScreen as Screen.NetworkPeerDetail).keyId,
-                onNavigateBack = { currentScreen = Screen.NetworkPeers },
             )
             Screen.NetworkInterfaces -> ai.ciris.mobile.shared.ui.screens.federation.NetworkInterfacesScreen(
                 apiClient = apiClient,
@@ -5296,10 +5161,11 @@ private fun CIRISAppSession(
                     destination = ShellDestination.MORE,
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
+                    edition = nodeCapabilities.edition,
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {
-                        val node = nodeRoutes.value
+                        val node = apiClient.baseUrl
                         if (ai.ciris.mobile.shared.platform.isLoopbackUrl(node)) ai.ciris.mobile.shared.ui.shell.DirectConnectSection(
                             key = node to currentAccessToken,
                             read = { apiClient.getPortMapping(node) },
@@ -5349,73 +5215,72 @@ private fun CIRISAppSession(
                 // Probe which OAuth providers this build actually has credentials for.
                 // A provider is present only when the node was provisioned with its
                 // client_id + client_secret (the PKCE secret CI bakes into oauth.json).
-                // Absent → grey the sign-in button rather than dangle a door that opens
-                // onto redirect_uri_mismatch. Native Apple sign-in (iOS) doesn't ride
-                // the node's browser-OAuth creds, so it stays live regardless.
+                // The node answers without it → grey the sign-in button rather than dangle
+                // a door that opens onto redirect_uri_mismatch. Native Apple sign-in (iOS)
+                // doesn't ride the node's browser-OAuth creds, so it stays live regardless.
                 var googleOAuthAvailable by remember { mutableStateOf(true) }
                 // What a never-seen account would get here, from the node's own
                 // predicate (GET /v1/auth/signin-state, CSD-081, CIRISClient#110).
                 var signinState by remember { mutableStateOf<ai.ciris.mobile.shared.models.SigninState?>(null) }
                 LaunchedEffect(Unit) {
-                    signinState = apiClient.getSigninState(nodeRoutes.value)
+                    signinState = apiClient.getSigninState(apiClient.baseUrl)
                 }
                 LaunchedEffect(Unit) {
-                    val providerId = if (isIOS()) "apple" else "google"
-                    runCatching { apiClient.getOAuthProviders(nodeRoutes.value) }
-                        .onSuccess { providers ->
-                            googleOAuthAvailable = isIOS() || providers.any { it.equals(providerId, ignoreCase = true) }
-                            platformLog(TAG, "[INFO][OAuthProviders] available=$providers gate=$providerId enabled=$googleOAuthAvailable")
-                        }
-                        .onFailure { e ->
-                            googleOAuthAvailable = isIOS()
-                            platformLog(TAG, "[DEBUG][OAuthProviders] probe failed: ${e.message?.take(60)} → enabled=$googleOAuthAvailable")
-                        }
+                    googleOAuthAvailable = isIOS() || providerOffered("google") { apiClient.getOAuthProviders(apiClient.baseUrl) }
+                    platformLog(TAG, "[INFO][OAuthProviders] enabled=$googleOAuthAvailable")
+                }
+                // WHO OWNS THIS DEVICE, as its node says to somebody who is not signed in: asked on every visit, and again
+                // after a sign-in that brought no answer. The line goes while it is asked and stays away when nothing
+                // answers. PRESENTATION ONLY: it gates nothing (FSD §5); ownership routing uses /v1/setup/owned-nodes.
+                // /v1/auth is node-native, so the NODE is asked, not the brain.
+                var ownerSaid by remember { mutableStateOf<OwnerSaid?>(null) }
+                LaunchedEffect(loginSignIn.unanswered) {
+                    ownerSaid = null
+                    ownerSaid = ownerOfThisDevice { apiClient.readOwnerHint(apiClient.baseUrl) }
+                }
+                // What setup, a sign-in or an erase left is this visit's: the next one starts with nothing (CIRISClient#701).
+                // What comes in while the screen is away (a computer's browser sign-in goes on under Server connection) is
+                // the next visit's to say.
+                DisposableEffect(Unit) {
+                    onDispose {
+                        justCompletedSetup = false
+                        setupNoticeKey = null
+                        loginSignIn.outcome = null
+                    }
                 }
 
-                // 2.9.2 — Fetch the personal-install owner hint each time
-                // the Login screen renders. Always-fetch (rather than
-                // gated on isFirstRun) because: (a) isFirstRun is a state
-                // variable seeded at startup and not refreshed on
-                // logout, so the post-setup → logout path would
-                // otherwise never see a hint; (b) the server returns
-                // {"owner_hint": null} on pre-setup devices, so the
-                // pre-setup cost is one cheap API call and a null
-                // assignment; (c) network blip / pre-2.9.2 backend /
-                // multi-tenant server all degrade to a null hint and we
-                // render the Login screen exactly like 2.9.1 did.
-                LaunchedEffect(Unit) {
-                    // PRESENTATION ONLY — the masked "welcome back" string. It
-                    // gates nothing (FSD §5); ownership routing uses
-                    // /v1/setup/owned-nodes. /v1/auth is node-native, so ask the
-                    // NODE, not the brain.
-                    runCatching { apiClient.getOwnerHint(nodeRoutes.value) }
-                        .onSuccess { hint ->
-                            ownerHint = hint
-                            if (hint != null) {
-                                platformLog(
-                                    TAG,
-                                    "[INFO][OwnerHint] Loaded: name=${hint.first_name} email=${hint.masked_email}"
-                                )
-                            } else {
-                                platformLog(TAG, "[DEBUG][OwnerHint] null hint (pre-setup or non-personal-install)")
-                            }
-                        }
-                        .onFailure { e ->
-                            platformLog(TAG, "[DEBUG][OwnerHint] fetch failed: ${e.message?.take(60)}")
-                        }
+                // A person signed in by hand: the session is held, nothing asks for a sign-in any more, and it counts where
+                // turning the sign-in lock off asks for one.
+                suspend fun holdSignIn(session: String, method: ai.ciris.mobile.shared.models.SignInMethod?) {
+                    adoptSession(session)
+                    apiClient.logTokenState() // Debug: confirm token was set
+                    settingsViewModel.recordSignIn(method)
+                    tokenManager.clearInteractiveLoginNeeded()
+                    sessionRenewal.onFreshSession()
+                    signInLock.onInteractiveSignIn()
+                    appSession.elsewhere.signedIn()
                 }
-
-                Box(modifier = Modifier.fillMaxSize()) {
-                LoginScreen(
-                    onGoogleSignIn = {
-                        platformLog(TAG, "[INFO][onGoogleSignIn] Button click handler invoked, googleSignInCallback=${if (googleSignInCallback != null) "PRESENT" else "NULL"}")
-                        if (googleSignInCallback != null) {
-                            // Use platform-specific Google sign-in
-                            platformLog(TAG, "[INFO][onGoogleSignIn] Callback is not null, calling onGoogleSignInRequested...")
-                            isLoginLoading = true
-                            loginStatusMessage = LocalizationHelper.getString("mobile.status_signing_in", mapOf("provider" to getOAuthProviderName()))
-                            loginErrorMessage = null
-
+                // Then home, once the AI assistant works where there is one. NODE mode, or an unprobed gate — nothing to
+                // wait for: login is reached BEFORE the probe resolves on a run-without-AI install, and a wait there was
+                // 34 to 40 seconds of a sign-in that had taken 0.2 (CIRISClient#48). The log line names the gate.
+                suspend fun openHomeOnceItWorks() {
+                    PlatformLogger.i(TAG, " Signed in, waiting for ${if (shouldWaitForAgent()) "agent" else "node"} (clientMode=${clientMode ?: "unprobed"})...")
+                    if (shouldWaitForAgent()) {
+                        waitUntilAssistantWorks(
+                            withoutModel = { apiClient.getSystemHealth().degradedMode },
+                            state = { apiClient.getSystemStatus().cognitive_state },
+                            say = loginSignIn::say,
+                        )
+                    }
+                    // Trigger data loading
+                    handOffToInteract(interactViewModel, billingViewModel, adaptersViewModel)
+                    platformLog(TAG, "[INFO] Navigating to home (node) screen")
+                    currentScreen = homeTarget()
+                }
+                fun signInWithNativeProvider(sheet: GoogleSignInCallback) {
+                    val first = Words("mobile.status_signing_in", mapOf("provider" to getOAuthProviderName()))
+                    loginSignIn.start(withPassword = false, first = first) {
+                        nativeSignIn(
                             // 2.9.3 — force the account picker every time. Default
                             // CredentialManager behavior auto-resumes the last-used
                             // Google account; on a personal-install device that's
@@ -5424,295 +5289,104 @@ private fun CIRISAppSession(
                             // affordance to switch (CIRISAgent#794 Bug B). Force-
                             // chooser costs one extra tap on the happy path and
                             // eliminates a whole class of "wrong account" stalls.
-                            googleSignInCallback.onGoogleSignInRequested(
-                                forceAccountChooser = true,
-                            ) { result ->
-                                platformLog(TAG, "[INFO][onGoogleSignIn] Got result from native sign-in: ${result::class.simpleName}")
-                                isLoginLoading = false
-                                loginStatusMessage = null
-
-                                platformLog(TAG, "[DEBUG][onGoogleSignIn] Processing result: $result")
-                                when (result) {
-                                    is NativeSignInResult.Success -> {
-                                        platformLog(TAG, "[INFO] Sign-in success: userId=${result.userId}, email=${result.email}")
-
-                                        // Check if setup is already complete
-                                        coroutineScope.launch {
-                                            platformLog(TAG, "[INFO] Checking setup status at ${nodeRoutes.value}...")
-                                            val setupRequired = checkFirstRunStatus(nodeRoutes.value, nodeRoutes.value) // No retries needed here - server is up
-                                            platformLog(TAG, "[INFO] Setup required check result: $setupRequired")
-
-                                            if (setupRequired == false) {
-                                                // Setup already done - exchange token immediately
-                                                platformLog(TAG, "[INFO] Setup already complete, exchanging token directly")
-                                                try {
-                                                    platformLog(TAG, "[INFO] Calling apiClient.nativeAuth() for provider=${result.provider}...")
-                                                    val authResponse = apiClient.nativeAuth(result.idToken, result.userId, result.provider)
-                                                    val cirisToken = authResponse.access_token
-                                                    if (providerSessionNotLinked(authResponse.user.role)) {
-                                                        loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
-                                                        return@launch
-                                                    }
-                                                    platformLog(TAG, "[INFO] Got CIRIS access token (${cirisToken.length} chars)")
-
-                                                    // Set the token on the API client
-                                                    apiClient.setAccessToken(cirisToken)
-                                                    onTokenUpdated?.invoke(cirisToken) // Notify MainActivity for BillingManager
-                                                    currentAccessToken = cirisToken
-                                                    apiClient.logTokenState() // Debug: confirm token was set
-
-                                                    // Save to secure storage
-                                                    secureStorage.saveAccessToken(cirisToken)
-                                                        .onSuccess { PlatformLogger.i(TAG, " CIRIS token saved to secure storage") }
-                                                        .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token: ${e.message}") }
-                                                    settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.fromProvider(result.provider))
-
-                                                    // Update .env file with fresh OAuth ID token for billing
-                                                    PlatformLogger.i(TAG, " Writing OAuth ID token to .env for Python billing...")
-                                                    envFileUpdater.updateEnvWithToken(result.idToken)
-                                                        .onSuccess { updated ->
-                                                            if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
-                                                        }
-                                                        .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${e.message}") }
-
-                                                    // Wait for Python to detect .config_reload and reload .env
-                                                    PlatformLogger.i(TAG, " Waiting 1.5s for Python to reload billing token...")
-                                                    kotlinx.coroutines.delay(1500)
-                                                    PlatformLogger.i(TAG, " Python reload wait complete")
-
-                                                    // Handle new token with TokenManager for periodic refresh.
-                                                    // exchange = false: this path has just exchanged it and
-                                                    // written .env; the default asked the node for a second
-                                                    // session and wrote .config_reload a second time.
-                                                    tokenManager.handleNewToken(result.idToken, result.provider, exchange = false)
-                                                    // A sign-in by hand: the session is new, and it
-                                                    // counts as the sign-in a lock turn-off needs.
-                                                    sessionRenewal.onFreshSession()
-                                                    signInLock.onInteractiveSignIn()
-
-                                                    // Check for degraded mode first - skip WORK state wait if no LLM
-                                                    loginStatusMessage =
-                                                        LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
-                                                    var agentReady = false
-                                                    var inDegradedMode = false
-                                                    var pollAttempts = 0
-
-                                                    if (!shouldWaitForAgent()) {
-                                                        // NODE mode, or an unprobed gate — nothing to wait for.
-                                                        PlatformLogger.i(TAG, " No agent to wait for (clientMode=${clientMode ?: "unprobed"}) — skipping WORK-state wait")
-                                                        agentReady = true
-                                                    }
-
-                                                    // Quick check for degraded mode via health endpoint (agent only)
-                                                    if (shouldWaitForAgent()) {
-                                                        try {
-                                                            val health = apiClient.getSystemHealth()
-                                                            if (health.degradedMode) {
-                                                                PlatformLogger.i(TAG, " Degraded mode detected - no working LLM provider")
-                                                                loginStatusMessage = "Running in limited mode (no LLM)"
-                                                                inDegradedMode = true
-                                                                agentReady = true  // Skip waiting for WORK state
-                                                            }
-                                                        } catch (e: Exception) {
-                                                            PlatformLogger.d(TAG, " Could not check degraded mode: ${e.message?.take(30)}")
-                                                        }
-                                                    }
-
-                                                    // Only wait for WORK state if not in degraded mode
-                                                    while (pollAttempts < 150 && !agentReady) {
-                                                        try {
-                                                            val status = apiClient.getSystemStatus()
-                                                            val cogState = status.cognitive_state ?: "UNKNOWN"
-                                                            if (cogState.uppercase() == "WORK") {
-                                                                agentReady = true
-                                                                break
-                                                            }
-                                                            loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
-                                                        } catch (e: Exception) {
-                                                            loginStatusMessage = "Connecting to backend..."
-                                                        }
-                                                        kotlinx.coroutines.delay(200)
-                                                        pollAttempts++
-                                                    }
-
-                                                    if (inDegradedMode) {
-                                                        loginStatusMessage = "Limited mode - configure LLM"
-                                                    }
-
-                                                    // Trigger data loading
-                                                    PlatformLogger.i(TAG, " Triggering billingViewModel.loadBalance()...")
-                                                    handOffToInteract(interactViewModel, billingViewModel, adaptersViewModel)
-
-                                                    isLoginLoading = false
-                                                    loginStatusMessage = null
-                                                    platformLog(TAG, "[INFO] Navigating to home (node) screen")
-                                                    currentScreen = homeTarget()
-                                                } catch (e: Exception) {
-                                                    platformLog(TAG, "[ERROR] Token exchange failed: ${e::class.simpleName}: ${e.message}")
-                                                    isLoginLoading = false
-                                                    loginStatusMessage = null
-                                                    // 2.9.2 — detect the personal-install
-                                                    // observer-block 403 and route through
-                                                    // the structured recovery card. The
-                                                    // server error body looks like:
-                                                    //   Token exchange failed (403): {"detail":{"code":"auth_personal_install_observer_blocked","message":"...","owner_hint":{...}}}
-                                                    val errText = e.message ?: ""
-                                                    if (errText.contains("auth_personal_install_observer_blocked")) {
-                                                        observerBlocked = true
-                                                        // 2.9.3 — keep the raw server message as a
-                                                        // fallback (was cleared to null in 2.9.2,
-                                                        // which produced a silent failure when the
-                                                        // recovery card also failed to render — see
-                                                        // CIRISAgent#794). The Login screen renders
-                                                        // the card on observerBlocked AND surfaces
-                                                        // errorMessage in the else branch if for any
-                                                        // reason the card doesn't render.
-                                                        loginErrorMessage =
-                                                            LocalizationHelper.getString("mobile.login_wrong_account_body_generic")
-                                                        val parsedHint = ai.ciris.mobile.shared.utils.parseOwnerHintFromErrorBody(errText)
-                                                        if (parsedHint != null) {
-                                                            ownerHint = parsedHint
-                                                            platformLog(TAG, "[INFO] Observer-blocked recovery — owner_hint=${parsedHint.first_name}/${parsedHint.masked_email}")
-                                                        } else {
-                                                            // Bugged-install case: server returned the
-                                                            // 403 but no owner_hint (no SYSTEM_ADMIN
-                                                            // exists). The recovery card renders with
-                                                            // a generic body — see ObserverBlocked-
-                                                            // RecoveryCard. The setup-status check in
-                                                            // 2.9.3 should also auto-route bugged
-                                                            // installs back to setup, but the card +
-                                                            // Reset device acts as the manual escape.
-                                                            platformLog(TAG, "[WARN] Observer-blocked with no owner_hint — bugged install (#794)?")
-                                                        }
-                                                    } else {
-                                                        // A refusal by id (and a sign-in the node HELD because it has
-                                                        // no owner yet, CIRISServer#992) is said in the bundle's words.
-                                                        loginErrorMessage = loginRefusalText(e) ?: "Token exchange failed: ${e.message}"
-                                                    }
-                                                }
-                                            } else {
-                                                // Setup needed - go through wizard
-                                                platformLog(TAG, "[INFO] Setup required - storing tokens and navigating to Setup wizard (provider=${result.provider})")
-                                                pendingIdToken = result.idToken
-                                                pendingUserId = result.userId
-                                                pendingProvider = result.provider
-                                                tokenManager.setCurrentProvider(result.provider)
-                                                handOffToSetup(
-                                                    setupViewModel,
-                                                    isAuth = true,
-                                                    idToken = result.idToken,
-                                                    email = result.email,
-                                                    userId = result.userId,
-                                                    provider = result.provider
-                                                )
-                                                platformLog(TAG, "[INFO] Navigating to Screen.Setup")
-                                                currentScreen = Screen.Setup
-                                            }
-                                        }
-                                    }
-                                    is NativeSignInResult.Error -> {
-                                        loginErrorMessage = "Sign-in failed: ${result.message}"
-                                    }
-                                    NativeSignInResult.Cancelled -> {
-                                        // User cancelled, stay on login screen
+                            pick = {
+                                kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+                                    sheet.onGoogleSignInRequested(forceAccountChooser = true) { result ->
+                                        continuation.resumeWith(Result.success(result))
                                     }
                                 }
-                            }
-                    } else {
-                        // DESKTOP: no native Google SDK, so sign in through the
-                        // BROWSER against this node's OAuth front door. Until the
-                        // node minted a session on callback there was nothing for
-                        // this process to hold, so desktop offered local login
-                        // only and this branch just said "not available".
-                        //
-                        // Two processes, one sign-in: we generate a nonce, open the
-                        // browser with it, and poll until the node hands the bearer
-                        // over. 204 means NOT YET, which is why the loop keeps
-                        // going instead of treating a quiet answer as failure.
-                        platformLog(TAG, "[INFO][onGoogleSignIn] desktop browser flow (no native SDK)")
-                        isLoginLoading = true
-                        loginErrorMessage = null
-                        loginStatusMessage = LocalizationHelper.getString("auth.browser_signin.waiting")
-                        val nonce = newAppNonce()
-                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, nodeRoutes.value)
-                        // Log the URL we hand the browser. A sign-in completed in
-                        // some OTHER tab — one opened earlier at the plain
-                        // /login URL — carries no app_nonce, parks nothing, and
-                        // leaves this poll waiting forever while the node reports
-                        // a perfectly successful sign-in. Without this line the
-                        // two are indistinguishable from the client side.
-                        platformLog(TAG, "[INFO][onGoogleSignIn] opening browser: $signInUrl")
-                        if (!openUrlInBrowser(signInUrl)) {
-                            // Say so now, with the address, instead of polling for a
-                            // browser nobody asked to open (CIRISClient#284). The poll
-                            // still runs, so opening the address by hand still works.
-                            platformLog(TAG, "[WARN][onGoogleSignIn] no browser accepted the sign-in URL")
-                            loginStatusMessage = LocalizationHelper.getString(
-                                "auth.browser_signin.no_browser", mapOf("url" to signInUrl),
-                            )
-                        }
-                        coroutineScope.launch {
+                            },
+                            owner = { askOwnerOnce(NodeOwnerReads { apiClient.baseUrl }) },
+                            toSetup = { picked ->
+                                platformLog(TAG, "[INFO] Setup required - storing tokens and navigating to Setup wizard (provider=${picked.provider})")
+                                pendingIdToken = picked.idToken
+                                pendingUserId = picked.userId
+                                pendingProvider = picked.provider
+                                tokenManager.setCurrentProvider(picked.provider)
+                                handOffToSetup(
+                                    setupViewModel,
+                                    isAuth = true,
+                                    idToken = picked.idToken,
+                                    email = picked.email,
+                                    userId = picked.userId,
+                                    provider = picked.provider
+                                )
+                                currentScreen = Screen.Setup
+                            },
+                            exchange = { picked -> apiClient.nativeAuth(picked.idToken, picked.userId, picked.provider) },
+                            notLinked = providerSessionNotLinked,
+                            signedIn = { picked, session ->
+                                platformLog(TAG, "[INFO] Got CIRIS access token (${session.length} chars)")
+                                holdSignIn(session, ai.ciris.mobile.shared.models.SignInMethod.fromProvider(picked.provider))
+
+                                // Update .env file with fresh OAuth ID token for billing
+                                PlatformLogger.i(TAG, " Writing OAuth ID token to .env for Python billing...")
+                                envFileUpdater.updateEnvWithToken(picked.idToken)
+                                    .onSuccess { updated ->
+                                        if (updated) PlatformLogger.i(TAG, " .env updated, .config_reload signal written")
+                                    }
+                                    .onFailure { e -> PlatformLogger.e(TAG, " Failed to update .env: ${errorForLog(e)}") }
+
+                                // Wait for Python to detect .config_reload and reload .env
+                                PlatformLogger.i(TAG, " Waiting 1.5s for Python to reload billing token...")
+                                kotlinx.coroutines.delay(1500)
+                                PlatformLogger.i(TAG, " Python reload wait complete")
+
+                                // Handle new token with TokenManager for periodic refresh.
+                                // exchange = false: this path has just exchanged it and
+                                // written .env; the default asked the node for a second
+                                // session and wrote .config_reload a second time.
+                                tokenManager.handleNewToken(picked.idToken, picked.provider, exchange = false)
+                                openHomeOnceItWorks()
+                            },
+                        )
+                    }
+                }
+                // DESKTOP: no native Google SDK, so sign in through the
+                // BROWSER against this node's OAuth front door. Until the
+                // node minted a session on callback there was nothing for
+                // this process to hold, so desktop offered local login
+                // only and this branch just said "not available".
+                //
+                // Two processes, one sign-in: we generate a nonce, open the
+                // browser with it, and poll until the node hands the bearer
+                // over. 204 means NOT YET, which is why the loop keeps
+                // going instead of treating a quiet answer as failure.
+                fun signInInTheBrowser() {
+                    if (loginSignIn.progress != null) return
+                    val nonce = newAppNonce()
+                    val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, apiClient.baseUrl)
+                    // Log the URL we hand the browser, without the nonce. A sign-in completed in
+                    // some OTHER tab — one opened earlier at the plain
+                    // /login URL — carries no app_nonce, parks nothing, and
+                    // leaves this poll waiting forever while the node reports
+                    // a perfectly successful sign-in. Without this line the
+                    // two are indistinguishable from the client side.
+                    platformLog(TAG, "[INFO][onGoogleSignIn] opening browser: ${signInUrl.substringBefore('?')} (with this attempt's app_nonce)")
+                    // Where no browser opens, say so now, with the address, instead of
+                    // polling for a browser nobody asked to open (CIRISClient#284). The
+                    // poll still runs, so opening the address by hand still works.
+                    val first = if (openUrlInBrowser(signInUrl)) Words("auth.browser_signin.waiting")
+                    else Words("auth.browser_signin.no_browser", mapOf("url" to signInUrl))
+                    platformLog(TAG, "[INFO][onGoogleSignIn] ${first.key}")
+                    loginSignIn.start(withPassword = false, first = first) {
+                        browserSignIn(
                             // ONE LOOP, SHARED WITH THE BILLING REFRESH
                             // (BrowserSignIn.kt): ~3 minutes of polling, 204 is
                             // NOT YET, a `reason_id` is STOP (CIRISClient#57), a
                             // stray tab is accepted after ~20s.
-                            val result = collectBrowserSignIn(
-                                poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, nodeRoutes.value, allowUnbound = allowUnbound) },
-                                nonce = nonce,
-                                log = { platformLog(TAG, "[INFO][onGoogleSignIn] $it") },
-                            )
-                            isLoginLoading = false
-                            loginStatusMessage = null
-                            val collected = when (result) {
-                                is BrowserSignInResult.Refused -> {
-                                    // THE REASON, IN THE APP. The node's reason_id is a
-                                    // localisation key ("auth.oauth.flow_expired" is in
-                                    // en.json verbatim), so the message the person only
-                                    // ever saw in a browser tab they may have closed is now
-                                    // on the screen they are looking at — including the
-                                    // recovery instruction that would have ended the
-                                    // incident before it reached Reset (CIRISClient#57).
-                                    loginErrorMessage = LocalizationHelper.getString(result.reasonId)
-                                    platformLog(TAG, "[WARN][onGoogleSignIn] node refused the hand-off: ${result.reasonId}")
-                                    return@launch
-                                }
-                                is BrowserSignInResult.TimedOut -> {
-                                    // Say WHICH failure this is. "Sign-in failed" would
-                                    // cover both "you closed the tab" and "the node is
-                                    // broken", and only one of those is the user's to fix.
-                                    loginErrorMessage =
-                                        LocalizationHelper.getString("auth.browser_signin.timed_out")
-                                    platformLog(TAG, "[WARN][onGoogleSignIn] no hand-off after ${result.waitedSeconds}s. If you signed in successfully, the browser tab was probably an OLD one opened without ?app_nonce= — close stray CIRIS sign-in tabs and use the button again.")
-                                    return@launch
-                                }
-                                is BrowserSignInResult.BrowserNeverArrived -> {
-                                    // Not an expiry: the node never heard from the browser
-                                    // at all, so the fix is the browser, not the account.
-                                    loginErrorMessage =
-                                        LocalizationHelper.getString("auth.browser_signin.never_arrived")
-                                    platformLog(TAG, "[WARN][onGoogleSignIn] the node never saw the browser for this nonce in ${result.waitedSeconds}s — did a browser open at $signInUrl?")
-                                    return@launch
-                                }
-                                // Not asked for here (Login never sends `intent=hold`): a held answer has no session.
-                                is BrowserSignInResult.Held -> {
-                                    loginErrorMessage = LocalizationHelper.getString("mobile.auth_oauth_intent_invalid")
-                                    platformLog(TAG, "[WARN][onGoogleSignIn] the hand-off answered held to a sign-in that did not ask to hold")
-                                    return@launch
-                                }
-                                is BrowserSignInResult.Collected -> result.handoff
-                            }
-                            if (isFirstRun != true && providerSessionNotLinked(collected.role.ifBlank { null })) {
-                                loginErrorMessage = LocalizationHelper.getString(ai.ciris.mobile.shared.auth.SIGNIN_NOT_LINKED_KEY)
-                                return@launch
-                            }
-                            run {
+                            collect = {
+                                collectBrowserSignIn(
+                                    poll = { n, allowUnbound -> apiClient.pollOAuthHandoff(n, apiClient.baseUrl, allowUnbound = allowUnbound) },
+                                    nonce = nonce,
+                                    log = { platformLog(TAG, "[INFO][onGoogleSignIn] $it") },
+                                )
+                            },
+                            notLinked = { role -> isFirstRun != true && providerSessionNotLinked(role) },
+                            signedIn = { collected ->
                                 platformLog(TAG, "[INFO][onGoogleSignIn] desktop browser sign-in collected a session")
-                                currentAccessToken = collected.accessToken
-                                apiClient.setAccessToken(collected.accessToken)
-                                secureStorage.saveAccessToken(collected.accessToken)
                                 // The desktop browser hand-off is the Google flow (onGoogleSignIn).
-                                settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.GOOGLE)
-                                onTokenUpdated?.invoke(collected.accessToken)
+                                holdSignIn(collected.accessToken, ai.ciris.mobile.shared.models.SignInMethod.GOOGLE)
                                 if (isFirstRun == true) {
                                     // Hand the identity to the wizard: it derives the
                                     // federation-ID name from <provider>-<subject>, so
@@ -5746,21 +5420,31 @@ private fun CIRISAppSession(
                                     if (!idToken.isNullOrBlank()) {
                                         adoptBillingIdToken(idToken, collected.provider, envFileUpdater, tokenManager)
                                             .onSuccess { platformLog(TAG, "[INFO][onGoogleSignIn] fresh id_token written to .env for billing") }
-                                            .onFailure { e -> platformLog(TAG, "[ERROR][onGoogleSignIn] could not write id_token to .env: ${e.message}") }
+                                            .onFailure { e -> platformLog(TAG, "[ERROR][onGoogleSignIn] could not write id_token to .env: ${errorForLog(e)}") }
                                     } else {
                                         platformLog(TAG, "[WARN][onGoogleSignIn] hand-off carried no id_token (node predates ciris-server 0.5.177) — billing token not refreshed")
                                     }
                                     handOffToInteract(interactViewModel, billing = null, adapters = null)
                                     currentScreen = homeTarget()
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
-                    },
+                }
+                // ONE SIGN-IN, from the provider's button and from the recovery card: with its account chooser open, and
+                // with an outcome (CSD-081 `with_provider`, `other_account`).
+                val signInWithProvider: () -> Unit = {
+                    platformLog(TAG, "[INFO][onGoogleSignIn] pressed, googleSignInCallback=${if (googleSignInCallback != null) "PRESENT" else "NULL"}")
+                    if (googleSignInCallback != null) signInWithNativeProvider(googleSignInCallback) else signInInTheBrowser()
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                LoginScreen(
+                    onGoogleSignIn = signInWithProvider,
                     onLocalLogin = {
                         // First run - go to setup wizard for BYOK setup
                         platformLog(TAG, "[INFO][onLocalLogin] First run - going to setup for BYOK")
-                        loginErrorMessage = null
+                        loginSignIn.outcome = null
                         handOffToSetup(
                             setupViewModel,
                             isAuth = false,
@@ -5772,157 +5456,30 @@ private fun CIRISAppSession(
                     },
                     onLocalLoginSubmit = { username, password ->
                         // Handle local login form submission
-                        platformLog(TAG, "[INFO][onLocalLoginSubmit] Logging in with username: $username")
-                        isLoginLoading = true
-                        loginStatusMessage = LocalizationHelper.getString("mobile.status_logging_in")
-                        loginErrorMessage = null
-
-                        coroutineScope.launch {
-                            try {
-                                val cirisToken = withContext(Dispatchers.Default) {
-                                    val authResponse = apiClient.login(username, password)
-                                    authResponse.access_token
-                                }
-
-                                // SAY WHICH TOKEN THIS IS.
-                                //
-                                // This read "Got CIRIS access token", copied from the
-                                // OAuth exchange path where that is true. Here it is a
-                                // LOCAL session bearer from username/password — no
-                                // OAuth, no CIRIS services. A user reading his own log
-                                // reasonably concluded he had a CIRIS-services token he
-                                // had never signed up for.
-                                platformLog(TAG, "[INFO] Local sign-in session token (${cirisToken.length} chars)")
-
-                                // Set the token on the API client, and tell the host, whose own client
-                                // (purchases, the device attestation) otherwise keeps the session before it.
-                                apiClient.setAccessToken(cirisToken)
-                                onTokenUpdated?.invoke(cirisToken)
-                                currentAccessToken = cirisToken
-                                apiClient.logTokenState()
-
-                                // Save to secure storage
-                                secureStorage.saveAccessToken(cirisToken)
-                                    .onSuccess { PlatformLogger.i(TAG, " CIRIS token saved to secure storage") }
-                                    .onFailure { e -> PlatformLogger.w(TAG, " Failed to save token: ${e.message}") }
-                                settingsViewModel.recordSignIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
-                                // The session is renewed by a person: retire the
-                                // "sign in again" state (only the OAuth path did,
-                                // via handleNewToken) and note the sign-in.
-                                tokenManager.clearInteractiveLoginNeeded()
-                                sessionRenewal.onFreshSession()
-                                signInLock.onInteractiveSignIn()
-
-                                // Check for degraded mode first - skip WORK state wait if no LLM
-                                // THIS LOG LINE IS THE DIAGNOSIS (CIRISClient#48). It read
-                                // "waiting for agent" on a bare node for the 30 s the loop
-                                // below then spent, and that is how the 34-40 s was found.
-                                // It now names the gate rather than a default, so the next
-                                // reader gets the fact instead of the guess.
-                                PlatformLogger.i(TAG, " Local login successful, waiting for ${if (shouldWaitForAgent()) "agent" else "node"} (clientMode=${clientMode ?: "unprobed"})...")
-                                loginStatusMessage =
-                                    LocalizationHelper.getString(if (shouldWaitForAgent()) "mobile.status_waiting_agent" else "mobile.status_connecting")
-                                var agentReady = false
-                                var inDegradedMode = false
-                                var pollAttempts = 0
-
-                                if (!shouldWaitForAgent()) {
-                                    // NODE mode, or an unprobed gate — nothing to wait for.
-                                    // THIS IS THE 34-40 SECONDS (CIRISClient#48). The gate is
-                                    // routinely still null here: login is reached BEFORE the
-                                    // probe resolves on a run-without-AI install, so the old
-                                    // `!isAgentMode` test read "agent" and fell into the poll.
-                                    PlatformLogger.i(TAG, " No agent to wait for (clientMode=${clientMode ?: "unprobed"}) — skipping WORK-state wait")
-                                    agentReady = true
-                                }
-
-                                // Quick check for degraded mode via health endpoint (agent only)
-                                if (shouldWaitForAgent()) {
-                                    try {
-                                        val health = apiClient.getSystemHealth()
-                                        if (health.degradedMode) {
-                                            PlatformLogger.i(TAG, " Degraded mode detected - no working LLM provider")
-                                            loginStatusMessage = "Running in limited mode (no LLM)"
-                                            inDegradedMode = true
-                                            agentReady = true  // Skip waiting for WORK state
-                                        }
-                                    } catch (e: Exception) {
-                                        PlatformLogger.d(TAG, " Could not check degraded mode: ${e.message?.take(30)}")
-                                    }
-                                }
-
-                                // Only wait for WORK state if not in degraded mode
-                                while (pollAttempts < 150 && !agentReady) {
-                                    try {
-                                        val status = apiClient.getSystemStatus()
-                                        val cogState = status.cognitive_state ?: "UNKNOWN"
-                                        if (cogState.uppercase() == "WORK") {
-                                            agentReady = true
-                                            break
-                                        }
-                                        loginStatusMessage = LocalizationHelper.getString("mobile.status_agent_state", mapOf("state" to cogState.toString()))
-                                    } catch (e: Exception) {
-                                        loginStatusMessage = "Connecting to backend..."
-                                    }
-                                    kotlinx.coroutines.delay(200)
-                                    pollAttempts++
-                                }
-
-                                if (inDegradedMode) {
-                                    loginStatusMessage = "Limited mode - configure LLM"
-                                }
-
-                                // Trigger data loading
-                                handOffToInteract(interactViewModel, billingViewModel, adaptersViewModel)
-
-                                isLoginLoading = false
-                                loginStatusMessage = null
-                                currentScreen = homeTarget()
-                            } catch (e: Exception) {
-                                platformLog(TAG, "[ERROR] Local login failed: ${e::class.simpleName}: ${e.message}")
-                                isLoginLoading = false
-                                loginStatusMessage = null
-                                loginErrorMessage = loginRefusalText(e) ?: "Login failed: ${e.message}"
-                            }
+                        platformLog(TAG, "[INFO][onLocalLoginSubmit] Signing in with a name and a password")
+                        loginSignIn.start(withPassword = true, first = Words("mobile.status_logging_in")) {
+                            val session = withContext(Dispatchers.Default) { apiClient.login(username, password).access_token }
+                            // SAY WHICH TOKEN THIS IS.
+                            //
+                            // This read "Got CIRIS access token", copied from the
+                            // OAuth exchange path where that is true. Here it is a
+                            // LOCAL session bearer from username/password — no
+                            // OAuth, no CIRIS services. A user reading his own log
+                            // reasonably concluded he had a CIRIS-services token he
+                            // had never signed up for.
+                            platformLog(TAG, "[INFO] Local sign-in session token (${session.length} chars)")
+                            holdSignIn(session, ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
+                            openHomeOnceItWorks()
+                            null
+                        }
+                    },
+                    onPrivacyPolicy = {
+                        if (!openUrlInBrowser(ai.ciris.mobile.shared.ui.screens.PRIVACY_POLICY_URL)) {
+                            platformLog(TAG, "[WARN][onPrivacyPolicy] no browser took ${ai.ciris.mobile.shared.ui.screens.PRIVACY_POLICY_URL}")
                         }
                     },
                     onServerSettings = { currentScreen = Screen.ServerConnection },
-                    onChooseDifferentAccount = {
-                        // 2.9.2 recovery action — re-run the native sign-in
-                        // with the account chooser forced open. On Android
-                        // the GoogleSignInCallback impl calls
-                        // CredentialManager.clearCredentialState() before
-                        // launching the request, so the user sees Google's
-                        // multi-account picker instead of the cached
-                        // account. iOS uses the same callback path.
-                        platformLog(TAG, "[INFO][onChooseDifferentAccount] Clearing observerBlocked + re-launching sign-in with account picker")
-                        observerBlocked = false
-                        loginErrorMessage = null
-                        if (googleSignInCallback != null) {
-                            isLoginLoading = true
-                            loginStatusMessage = LocalizationHelper.getString(
-                                "mobile.status_signing_in",
-                                mapOf("provider" to getOAuthProviderName())
-                            )
-                            // The forceAccountChooser flag tells the platform
-                            // impl to call clearCredentialState() before the
-                            // sign-in request — see GoogleSignInCallback
-                            // platform implementations.
-                            googleSignInCallback.onGoogleSignInRequested(
-                                forceAccountChooser = true,
-                            ) { result ->
-                                isLoginLoading = false
-                                loginStatusMessage = null
-                                if (result is NativeSignInResult.Error) {
-                                    loginErrorMessage = "Sign-in failed: ${result.message}"
-                                }
-                                // Success path is handled by the original
-                                // onGoogleSignIn handler when the user runs
-                                // the regular flow next time; for the
-                                // recovery dialog we just reset state.
-                            }
-                        }
-                    },
+                    onChooseDifferentAccount = signInWithProvider,
                     onResetSetup = {
                         // ERASE, because that is what the dialog promises: "This will erase
                         // all local data and return to the setup wizard. This cannot be
@@ -5936,8 +5493,6 @@ private fun CIRISAppSession(
                         // AuthAdminDep-gated and unreachable here: having no token is WHY
                         // this screen is showing. So the wipe is client-side.
                         platformLog(TAG, "[INFO][onResetSetup] User initiated device reset — wiping local data")
-                        observerBlocked = false
-                        loginErrorMessage = null
                         interactViewModel.resetState()
 
                         // OFF THE UI THREAD. Every actual does synchronous filesystem work —
@@ -5945,8 +5500,8 @@ private fun CIRISAppSession(
                         // this callback runs on Compose's main thread. On a populated install
                         // that freezes the reset screen for seconds and can trip an Android
                         // ANR before any feedback appears, which reads as the reset hanging
-                        // rather than working.
-                        coroutineScope.launch {
+                        // rather than working. While it runs the screen says so and draws nothing to press.
+                        loginSignIn.erase {
                             // STOP THE NODE BEFORE DELETING ITS LIVE FILES (Codex, PR #9).
                             // This used to run after the wipe. On Windows an open SQLite or
                             // log handle makes deletion fail outright; on Unix it succeeds
@@ -5977,11 +5532,11 @@ private fun CIRISAppSession(
                                         ai.ciris.mobile.shared.api.CIRISApiClient.LOCAL_NODE_URL
                                     )
                                 }.getOrNull()
-                                platformLog(TAG, "[INFO][onResetSetup] node declared home: ${h ?: "<none>"}")
+                                platformLog(TAG, "[INFO][onResetSetup] node declared home: ${h?.let(::folderForLog) ?: "<none>"}")
                                 // The supervisor must not start CIRIS again in the home that is being erased.
                                 ai.ciris.mobile.shared.backend.BackendHold.hold()
                                 runCatching { withContext(Dispatchers.Default) { pythonRuntime.shutdown() } }
-                                    .onFailure { platformLog(TAG, "[WARN][onResetSetup] backend shutdown: ${it.message}") }
+                                    .onFailure { platformLog(TAG, "[WARN][onResetSetup] backend shutdown: ${errorForLog(it)}") }
                                 // AN ATTACHED LOCAL BACKEND IS ASKED TO STOP TOO.
                                 // shutdown() above declines to kill a process this
                                 // app did not start, which left the launcher's
@@ -6076,8 +5631,7 @@ private fun CIRISAppSession(
                                 // line. Either way the record says what was reset and what
                                 // was not.
                                 platformLog(TAG, "[WARN][onResetSetup] local data erased; the CIRIS node at $attachedLive is still running with its previous state — restart it to finish")
-                                stillRunning =
-                                    LocalizationHelper.getString("mobile.login_erase_all_still_running", mapOf("address" to attachedLive.toString()))
+                                stillRunning = attachedLive
                             }
 
                             if (!wiped) {
@@ -6088,15 +5642,14 @@ private fun CIRISAppSession(
                                 // action look like nothing happened at all. The user is
                                 // told, on the screen that tells them, and the session is
                                 // dropped so a half-wiped node cannot be signed back into.
-                                loginErrorMessage =
-                                    LocalizationHelper.getString("mobile.login_erase_all_not_complete")
                                 settingsViewModel.logout {
                                     currentAccessToken = null
                                     platformLog(TAG, "[WARN][onResetSetup] wipe failed — logged out, staying on Login")
-                                }
+                                }.join()
                                 currentScreen = Screen.Login
                                 // Nothing starts CIRIS here: the supervisor may again.
                                 ai.ciris.mobile.shared.backend.BackendHold.release()
+                                LoginOutcome.ResetFailed(Words("mobile.login_erase_all_not_complete"))
                             } else {
                                 settingsViewModel.logout {
                                     currentAccessToken = null
@@ -6137,16 +5690,15 @@ private fun CIRISAppSession(
                                     } else {
                                         ai.ciris.mobile.shared.platform.AppRestarter.restartApp()
                                     }
-                                }
+                                }.join()
+                                null
                             }
                         }
                     },
                     connectionStatus = serverConnectionViewModel.connectionStatus.collectAsState().value,
-                    isLoading = isLoginLoading,
-                    statusMessage = loginStatusMessage,
-                    errorMessage = loginErrorMessage,
-                    ownerHint = ownerHint,
-                    observerBlocked = observerBlocked,
+                    progress = loginSignIn.progress,
+                    outcome = loginSignIn.outcome,
+                    ownerSaid = ownerSaid,
                     newIdentityOutcome = signinState?.newIdentity,
                     // No answer, or a latch it cannot read, says nothing: the records are kept either way.
                     readHalted = { runCatching { apiClient.getAccordHaltStatus() }.getOrNull()?.halted == true },
@@ -6167,6 +5719,12 @@ private fun CIRISAppSession(
                     googleOAuthAvailable = googleOAuthAvailable,
                     justCompletedSetup = justCompletedSetup,
                     setupNoticeKey = setupNoticeKey,
+                    // Another port of this computer is no other device to the app's pages, but one that doesn't answer or lets
+                    // nobody in needs the same way back from here.
+                    elsewhere = inHand as? ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere
+                        ?: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere(nameInUse) { serverConnectionViewModel.disconnect() }.takeIf {
+                            awayFromOwn
+                        },
                     // FEDERATION-ID-FIRST ENTRY (CIRISAgent#887).
                     //
                     // The probe's result drives ONE offer: create an identity
@@ -6194,13 +5752,14 @@ private fun CIRISAppSession(
                         // It is session-authenticated, which is the right gate:
                         // minting an identity for an owner requires proving you
                         // are that owner, the same rule as entering as one.
-                        loginErrorMessage = null
+                        loginSignIn.outcome = null
                         if (isFirstRun ?: true) {
                             platformLog(TAG, "[INFO][onCreateFederationIdentity] fresh node — first-run wizard")
                             currentScreen = Screen.Setup
                         } else {
                             platformLog(TAG, "[INFO][onCreateFederationIdentity] configured node — fed-ID catch-up")
-                            addFederationIdReturnScreen = homeTarget()
+                            // It interrupts and does not relocate (CSD-086): its Back and its Done come back here.
+                            addFederationIdReturnScreen = Screen.Login
                             currentScreen = Screen.AddFederationId
                         }
                     },
@@ -6297,7 +5856,14 @@ private fun CIRISAppSession(
                             }
                         }
                     },
+                    // The owner changed their mind: nothing was sent, and they are back where they came from.
+                    onLeave = {
+                        coroutineScope.launch { runCatching { assistantSetupDue.done() } }
+                        setupViewModel.resetState()
+                        currentScreen = assistantSetupFrom
+                    },
                     onSetupComplete = { session ->
+                        coroutineScope.launch { runCatching { assistantSetupDue.done() } }
                         platformLog(TAG, "[INFO] first run applied (owner session: ${session?.source ?: "none"})")
                         // From here to the shell the pass is drawn as the wizard's last step carried on: the Setup
                         // arm's hold below (the probe is cleared next) and then Startup (StartupScreen `afterSetup`).
@@ -6305,6 +5871,9 @@ private fun CIRISAppSession(
                         // CIRISClient#408: this device joined an existing CIRIS ID and holds no owner
                         // session for it. Login says why in one sentence (the outcome's own), never
                         // "sign in with the same credentials": none were typed here.
+                        if (ai.ciris.mobile.shared.viewmodels.joinedJustNow(setupViewModel.state.value.apply, session)) {
+                            deviceAddedAt = kotlin.time.TimeSource.Monotonic.markNow()
+                        }
                         setupNoticeKey = ai.ciris.mobile.shared.viewmodels.joinedWithoutSessionNotice(
                             setupViewModel.state.value.apply, session,
                         )
@@ -6359,12 +5928,13 @@ private fun CIRISAppSession(
                             try {
                                 if (session != null) {
                                     withContext(Dispatchers.Default) {
-                                        secureStorage.saveAccessToken(session.accessToken)
+                                        secureStorage.keepSession(session.accessToken, apiClient.sessionDevice(session.accessToken))
                                             .onSuccess { PlatformLogger.i(TAG, " Owner session saved to secure storage") }
-                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save owner session: ${e.message}") }
+                                            .onFailure { e -> PlatformLogger.w(TAG, " Failed to save owner session: ${errorForLog(e)}") }
                                     }
                                     apiClient.setAccessToken(session.accessToken)
-                                    onTokenUpdated?.invoke(session.accessToken)
+                                    tellHost(session.accessToken)
+                                    appSession.elsewhere.signedIn()
                                     currentAccessToken = session.accessToken
                                     apiClient.logTokenState()
                                     settingsViewModel.recordSignIn(
@@ -6379,7 +5949,7 @@ private fun CIRISAppSession(
                                 if (held != null && !idToken.isNullOrBlank()) {
                                     adoptBillingIdToken(idToken, held.provider, envFileUpdater, tokenManager)
                                         .onSuccess { PlatformLogger.i(TAG, " Provider ID token written for billing") }
-                                        .onFailure { e -> PlatformLogger.e(TAG, " Could not write the provider ID token for billing: ${e.message}") }
+                                        .onFailure { e -> PlatformLogger.e(TAG, " Could not write the provider ID token for billing: ${errorForLog(e)}") }
                                 }
                                 pendingIdToken = null
                                 pendingUserId = null
@@ -6388,7 +5958,7 @@ private fun CIRISAppSession(
                                     adaptersViewModel.fetchAdapters()
                                 }
                             } catch (e: Exception) {
-                                PlatformLogger.e(TAG, " Keeping the owner session failed: ${e::class.simpleName}: ${e.message}")
+                                PlatformLogger.e(TAG, " Keeping the owner session failed: ${errorForLog(e)}")
                             }
 
                             // Reload the node switcher now that the local node is
@@ -6399,7 +5969,7 @@ private fun CIRISAppSession(
                             try {
                                 nodeSwitcherViewModel.reload()
                             } catch (e: Exception) {
-                                PlatformLogger.w(TAG, "[setup] node-switcher reload after claim failed: ${e.message}")
+                                PlatformLogger.w(TAG, "[setup] node-switcher reload after claim failed: ${errorForLog(e)}")
                             }
 
                             // After setup completes, Python resumes and starts remaining 12 services
@@ -6410,6 +5980,9 @@ private fun CIRISAppSession(
                             // Hold a STABLE reconfiguring state while the runtime
                             // reloads and :4243 rebinds — no Setup↔Startup↔Interact↔Login cycle.
                             reconfiguring = true
+                            // This run of setup is over, and so are its answers. A device it left without an owner opens
+                            // setup again after the hold: on the first step, not on this run's finished page.
+                            setupViewModel.resetState()
                             currentScreen = Screen.Startup
                         }
                     },
@@ -6436,11 +6009,7 @@ private fun CIRISAppSession(
                 PlatformLogger.d(TAG, "[Screen.ServerConnection] Rendering server connection screen")
                 ServerConnectionScreen(
                     viewModel = serverConnectionViewModel,
-                    // CSD-084: back returns to where a person can act. Without
-                    // a session that is Login (the chip that opened this);
-                    // with one it is home, which is Contacts on a node-only
-                    // install, never the agent's Interact.
-                    onBack = { currentScreen = if (currentAccessToken != null) homeTarget() else Screen.Login }
+                    onBack = { currentScreen = serverConnectionBack(hasSession = currentAccessToken != null && !appSession.elsewhere.asks, home = homeTarget()) }
                 )
             }
 
@@ -6448,13 +6017,15 @@ private fun CIRISAppSession(
                 // Catch-up guided flow for an existing logged-in owner with NO
                 // fed-ID: name → announce decision → confirm → upgrade-owner.
                 PlatformLogger.d(TAG, "[Screen.AddFederationId] Rendering add-federation-id screen")
-                AddFederationIdScreen(
-                    viewModel = nodeSwitcherViewModel,
-                    // Return to wherever we came from: Manage Nodes for the manual
-                    // entry, Interact for the post-login catch-up auto-present.
-                    onBack = { currentScreen = addFederationIdReturnScreen },
-                    onDone = { currentScreen = addFederationIdReturnScreen },
-                )
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    AddFederationIdScreen(
+                        viewModel = nodeSwitcherViewModel,
+                        // Return to wherever we came from: Manage Nodes for the manual
+                        // entry, Interact for the post-login catch-up auto-present.
+                        onBack = { currentScreen = addFederationIdReturnScreen },
+                        onDone = { currentScreen = addFederationIdReturnScreen },
+                    )
+                }
             }
             // ── 2.9.4 — CEG 0.6 layer hubs (Identities · Trust · Policies) ──
             Screen.LayerAgent -> ai.ciris.mobile.shared.ui.screens.commons.LayerHubScreen(
@@ -6474,8 +6045,7 @@ private fun CIRISAppSession(
             } // close unplacedScreens
 
             val mainScreenContent: @Composable (androidx.compose.ui.Modifier) -> Unit = { contentModifier ->
-                // Wide: the call bar across the top. Phone: at the bottom, above the shell's navigation.
-                val barOnTop = !ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow.current
+                val barOnTop = ai.ciris.mobile.shared.ui.screens.callBarOnTop(ai.ciris.mobile.shared.ui.theme.LocalLayoutBand.current, currentScreen)
                 androidx.compose.foundation.layout.Column(modifier = contentModifier) {
                 if (barOnTop) { callBar(); liveBar() }
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.weight(1f).fillMaxWidth()) {
@@ -6529,6 +6099,12 @@ private fun CIRISAppSession(
             // Pre-login screens have no shell and fill the window.
             val hasAgentNow = clientMode?.isAgent ?: false
             var showStop by remember { mutableStateOf(false) }
+            var sessionRole by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(currentAccessToken, hasAgentNow) {
+                sessionRole = null // what the session before could do says nothing about this one
+                val token = currentAccessToken
+                if (token != null && hasAgentNow) sessionRole = apiClient.getSessionRole(token = token)
+            }
             val stopOutcome by interactViewModel.stopOutcome.collectAsState()
             // The shell reads no circle (CSD-149 §2.10): `/state` says where it stands by destination
             // (nav_map.opening_destinations, CIRISClient#543).
@@ -6545,7 +6121,7 @@ private fun CIRISAppSession(
                     Screen.NetworkIdentity, Screen.NetworkTrustGraph, Screen.NetworkPeers,
                     Screen.NetworkInterfaces, Screen.NetworkPaths, Screen.NetworkAnnounces, Screen.NetworkQueue,
                     Screen.NetworkDiagnostics, Screen.NetworkContent -> Screen.LayerGlobalCommons
-                    is Screen.NetworkPeerDetail -> Screen.NetworkPeers
+                    is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
                     is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
                     is Screen.Call -> (currentScreen as Screen.Call).room
                     is Screen.RemoteNode -> Screen.MyDevices
@@ -6556,14 +6132,18 @@ private fun CIRISAppSession(
                     // longer in. Their placement answers it now.
                     Screen.GraphMemory -> Screen.Memory
                     Screen.SkillStudio -> Screen.Adapters
-                    Screen.VizSettings -> Screen.Settings
-                    Screen.ServerConnection, Screen.ClaimNode -> Screen.Interact
-                    Screen.VerifyAgent -> Screen.ManageNodes
+                    Screen.VizSettings -> interfaceBack(InterfaceDoor.from, hasAgentNow)
+                    Screen.ServerConnection -> Screen.Interact
+                    Screen.ClaimNode -> claimReturnScreen
+                    Screen.VerifyAgent -> verifyAgentReturnScreen
                     else -> null
                 }
                 if (legacy != null) return@run legacy
                 destinationsBack(currentScreen, hasAgentNow)
             }
+            // Help opens over the pages without a shell, where there is no More to find it under yet (CSD-042). One door around
+            // both, so a start that ends while Help is read doesn't close it.
+            ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion, offered = !showSidebar) {
             if (!showSidebar) {
                 mainScreenContent(androidx.compose.ui.Modifier.fillMaxSize())
             } else {
@@ -6576,10 +6156,13 @@ private fun CIRISAppSession(
                     hostsComposer = screenHostsComposer(currentScreen),
                     onBack = shellBack?.let { target -> { currentScreen = target } },
                     onDestination = { d -> currentScreen = firstPage(d) },
-                    onStop = { interactViewModel.clearStopOutcome(); showStop = true },
+                    onStop = { interactViewModel.clearStopOutcome(); showStop = true }
+                        .takeIf { ai.ciris.mobile.shared.ui.shell.stopOffered(hasAgentNow, sessionRole) },
                     onOpen = { target -> currentScreen = target },
                     // A group's page is named for its group (CSD-103 §1): the row on People that opened it said which.
-                    openedName = groupPageName.takeIf { groupPage != null && (currentScreen == Screen.CommunityRoster || currentScreen == Screen.AffiliationsRoster) },
+                    openedName = (currentScreen as? Screen.CommunityRoster)?.name ?: (currentScreen as? Screen.AffiliationsRoster)?.name,
+                    device = if (elsewhere) nameInUse else null,
+                    onDevice = { currentScreen = Screen.ServerConnection },
                     // CSD-146: the owner's stop, from the agent's conditions, with the owner's one-step resume.
                     notice = {
                         ai.ciris.mobile.shared.ui.shell.NoticePlace(
@@ -6596,7 +6179,8 @@ private fun CIRISAppSession(
                     }
                 }
             }
-            ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut)
+            }
+            ai.ciris.mobile.shared.ui.shell.SignOutConfirm(signOut, elsewhere = elsewhere || awayFromOwn)
 
             // ─── The sign-in sheet (CIRISClient#386, #388) ──────────────────
             // Over the app only: Login and the wizard are sign-in surfaces of
@@ -6618,6 +6202,7 @@ private fun CIRISAppSession(
                     tokenManager.clearInteractiveLoginNeeded()
                     sessionRenewal.onFreshSession()
                     signInLock.onInteractiveSignIn()
+                    appSession.elsewhere.signedIn()
                     handOffToInteract(interactViewModel, billingViewModel, adaptersViewModel)
                     signInSheetReason = null
                 }
@@ -6647,24 +6232,21 @@ private fun CIRISAppSession(
                                             adoptSession(auth.access_token)
                                             // The same ID token is billing's credential (.env).
                                             envFileUpdater.updateEnvWithToken(result.idToken)
-                                                .onFailure { e -> platformLog(TAG, "[ERROR][auth] could not write the billing token: ${e.message}") }
+                                                .onFailure { e -> platformLog(TAG, "[ERROR][auth] could not write the billing token: ${errorForLog(e)}") }
                                             // Already exchanged: tell TokenManager without a second exchange.
                                             tokenManager.handleNewToken(result.idToken, result.provider, exchange = false)
                                             signedIn(ai.ciris.mobile.shared.models.SignInMethod.fromProvider(result.provider))
                                             platformLog(TAG, "[INFO][auth] signed in again from the sheet (${result.provider})")
                                         } catch (e: Exception) {
-                                            platformLog(TAG, "[ERROR][auth] sheet sign-in exchange failed: ${e::class.simpleName}: ${e.message}")
-                                            signInSheetError = loginRefusalText(e)
-                                                ?: if ((e.message ?: "").contains("auth_personal_install_observer_blocked"))
-                                                    LocalizationHelper.getString("mobile.login_wrong_account_body_generic")
-                                                else LocalizationHelper.getString("mobile.session_sheet_failed")
+                                            platformLog(TAG, "[ERROR][auth] sheet sign-in exchange failed: ${errorForLog(e)}")
+                                            signInSheetError = signInSheetLine(e)
                                         } finally {
                                             signInSheetBusy = false
                                             signInSheetStatus = null
                                         }
                                     }
                                     is NativeSignInResult.Error -> {
-                                        platformLog(TAG, "[WARN][auth] sheet sign-in failed: ${result.message}")
+                                        platformLog(TAG, "[WARN][auth] sheet sign-in failed: ${wordsForLog(result.message)}")
                                         signInSheetBusy = false
                                         signInSheetStatus = null
                                         signInSheetError = LocalizationHelper.getString("mobile.session_sheet_failed")
@@ -6689,9 +6271,8 @@ private fun CIRISAppSession(
                                     signedIn(ai.ciris.mobile.shared.models.SignInMethod.PASSWORD)
                                     platformLog(TAG, "[INFO][auth] signed in again from the sheet (password)")
                                 } catch (e: Exception) {
-                                    platformLog(TAG, "[ERROR][auth] sheet password sign-in failed: ${e::class.simpleName}: ${e.message}")
-                                    signInSheetError = loginRefusalText(e)
-                                        ?: LocalizationHelper.getString("mobile.login_error_invalid_credentials")
+                                    platformLog(TAG, "[ERROR][auth] sheet password sign-in failed: ${errorForLog(e)}")
+                                    signInSheetError = signInSheetLine(e)
                                 } finally {
                                     signInSheetBusy = false
                                     signInSheetStatus = null
@@ -6713,12 +6294,15 @@ private fun CIRISAppSession(
                     },
                 )
             }
+            appSession.leaving?.let { ai.ciris.mobile.shared.ui.shell.ConnectLeaves(it) }
             if (showStop) {
                 ai.ciris.mobile.shared.ui.shell.StopSheet(
                     hasAgent = hasAgentNow,
+                    device = if (elsewhere) nameInUse else null,
                     outcome = stopOutcome,
                     onConfirm = { interactViewModel.shutdown(emergency = true) },
                     onDismiss = { showStop = false; interactViewModel.clearStopOutcome() },
+                    onCheckAgain = interactViewModel::checkStopAgain,
                 )
             }
         } // close MaterialTheme
@@ -6781,232 +6365,6 @@ private fun handOffToSetup(
 }
 
 /**
- * Check if setup is required via the BRAIN's `/v1/setup/status`.
- * Uses the API client for platform-independent HTTP handling.
- *
- * `/v1/setup` is split across the two services (FSD §2): `status` + `complete`
- * are the brain's, `root` / `owned-nodes` / `claim-remote` are the node's. So the
- * primary probe goes to [apiBaseUrl] and every degrade path — which asks the node
- * whether it is reachable and owned — goes to [nodeBaseUrl].
- *
- * @param apiBaseUrl base URL of the Python brain (serves /v1/setup/status)
- * @param nodeBaseUrl base URL of the ciris-server node (serves /v1/setup/owned-nodes)
- * @param maxRetries Maximum number of retries on connection error (0 = no retries, just fail)
- * @param onStatusUpdate Optional callback to update status message during retries
- * @return true if setup is required, false if not, null if server unreachable after retries
- */
-private suspend fun checkFirstRunStatus(
-    apiBaseUrl: String,
-    nodeBaseUrl: String,
-    maxRetries: Int = 0,
-    onStatusUpdate: ((String) -> Unit)? = null
-): Boolean? {
-    // THE NODE PROBE MUST GO TO THE NODE.
-    //
-    // On desktop `Main.kt` resolves BOTH apiBaseUrl and nodeBaseUrl from
-    // `CIRIS_NODE_URL ?: CIRIS_API_URL ?: :4243`, and the launcher sets
-    // CIRIS_API_URL to the AGENT's :8080. So on a run-without-AI install the
-    // parameter named `nodeBaseUrl` is the agent port, and every "is the node
-    // up?" question in this function was asked of a process that had already
-    // handed off — 61 probes of :8080 and not one of :4243, then "Backend
-    // unreachable" while the reviver logged a healthy node (CIRISClient#48).
-    //
-    // ActiveBackend knows which backend is serving and LOCAL_NODE_URL is the
-    // resolved address #26 established as the single source of truth, so ask
-    // those rather than a parameter that means different things per platform.
-    val nodeUrl = if (ActiveBackend.endpoint == NODE_ONLY_ENDPOINT) {
-        ActiveBackend.endpoint.baseUrl(LOOPBACK_HOST)
-    } else {
-        nodeBaseUrl
-    }
-
-    var attempts = 0
-    while (attempts <= maxRetries) {
-        try {
-            // THE NODE DOES NOT SERVE /v1/setup/status (CIRISClient#48).
-            //
-            // After a run-without-AI hand-off the agent is gone and only the
-            // node on :4243 answers, but this kept asking :8080 — 61 attempts
-            // on every desktop — and then parked the app on "Backend
-            // unreachable. Please restart the app." while the client's OWN
-            // reviver was logging a healthy :4243 a few lines away.
-            //
-            // This is the third caller found still pinned to the agent base URL
-            // after the switch moved (#43 was the node URL, #47 the service
-            // roster). The question here is "is setup still required", and for
-            // a node the answer is settled by its ANSWERING: the flag was
-            // recorded, the hand-off happened, and a node that responds is a
-            // configured one. Retries still apply, so a node mid-rebind is
-            // waited for rather than declared unreachable.
-            if (ActiveBackend.endpoint == NODE_ONLY_ENDPOINT) {
-                if (isNodeReachable(nodeUrl)) {
-                    // ANSWERING IS NOT OWNED. This branch used to return
-                    // "setup complete" the moment the node answered, which is
-                    // right after the run-without-AI hand-off (#48: that node
-                    // was claimed before the agent left) and wrong for a node
-                    // nobody has claimed yet: the Android leg of the
-                    // five-platform gate (run 36600766576) met a fresh
-                    // ciris-server, was told it was configured, rendered Login
-                    // with isFirstRun=false, and "Local login" opened a
-                    // password form for an owner that did not exist. Desktop
-                    // never saw it only because its ActiveBackend was still
-                    // the agent pin at this point, so it took the
-                    // /v1/setup/status + probeNodeOwnership path below and got
-                    // FRESH. Ask the node the same two questions here.
-                    val ownership = probeNodeOwnership(nodeUrl)
-                    if (ownership == NodeOwnership.FRESH) {
-                        platformLog(
-                            "checkFirstRunStatus",
-                            "[INFO] backend is the node on :${ActiveBackend.endpoint.port} and it answers, " +
-                                "but it has no owner (FRESH) — first run",
-                        )
-                        return true
-                    }
-                    platformLog(
-                        "checkFirstRunStatus",
-                        "[INFO] backend is the node on :${ActiveBackend.endpoint.port} and it answers, " +
-                            "$ownership — setup complete",
-                    )
-                    return false
-                }
-                onStatusUpdate?.invoke(LocalizationHelper.getString("mobile.status_checking_setup"))
-                attempts++
-                if (attempts <= maxRetries) kotlinx.coroutines.delay(500)
-                continue
-            }
-
-            platformLog("checkFirstRunStatus", "[INFO] Attempt ${attempts + 1}/${maxRetries + 1}: Checking setup status at $apiBaseUrl")
-            val client = CIRISApiClient(apiBaseUrl)
-            val setupStatus = client.getSetupStatus()
-            platformLog("checkFirstRunStatus", "[INFO] Got setup status: setup_required=${setupStatus.data.setup_required}")
-
-            // "IS THIS A FIRST RUN?" DEPENDS ON TWO STORES, AND THIS ASKED ONE.
-            //
-            // The brain answers from its own config; the NODE independently knows
-            // whether it has ever been claimed. They can disagree, and when they do
-            // the node is decisive — an owned node is CONFIGURED, whatever the
-            // brain's .env says. Observed live (CIRISAgent#1061):
-            //
-            //     brain /v1/setup/status      setup_required=true    (.env was gone)
-            //     node  /v1/setup/owned-nodes owner present          <- decisive
-            //
-            // The user got the first-run login, and a Google sign-in there was
-            // CORRECTLY refused (auth.oauth.no_local_identity — the owner was a
-            // local credential with no OAuth identity linked). Every layer behaved
-            // as written; the node looked broken while being right every time. It
-            // was reported as "OAuth is broken" and was neither first-run nor
-            // broken OAuth.
-            //
-            // Note where the rule already lived: BOTH degrade branches below
-            // consult nodeHasOwner() and explain why. The happy path — the one
-            // that runs when nothing is wrong — was the only place it was missing.
-            // Re-entering the wizard here would re-claim a node that already has
-            // an owner, so this is a correctness fix, not just a UX one.
-            // ...AND THE BRAIN MUST ALREADY HAVE ITS CONFIG. This is the half I
-            // got wrong in 2.9.26 (CIRISAgent#1075).
-            //
-            // An owned node means DO NOT RE-CLAIM THE NODE. It does not mean the
-            // brain is configured — they are two different stores, which is the
-            // whole point of #1061, and I applied that lesson in one direction
-            // only. Skipping the wizard on node-ownership alone left a brain with
-            // no .env, and the brain's remaining 12 services start ONLY from
-            // POST /v1/setup/complete -> runtime.resume_from_first_run():
-            //
-            //     Config: ~/ciris/.env — NOT FOUND (first run will create it)
-            //     [FIRST-RUN] 10/10 minimal services started
-            //     ...wizard skipped, user signed in...
-            //     cognitiveState=SETUP forever, telemetry/audit/LLM bus absent,
-            //     every /v1/system/*, /v1/audit/* and add-provider call 503.
-            //
-            // The agent could not even be given an LLM provider to escape with.
-            //
-            // So: node-ownership suppresses the CLAIM, never the setup. If the
-            // brain has no config, the wizard runs.
-            if (setupStatus.data.setup_required && nodeHasOwner(nodeUrl)) {
-                // An OWNED node is not a first run, whether or not the brain is
-                // configured. The two cases diverge AFTER this point:
-                //
-                //   owned + brain configured    -> sign in, full AGENT UI
-                //   owned + brain unconfigured  -> ClientMode.NODE, node UI
-                //
-                // The second is a legitimate state, not a broken agent: the node
-                // works and the cognitive half was never set up. Forcing the wizard
-                // there (which is what I did in the first pass at this) shows setup
-                // to someone who may only want a node.
-                //
-                // It is NOT a dead end. The brain still starts its 10 first-run
-                // services, and Settings offers "set up the agent", which enters the
-                // wizard directly. Deliberately NOT the existing rerun-setup path:
-                // that deletes .env and restarts, and with no .env to delete it
-                // restarts into this same state — a loop.
-                //
-                // Which of the two it is is the gate's question, not this one's
-                // (brainUnconfiguredFrom, CIRISClient#605). A `brainHasConfig`
-                // read from this status's `has_env_file` used to be logged here;
-                // it was always true, since a v0.7.5 node sends no has_env_file.
-                platformLog(
-                    "checkFirstRunStatus",
-                    "[INFO] node has an OWNER → NOT first-run. Sign in; whether the AI assistant is set up is the gate's to read.",
-                )
-                return false
-            }
-            return setupStatus.data.setup_required
-        } catch (e: Exception) {
-            // FAST-PATH degrade (ciris-server node client): a 404 / deserialize
-            // failure from /v1/setup/status means the node simply does NOT serve the
-            // agent setup-status endpoint (ciris-server has /v1/setup/root +
-            // /v1/setup/claim-remote, not /v1/setup/status). That is NOT transient —
-            // retrying 60× hangs "waiting for backend" ~30s. If the node's read API
-            // answers, treat as fresh first-run IMMEDIATELY → straight to the wizard.
-            val absent = e::class.simpleName?.contains("NoTransformation") == true ||
-                e.message?.contains("404") == true ||
-                e.message?.contains("/v1/setup/status") == true
-            if (absent && isNodeReachable(nodeUrl)) {
-                // OWNER-AWARE degrade: setup-status is unavailable, but a node
-                // that already has an OWNER — claimed OR legacy-owned — is
-                // CONFIGURED, not first-run. Only a genuinely FRESH node is
-                // first-run. Without this, the post-setup runtime reload (during
-                // which setup-status is briefly unreachable / the node-fold
-                // rebinds 4243) degrades to first-run and the app loops the
-                // wizard/login forever on an owned node.
-                if (nodeHasOwner(nodeUrl)) {
-                    platformLog("checkFirstRunStatus", "[INFO] setup-status absent but node has an OWNER → configured, NOT first-run")
-                    return false
-                }
-                platformLog("checkFirstRunStatus", "[INFO] /v1/setup/status absent + node reachable + no owner → first-run (fast degrade)")
-                return true
-            }
-            attempts++
-            if (attempts <= maxRetries) {
-                platformLog("checkFirstRunStatus", "[INFO] Connection error, retrying in 500ms... (${e::class.simpleName})")
-                onStatusUpdate?.invoke(LocalizationHelper.getString("mobile.startup_waiting_backend", mapOf("attempt" to attempts.toString())))
-                kotlinx.coroutines.delay(500)
-            } else {
-                platformLog("checkFirstRunStatus", "[ERROR] Failed to check setup status after ${maxRetries + 1} attempts: ${e::class.simpleName}: ${e.message}")
-                // GRACEFUL DEGRADE (ciris-server node client): /v1/setup/status may be
-                // unavailable or shaped differently on a node that is otherwise up.
-                // If the node's read API answers (GET /v1/identity 2xx), treat this
-                // as a fresh first-run so the app reaches the federation-ID wizard
-                // instead of dead-ending on "Backend unreachable".
-                if (isNodeReachable(nodeUrl)) {
-                    // OWNER-AWARE (see the fast-degrade branch above): an owned
-                    // node is configured, not first-run — don't loop the wizard
-                    // just because setup-status is transiently unreachable.
-                    if (nodeHasOwner(nodeUrl)) {
-                        platformLog("checkFirstRunStatus", "[INFO] setup status unavailable but node has an OWNER → configured, NOT first-run")
-                        return false
-                    }
-                    platformLog("checkFirstRunStatus", "[INFO] Node reachable but setup status unavailable + no owner - treating as first-run")
-                    return true
-                }
-                return null
-            }
-        }
-    }
-    return null
-}
-
-/**
  * Lightweight node-up probe for the local ciris-server read API.
  * GET /v1/identity returning any 2xx means the node is serving.
  */
@@ -7044,53 +6402,6 @@ private suspend fun isNodeReachable(nodeBaseUrl: String): Boolean {
         false
     }
 }
-
-/**
- * Which of the [NodeOwnership] states is the local node in?
- *
- * Reads the two NODE-side signals (FSD §5) and never `/v1/auth/owner-hint`:
- *
- * 1. `GET /v1/setup/owned-nodes` → the CEG owner-binding projection, the same
- *    predicate `require_owner_bound` consults at every owner-gated operation.
- * 2. `GET /v1/setup/status` → the NODE's own first-run predicate (does an active
- *    ROOT WaCert exist), which separates a LEGACY_OWNED node from a FRESH one.
- *
- * Best-effort: a failed owner-binding probe reads as "no binding" and a failed
- * WaCert probe reads as "unknown", which together degrade to [NodeOwnership.FRESH]
- * — the pre-2.9.14 assumption.
- */
-private suspend fun probeNodeOwnership(nodeBaseUrl: String): NodeOwnership {
-    val client = CIRISApiClient(nodeBaseUrl)
-    val ownerBinding = try {
-        client.getOwnedNodes(nodeBaseUrl).owner
-    } catch (e: Exception) {
-        platformLog("probeNodeOwnership", "[DEBUG] owned-nodes probe failed: ${e.message?.take(80)}")
-        null
-    }
-    // Short-circuit: an owner-binding is decisive, no second probe needed.
-    if (!ownerBinding.isNullOrBlank()) return NodeOwnership.CLAIMED
-    val nodeSetupRequired = try {
-        client.getSetupStatus().data.setup_required
-    } catch (e: Exception) {
-        platformLog("probeNodeOwnership", "[DEBUG] node setup-status probe failed: ${e.message?.take(80)}")
-        null
-    }
-    val state = nodeOwnershipFrom(ownerBinding, nodeSetupRequired)
-    platformLog(
-        "probeNodeOwnership",
-        "[INFO] $state (owner_binding=${ownerBinding ?: "<none>"}, node_setup_required=$nodeSetupRequired)",
-    )
-    return state
-}
-
-/**
- * Does the local node already have an OWNER — in EITHER form? A claimed node and a
- * legacy-owned node are both CONFIGURED (not first-run) even when the brain's
- * /v1/setup/status is transiently unavailable, e.g. during the post-setup runtime
- * reload while the node-fold rebinds 4243.
- */
-private suspend fun nodeHasOwner(nodeBaseUrl: String): Boolean =
-    probeNodeOwnership(nodeBaseUrl).isOwned
 
 /**
  * Category-based navigation for the top bar.
@@ -7594,13 +6905,8 @@ internal sealed class Screen {
     object IdentityManagement : Screen()
     // Accord (HUMANITY_ACCORD — constitutional 2/3 kill-switch + holder roster).
     object Accord : Screen()
-    object DutyConferral : Screen()
     // Trust root (card: Accord) — a detail of the Accord card, not a nav row.
     object TrustRoot : Screen()
-    // Provision Accord Holder (mint a portable-2FA accord-holder identity).
-    object ProvisionAccordHolder : Screen()
-    // Accord Genesis Ceremony (stand up a new mesh's 2-of-3 human kill-switch).
-    object AccordCeremony : Screen()
 
     // Holistic SAFETY surface (CIRISServer v0.4.6 /v1/safety/*) — moderation +
     // child-safety as first-class fabric primitives, built ahead of content.
@@ -7630,8 +6936,9 @@ internal sealed class Screen {
      * Parameterised peer-detail route (2.9.4 T-E-UI Batch A). The only
      * federation sub-screen that takes runtime state; rendered via the
      * existing `is Screen.NetworkPeerDetail` arm in the `when` dispatch.
+     * [from] is the page the peer was opened on, the list or the trust graph: back returns to it.
      */
-    data class NetworkPeerDetail(val keyId: String) : Screen()
+    data class NetworkPeerDetail(val keyId: String, val from: Screen = NetworkPeers) : Screen()
 
     // 2.9.4 — 5 CEG 0.6 cohort-scope layer hubs (Identities · Trust · Policies).
     // Phase A: each renders LayerHubScreen with the appropriate CohortScope.
@@ -7645,8 +6952,9 @@ internal sealed class Screen {
     // Communities and affiliations (CSD-102, CSD-103): who is in each room
     // (People) and the rooms you talk in (Chats), one per tier. The community
     // itself renders on LayerLocalCommunity / LayerGlobalCommunities.
-    object CommunityRoster : Screen()
-    object AffiliationsRoster : Screen()
+    /** One group's page (CSD-103 §1): the group whose row on People opened it, and the name that row read. */
+    data class CommunityRoster(val group: String? = null, val name: String? = null) : Screen()
+    data class AffiliationsRoster(val group: String? = null, val name: String? = null) : Screen()
     object CommunityChats : Screen()
     object AffiliationsChats : Screen()
     object LayerGlobalCommons : Screen()
@@ -7672,19 +6980,12 @@ internal sealed class Screen {
  */
 
 /**
- * A sign-in refusal in the reader's language, or null when [e] is not one the
- * node typed (CIRISClient#70). The node's `reason_id` is a bundle key
- * (`auth.login.ambiguous_name`, `auth.login.invalid_credentials`, …); when the
- * bundle lacks it, the node's own English is still better than our guess.
+ * What the sign-in sheet says of a sign-in that threw, in the reader's language: the node's reason (CIRISClient#70), or
+ * that it did not work. The sheet is over the open app, so it does not say what the Login screen says of no answer.
  */
-private fun loginRefusalText(e: Throwable): String? {
-    val refusal = e as? ai.ciris.mobile.shared.api.NodeRefusal ?: return null
-    refusal.reasonId?.let { id ->
-        val text = LocalizationHelper.getString(id)
-        if (text != id && text.isNotBlank()) return text
-    }
-    return refusal.detail
-}
+private fun signInSheetLine(e: Throwable): String =
+    loginOutcomeOf(e).takeIf { it != LoginOutcome.NoAnswer() }?.now()
+        ?: LocalizationHelper.getString("mobile.session_sheet_failed")
 
 /**
  * WHERE BACK GOES, FOR A CARD THE SHELL PLACES.
@@ -7696,6 +6997,22 @@ private fun loginRefusalText(e: Throwable): String? {
  * is not placed" — the caller decides.
  */
 private fun placedBackTarget(screen: Screen, hasAgent: Boolean): Screen? = destinationsBack(screen, hasAgent)
+
+/**
+ * What a landing on the home screen asks (CSD-086): this device's owner again, and from that answer whether to offer Add
+ * Federation ID. A landing that is left before the answer offers nothing: what the view model holds then is an earlier one,
+ * and the person is on another page by now.
+ */
+internal suspend fun homeOffersFederationId(nodes: NodeSwitcherViewModel): Boolean {
+    try {
+        nodes.reload()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w("CIRISApp", "[fed-id-catchup] owned-nodes reload failed: ${errorForLog(e)}")
+    }
+    return nodes.ownerHasFedId.value == false
+}
 
 /**
  * The screens whose composer owns the bottom edge: Interact and a user/pair
@@ -7762,11 +7079,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     is Screen.RemoteNode -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.OwnedAgents -> ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents
     Screen.Accord -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
-        Screen.DutyConferral -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
         // Trust root (card: Accord): a detail of the Accord card keeps it lit.
         Screen.TrustRoot -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
-    Screen.ProvisionAccordHolder -> ai.ciris.mobile.shared.ui.nav.NavSurface.ProvisionAccordHolder
-    Screen.AccordCeremony -> ai.ciris.mobile.shared.ui.nav.NavSurface.AccordCeremony
     Screen.Moderation -> ai.ciris.mobile.shared.ui.nav.NavSurface.Moderation
     Screen.ChildSafety -> ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety
     Screen.Storage -> ai.ciris.mobile.shared.ui.nav.NavSurface.Storage
@@ -7783,8 +7097,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.LayerGlobalCommons -> ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons
     Screen.Commons -> ai.ciris.mobile.shared.ui.nav.NavSurface.Commons
     // Communities and affiliations (CSD-103)
-    Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
-    Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
+    is Screen.CommunityRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster
+    is Screen.AffiliationsRoster -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster
     Screen.CommunityChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats
     Screen.AffiliationsChats -> ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats
     Screen.Help -> ai.ciris.mobile.shared.ui.nav.NavSurface.Help
@@ -7793,8 +7107,7 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     // 1. Pre-shell: no sidebar (the same four `showSidebar` drops), so no surface.
     Screen.Startup, Screen.Login, Screen.Setup, Screen.ServerConnection -> null
     is Screen.MeshUpgraded -> null
-    // 2. In-shell leaves of Nodes — both of ClaimNode's entries and
-    //    VerifyAgent's entry and exit are Manage Nodes / the shell — keep the
+    // 2. In-shell leaves of Nodes, wherever they were opened from, keep the
     //    Nodes card lit, the convention UserChat -> Contacts states above.
     Screen.ClaimNode, Screen.VerifyAgent -> ai.ciris.mobile.shared.ui.nav.NavSurface.Nodes
     // 3. No single parent: AddFederationId returns to whoever called it and can
@@ -7843,8 +7156,6 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.Delegations -> Screen.Delegations
     ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement -> Screen.IdentityManagement
     ai.ciris.mobile.shared.ui.nav.NavSurface.Accord -> Screen.Accord
-    ai.ciris.mobile.shared.ui.nav.NavSurface.ProvisionAccordHolder -> Screen.ProvisionAccordHolder
-    ai.ciris.mobile.shared.ui.nav.NavSurface.AccordCeremony -> Screen.AccordCeremony
     // Safety parent routes to its first child (Moderation); the two leaves map 1:1.
     ai.ciris.mobile.shared.ui.nav.NavSurface.Moderation -> Screen.Moderation
     ai.ciris.mobile.shared.ui.nav.NavSurface.ChildSafety -> Screen.ChildSafety
@@ -7861,8 +7172,8 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommunities -> Screen.LayerGlobalCommunities
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerAffiliations -> Screen.LayerAffiliations
     // Communities and affiliations (CSD-103)
-    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster
-    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster
+    ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityRoster -> Screen.CommunityRoster()
+    ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsRoster -> Screen.AffiliationsRoster()
     ai.ciris.mobile.shared.ui.nav.NavSurface.CommunityChats -> Screen.CommunityChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.AffiliationsChats -> Screen.AffiliationsChats
     ai.ciris.mobile.shared.ui.nav.NavSurface.LayerGlobalCommons -> Screen.LayerGlobalCommons
@@ -7874,8 +7185,9 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
 /**
  * Theme picker dialog - accessible from top bar gear menu.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThemePickerDialog(
+internal fun ThemePickerDialog(
     currentTheme: ColorTheme,
     currentBrightness: BrightnessPreference,
     onThemeSelected: (ColorTheme) -> Unit,
@@ -7884,10 +7196,10 @@ private fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(localizedString("mobile.nav_app_theme")) },
+        title = { Text(localizedString("mobile.nav_app_theme"), modifier = Modifier.wholeWords()) },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testableVerticalScroll("theme_picker"),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // Brightness selection
@@ -7896,7 +7208,7 @@ private fun ThemePickerDialog(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium
                 )
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -7904,7 +7216,7 @@ private fun ThemePickerDialog(
                         FilterChip(
                             selected = currentBrightness == pref,
                             onClick = { onBrightnessSelected(pref) },
-                            label = { Text(pref.displayName) }
+                            label = { Text(localizedString(pref.nameKey), modifier = Modifier.wholeWords()) }
                         )
                     }
                 }
@@ -7917,7 +7229,7 @@ private fun ThemePickerDialog(
                 )
 
                 val themes = ColorTheme.entries.toList()
-                val chunkedThemes = themes.chunked(4)
+                val chunkedThemes = themes.chunked(3)
 
                 chunkedThemes.forEach { row ->
                     Row(
@@ -7933,7 +7245,7 @@ private fun ThemePickerDialog(
                             )
                         }
                         // Fill remaining space
-                        repeat(4 - row.size) {
+                        repeat(3 - row.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -7972,7 +7284,7 @@ private fun ThemeColorChip(
             .clickable { onClick() }
     ) {
         Column(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Color dots
@@ -7995,9 +7307,12 @@ private fun ThemeColorChip(
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = theme.displayName,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1
+                text = localizedString(theme.nameKey),
+                // As small as on the settings page: a tile is narrower here, and some names are one long word.
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.wholeWords()
             )
         }
     }

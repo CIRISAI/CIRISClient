@@ -13,9 +13,10 @@ import ai.ciris.mobile.shared.models.LadderRung
 import ai.ciris.mobile.shared.models.safety.ModerationDuty
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.viewmodels.AdminLadderState
 import ai.ciris.mobile.shared.viewmodels.AdminLadderViewModel
+import ai.ciris.mobile.shared.viewmodels.HeldRows
 import ai.ciris.mobile.shared.viewmodels.NodeDelegations
 import ai.ciris.mobile.shared.viewmodels.SafetyViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -113,7 +113,6 @@ fun ModerationScreen(
      * does not know must say so.
      */
     nodeEdition: ai.ciris.mobile.shared.models.capability.NodeEdition,
-    onBack: () -> Unit,
     /** Navigate to the delegation flow (Family → Delegation), if present. */
     onOpenDelegation: (() -> Unit)? = null,
     /**
@@ -137,13 +136,6 @@ fun ModerationScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.moderation_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testable("btn_moderation_back")) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -170,6 +162,7 @@ fun ModerationScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     SectionHeader(CIRISIcons.handler, localizedString("mobile.moderation_community_section"))
+                    rememberTextInputDriver("input_moderation_community", state.communityKeyId, onValueChange = viewModel::setCommunityKeyId)
                     OutlinedTextField(
                         value = state.communityKeyId,
                         onValueChange = viewModel::setCommunityKeyId,
@@ -187,7 +180,7 @@ fun ModerationScreen(
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
                         onClick = { viewModel.loadNamedModerator() },
-                        modifier = Modifier.testable("btn_load_named_moderator"),
+                        modifier = Modifier.testableWithHandler("btn_load_named_moderator") { viewModel.loadNamedModerator() },
                     ) {
                         if (state.namedModeratorLoading) {
                             CircularProgressIndicator(
@@ -203,7 +196,9 @@ fun ModerationScreen(
                     // Never-asked, could-not-ask and quiesce are three different
                     // things on a fail-secure invariant, and a blank drew all three.
                     Spacer(Modifier.height(10.dp))
-                    NamedModeratorVerdictBlock(state)
+                    Column(Modifier.fillMaxWidth().testable("state_moderation_moderator", namedModeratorState(state))) {
+                        NamedModeratorVerdictBlock(state)
+                    }
                 }
             }
 
@@ -230,13 +225,14 @@ fun ModerationScreen(
                             RadioButton(
                                 selected = state.selectedDuty == duty,
                                 onClick = { viewModel.setDuty(duty) },
-                                modifier = Modifier.testable("duty_${duty.name.lowercase()}"),
+                                modifier = Modifier.testableWithHandler("duty_${duty.name.lowercase()}") { viewModel.setDuty(duty) },
                             )
                             Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
 
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_allegation_type", state.allegationType, onValueChange = viewModel::setAllegationType)
                     OutlinedTextField(
                         value = state.allegationType,
                         onValueChange = viewModel::setAllegationType,
@@ -245,6 +241,7 @@ fun ModerationScreen(
                         modifier = Modifier.fillMaxWidth().testable("input_allegation_type"),
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_moderation_targets", state.targetKeyIdsRaw, onValueChange = viewModel::setTargetKeyIdsRaw)
                     OutlinedTextField(
                         value = state.targetKeyIdsRaw,
                         onValueChange = viewModel::setTargetKeyIdsRaw,
@@ -252,6 +249,7 @@ fun ModerationScreen(
                         modifier = Modifier.fillMaxWidth().testable("input_moderation_targets"),
                     )
                     Spacer(Modifier.height(8.dp))
+                    rememberTextInputDriver("input_moderation_note", state.reportNote, onValueChange = viewModel::setReportNote)
                     OutlinedTextField(
                         value = state.reportNote,
                         onValueChange = viewModel::setReportNote,
@@ -262,7 +260,7 @@ fun ModerationScreen(
                     Button(
                         onClick = { viewModel.fileModeration() },
                         enabled = !state.filing,
-                        modifier = Modifier.testable("btn_file_moderation"),
+                        modifier = Modifier.testableWithHandler("btn_file_moderation", enabled = !state.filing) { viewModel.fileModeration() },
                     ) {
                         if (state.filing) {
                             CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -301,28 +299,28 @@ fun ModerationScreen(
                     listOf("reported" to "mobile.moderation_flag_reported", "infohazard" to "mobile.moderation_flag_infohazard").forEach { (cls, key) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = state.flagClass == cls, onClick = { viewModel.setFlagClass(cls) },
-                                modifier = Modifier.testable("flag_class_$cls"))
+                                modifier = Modifier.testableWithHandler("flag_class_$cls") { viewModel.setFlagClass(cls) })
                             Text(localizedString(key), fontSize = 14.sp)
                         }
                     }
                     listOf("flag" to "mobile.moderation_flag_action_flag", "clear" to "mobile.moderation_flag_action_clear").forEach { (act, key) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(selected = state.flagAction == act, onClick = { viewModel.setFlagAction(act) },
-                                modifier = Modifier.testable("flag_action_$act"))
+                                modifier = Modifier.testableWithHandler("flag_action_$act") { viewModel.setFlagAction(act) })
                             Text(localizedString(key), fontSize = 14.sp)
                         }
                     }
                     Button(
                         onClick = { viewModel.flagSubject() },
                         enabled = !state.flagging,
-                        modifier = Modifier.testableWithHandler("btn_flag_subject") { viewModel.flagSubject() },
+                        modifier = Modifier.testableWithHandler("btn_flag_subject", enabled = !state.flagging) { viewModel.flagSubject() },
                     ) { Text(localizedString("mobile.moderation_flag_button")) }
                     state.lastFlagId?.let {
                         Text(localizedString("mobile.moderation_filed_id", "id", it), fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 6.dp).testable("txt_flag_id", it))
                     }
-                    Text(localizedString("mobile.moderation_file_takedown_unavailable"), fontSize = 11.sp,
+                    Text(localizedString("mobile.moderation_file_takedown_not_yet"), fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp).testable("txt_file_takedown_unavailable"))
                 }
@@ -345,7 +343,7 @@ fun ModerationScreen(
                         Spacer(Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = onOpenDelegation,
-                            modifier = Modifier.testable("btn_open_delegation"),
+                            modifier = Modifier.testableWithHandler("btn_open_delegation") { onOpenDelegation() },
                         ) { Text(localizedString("mobile.moderation_open_delegation")) }
                     }
                 }
@@ -354,13 +352,16 @@ fun ModerationScreen(
             if (state.noAnswer) {
                 Text(localizedString("mobile.safety_no_answer"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
+            // Each a sentence of the bundle by its key; the device's own words, where it gave a reason the bundle lacks.
             state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_moderation_error"))
+                val line = localizedString(it)
+                Text(line, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_moderation_error", line))
             }
             state.message?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_moderation_message"))
+                val line = localizedString(it)
+                Text(line, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_moderation_message", line))
             }
         }
 
@@ -452,7 +453,9 @@ private fun EnforcementLadderCard(
 
             // Where the rungs below came from. A compiled ladder shown as if the
             // node had served it is the drift GET /v1/operations exists to end.
-            LadderCatalogueSourceLine(state.catalogueSource)
+            Column(Modifier.fillMaxWidth().testable("state_moderation_catalogue_line", ladderCatalogueState(state.catalogueSource))) {
+                LadderCatalogueSourceLine(state.catalogueSource)
+            }
 
             Spacer(Modifier.height(12.dp))
 
@@ -480,7 +483,7 @@ private fun EnforcementLadderCard(
                             )
                         },
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.testable("chip_ladder_${candidate.tagStem}"),
+                        modifier = Modifier.testableWithHandler("chip_ladder_${candidate.tagStem}") { viewModel.selectOp(candidate) },
                     )
                 }
             }
@@ -499,12 +502,13 @@ private fun EnforcementLadderCard(
             )
             ReachesSubstrateLine(op)
             if (op.irreversible) {
+                val irreversible = localizedString("moderation.ladder.irreversible_flag")
                 Text(
-                    localizedString("moderation.ladder.irreversible_flag"),
+                    irreversible,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 2.dp).testable("txt_moderation_irreversible_note", irreversible),
                 )
             }
 
@@ -518,6 +522,7 @@ private fun EnforcementLadderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
+            rememberTextInputDriver("input_ladder_attesting_key", state.attestingKeyId, onValueChange = viewModel::setAttestingKeyId)
             OutlinedTextField(
                 value = state.attestingKeyId,
                 onValueChange = viewModel::setAttestingKeyId,
@@ -538,6 +543,7 @@ private fun EnforcementLadderCard(
                     .filter { it.isNotEmpty() }
                     .distinct()
             }
+            rememberTextInputDriver("input_ladder_attesting_keys", state.attestingKeyIdsRaw, onValueChange = viewModel::setAttestingKeyIdsRaw)
             OutlinedTextField(
                 value = state.attestingKeyIdsRaw,
                 onValueChange = viewModel::setAttestingKeyIdsRaw,
@@ -556,6 +562,7 @@ private fun EnforcementLadderCard(
                 )
             }
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_attestation_type", state.attestationType, onValueChange = viewModel::setAttestationType)
             OutlinedTextField(
                 value = state.attestationType,
                 onValueChange = viewModel::setAttestationType,
@@ -564,6 +571,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_attestation_type"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_dimension_prefix", state.dimensionPrefix, onValueChange = viewModel::setDimensionPrefix)
             OutlinedTextField(
                 value = state.dimensionPrefix,
                 onValueChange = viewModel::setDimensionPrefix,
@@ -572,6 +580,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_dimension_prefix"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_selection_after", state.selectionAfter, onValueChange = viewModel::setSelectionAfter)
             OutlinedTextField(
                 value = state.selectionAfter,
                 onValueChange = viewModel::setSelectionAfter,
@@ -590,7 +599,7 @@ private fun EnforcementLadderCard(
             OutlinedButton(
                 onClick = { viewModel.runPreview() },
                 enabled = !state.previewing,
-                modifier = Modifier.testable("btn_ladder_preview"),
+                modifier = Modifier.testableWithHandler("btn_ladder_preview", enabled = !state.previewing) { viewModel.runPreview() },
             ) {
                 if (state.previewing) {
                     CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -617,7 +626,10 @@ private fun EnforcementLadderCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp, bottom = 6.dp),
             )
-            NodeDelegationPicker(state, viewModel)
+            Column(Modifier.fillMaxWidth().testable("state_moderation_delegations_line", ladderDelegationsState(state))) {
+                NodeDelegationPicker(state, viewModel)
+            }
+            rememberTextInputDriver("input_ladder_delegation_id", state.delegationId, onValueChange = viewModel::setDelegationId)
             OutlinedTextField(
                 value = state.delegationId,
                 onValueChange = viewModel::setDelegationId,
@@ -627,6 +639,7 @@ private fun EnforcementLadderCard(
                 modifier = Modifier.fillMaxWidth().testable("input_ladder_delegation_id"),
             )
             Spacer(Modifier.height(8.dp))
+            rememberTextInputDriver("input_ladder_reason", state.reason, onValueChange = viewModel::setReason)
             OutlinedTextField(
                 value = state.reason,
                 onValueChange = viewModel::setReason,
@@ -638,6 +651,7 @@ private fun EnforcementLadderCard(
             // ── Per-op extras, each shown ONLY for the rung that takes it ──
             if (op.requiresCommunityId) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_community_id", state.communityId, onValueChange = viewModel::setCommunityId)
                 OutlinedTextField(
                     value = state.communityId,
                     onValueChange = viewModel::setCommunityId,
@@ -655,6 +669,7 @@ private fun EnforcementLadderCard(
             }
             if (op.requiresQuorum) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_quorum_ids", state.quorumDelegationIdsRaw, onValueChange = viewModel::setQuorumDelegationIds)
                 OutlinedTextField(
                     value = state.quorumDelegationIdsRaw,
                     onValueChange = viewModel::setQuorumDelegationIds,
@@ -674,6 +689,7 @@ private fun EnforcementLadderCard(
             }
             if (op.acceptsRevokedAfter) {
                 Spacer(Modifier.height(8.dp))
+                rememberTextInputDriver("input_ladder_revoked_after", state.revokedAfter, onValueChange = viewModel::setRevokedAfter)
                 OutlinedTextField(
                     value = state.revokedAfter,
                     onValueChange = viewModel::setRevokedAfter,
@@ -693,10 +709,12 @@ private fun EnforcementLadderCard(
 
             // The ratify button EXISTS only with a preview to ratify.
             if (state.preview == null) {
+                val noPreview = localizedString("moderation.ladder.no_preview_no_commit")
                 Text(
-                    localizedString("moderation.ladder.no_preview_no_commit"),
+                    noPreview,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_moderation_no_preview_no_commit", noPreview),
                 )
             } else {
                 Button(
@@ -710,7 +728,7 @@ private fun EnforcementLadderCard(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
-                    modifier = Modifier.testable("btn_ladder_review"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_review", enabled = state.canCommit) { viewModel.openConfirm() },
                 ) {
                     Text(localizedString("moderation.ladder.review_button"))
                 }
@@ -725,13 +743,18 @@ private fun EnforcementLadderCard(
             }
 
             // ── The outcome of the last commit ──
-            state.commitError?.let {
+            if (state.commitError != null) {
                 Spacer(Modifier.height(10.dp))
+                val noAnswer = localizedString("moderation.ladder.transport_error")
                 Text(
-                    localizedString("moderation.ladder.transport_error", "detail", it),
+                    noAnswer,
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testable("txt_moderation_commit_error", noAnswer),
                 )
+            }
+            Column(Modifier.fillMaxWidth().testable("state_moderation_held_rows_line", ladderHeldRowsState(state.heldRows))) {
+                HeldRowsLine(state.heldRows, named = true)
             }
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
@@ -761,7 +784,7 @@ private fun LadderPreviewBlock(state: AdminLadderState) {
             modifier = Modifier.testable("txt_ladder_preview_unreadable"),
         )
 
-        state.previewRefusal != null -> LadderRefusalBlock(state.previewRefusal)
+        state.previewRefusal != null -> LadderRefusalBlock(state.previewRefusal, tag = "txt_moderation_preview_refusal")
 
         preview == null -> Text(
             localizedString("moderation.ladder.preview_none"),
@@ -1075,6 +1098,7 @@ private fun LadderConfirmSheet(
             // ── Tier 3's materially heavier gate: type the word ──
             if (op.irreversible) {
                 Spacer(Modifier.height(14.dp))
+                rememberTextInputDriver("input_ladder_descend_ack", state.descendAck, onValueChange = viewModel::setDescendAck)
                 OutlinedTextField(
                     value = state.descendAck,
                     onValueChange = viewModel::setDescendAck,
@@ -1093,14 +1117,16 @@ private fun LadderConfirmSheet(
                 )
             }
 
-            state.commitError?.let {
+            if (state.commitError != null) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    localizedString("moderation.ladder.transport_error", "detail", it),
+                    localizedString("moderation.ladder.transport_error"),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            // The sheet stays open over the card, so it says how the second look stands too.
+            HeldRowsLine(state.heldRows)
             state.commitRefusal?.let {
                 Spacer(Modifier.height(10.dp))
                 LadderRefusalBlock(it)
@@ -1110,7 +1136,7 @@ private fun LadderConfirmSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextButton(
                     onClick = { viewModel.closeConfirm() },
-                    modifier = Modifier.testable("btn_ladder_cancel"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_cancel") { viewModel.closeConfirm() },
                 ) { Text(localizedString("moderation.ladder.cancel_button")) }
                 Button(
                     onClick = { viewModel.commit() },
@@ -1123,7 +1149,7 @@ private fun LadderConfirmSheet(
                     } else {
                         ButtonDefaults.buttonColors()
                     },
-                    modifier = Modifier.testable("btn_ladder_commit"),
+                    modifier = Modifier.testableWithHandler("btn_ladder_commit", enabled = state.canCommit && ackSatisfied) { viewModel.commit() },
                 ) {
                     if (state.committing) {
                         CircularProgressIndicator(
@@ -1176,17 +1202,22 @@ private fun LadderLimitBlock(titleId: String, body: String?, emphasis: Boolean, 
     }
 }
 
-/** A refusal: the stable token, plus the localized sentence that explains it. */
+/**
+ * A refusal: the stable token, plus the localized sentence that explains it. [tag] says what was refused:
+ * the preview and the commit are two parts of CSD-065.
+ */
 @Composable
-private fun LadderRefusalBlock(refusal: AdminRefusal) {
-    Column(modifier = Modifier.fillMaxWidth().testable("block_ladder_refusal")) {
+private fun LadderRefusalBlock(refusal: AdminRefusal, tag: String = "block_ladder_refusal") {
+    val title = localizedString("moderation.ladder.refused_title", "token", refusal.refusal)
+    val message = serverMessage(refusal.message)
+    Column(modifier = Modifier.fillMaxWidth().testable(tag, listOfNotNull(title, message).joinToString("\n"))) {
         Text(
-            localizedString("moderation.ladder.refused_title", "token", refusal.refusal),
+            title,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.error,
         )
-        serverMessage(refusal.message)?.let {
+        message?.let {
             Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
         }
         if (refusal.quorumRequired != null) {
@@ -1457,6 +1488,57 @@ private fun ReachesSubstrateLine(op: LadderRung) {
     )
 }
 
+/** The state of the catalogue read, as CSD-065 names it (`catalogue_line`). It is asked as soon as the ladder is offered. */
+private fun ladderCatalogueState(source: CatalogueSource): String = when (source) {
+    CatalogueSource.NotLoaded -> "loading"
+    is CatalogueSource.NotOnThisNode, is CatalogueSource.Unreadable -> "error"
+    CatalogueSource.Node -> "populated"
+}
+
+/** The state of the owner's delegations, as CSD-065 names it (`delegations_line`). They are asked after the catalogue. */
+private fun ladderDelegationsState(state: AdminLadderState): String = when (state.nodeDelegations) {
+    NodeDelegations.NotLoaded -> "loading"
+    is NodeDelegations.Unreadable -> "error"
+    NodeDelegations.NotReturned -> "not_on_this_node"
+    is NodeDelegations.Read -> if (state.usableDelegations.isEmpty()) "empty" else "populated"
+}
+
+/** The state of the second look after a rung that got no answer, as CSD-065 names it (`held_rows_line`). */
+private fun ladderHeldRowsState(read: HeldRows): String = when (read) {
+    HeldRows.NOT_ASKED -> "idle"
+    HeldRows.ASKING -> "loading"
+    HeldRows.UNREAD -> "error"
+    HeldRows.READ -> "populated"
+}
+
+/**
+ * How the second look stands, in words; nothing where none was needed. [named] gives the line the card's names, written out
+ * because the card check reads no name built from a template; the sheet over it draws the same line without one.
+ */
+@Composable
+private fun HeldRowsLine(read: HeldRows, named: Boolean = false) {
+    val key = when (read) {
+        HeldRows.NOT_ASKED -> return
+        HeldRows.ASKING -> "moderation.ladder.second_look_asking"
+        HeldRows.READ -> "moderation.ladder.second_look_read"
+        HeldRows.UNREAD -> "moderation.ladder.second_look_unread"
+    }
+    val said = localizedString(key)
+    Text(
+        said,
+        fontSize = 12.sp,
+        color = if (read == HeldRows.UNREAD) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp).then(
+            when {
+                !named -> Modifier
+                read == HeldRows.ASKING -> Modifier.testable("state_moderation_held_rows_line__loading", said)
+                read == HeldRows.READ -> Modifier.testable("state_moderation_held_rows_line__populated", said)
+                else -> Modifier.testable("state_moderation_held_rows_line__error", said)
+            },
+        ),
+    )
+}
+
 /** Where the ladder came from, said only when it is NOT the node's own table. */
 @Composable
 private fun LadderCatalogueSourceLine(source: CatalogueSource) {
@@ -1538,13 +1620,24 @@ private fun NodeDelegationPicker(state: AdminLadderState, viewModel: AdminLadder
                             onClick = { viewModel.useNodeDelegation(row.delegationId) },
                             label = { Text(row.delegationId.take(16), fontSize = 11.sp) },
                             shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.testable("chip_ladder_delegation_$i", row.delegationId),
+                            modifier = Modifier
+                                .testableWithHandler("chip_ladder_delegation_$i") { viewModel.useNodeDelegation(row.delegationId) }
+                                .testable("chip_ladder_delegation_$i", row.delegationId),
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** The state of the verdict, as CSD-065 names it (`moderator`), by the branches of [NamedModeratorVerdictBlock]. */
+private fun namedModeratorState(state: ai.ciris.mobile.shared.viewmodels.SafetyState): String = when {
+    state.namedModeratorLoading -> "loading"
+    state.namedModeratorFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    state.namedModeratorFailure != null -> "error"
+    state.namedModeratorVerdict == null -> "idle"
+    else -> "populated"
 }
 
 /**
@@ -1564,13 +1657,16 @@ private fun NamedModeratorVerdictBlock(state: ai.ciris.mobile.shared.viewmodels.
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.testable("txt_named_moderator_not_on_this_node"),
         )
-        failure != null -> Text(
-            localizedString("mobile.moderation_named_error", "detail", failure.detail ?: ""),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.testable("txt_named_moderator_error"),
-        )
+        failure != null -> {
+            val unread = localizedString("mobile.moderation_named_unread")
+            Text(
+                unread,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testable("txt_named_moderator_error", unread),
+            )
+        }
         v == null -> Text(
             localizedString("mobile.moderation_named_none"),
             fontSize = 13.sp,

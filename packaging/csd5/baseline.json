@@ -2,7 +2,7 @@
  "_meta": "Recorded by packaging/check_csd5.py --write-baseline from a clean checkout of the commit that is measured. Nothing in it may grow. `unowned_prefixes` is tags in the client's Kotlin, one per use site, whose first word no primitive owns (a `tagPrefix` expansion and a helper's own filled template are not counted). `undrawn_reasons` is Actions that can be disabled and draw no reason (L5); --write-baseline keeps it as recorded unless --debts. `unreadable_tags` is, per file, the expressions in a tag position the gate cannot read (a count). `inputs_without_via` is, per card, the NAMES of the reads and writes with no `via:`. `unclaimed_tags` is, per Kotlin file some card names, the NAMES of the tags it draws that no card accounts for and that carry no card's surface word. `writes_without_outcomes` is, per card, the NAMES of the writes that do not declare applied, refused and unknown outcomes (L3). Names, not counts, so one cannot be swapped for another.",
  "unowned_prefixes": {
   "LlamaServer": 1,
-  "accord": 15,
+  "accord": 11,
   "adapters": 16,
   "add": 1,
   "approve": 5,
@@ -18,7 +18,7 @@
   "canonical": 1,
   "chat": 17,
   "checkbox": 2,
-  "chk": 5,
+  "chk": 2,
   "class": 2,
   "communities": 5,
   "community": 17,
@@ -37,7 +37,6 @@
   "dlg": 1,
   "domain": 1,
   "dropdown": 1,
-  "duty": 23,
   "empty": 4,
   "enrichment": 2,
   "entity": 1,
@@ -83,7 +82,6 @@
   "pill": 1,
   "priority": 2,
   "progress": 2,
-  "provision": 2,
   "radio": 1,
   "remint": 27,
   "remote": 6,
@@ -102,7 +100,7 @@
   "shell": 3,
   "skill": 6,
   "skills": 2,
-  "spinner": 10,
+  "spinner": 6,
   "stop": 1,
   "storage": 3,
   "switch": 9,
@@ -120,8 +118,7 @@
   "verdict": 1,
   "viz": 37,
   "wa": 4,
-  "watchlist": 4,
-  "yubikey": 2
+  "watchlist": 4
  },
  "undrawn_reasons": {
   "CSD-070": [
@@ -250,8 +247,6 @@
    "write watchlist_enable"
   ],
   "CSD-067": [],
-  "CSD-068": [],
-  "CSD-069": [],
   "CSD-070": [
    "read standing",
    "write ballot",
@@ -267,7 +262,6 @@
   "CSD-086": [],
   "CSD-087": [],
   "CSD-088": [],
-  "CSD-090": [],
   "CSD-091": [],
   "CSD-092": [
    "read code",
@@ -652,14 +646,12 @@
    "btn_consent_peering",
    "btn_credits",
    "btn_dismiss_auth_error",
-   "btn_emergency_stop_legacy",
    "btn_fg_detail_close",
    "btn_fg_detail_open",
    "btn_fg_detail_open_system",
    "btn_moderate_$contentId",
    "btn_node_claim_entry",
    "btn_node_switcher",
-   "btn_shutdown_legacy",
    "btn_sign_in_again",
    "btn_trust_shield",
    "msg_user_unconfirmed"
@@ -783,8 +775,6 @@
    "btn_wa_back"
   ],
   "client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/federation/ConstitutionalScreen.kt": [
-   "btn_open_accord_ceremony",
-   "btn_open_provision_holder",
    "txt_killswitch_halted",
    "txt_killswitch_lapsed",
    "txt_killswitch_loading",

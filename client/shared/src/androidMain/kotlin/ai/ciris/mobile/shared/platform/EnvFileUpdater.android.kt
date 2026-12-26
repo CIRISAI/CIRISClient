@@ -86,89 +86,14 @@ actual class EnvFileUpdater {
                 Log.i(TAG, "Migrated legacy URLs to new ciris-services infrastructure")
             }
 
-            // Check if we're in CIRIS proxy mode
-            val isCirisProxyMode = CIRISConfig.isCirisProxyUrl(content)
+            envFile.writeText(envWithSignInToken(content, googleIdToken, TokenHandshake.GOOGLE_TOKEN_VAR))
+            Log.i(TAG, ".env file updated with a fresh sign-in token")
 
-            var openaiUpdated = false
-            if (isCirisProxyMode) {
-                // CIRIS proxy mode: Update OPENAI_API_KEY with Google token
-                Log.i(TAG, "CIRIS proxy mode detected - updating OPENAI_API_KEY")
-
-                val openaiPatterns = listOf(
-                    Regex("""OPENAI_API_KEY="[^"]*""""),
-                    Regex("""OPENAI_API_KEY='[^']*'"""),
-                    Regex("""OPENAI_API_KEY=[^\n]*""")
-                )
-
-                for (pattern in openaiPatterns) {
-                    if (pattern.containsMatchIn(content)) {
-                        content = pattern.replace(content, """OPENAI_API_KEY="$googleIdToken"""")
-                        openaiUpdated = true
-                        Log.i(TAG, "Updated OPENAI_API_KEY")
-                        break
-                    }
-                }
-
-                // Also update secondary CIRIS_OPENAI_API_KEY_2 if it points to a CIRIS proxy
-                val secondaryBasePattern = Regex("""CIRIS_OPENAI_API_BASE_2=["']?([^"'\n]*)["']?""")
-                val secondaryBaseMatch = secondaryBasePattern.find(content)
-                val secondaryBase = secondaryBaseMatch?.groupValues?.getOrNull(1) ?: ""
-                if (secondaryBase.contains("ciris.ai")) {
-                    val secondaryKeyPatterns = listOf(
-                        Regex("""CIRIS_OPENAI_API_KEY_2="[^"]*""""),
-                        Regex("""CIRIS_OPENAI_API_KEY_2='[^']*'"""),
-                        Regex("""CIRIS_OPENAI_API_KEY_2=[^\n]*""")
-                    )
-                    for (pattern in secondaryKeyPatterns) {
-                        if (pattern.containsMatchIn(content)) {
-                            content = pattern.replace(content, """CIRIS_OPENAI_API_KEY_2="$googleIdToken"""")
-                            Log.i(TAG, "Updated CIRIS_OPENAI_API_KEY_2 (secondary CIRIS proxy)")
-                            break
-                        }
-                    }
-                }
-            } else {
-                Log.i(TAG, "BYOK mode detected - preserving user's OPENAI_API_KEY")
-            }
-
-            // Always update CIRIS_BILLING_GOOGLE_ID_TOKEN for billing (regardless of BYOK mode)
-            val billingPatterns = listOf(
-                Regex("""CIRIS_BILLING_GOOGLE_ID_TOKEN="[^"]*""""),
-                Regex("""CIRIS_BILLING_GOOGLE_ID_TOKEN='[^']*'"""),
-                Regex("""CIRIS_BILLING_GOOGLE_ID_TOKEN=[^\n]*""")
-            )
-
-            var billingUpdated = false
-            for (pattern in billingPatterns) {
-                if (pattern.containsMatchIn(content)) {
-                    content = pattern.replace(content, """CIRIS_BILLING_GOOGLE_ID_TOKEN="$googleIdToken"""")
-                    billingUpdated = true
-                    Log.i(TAG, "Updated CIRIS_BILLING_GOOGLE_ID_TOKEN")
-                    break
-                }
-            }
-
-            // If billing token wasn't found, append it
-            if (!billingUpdated) {
-                content += "\nCIRIS_BILLING_GOOGLE_ID_TOKEN=\"$googleIdToken\"\n"
-                billingUpdated = true
-                Log.i(TAG, "Added CIRIS_BILLING_GOOGLE_ID_TOKEN")
-            }
-
-            if (openaiUpdated || billingUpdated) {
-                envFile.writeText(content)
-                Log.i(TAG, ".env file updated (proxy mode: $isCirisProxyMode)")
-
-                // Trigger Python to reload config
-                triggerConfigReload()
-
-                return@withContext Result.success(true)
-            } else {
-                Log.w(TAG, "No updates needed for .env file")
-                return@withContext Result.success(false)
-            }
+            // Trigger Python to reload config
+            triggerConfigReload()
+            return@withContext Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to update .env file: ${e.message}", e)
+            Log.e(TAG, "Failed to update .env file: ${errorForLog(e)}")
             return@withContext Result.failure(e)
         }
     }
@@ -183,7 +108,7 @@ actual class EnvFileUpdater {
             reloadFile.writeText(System.currentTimeMillis().toString())
             Log.i(TAG, "Config reload signal written to ${reloadFile.absolutePath}")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to write config reload signal: ${e.message}")
+            Log.e(TAG, "Failed to write config reload signal: ${errorForLog(e)}")
         }
     }
 
@@ -222,9 +147,6 @@ actual class EnvFileUpdater {
             val model = values["OPENAI_MODEL"]
             val apiKey = values["OPENAI_API_KEY"]
 
-            // Check if CIRIS services are disabled (BYOK mode forced)
-            val cirisServicesDisabled = values["CIRIS_SERVICES_DISABLED"]?.lowercase() in listOf("true", "1", "yes")
-
             // Detect provider from base URL
             val provider = when {
                 baseUrl == null -> "openai"
@@ -234,12 +156,10 @@ actual class EnvFileUpdater {
                 else -> "other"
             }
 
-            // Check if CIRIS proxy - but respect CIRIS_SERVICES_DISABLED override
-            val isCirisProxy = !cirisServicesDisabled && baseUrl != null && CIRISConfig.isCirisProxyUrl(baseUrl)
+            val isCirisProxy = usesCirisHostedAi(values, baseUrl)
 
-            Log.i(TAG, "Parsed LLM config: provider=$provider, baseUrl=$baseUrl, model=$model, " +
-                    "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy, " +
-                    "cirisServicesDisabled=$cirisServicesDisabled")
+            Log.i(TAG, "Parsed LLM config: provider=$provider, address=${if (baseUrl == null) "default" else "given"}, model=$model, " +
+                    "apiKeySet=${!apiKey.isNullOrEmpty()}, isCirisProxy=$isCirisProxy")
 
             EnvLlmConfig(
                 provider = provider,
@@ -249,7 +169,7 @@ actual class EnvFileUpdater {
                 isCirisProxy = isCirisProxy
             )
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to read .env file: ${e.message}", e)
+            Log.e(TAG, "Failed to read .env file: ${errorForLog(e)}")
             null
         }
     }
@@ -275,7 +195,7 @@ actual class EnvFileUpdater {
                 Result.failure(Exception("Failed to delete .env file"))
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Exception deleting .env file: ${e.message}", e)
+            Log.e(TAG, "Exception deleting .env file: ${errorForLog(e)}")
             Result.failure(e)
         }
     }
@@ -298,7 +218,7 @@ actual class EnvFileUpdater {
                 false
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading token refresh signal: ${e.message}")
+            Log.e(TAG, "Error reading token refresh signal: ${errorForLog(e)}")
             false
         }
     }
@@ -328,7 +248,7 @@ actual class EnvFileUpdater {
                     Log.i(TAG, "[clearSigningKey] agent_signing_aes_wrapper not found in Keystore")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[clearSigningKey] Error deleting Keystore entry: ${e.message}")
+                Log.e(TAG, "[clearSigningKey] Error deleting Keystore entry: ${errorForLog(e)}")
                 // Continue anyway - we'll delete files and the runtime will generate ephemeral key
             }
 
@@ -349,7 +269,7 @@ actual class EnvFileUpdater {
             Log.i(TAG, "[clearSigningKey] Cleanup complete - runtime will generate ephemeral key if needed")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "[clearSigningKey] Error: ${e.message}", e)
+            Log.e(TAG, "[clearSigningKey] Error: ${errorForLog(e)}")
             Result.failure(e)
         }
     }
@@ -381,7 +301,7 @@ actual class EnvFileUpdater {
             Log.i(TAG, "[clearDataOnly] Data cleared - signing key preserved")
             Result.success(true)
         } catch (e: Exception) {
-            Log.e(TAG, "[clearDataOnly] Error: ${e.message}", e)
+            Log.e(TAG, "[clearDataOnly] Error: ${errorForLog(e)}")
             Result.failure(e)
         }
     }

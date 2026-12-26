@@ -312,7 +312,7 @@ class FakePythonRuntimeGradual : PythonRuntimeProtocol {
 class FakeCIRISApiClient : CIRISApiClientProtocol {
     private var token: String? = null
 
-    override fun setAccessToken(token: String) {
+    override fun setAccessToken(token: String, from: String?) {
         this.token = token
     }
 
@@ -516,23 +516,17 @@ class FakeCIRISApiClient : CIRISApiClientProtocol {
             ),
         )
 
-    override suspend fun queryEnvironmentItems(): List<EnvironmentGraphNodeData> = emptyList()
+    override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
 
     override suspend fun createEnvironmentItem(
         name: String,
         category: String,
-        quantity: Int,
-        condition: String,
+        quantity: Int?,
+        condition: String?,
         notes: String?,
-    ): EnvironmentGraphNodeData = EnvironmentGraphNodeData(
-        id = "stub",
-        type = "environment",
-        attributes = emptyMap(),
-        createdAt = null,
-        communityShared = false,
-    )
+    ) = Unit
 
-    override suspend fun deleteEnvironmentItem(nodeId: String): Boolean = true
+    override suspend fun deleteEnvironmentItem(nodeId: String) = Unit
 
     override suspend fun getCountries(): CountriesResponse =
         CountriesResponse(countries = emptyList(), count = 0)

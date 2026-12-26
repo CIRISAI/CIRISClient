@@ -24,6 +24,20 @@ class ExportAuthForTest {
         assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", "X-API-Key"))
     }
 
+    /** The sheet that asks shows the name without the spaces around it, and the name went out with them. */
+    @Test
+    fun theHeadersNameIsSentAsItIsShown() {
+        assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, "k", " X-API-Key "))
+    }
+
+    /** A line break came with a pasted token: the AI assistant could not send it, and said the whole token in its answer. */
+    @Test
+    fun aPastedTokenLosesWhatStandsAroundItAndAPasswordKeepsIt() {
+        assertEquals("tok" to null, exportAuthFor(AuthType.BEARER, " tok\n", ""))
+        assertEquals("k" to "X-API-Key", exportAuthFor(AuthType.HEADER, " k ", "X-API-Key"))
+        assertEquals("user:pass " to null, exportAuthFor(AuthType.BASIC, "user:pass ", ""))
+    }
+
     @Test
     fun aBlankIsNeverSent() {
         assertEquals(null to null, exportAuthFor(AuthType.HEADER, "  ", ""))

@@ -63,7 +63,7 @@ screen: Commons
 `nav_map` derives `destination_more -> nav_more_decisions ->
 nav_epistemic_commons` — More › decisions (CSD-149 §2.7, `ShellEntry.MORE_DECISIONS`),
 beside Health & Reputation and the environment snapshot: *how the circle is doing and
-what it is weighing.* Not under Rules and not under any settings surface,
+what it is weighing.* The row is there only on a device that serves the routes (§3). Not under Rules and not under any settings surface,
 because `/v1/admin` and `/v1/mesh-config` are authority acting **on** a node and
 this is the commons acting on itself; one member is enough to raise a brake, and
 no owner privilege is exercised anywhere on the screen.
@@ -293,6 +293,7 @@ local:
   write_error:        {type: bool, lives_while: "standing = ok"}
 reads:
   standing:
+    via: {verb: GET, path: "/v1/commons/standing"}
     of: [cohort, cohort_key, action]
     carries:
       refused:    {type: bool}
@@ -461,6 +462,16 @@ carrying a full body** — they are answers, not transport failures
 (`models/surfaces/CommonsSurface.kt:137-141`). A client that treated non-2xx as
 an error would turn three distinct facts into one banner. That is a contract
 between the two repos that no test on either side currently pins.
+
+**A server without these routes** (0.6 and later: CIRISServer#919 replaces the
+commons) answers each of them with an empty 404, and the AI assistant's front
+door with its own `{"detail":"Not Found"}`. Neither names an arm, so neither is
+an answer of the surface: `txt_commons_error` says "This isn't available on this
+device yet." (`mobile.chat_moderation_not_on_this_node`), never the status line. The
+page is not offered there at all: its row under More, decisions is drawn only on a
+device of edition 1, the 0.5 line (`servesCommons`, `EpistemicNav.kt`), which is the
+one that has the routes. A device that has not said which edition it is
+(`GET /v1/federation/conformance`) gets no row either.
 
 ## 4. Flow (how)
 

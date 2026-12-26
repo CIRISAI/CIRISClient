@@ -17,10 +17,12 @@ A string-literal grep cannot tell a test tag from a localization key
 (`graph_nodes` is both shapes), so a tag counts only where the source USES it as
 a tag:
 
-  * the first argument of `testable` / `testableClickable` / `testableWithHandler`
-    (and of a bare Compose `testTag`)
-  * a `tag =` / `testTag =` / `testTagName =` argument, and a `const val` in a
-    `*Tags` object
+  * the first argument of `testable` / `testableResting` / `testableClickable` /
+    `testableWithHandler` (and of a bare Compose `testTag`)
+  * a `tag =` / `testTag =` / `testTagName =` argument, the same of a part of a
+    helper (`refusedTag =`, `bodyTag =`), and a `const val` in a `*Tags` object
+  * the default of a helper's tag-named parameter: `fun OwnerLine(words: Words, tag: String = "txt_owner_hint")`
+  * both names of a modifier that takes one of two: `testable(if (form) "x" else "y")`
   * a positional argument in the slot of a helper's tag-named parameter:
     `StatRow("Total", n, "row_storage_total_nodes")` where the helper is
     `fun StatRow(label: String, value: String, testTag: String)`
@@ -65,8 +67,10 @@ STATES_BLOCK = re.compile(r"```yaml csd:states\n(.*?)```", re.S)
 STATE_TAG = re.compile(r'\btag:\s*(?:"([^"]+)"|([^\s,}"]+))')
 
 KT_STRING = r'"((?:[^"\\]|\\.)*)"'
-TAG_CALL = re.compile(r"\.(?:testable(?:Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
-TAG_ARG = re.compile(r"\b(?:tag|testTag|testTagName)\s*=\s*" + KT_STRING)
+TAG_CALL = re.compile(r"\.(?:testable(?:Resting|Clickable|WithHandler)?|testTag)\(\s*(?:" + KT_STRING + r"|([A-Za-z_][\w.]*))")
+TAG_ARG = re.compile(r"\b(?:tag|testTag|testTagName|[a-z]\w*Tag)\s*=\s*" + KT_STRING)
+TAG_DEFAULT = re.compile(r"\b(?:tag|testTag|testTagName|[a-z]\w*Tag)\s*:\s*String\s*=\s*" + KT_STRING)
+TAG_EITHER = re.compile(r"\.(?:testable(?:Resting|Clickable|WithHandler)?|testTag)\(\s*if \([^\"\n]*\) " + KT_STRING + " else " + KT_STRING)
 TAG_PARAM = re.compile(r"^(?:tag|testTag|testTagName)$")
 FUN_DECL = re.compile(r"\bfun\s+(?:<[^>]*>\s*)?([A-Z]\w*)\s*\(")
 TAG_PREFIX = re.compile(r"\btagPrefix\s*=\s*" + KT_STRING)
@@ -192,8 +196,11 @@ def source_tags(src: pathlib.Path = SRC) -> tuple[set[str], list[re.Pattern]]:
                 add(literal)
             elif ref:
                 const_refs.add(ref.rsplit(".", 1)[-1])
-        for literal in TAG_ARG.findall(text):
+        for literal in TAG_ARG.findall(text) + TAG_DEFAULT.findall(text):
             add(literal)
+        for pair in TAG_EITHER.findall(text):
+            for literal in pair:
+                add(literal)
         for prefix in TAG_PREFIX.findall(text):
             for suffix in READ_FAILURE_SUFFIXES:
                 literals.add(prefix + suffix)
@@ -265,3 +272,13 @@ def test_a_localization_key_is_not_mistaken_for_a_tag():
 def test_a_read_failure_prefix_yields_its_two_tags():
     for tag in ("audit_error", "audit_not_on_this_node"):
         assert tag_exists(tag, LITERALS, TEMPLATES)
+
+
+def test_the_default_of_a_tag_parameter_is_a_tag_and_of_another_is_not(tmp_path):
+    (tmp_path / "commonMain").mkdir()
+    (tmp_path / "commonMain" / "Line.kt").write_text(
+        'private fun OwnerLine(words: Words, tag: String = "txt_owner", said: String = "not_a_tag") { Text(modifier = Modifier.testable(tag)) }\n'
+    )
+    literals, templates = source_tags(tmp_path)
+    assert tag_exists("txt_owner", literals, templates)
+    assert not tag_exists("not_a_tag", literals, templates)

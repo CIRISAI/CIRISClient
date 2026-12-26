@@ -189,7 +189,7 @@ instances:
       populated: has_rows
     was: {loading: notes_loading, error: notes_error, refused: notes_error, empty: notes_empty, populated: notes_list}
   - {id: note, primitive: ItemRow, per: note, present: has_rows, was: "notes_row_$attestationId"}
-  - {id: bytes, primitive: FieldRow, of: notes, per: note, present: has_rows}
+  - {id: bytes, primitive: FieldRow, of: notes, per: note, present: has_rows, was: "txt_notes_bytes.$attestationId"}
   - {id: receipt, primitive: ReceiptSheet, per: note, present: "has_rows and receipt_open"}
   - {id: draft, primitive: Field, var: draft, was: input_note}
   # Why Save is off, drawn only while it is off because the field is blank.
@@ -200,7 +200,8 @@ instances:
   # The edit of one note: its own field, apart from the new-note field.
   - {id: edit, primitive: Field, var: edit_text, present: "has_rows and editing"}
   - {id: edit_save_reason, primitive: FieldRow, present: "has_rows and editing and edit_text = blank"}
-  # The sheet in front of Save changes: what is replaced, who can read it, who signs.
+  # The sheet in front of Save changes: what is replaced, where it is ("On your own devices."), who signs. Not who can read
+  # it: a sign-in this person lent with `chat_read` reads their notes too (server 0.7.9, `communities.rs` `read_notes`).
   - id: edit_sheet
     primitive: ConfirmSheet
     while: "has_rows and editing"

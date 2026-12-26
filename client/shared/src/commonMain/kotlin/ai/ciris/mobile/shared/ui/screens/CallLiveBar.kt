@@ -3,7 +3,7 @@ package ai.ciris.mobile.shared.ui.screens
 import ai.ciris.mobile.shared.calls.LiveCallBar
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableWithHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +58,7 @@ fun CallLiveBar(bar: LiveCallBar, onJoin: () -> Unit, modifier: Modifier = Modif
             if (bar.canJoin) {
                 Button(
                     onClick = onJoin,
-                    modifier = Modifier.testableClickable("btn_call_live_join") { onJoin() },
+                    modifier = Modifier.testableWithHandler("btn_call_live_join") { onJoin() },
                 ) { Text(localizedString("mobile.call_notice_join")) }
             }
         }

@@ -311,6 +311,34 @@ class SignInOnceTest {
         assertFalse(lock.onForeground())
     }
 
+    /**
+     * The setting is this device's, and it locks the app wherever it stands: connected to another device, where a sign-in at
+     * every start is fixed on for everybody, that one's chats opened after any time away. Off at home, nobody is asked anew.
+     */
+    @Test
+    fun the_setting_at_home_locks_the_app_at_another_device_too() = runTest {
+        for (platform in listOf(Platform.IOS, Platform.ANDROID, Platform.DESKTOP)) for (on in listOf(true, false)) for (local in listOf(true, false)) for (minutes in listOf(4, 6)) {
+            val clock = FakeClock()
+            val lock = phoneLock(store = MapStore(mutableMapOf(SignInLock.KEY to "$on")), clock = clock, platform = platform)
+            lock.setNodeIsLocal(local)
+            lock.onBackground(); clock.ms += minutes * 60_000L
+            val at = "$platform, on=$on, at home=$local, $minutes minutes"
+            assertEquals(on && minutes == 6, lock.onForeground(), at)
+            // A session kept for the way back is over at another device in any case: a sign-in is required there at every start.
+            assertEquals((on || !local) && minutes == 6, lock.wasAwayLong, at)
+            assertFalse(lock.onForeground(), "$at: a return with no departure is nothing"); assertFalse(lock.wasAwayLong, at)
+        }
+        // Web and a computer whose store others can read are as they were, wherever they stand.
+        for (local in listOf(true, false)) {
+            val clock = FakeClock()
+            for (lock in listOf(fixedDesktop(MapStore(mutableMapOf(SignInLock.KEY to "true")), clock), SignInLock(MapStore(mutableMapOf(SignInLock.KEY to "true")), Platform.WEB, now = clock.now))) {
+                lock.load(isFirstRun = false); lock.setNodeIsLocal(local)
+                lock.onBackground(); clock.ms += 6 * 60_000L
+                assertFalse(lock.onForeground(), "at home=$local")
+            }
+        }
+    }
+
     @Test
     fun a_fixed_computer_never_locks_on_return() = runTest {
         val clock = FakeClock()

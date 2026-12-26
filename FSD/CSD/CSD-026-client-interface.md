@@ -2,7 +2,7 @@
 
 **CSD**: CSD-026 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: the Locked Spec, "This node"
 **Flow**: unwritten — the tags below are the contract the flow will drive
-**Built**: `ui/screens/VizSettingsScreen.kt`; `SettingsViewModel` (`cellVizConfig`, `cellVizSaveError`, `updateCellVizConfig`, `resetCellVizConfig`); `ui/screens/graph/CellVizConfigStore.kt` and `CellVizConfig.sanitized`; tested by `CellVizConfigStoreTest` and `CellVizConfigWriteFailureTest`
+**Built**: `ui/screens/VizSettingsScreen.kt`; `SettingsViewModel` (`cellVizConfig`, `cellVizNotKept`, `updateCellVizConfig`, `resetCellVizConfig`); `ui/screens/graph/CellVizConfigStore.kt`, `CellVizKeeper.kt`, `CellDrawn.kt` and `CellVizConfig.sanitized`; `InterfaceDoor` and `interfaceBack` in `ShellDestination.kt`; tested by `VizSettingsPageTest`, `CellVizKeeperTest`, `CellDrawnTest`, `InterfaceBackTest`, `CellVizConfigStoreTest` and `CellVizConfigWriteFailureTest`
 
 ```yaml csd:stage
 stage: building
@@ -29,15 +29,15 @@ a device preference, and this CSD exists partly to say so explicitly so nobody
 One value leaves the device as part of a question, never as a setting: the
 memory window (`memoryLoadWindowHours`) is the `hours` of the timeline read the
 cell makes to the node this app is set to (§3). The page's line under the
-header says nothing here is sent anywhere, which overclaims for that one value
-(`locality-overclaims`; §6, question 3).
+header says both: the settings are kept on this device only, and one of them,
+which it names, is also sent (§6, question 3).
 
 ## 2. Surface (what)
 
 ```yaml csd:surface
 surface: client-interface
 screen: VizSettings
-exit: "back, from the shell's arrow (btn_nav_back) or the system back, to the page it was opened from: Me › Preferences, or Settings from its Visualization card (CSD-022). Today both go to Settings (back-lands-on-settings)"
+exit: "back, from the shell's arrow (btn_nav_back) or the system back, to the page it was opened from: Me › Preferences, or Settings from its Visualization card (CSD-022). An app that does not know (it was made anew on this page) goes to Me › Preferences, the page its row stands on"
 ```
 
 Under the destinations shell, which every person's app draws (CSD-149),
@@ -82,7 +82,7 @@ fields:
     use: read
     type: int
     example: 5
-    renders: "Max openings — 5; never below Min openings, though its printed range says 0..8"
+    renders: "Max openings — 5, its range printed under the name: it starts at Min openings (3..8 from the defaults), and so do Opening stable max and Opening max width at their own lowest value"
     tag: viz_settings_maxOpenings
   - ceg: x_private:viz_max_memory_motes
     use: read
@@ -106,7 +106,7 @@ fields:
     use: display-only
     type: bool
     example: true
-    renders: "'These settings are kept on this device only. Nothing here is sent anywhere or seen by anyone else.' — under the header. `CellVizConfigStore` writes `viz_config_<field>` to SecureStorage field by field, so a value that cannot be read back is its default and the others keep theirs."
+    renders: "'These settings are kept on this device only. One of them, “Memory load window”, is also sent: it tells CIRIS how many hours back to look for the memories the cell draws.' — under the header, the setting's name as its own row has it. `CellVizConfigStore` writes `viz_config_<field>` to SecureStorage field by field, so a value that cannot be read back is its default and the others keep theirs."
     tag: viz_settings_locality_note
 ```
 
@@ -117,10 +117,10 @@ look is `viz_settings_memoryLoadWindowHours`, which sets the `hours` parameter
 on a real memory read; it is a preference that changes what is fetched.
 
 ```yaml csd:states
-populated: {tag: viz_settings_list, renders: "the page: what it tunes, the line that says it is kept on this device, then the five groups of controls (Rotation & rhythm, Membrane & openings, Adapter ports, Memory & performance, Nucleus), each drawing the value this device holds, then Reset to defaults"}
+populated: {tag: viz_settings_list, renders: "the page: what it tunes, the line that says it is kept on this device and which value is also sent, then the five groups of controls (Rotation & rhythm, Membrane & openings, Adapter ports, Memory & performance, Nucleus), each drawing the value this device holds, then Reset to defaults"}
 empty:     {tag: "proposed:card_client_interface_page", renders: "not reachable: every setting always has a value, its default until the person moves it, so the page is never without one. Declared rather than omitted"}
 loading:   {tag: "proposed:card_client_interface_page", renders: "not reachable: the values are the app's own (SettingsViewModel, made once for the app), filled from this device's storage when the app starts, so the page draws them at once"}
-error:     {tag: viz_settings_error, renders: "a write that did not stick: 'Some changes didn't save on this device (…). They'll go back to their previous values next time the app starts.' A value that cannot be read back at the start is its default, by design (§6, item 3)"}
+error:     {tag: viz_settings_error, renders: "a write that did not stick: 'Some changes didn't save on this device (2 of 23 settings). They'll go back to their previous values next time the app starts.' A value that cannot be read back at the start is its default, by design (§6, item 3)"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -134,18 +134,26 @@ and asks nothing: it has no StateBlock and no loading. Every write is this
 device's (`via: local`) and signs no row. Each move of a slider and each press
 of a step writes every kept value (`CellVizConfigStore.save`, all thirty keys)
 and the page says when one did not stick (`unsaved`, `viz_settings_error`); the
-next write that sticks takes the line away. Reset to defaults removes every
-kept value, and what was set before is kept nowhere, so it is `way_back: none`
-and is asked first, CC's ruling for a write that signs no row and cannot be
-undone (`reset-in-one-tap`). The one read the card adds is whether the
-assistant's chat draws the cell on this device at all (`drawn`); the screen
-does not read it today (`tunes-what-is-not-drawn`).
+next write that sticks takes the line away. One write is out at a time
+(`CellVizKeeper`): of the moves made while it is, only the last is written, and
+only the last write says what it came to, so what the page draws after the last
+move is what this device keeps. Reset to defaults removes every kept value, and
+what was set before is kept nowhere, so it is `way_back: none` and is asked
+first, CC's ruling for a write that signs no row and cannot be undone; it
+stands in the same line as the moves and says its outcome as they do. The one
+read is whether the assistant's chat draws the cell on this device at all
+(`drawn`): the chat decides by the same rule (`CellDrawn.of`), so the page and
+the chat can't disagree.
 
 What the model leaves out, said here so nobody reads it in. A slider is an
 Action: each move is a press that writes, because CSD/5 has no continuous
 control and a Choice may not write. The values themselves are not modelled, so
-neither is a step greyed at the end of its range (`step-at-bound-no-reason`) or
-a maximum held to its minimum (`paired-range-drawn-wide`). `unsaved` starts
+neither is a step at the end of its range, which the app greys with the reason
+under the row (`<the step's tag>__reason`, "The value can't go lower." or "The
+value can't go higher."), or a maximum whose range starts at its minimum. Nor
+does the model say which of the three stands in the way when no cell is drawn;
+the app's line does, and names the switch in Settings that would bring the cell
+back, where there is one. `unsaved` starts
 false at each visit; in the app the line belongs to the app's view model and
 outlives a visit, which is right, because the device still holds the older
 values. Nothing here was observed on a node or a device (§5).
@@ -153,22 +161,24 @@ values. Nothing here was observed on a node or a device (§5).
 ```yaml csd:inputs
 context: []
 local:
-  # The last write to this device's storage did not stick (`cellVizSaveError`): a save that reported a key it could not
-  # write, or a reset that could not remove one. The next write that sticks takes it away.
+  # The last write to this device's storage did not stick (`cellVizNotKept`, how many of the 23 settings the page offers):
+  # a save that reported a key it could not write, or a reset that could not remove one. The next write that sticks takes
+  # it away. One of the seven kept and not offered is not counted: there is nothing on the page to look for.
   unsaved: {type: bool}
 reads:
   # Whether the AI assistant's chat draws the cell on this device, the thing every control here tunes: the live
   # background is on (`liveBackgroundEnabled`), this device passes the probe (`probeCellVizCapability`) and the classic
-  # view is not forced (`forceClassicViz`); InteractScreen draws CellVisualization only then. All three are this
-  # device's own and no route answers them; the screen reads none of them today.
+  # view is not forced (`forceClassicViz`); InteractScreen draws CellVisualization only then (`CellDrawn.of`, asked by
+  # both). All three are this device's own and no route answers them. The app has the answer at once and it cannot fail;
+  # the model's `failed` and the wait before the answer draw no line.
   drawn:
-    via: none
-    gap: tunes-what-is-not-drawn
+    via: local
     of: []
     carries:
       cell: {type: bool, facet: data}
 writes:
-  # Each move writes every value this device keeps for the cell to its own storage (`CellVizConfigStore.save`).
+  # Each move writes every value this device keeps for the cell to its own storage (`CellVizConfigStore.save`), one write
+  # at a time (`CellVizKeeper`).
   save:  {via: local, sends: [], row: null, confirm: false}
   # Reset to defaults: every kept value is removed (`CellVizConfigStore.clear`) and the defaults are drawn.
   reset: {via: local, sends: [], row: null, way_back: none, confirm: true}
@@ -180,11 +190,14 @@ kotlin:
 instances:
   # The page: what it tunes, then the five groups of controls, then Reset to defaults.
   - {id: page, primitive: CardShell, was: viz_settings_list}
-  # "These settings are kept on this device only. ..." (mobile.viz_settings_locality_note), under the header.
+  # "These settings are kept on this device only. One of them, ..., is also sent: ..." (mobile.viz_settings_device_only),
+  # under the header.
   - {id: locality, primitive: FieldRow, was: viz_settings_locality_note}
-  # "Some changes didn't save on this device (...). They'll go back to their previous values next time the app starts."
+  # "Some changes didn't save on this device (2 of 23 settings). They'll go back to their previous values next time the
+  # app starts."
   - {id: unsaved, primitive: FieldRow, present: unsaved, was: viz_settings_error}
-  # That this device draws the classic view in the AI assistant's chat (or none), so nothing here changes what is drawn.
+  # That the AI assistant's chat draws no cell on this device, what stands in the way (the device, or a switch in Settings,
+  # by its name), and that nothing here changes what the person sees (mobile.viz_settings_no_cell_*).
   - {id: no_effect, primitive: FieldRow, of: drawn, present: "drawn = ok and not drawn.cell"}
   # A whole-number setting: its name, its range, and its value between - and +.
   - id: stepper
@@ -196,6 +209,7 @@ instances:
   - id: reset
     primitive: ConfirmSheet
     shows: []
+    was: {fact_1: client_interface_reset_fact_1, fact_2: client_interface_reset_fact_2, fact_3: client_interface_reset_fact_3, note: client_interface_reset_note, confirm: btn_client_interface_reset_confirm, cancel: btn_client_interface_reset_cancel}
     confirm:
       - issue: reset
         on_ok:   [{set: {unsaved: false}}]
@@ -204,7 +218,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # Opening the page asks whether the chat draws the cell here (gap tunes-what-is-not-drawn). Not a control.
+  # Opening the page asks whether the chat draws the cell here. Not a control.
   - {id: entry, present: "drawn = idle", effect: [{ask: drawn}]}
   # A slider. Each move writes the new value, and every other kept value, to this device's storage.
   - id: slider
@@ -222,95 +236,52 @@ acts:
   # A step's -, one step down (ten for the motes, a hundred milliseconds for a mote's birth), and its +, one step up.
   - id: step_down
     per: setting
-    was: [viz_settings_minOpenings_minus, viz_settings_maxOpenings_minus, viz_settings_maxMemoryMotes_minus,
-          viz_settings_moteBirthMs_minus, viz_settings_memoryLoadWindowHours_minus]
+    # At the end of its range the step is off, and why stands under the row (mobile.viz_settings_at_lowest). The values
+    # themselves are not in the model.
+    slots: [reason]
+    was:
+      root: [viz_settings_minOpenings_minus, viz_settings_maxOpenings_minus, viz_settings_maxMemoryMotes_minus,
+             viz_settings_moteBirthMs_minus, viz_settings_memoryLoadWindowHours_minus]
+      reason: [viz_settings_minOpenings_minus__reason, viz_settings_maxOpenings_minus__reason, viz_settings_maxMemoryMotes_minus__reason,
+               viz_settings_moteBirthMs_minus__reason, viz_settings_memoryLoadWindowHours_minus__reason]
     effect:
       - issue: save
         on_ok:   [{set: {unsaved: false}}]
         on_fail: [{set: {unsaved: true}}]
   - id: step_up
     per: setting
-    was: [viz_settings_minOpenings_plus, viz_settings_maxOpenings_plus, viz_settings_maxMemoryMotes_plus,
-          viz_settings_moteBirthMs_plus, viz_settings_memoryLoadWindowHours_plus]
+    slots: [reason]                       # mobile.viz_settings_at_highest
+    was:
+      root: [viz_settings_minOpenings_plus, viz_settings_maxOpenings_plus, viz_settings_maxMemoryMotes_plus,
+             viz_settings_moteBirthMs_plus, viz_settings_memoryLoadWindowHours_plus]
+      reason: [viz_settings_minOpenings_plus__reason, viz_settings_maxOpenings_plus__reason, viz_settings_maxMemoryMotes_plus__reason,
+               viz_settings_moteBirthMs_plus__reason, viz_settings_memoryLoadWindowHours_plus__reason]
     effect:
       - issue: save
         on_ok:   [{set: {unsaved: false}}]
         on_fail: [{set: {unsaved: true}}]
-  # Reset to defaults asks first (sheet `reset`; gap reset-in-one-tap).
+  # Reset to defaults asks first (sheet `reset`).
   - {id: reset, effect: [{open: reset}], was: viz_settings_reset}
   # The shell's back arrow (btn_nav_back) and the system back (exit:).
   - {id: back, effect: [{leave: true}]}
 ```
 
-**Where the code differs.** Each entry below is a reading of the client's
-source today. In short: the page tunes a cell some devices never draw and says
-nothing about it; Reset erases in one press and does not say when it failed;
-a step at its end is greyed with no reason, and three maxima are drawn with a
-range they cannot take; the saves of quick moves are not ordered on Android;
-the page's words other than its title, its locality line and its save line are
-English written in code, and the save line's detail is too; the locality line
-overclaims; and back always goes to Settings.
+**Where the code differs.** Nowhere that is known. A place where the Kotlin does
+something other than what §2 and §2.1 say stands here as an entry, checked
+against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
+commit that closes it.
 
 ```yaml csd:code_gaps
-- id: tunes-what-is-not-drawn
-  card: 'the page asks whether the AI assistant''s chat draws the cell on this device (read `drawn`: the live background is on, the device passes the probe, the classic view is not forced) and, where it does not, says that nothing here changes what is drawn (txt_client_interface_no_effect)'
-  code: 'the screen reads none of the three. On a phone the probe turns down (CellVizCapability.android.kt, .ios.kt: a 32-bit Android, or too little memory), with Force classic view on, or with the live background off, InteractScreen draws LiveGraphBackground, which takes no CellVizConfig, or nothing, and every control here moves a number that changes nothing seen'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
-  open_until: 'txt_client_interface_no_effect'
-- id: reset-in-one-tap
-  card: 'Reset to defaults asks first (sheet_client_interface_reset): every kept value is removed and what was set is kept nowhere, so it is a write that signs no row and has no way back (L6)'
-  code: 'viz_settings_reset calls resetCellVizConfig at once, from its onClick and from its test handler: one press, or a slip, erases every value set on this page with no question and no undo'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
-  open_while: 'testableClickable\("viz_settings_reset"\) \{ viewModel\.resetCellVizConfig\(\) \}'
-- id: reset-outcome-not-said
-  card: 'a reset says its outcome as a save does: when every kept value was removed the line that says a change did not save goes, and when one could not be removed that line is drawn (unsaved)'
-  code: 'resetCellVizConfig calls CellVizConfigStore.clear as a bare statement, and clear ignores the Result of each delete (CellVizConfigStore.kt): a value this device could not remove is said nowhere, the page draws the default, and the old value is back at the next start. Neither path touches cellVizSaveError, so a line left by an earlier save outlives the reset that made it untrue'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: '^\s*CellVizConfigStore\.clear\(secureStorage\)\s*$'
-- id: step-at-bound-no-reason
-  card: 'a step that cannot go further is drawn disabled and says why, that the value is at the end of its range (L5)'
-  code: 'StepperButton dims itself at the end of the range (enabled = value > min, value < max) and draws no reason. It does not pass enabled to testableClickable, so the dimmed step stays clickable and is announced as enabled: a press does nothing, and /click answers as if it pressed (TestAutomation.kt, testableClickable). The bundle has no sentence for the reason (section 6, item 7), and the model does not follow the values, so it draws each step enabled'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
-  open_while: 'private fun StepperButton\(\s*tag: String,\s*label: String,\s*enabled: Boolean,\s*onClick: \(\) -> Unit,\s*\)'
-- id: paired-range-drawn-wide
-  card: 'a control''s range is the range its value can take: Max openings starts at Min openings, Opening stable max at Opening stable min, Opening max width at Opening min width'
-  code: 'the three are drawn from a fixed bottom (min = 0, 0.2f and 1f) while CellVizConfig.sanitized raises each to its partner, so a press of Max openings - at Min openings, or a drag of either other maximum below its minimum, writes every kept value and leaves the value where it was, with nothing said; the printed range (0..8 for Max openings) says otherwise'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
-  open_while: 'value = config\.maxOpenings,\s*\n\s*min = 0,|value = config\.openingStableMaxSec,\s*\n\s*min = 0\.2f,|value = config\.openingMaxWidthDeg,\s*\n\s*min = 1f,'
-- id: saves-race
-  card: 'what the page draws after the last move is what this device keeps, and what the next start draws'
-  code: 'each move of a slider launches its own save of all thirty keys (updateCellVizConfig, viewModelScope.launch) and nothing orders them. On Android each key is written on the IO pool (SecureStorage.android.kt, withContext(Dispatchers.IO)), so the saves of two moves can interleave key by key and an earlier position can be the one kept; the save line then says what the last save to finish found. Read in source, not observed'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: 'viewModelScope\.launch \{\s*\n\s*try \{\s*\n\s*val failed = CellVizConfigStore\.save\(secureStorage, sanitized\)'
-- id: save-line-english
-  card: 'the line that says a change did not save is in the person''s language whole, and counts what this page offers'
-  code: 'its {what} is English written in the view model: n of 30 settings (CellVizConfigStore.ALL_KEYS, which counts the seven values the page does not offer), or an exception''s message, or unknown error'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SettingsViewModel.kt
-  open_while: '_cellVizSaveError\.value = "\$\{failed\.size\} of |_cellVizSaveError\.value = e\.message \?: "unknown error"'
-- id: labels-english
-  card: 'every word the page draws is a bundle string, in the person''s language'
-  code: 'only the title, the locality line and the save line are; the header (Cell visualization tuning and its paragraph), the five group titles, the 23 control names, their units and Reset to defaults are English written in VizSettingsScreen.kt, in an app that keeps 29 bundles at parity'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/VizSettingsScreen.kt
-  open_while: 'label = "[A-Z]|SectionCard\(title = "|Text\("Reset to defaults"\)|text = "Cell visualization tuning"'
-- id: locality-overclaims
-  card: 'the line under the header is true of every value on the page: nothing here leaves this device, or the line says what does (section 6, question 3)'
-  code: 'mobile.viz_settings_locality_note says nothing here is sent anywhere or seen by anyone else, while the memory window is sent as the hours of the timeline read the cell makes to the node this app is set to (CellVisualization.kt, getGraphData)'
-  where: client/shared/src/desktopMain/resources/localization/en.json
-  open_while: 'Nothing here is sent anywhere or seen by anyone else'
-- id: back-lands-on-settings
-  card: 'back, from the shell''s arrow and from the system back alike, returns to the page the person opened this one from (exit:): Me › Preferences, or Settings from its Visualization card'
-  code: 'both back maps in CIRISApp.kt send Screen.VizSettings to Screen.Settings, the shell''s before its own rule is asked (destinationsBack, ShellDestination.kt: a card goes back to the page that opened it), so from Me › Preferences › Interface back lands on the AI assistant''s settings, a page the person did not come from, and the Preferences list is skipped'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'Screen\.VizSettings -> Screen\.Settings'
+[]
 ```
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| every control | — | **device** (`SecureStorage`, `viz_config_*`) | live, no route: `CellVizConfigStore` (`ALL_KEYS`, thirty keys; `load`, `save` through `saveWith`, `clear`), read when the app starts by `SettingsViewModel.loadDisplaySettings` |
+| every control | — | **device** (`SecureStorage`, `viz_config_*`) | live, no route: `CellVizConfigStore` (`ALL_KEYS`, thirty keys, of which the page offers the 23 of `OFFERED_KEYS`; `load`, `save` through `saveWith`, `clear` through `clearWith`), written one write at a time by `CellVizKeeper`, read when the app starts by `SettingsViewModel.loadDisplaySettings` |
 | the thing being tuned | `GET /v1/memory/timeline?hours=…` | **both** | live, and not called by this screen: the cell in the AI assistant's chat calls it (`CellVisualization.kt`, `getGraphData(hours = cfg.memoryLoadWindowHours, limit = cfg.maxMemoryMotes)`, through `CIRISApiClient.getGraphData`). Node: CIRISServer v0.7.5 `src/memory_api.rs` `get_timeline` (operator-gated; `hours` defaults to 24 and is at least 1; it takes no `limit`, so the client trims the answer). Agent: CIRISAgent 3.0.13 `ciris_engine/logic/adapters/api/routes/memory.py` `get_timeline`. Read in source, not observed |
-| a failed persist | — | **this repo** | **live** for a save: `CellVizConfigStore.saveWith` returns the keys that did not persist (best effort per key), `SettingsViewModel.cellVizSaveError` carries it, and the screen draws `viz_settings_error` (`CellVizConfigWriteFailureTest`). Not for a reset (`reset-outcome-not-said`) |
+| a failed persist | — | **this repo** | **live**, for a save and for a reset: `CellVizConfigStore.saveWith` returns the keys that did not persist and `clearWith` those that could not be removed (best effort per key), `SettingsViewModel.cellVizNotKept` carries how many of the page's settings that is, and the screen draws `viz_settings_error` (`CellVizConfigWriteFailureTest`, `VizSettingsPageTest`) |
 
 No node or agent route backs this screen. That is the whole contract.
 
@@ -320,7 +291,8 @@ on it and on `cfg.maxMemoryMotes`). `LiveGraphBackground.kt`, the classic view,
 asks with `hours = 24` and `limit = 200` written in and takes no config.
 `InteractScreen.kt` draws one or the other (`useCellViz`), so a flow that moves
 the slider and asserts the background changed asserts nothing on a device that
-draws the classic view (`tunes-what-is-not-drawn`).
+draws the classic view. The page says when that is so
+(`txt_client_interface_no_effect`).
 
 ## 4. Flow (how)
 
@@ -360,18 +332,19 @@ CIRISServer v0.7.5 and CIRISAgent 3.0.13.
 `SecureStorage` is a different implementation on each (the Keychain on iOS,
 EncryptedSharedPreferences on Android, an encrypted preferences node on a
 computer, localStorage on the web), and the field-by-field write is exactly
-the thing that fails differently on each one. On Android the saves of quick
-moves are not ordered (`saves-race`), so a flow there should move a control
-once and wait before it restarts.
+the thing that fails differently on each one. On Android each key is written on
+the IO pool, so a write of thirty takes a moment: a flow should wait for it
+before it restarts the app.
 
-**The device must draw the cell.** On a phone the probe turns down, or with
-Force classic view on, every control here changes nothing drawn
-(`tunes-what-is-not-drawn`); a run should say which view its device draws.
+**The device must draw the cell.** On a phone the probe turns down, with Use
+classic visualization on, or with the live background off, every control here
+changes nothing drawn, and the page says so (`txt_client_interface_no_effect`);
+a run should say which view its device draws.
 
 **Not tested here.** The visual result. A control changing a number is
 drivable; whether the membrane looks right is not, and this CSD does not
-pretend otherwise. Reset is not run on a developer's device: it erases what
-was set there, in one press today (`reset-in-one-tap`).
+pretend otherwise. Reset is not confirmed on a developer's device: it erases
+what was set there, and nothing brings it back.
 
 ## 6. Card vs API vs CC — the delta
 
@@ -384,42 +357,43 @@ was set there, in one press today (`reset-in-one-tap`).
    assistant there is nothing to tune and the page is not reachable (§2).
    `switch_live_background` sits in the device-preferences section of Settings
    and is drawn without an assistant too: a harmless, inert switch.
-3. **Write failures are shown, for a save — closed (§3).** A slider that does
-   not persist would look identical to one that does until the next launch, so
-   `CellVizConfigStore` surfaces a write failure and the screen draws it. A
-   reset's failure is not said (`reset-outcome-not-said`). A value that cannot
+3. **Write failures are shown — closed (§3).** A slider that does not persist
+   would look identical to one that does until the next launch, and so would a
+   value a reset could not remove, so `CellVizConfigStore` surfaces both and the
+   screen draws how many of its settings it is. A value that cannot
    be read back at the start is its default, and the others keep theirs: by
    design, kept from the first version of this card.
-4. **Title localized — closed** (`mobile.viz_settings_title`), with the locality
-   line and the save line. The rest of the page is English written in code
-   (`labels-english`), and so is the save line's detail (`save-line-english`).
+4. **Every word is a bundle string — closed** (`mobile.viz_settings_*`): the
+   title, the header, the groups, the 23 names, their units, the lines and the
+   sheet. `VizSettingsPageTest` draws the page with a bundle that has no Latin
+   letter and finds none on it, but for "Close sheet": what Material itself says
+   of the shade behind any sheet, from its own words.
 5. **CC: nothing to bind, deliberately.** No family, no scope, no attester. A
    device preference is not a claim. This is the one card in this area where
    "no CEG binding" is the correct answer rather than a gap, and the
    `viz_settings_locality_note` field exists to make the screen say so.
-6. **The locality line overclaims for one value** (`locality-overclaims`): the
-   memory window is sent, as a question's `hours`, to the node this app is set
-   to (§1, §3). Question 3 below.
-7. **Words the bundle does not have yet.** A reason for a step at the end of
-   its range (`step-at-bound-no-reason`); the line that says this device draws
-   the classic view, so nothing here changes what is drawn (`no_effect`); and
-   the reset sheet's title, its fact and its two buttons (`reset`). Each comes
-   through the translate lane with the code that draws it.
+6. **The locality line is true of every value — closed**
+   (`mobile.viz_settings_device_only`): it names the memory window, which is
+   sent, as a question's `hours`, to the node this app is set to (§1, §3). The
+   line before it said nothing here is
+   sent anywhere; no screen draws it any more. Whether the cell should send the
+   window at all is question 3 below.
 
 **Open questions.** Each stays open until the one named answers it.
 
-1. **Is Reset a write with no way back?** As modelled it is, so it is asked
-   first (L6, CC's ruling for a write that signs no row and cannot be undone).
+1. **Is Reset a write with no way back?** As modelled and as built it is, so it
+   is asked first (L6, CC's ruling for a write that signs no row and cannot be undone).
    An undo, keeping the previous values until the person leaves the page,
    would give it a way back and make one press enough. Decides: the client
    lead.
 2. **On a device that does not draw the cell, should the page say so, or not
-   be offered?** As modelled it says so (`no_effect`), because the person may
-   turn Force classic view off or the live background on. Hiding the doors, as
+   be offered?** As modelled and as built it says so (`no_effect`), because the
+   person may turn the classic view off or the live background on, and the line
+   names that switch. Hiding the doors, as
    they are hidden without an AI assistant, is the other answer. Decides: the
    client lead.
-3. **The locality line, or the window?** Either the line names the memory
-   window as the one value that goes to the node this app is set to, or the
-   cell stops sending it (reads a fixed window and trims on the device, as it
-   already trims to `maxMemoryMotes`). The line must be true either way.
-   Decides: the client lead.
+3. **Should the window be sent at all?** The line names the memory window as the
+   one value that goes to the node this app is set to. The cell could stop
+   sending it (read a fixed window and trim on the device, as it already trims
+   to `maxMemoryMotes`), and the line would then say that nothing is sent. The
+   line must be true either way. Decides: the client lead.

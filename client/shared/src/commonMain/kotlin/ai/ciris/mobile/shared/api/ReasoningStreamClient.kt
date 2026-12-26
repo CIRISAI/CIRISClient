@@ -1,4 +1,7 @@
 package ai.ciris.mobile.shared.api
+import ai.ciris.mobile.shared.localization.LocalizationHelper
+import ai.ciris.mobile.shared.models.ActionType
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 
 import io.ktor.client.*
@@ -70,6 +73,7 @@ class ReasoningStreamClient(
         val token = getToken() ?: return@flow
 
         val config: HttpClientConfig<*>.() -> Unit = {
+            followRedirects = false // the session is this address's (CSD-084)
             install(HttpTimeout) {
                 requestTimeoutMillis = Long.MAX_VALUE
                 socketTimeoutMillis = Long.MAX_VALUE
@@ -105,13 +109,13 @@ class ReasoningStreamClient(
                             val events = parseEvents(jsonStr)
                             events.forEach { emit(it) }
                         } catch (e: Exception) {
-                            PlatformLogger.d("SSE"," Parse error: ${e.message}")
+                            PlatformLogger.d("SSE"," Parse error: ${errorForLog(e)}")
                         }
                     }
                 }
             }
         } catch (e: Exception) {
-            PlatformLogger.d("SSE"," Connection error: ${e.message}")
+            PlatformLogger.d("SSE"," Connection error: ${errorForLog(e)}")
             emit(ReasoningEvent.Disconnected)
         } finally {
             client.close()
@@ -120,6 +124,10 @@ class ReasoningStreamClient(
     // reconnects already back off in the caller. Paced like a poll, it waited 25 s at launch
     // and the chat showed nothing for the first 8 s of a reply (CIRISClient#499).
     }.flowOn(AgentTraffic.User)
+
+    /** An action by its name in the person's language. A word that names none of the ten stays as it came. */
+    private fun actionName(word: String): String =
+        ActionType.fromAuditEventType(word)?.let { LocalizationHelper.getString("mobile.interact_action_${it.auditEventType}") } ?: word
 
     /**
      * Extract a compact one-line summary of an SSE event for the bubble payload.
@@ -138,11 +146,11 @@ class ReasoningStreamClient(
             "snapshot_and_context" -> s("context_summary") ?: s("task_description")
             "dma_results" -> s("csdma_conclusion") ?: s("pdma_conclusion")
             "idma_result" -> s("tension") ?: s("conclusion")
-            "aspdma_result" -> s("selected_action")?.let { "→ $it" }
+            "aspdma_result" -> s("selected_action")?.let { "→ ${actionName(it)}" }
             "tsaspdma_result" -> s("refined_tool") ?: s("selected_tool")?.let { "tool: $it" }
             "conscience_result" -> s("reason") ?: s("status")?.let { "conscience: $it" }
             "action_result" -> {
-                val action = s("action_executed") ?: "?"
+                val action = s("action_executed")?.let(::actionName) ?: "?"
                 val detail = s("content") ?: s("message") ?: s("tool_name") ?: s("result_summary")
                 if (detail != null) "$action · $detail" else action
             }
@@ -206,7 +214,7 @@ class ReasoningStreamClient(
                 result.add(ReasoningEvent.Emoji(symbol, eventType, isComplete, payload))
             }
         } catch (e: Exception) {
-            PlatformLogger.d("SSE"," JSON parse error: ${e.message}")
+            PlatformLogger.d("SSE"," JSON parse error: ${errorForLog(e)}")
         }
 
         return result

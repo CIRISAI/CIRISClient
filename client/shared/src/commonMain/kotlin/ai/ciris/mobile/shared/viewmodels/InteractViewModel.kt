@@ -5,6 +5,7 @@ import ai.ciris.api.models.ImagePayload
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.AgentShed
 import ai.ciris.mobile.shared.api.AgentShedGaveUp
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.asAgentBackground
 import ai.ciris.mobile.shared.api.asAgentUser
 import ai.ciris.mobile.shared.api.SystemWarning
@@ -12,14 +13,23 @@ import ai.ciris.mobile.shared.api.ReasoningEvent
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
 import ai.ciris.mobile.shared.api.ReasoningStreamClient
+import ai.ciris.mobile.shared.api.RefusedText
+import ai.ciris.mobile.shared.api.refusedBecause
+import ai.ciris.mobile.shared.models.hostedInUse
+import ai.ciris.mobile.shared.ui.screens.CapacityReading
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.capacityReading
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.AdapterOrbit
 import ai.ciris.mobile.shared.ui.screens.graph.PipelineState
 import ai.ciris.mobile.shared.ui.screens.graph.orbitFor
 import ai.ciris.mobile.shared.auth.TokenManager
+import ai.ciris.mobile.shared.models.AccordHaltSeen
 import ai.ciris.mobile.shared.models.ActionDetails
 import ai.ciris.mobile.shared.models.ActionType
 import ai.ciris.mobile.shared.models.ChatMessage
 import ai.ciris.mobile.shared.models.MessageType
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.PollPace
 import ai.ciris.mobile.shared.platform.PickedFile
@@ -33,6 +43,7 @@ import ai.ciris.mobile.shared.platform.createEnvFileUpdater
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,7 +71,7 @@ data class BubbleEmoji(
  */
 data class TimelineEvent(
     val emoji: String,
-    val eventType: String, // action name for display
+    val eventType: String, // the stream's word for the step; the page has its name
     val timestamp: Long // epoch millis
 )
 
@@ -123,6 +134,8 @@ data class CreditStatus(
     val dailyFreeUsesRemaining: Int = 0,
     val dailyFreeUsesLimit: Int = 2,
     val planName: String? = null,
+    /** False: nothing is counted here, so no number is shown and nothing is held back for one. */
+    val counted: Boolean = true,
     val isLoaded: Boolean = false
 ) {
     /**
@@ -133,7 +146,7 @@ data class CreditStatus(
     /**
      * Whether user can send a message (has any credits/uses available)
      */
-    val canSendMessage: Boolean get() = hasCredit || totalAvailable > 0
+    val canSendMessage: Boolean get() = !counted || hasCredit || totalAvailable > 0
 
     /**
      * Calculate hours until next midnight UTC (when daily credits renew).
@@ -149,6 +162,26 @@ data class CreditStatus(
      * Whether daily credits will renew (user has used some daily credits)
      */
     val willRenew: Boolean get() = dailyFreeUsesRemaining < dailyFreeUsesLimit
+}
+
+/**
+ * When the chat asks after the credits: only while CIRIS's hosted AI is in use, whose credits they are. And not again once
+ * the AI assistant said that their sign-in has lapsed: every further ask gets the same no, every 30 seconds, until it is
+ * renewed. The Billing page asks for itself, once, when somebody opens it (CSD-056).
+ */
+internal class CreditsAsk {
+    private var lapsed = false
+
+    fun due(hosted: Boolean): Boolean = hosted && !lapsed
+
+    fun refused(e: Throwable) {
+        if (isBillingCredentialRefusal(e)) lapsed = true
+    }
+
+    /** The sign-in was renewed, or somebody opens the chat. */
+    fun again() {
+        lapsed = false
+    }
 }
 
 /**
@@ -234,6 +267,9 @@ class InteractViewModel(
          * MISSED action can be.
          */
         private const val AUDIT_POLL_INTERVAL_MS = 60000L
+
+        /** A history read again after one that failed says so once it has lasted this long: one refused at once must not make the page blink every poll. */
+        internal const val READ_AGAIN_SAID_AFTER_MS = 400L
         private const val STATUS_POLL_INTERVAL_MS = 5000L
 
         /**
@@ -262,29 +298,6 @@ class InteractViewModel(
         private const val MAX_CAUGHT_BUBBLES = 12
         private const val SSE_RECONNECT_BASE_MS = 1000L
         private const val SSE_RECONNECT_MAX_MS = 30000L
-        /** Max recent SSE events retained per pipeline stage (ring buffer). */
-        private const val STAGE_EVENT_BUFFER = 5
-        /** 1 Hz poll cadence for selected-element detail fetches. */
-        // FG selection detail poll cadence. Slowed from 1s to 2s after
-        // 429s from the agent backend — 0.5 Hz is still fast enough for
-        // "live" feel on stage-event streams while halving request
-        // pressure on endpoints that feed multiple selection kinds.
-        private const val SELECTION_POLL_INTERVAL_MS = 2000L
-
-        /**
-         * Tick for selection kinds that cost an HTTP request (CIRISAgent#1073).
-         *
-         * The 2s tick above exists so nucleus shells re-read the SSE ring
-         * buffer and newly-arrived events appear without a manual refresh. That
-         * read is LOCAL and free. The other kinds issue real requests on the
-         * same tick — and BusArc issues THREE, which is 90 req/min against a
-         * server limit of 60, from one selected node.
-         *
-         * Slowing the whole loop would degrade a live view to fix an HTTP
-         * problem, so only the HTTP-backed kinds are slowed. A detail panel
-         * refreshing every 8s is still live; 90 req/min is not sustainable.
-         */
-        private const val SELECTION_HTTP_POLL_INTERVAL_MS = 8000L
     }
 
     // Device attestation callback for triggering Play Integrity at startup
@@ -333,18 +346,41 @@ class InteractViewModel(
         _isLoading.value = true
         _authError.value = null
         authErrorCount = 0
+        _historyFailure.value = null
+        historyAnswered = false
+        runtimeReadJob?.cancel()
+        haltReadJob?.cancel()
+        _runtimeHold.value = null
+        _runtimeRead.value = RuntimeRead.Idle
+        _runtimeRefusal.value = null
+        _pausedAtStep.value = null
+        _accordHalt.value = null
         pollingStarted = false
         isFirstLoad = true
         pollingJob?.cancel()
         pollingJob = null
+        // These went on asking with nobody signed in, and the next sign-in started a second status and health poll
+        // beside them.
+        statusJob?.cancel()
+        statusJob = null
+        healthJob?.cancel()
+        healthJob = null
+        trustPollJob?.cancel()
+        trustPollJob = null
         sseJob?.cancel()
         sseJob = null
         capacityRefreshJob?.cancel()
         capacityRefreshJob = null
+        // The next session's score is not this one's (CSD-004).
+        _capacity.value = CapacityReading.Idle
+        _cellVizState.value = ai.ciris.mobile.shared.ui.screens.graph.CellVizState.DEFAULT
     }
 
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
+
+    /** Something is typed or picked for the AI assistant and not sent. */
+    val hasUnsent: Boolean get() = _inputText.value.isNotBlank() || _attachedFiles.value.isNotEmpty()
 
     private val _isConnected = MutableStateFlow(false)
     val isConnected: StateFlow<Boolean> = _isConnected.asStateFlow()
@@ -358,6 +394,11 @@ class InteractViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    /** Why there is no history to draw: its first read failed and none has answered since (CSD-010). Not "nothing was said yet". */
+    private val _historyFailure = MutableStateFlow<ReadFailure?>(null)
+    val historyFailure: StateFlow<ReadFailure?> = _historyFailure.asStateFlow()
+    private var historyAnswered = false
+
     private val _processingStatus = MutableStateFlow("")
     val processingStatus: StateFlow<String> = _processingStatus.asStateFlow()
 
@@ -370,27 +411,107 @@ class InteractViewModel(
     private val _runtimeHold = MutableStateFlow<RuntimeHold?>(null)
     val runtimeHold: StateFlow<RuntimeHold?> = _runtimeHold.asStateFlow()
 
+    /** Where the last read of it stands. The hold outlives a read that is out or that failed; this is that read. */
+    private val _runtimeRead = MutableStateFlow<RuntimeRead>(RuntimeRead.Idle)
+    val runtimeRead: StateFlow<RuntimeRead> = _runtimeRead.asStateFlow()
+
+    /** The step the pause holds the agent at, in the agent's word (`current_step`); null when its answer named none. */
+    private val _pausedAtStep = MutableStateFlow<String?>(null)
+    val pausedAtStep: StateFlow<String?> = _pausedAtStep.asStateFlow()
+
+    /**
+     * The accord's halt (`accord_halt`, CSD-010 §2.3.2) as last answered: null until then, and where the agent reports
+     * none. While it says halted the page offers neither pause nor resume; the owner's own pause stands behind it.
+     */
+    private val _accordHalt = MutableStateFlow<AccordHaltSeen?>(null)
+    val accordHalt: StateFlow<AccordHaltSeen?> = _accordHalt.asStateFlow()
+
+    private var runtimeReadJob: Job? = null
+    private var haltReadJob: Job? = null
+    private var runtimeActJob: Job? = null
+    private var runtimeActPauses = false
+
     /** The agent's own words for a pause or resume it declined; null when there is none to show. */
-    /** What each local bubble put on the wire, when that differs from what it shows (files-only sends). */
-    private val wireTextOf = mutableMapOf<String, String>()
+    /** Local bubbles whose send never brought the agent's id: the agent's own copy, once the history holds it, takes their place. */
+    private val ownCopyDue = mutableSetOf<String>()
 
     private val _runtimeRefusal = MutableStateFlow<RuntimeRefusal?>(null)
     val runtimeRefusal: StateFlow<RuntimeRefusal?> = _runtimeRefusal.asStateFlow()
 
-    /** `POST /v1/system/runtime/state`. A 403 means this sign-in can neither read nor change it. */
+    /** The page opened, or the agent answers again: what holds it is asked anew, and a step named before is not vouched for. */
     fun refreshRuntimeHold() {
-        viewModelScope.launch {
-            try {
-                _runtimeHold.value = RuntimeHold.of(apiClient.getRuntimeState().processorState)
-                // The read the sentence promised has landed: the hold speaks now.
-                if (_runtimeRefusal.value?.unconfirmed == true) _runtimeRefusal.value = null
+        _pausedAtStep.value = null
+        readWhatHolds()
+    }
+
+    /** The two reads of what holds the agent: on opening, after each press, and after a send that met a hold. */
+    private fun readWhatHolds() {
+        readRuntimeState()
+        askAccordHalt(background = false)
+    }
+
+    /** `POST /v1/system/runtime/state`. A 403 means this sign-in can neither read nor change it. */
+    private fun readRuntimeState() {
+        runtimeReadJob?.cancel()
+        runtimeReadJob = viewModelScope.launch {
+            _runtimeRead.value = RuntimeRead.Reading
+            _runtimeRead.value = try {
+                val hold = RuntimeHold.of(apiClient.getRuntimeState().processorState)
+                _runtimeHold.value = hold
+                if (hold != RuntimeHold.PAUSED) _pausedAtStep.value = null
+                RuntimeRead.Answered
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
+                logWarn("readRuntimeState", "runtime state not read: ${errorForLog(e)}")
                 // Only a refusal of the READ moves the state. A read that merely
                 // failed leaves the last answer standing: a brake must not
                 // vanish because one request timed out.
-                if (RuntimeHold.forbidden(e.message)) _runtimeHold.value = RuntimeHold.UNREADABLE
-                logWarn("refreshRuntimeHold", "runtime state not read: ${e::class.simpleName}: ${e.message}")
+                if (RuntimeHold.forbidden(e)) {
+                    _runtimeHold.value = RuntimeHold.UNREADABLE
+                    RuntimeRead.Answered
+                } else RuntimeRead.Failed(ReadFailure.of(e).servedEverywhere())
             }
+            // The read the sentence promised has landed: the hold speaks now.
+            if (_runtimeRead.value == RuntimeRead.Answered && _runtimeRefusal.value?.unconfirmed == true) _runtimeRefusal.value = null
+        }
+    }
+
+    /** One read of the halt at a time, and the last one asked is the one that counts. */
+    private fun askAccordHalt(background: Boolean): Job {
+        haltReadJob?.cancel()
+        return viewModelScope.launch {
+            if (background) asAgentBackground { readAccordHalt() } else asAgentUser { readAccordHalt() }
+        }.also { haltReadJob = it }
+    }
+
+    private suspend fun readAccordHalt() {
+        try {
+            val stood = _accordHalt.value?.halted == true
+            _accordHalt.value = apiClient.getAccordHalt()
+            // The halt has ended: whether the owner's pause still stands is the runtime's own answer.
+            if (stood && _accordHalt.value?.halted != true) readRuntimeState()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Not read is not "no halt": what was last answered stands, as it does for the pause.
+            logWarn("readAccordHalt", "accord halt not read: ${errorForLog(e)}")
+        }
+    }
+
+    /** How often the open page asks for the halt, and how often while one stands: whoever waits for its end watches this page. */
+    internal var haltPollMs: Long = 60_000
+    internal var standingHaltPollMs: Long = 15_000
+
+    /**
+     * Asks for the halt again for as long as the page is open: one that begins has no press of this page behind it, and
+     * under one no press is left that would read it again.
+     */
+    suspend fun watchAccordHalt() {
+        val pace = PollPace()
+        while (true) {
+            pace.pause(if (_accordHalt.value?.halted == true) standingHaltPollMs else haltPollMs)
+            askAccordHalt(background = true).join()
         }
     }
 
@@ -401,23 +522,33 @@ class InteractViewModel(
     fun resumeAgent() = runtimeAct(pause = false)
 
     private fun runtimeAct(pause: Boolean) {
-        viewModelScope.launch {
+        // Pressed again while the same press is out: one act. A second request would only come back "Already paused".
+        if (runtimeActJob?.isActive == true && runtimeActPauses == pause) return
+        runtimeActPauses = pause
+        // What was read before the press says nothing about what the press did.
+        runtimeReadJob?.cancel()
+        runtimeActJob = viewModelScope.launch {
             _runtimeRefusal.value = null
             try {
                 val answer = if (pause) apiClient.pauseRuntime() else apiClient.resumeRuntime()
-                _runtimeHold.value = RuntimeHold.of(answer.processorState)
+                val hold = RuntimeHold.of(answer.processorState)
+                _pausedAtStep.value = answer.currentStep?.takeIf { hold == RuntimeHold.PAUSED && it.isNotBlank() }
+                _runtimeHold.value = hold
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logWarn("runtimeAct", "pause=$pause declined: ${e::class.simpleName}: ${e.message}")
-                if (RuntimeHold.forbidden(e.message)) _runtimeHold.value = RuntimeHold.UNREADABLE
+                logWarn("runtimeAct", "pause=$pause declined: ${errorForLog(e)}")
+                if (RuntimeHold.forbidden(e)) _runtimeHold.value = RuntimeHold.UNREADABLE
                 else if (classifySendFailure(e) == SendFailure.UNKNOWN) {
                     // No answer: not "the agent refused". The sentence says we cannot tell.
                     _runtimeRefusal.value = RuntimeRefusal(pause, LocalizationHelper.getString("mobile.interact_runtime_unconfirmed"), unconfirmed = true)
-                } else _runtimeRefusal.value = RuntimeRefusal(pause, e.message.orEmpty())
+                } else _runtimeRefusal.value = RuntimeRefusal(
+                    pause,
+                    ai.ciris.mobile.shared.api.declinedBecause(e) ?: LocalizationHelper.getString("partnership_queue.reason_none"),
+                )
             }
             // The answer's own state is trusted for the button; the read confirms it.
-            refreshRuntimeHold()
+            readWhatHolds()
         }
     }
 
@@ -485,6 +616,10 @@ class InteractViewModel(
     val llmHealth: StateFlow<LlmHealthStatus> = _llmHealth.asStateFlow()
 
     // Credit status for status bar (only shown when isCirisProxy)
+    private val creditsAsk = CreditsAsk()
+
+    /** Whether the AI assistant is worth asking which provider answers: not one before 3.1.3, nor for somebody it refuses. */
+    private var saysWhoAnswers = true
     private val _creditStatus = MutableStateFlow(CreditStatus())
     val creditStatus: StateFlow<CreditStatus> = _creditStatus.asStateFlow()
 
@@ -512,6 +647,7 @@ class InteractViewModel(
 
     /** A fresh billing credential arrived. A later successful credit load clears it too. */
     fun onBillingCredentialRefreshed() {
+        creditsAsk.again()
         _creditStatus.value = _creditStatus.value.copy(billingCredentialStale = false)
     }
 
@@ -549,7 +685,7 @@ class InteractViewModel(
 
     /** The picker refused [refusal] before reading it; say so in the chat. */
     fun refuseAttachment(refusal: ai.ciris.mobile.shared.platform.PickTooLarge) {
-        logWarn("refuseAttachment", "${refusal.name} is ${refusal.sizeBytes} bytes (limit ${refusal.limitBytes})")
+        logWarn("refuseAttachment", "a file is ${refusal.sizeBytes} bytes (limit ${refusal.limitBytes})")
         _attachmentRefused.value = AttachmentRefusal.TooLarge(refusal)
     }
 
@@ -652,6 +788,13 @@ class InteractViewModel(
     val cellVizState: StateFlow<ai.ciris.mobile.shared.ui.screens.graph.CellVizState> =
         _cellVizState.asStateFlow()
 
+    // The same read as Health & Reputation draws it (CSD-004, CSD-044): the numbers as sent, or why there are none.
+    private val _capacity = MutableStateFlow<CapacityReading>(CapacityReading.Idle)
+    val capacity: StateFlow<CapacityReading> = _capacity.asStateFlow()
+
+    // The device that read was asked of: another one's AI assistant has a score of its own.
+    private var capacityAskedOf: String? = null
+
     // Tier-1 events — bus-arc shimmers on SSE activity. Bounded to a small
     // ring of recent pulses; each self-expires after BUS_PULSE_DURATION_MS
     // via the launched coroutine in [addBusPulse]. Passing the full list
@@ -681,41 +824,6 @@ class InteractViewModel(
     private val _deferralRippleStartMs = MutableStateFlow<Long?>(null)
     val deferralRippleStartMs: StateFlow<Long?> = _deferralRippleStartMs.asStateFlow()
 
-    // Per-stage SSE ring buffer — the data source for the "tap a nucleus
-    // shell and see the most recent rationales" demo scenario. Keyed by
-    // SSE event_type, capped at STAGE_EVENT_BUFFER capacity per type so
-    // memory stays bounded (<= 7 × 5 × ~200 chars ≈ 7 KB worst case).
-    //
-    // Updated on every ReasoningEvent.Emoji so the buffer always holds
-    // the last K events for each stage, independent of FG/BG mode.
-    private val _stageEvents = MutableStateFlow<Map<String, List<StageEvent>>>(emptyMap())
-    val stageEvents: StateFlow<Map<String, List<StageEvent>>> = _stageEvents.asStateFlow()
-
-    // Current FG selection. Null = nothing selected. Only settable from
-    // CellVisualization's tap handler; cleared on every FG → BG
-    // transition so re-entering FG starts fresh.
-    private val _selectionKind =
-        MutableStateFlow<ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?>(null)
-    val selectionKind: StateFlow<ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?> =
-        _selectionKind.asStateFlow()
-
-    // Polled detail for whatever is currently selected. The poll job
-    // swaps endpoints based on `_selectionKind` and writes the raw
-    // JSON-parsed body here for the panel composable to render.
-    private val _selectionDetail = MutableStateFlow<SelectionDetail?>(null)
-    val selectionDetail: StateFlow<SelectionDetail?> = _selectionDetail.asStateFlow()
-
-    /**
-     * Horizontal position of the selected element as a 0..1 fraction of
-     * the cell viz canvas width. The FG detail panel reads this to
-     * anchor itself on the OPPOSITE side — tap on the right, panel
-     * appears on the left (and vice-versa) so the user always sees what
-     * they tapped.
-     */
-    private val _selectionAnchorX = MutableStateFlow(0.5f)
-    val selectionAnchorX: StateFlow<Float> = _selectionAnchorX.asStateFlow()
-
-    private var selectionPollJob: Job? = null
 
     private var capacityRefreshJob: Job? = null
 
@@ -730,9 +838,10 @@ class InteractViewModel(
     private var sseReconnectDelay = SSE_RECONNECT_BASE_MS
 
     // SSE client for reasoning stream
+    private val sseAddress = apiClient.baseUrl
     private val sseClient = ReasoningStreamClient(
-        baseUrl = apiClient.baseUrl,
-        getToken = { apiClient.sessionToSend() },
+        baseUrl = sseAddress,
+        getToken = { apiClient.sessionToSend(sseAddress) },
         engine = apiClient.engine,
     )
 
@@ -827,106 +936,53 @@ class InteractViewModel(
     }
 
     /**
-     * Compute and write a per-occurrence local capacity score into
-     * [_cellVizState] using the health signals the client already polls.
-     * Minimal, efficient, NOT a trust signal (trust = device attestation,
-     * capacity = behavioural/coherence health). See §5a in
-     * FSD/CELL_VIZ_REDESIGN.md and the Coherence Collapse Analysis paper.
-     *
-     * Called from:
-     *  - status poll (services_online / services_total)
-     *  - llmHealth update (provider healthy / not)
-     *  - refreshCapacity (so fleet+local land together)
-     *
-     * No backend call. No new state fields beyond [CellVizState.localScore].
+     * An AI assistant is known to be here and no answer of its is held: ask now rather than in 15 minutes (CSD-004's
+     * `entry`, and the person's `retry`). The round that ran before the mode was known may have asked a device with none,
+     * or one still starting; and after a switch what is held is the last device's.
      */
-    private fun recomputeLocalScore() {
-        val lastStatus = _lastSystemStatus
-        val serviceFrac = if (lastStatus != null && lastStatus.services_total > 0) {
-            lastStatus.services_online.toFloat() / lastStatus.services_total.toFloat()
-        } else null
-        val llm = _llmHealth.value
-        val llmFrac: Float? = when {
-            llm.provider == "unknown" -> null
-            llm.isHealthy -> 1f
-            else -> 0f
-        }
-        val newLocal = ai.ciris.mobile.shared.ui.screens.graph
-            .computeLocalScore(serviceFrac, llmFrac)
-        val prev = _cellVizState.value
-        if (prev.localScore != newLocal) {
-            _cellVizState.value = prev.copy(localScore = newLocal).sanitized()
-        }
+    fun askCapacityUnlessHeld() {
+        if (capacityAskedOf != apiClient.baseUrl) _capacity.value = CapacityReading.Idle
+        if (!pollingStarted || _capacity.value is CapacityReading.Answered) return
+        capacityRefreshJob?.cancel()
+        capacityRefreshJob = null
+        // Why the last read gave none is not this one's answer: while it is out the page says that it is out.
+        _capacity.value = CapacityReading.Idle
+        startCapacityRefresh()
     }
 
-    // Most recent SystemStatus snapshot, kept as a field for the local-score
-    // recomputation (the status poll otherwise consumes + discards it).
-    // Stale reads across coroutines are benign: recomputeLocalScore is
-    // called on every write to either input, so worst case we do one
-    // extra recompute with the old value.
-    private var _lastSystemStatus: ai.ciris.mobile.shared.models.SystemStatus? = null
-
-    private suspend fun refreshCapacity() {
+    /** One read of the round. Not private for the test of a later read that failed: that one is 15 minutes away. */
+    internal suspend fun refreshCapacity() {
         val method = "refreshCapacity"
-        // AGENT-only: capacity (fleet coherence) is 404 on a bare node. Skip the
-        // backend fetch; the client-side recomputeLocalScore still drives the
-        // local cell-viz signal.
+        // AGENT-only: a bare node serves no such route and has nothing to score (CSD-004), so nothing is asked.
         if (apiClient.isNodeMode()) {
             logDebug(method, "[GATE] NODE mode — skipping capacity fetch")
+            _capacity.value = CapacityReading.Idle
             return
         }
         logInfo(method, "Starting capacity fetch...")
+        capacityAskedOf = apiClient.baseUrl
+        // A timed read keeps the last answer while it is out; before the first one there is none to keep.
+        if (_capacity.value is CapacityReading.Idle) _capacity.value = CapacityReading.Loading
         try {
             val data = asAgentBackground { apiClient.getCapacity() }
-            // Prefer backend-authoritative local score when present (the
-            // CCA proxy over runtime signals lives in my_data.py
-            // _compute_local_capacity). Fall back to the client-side
-            // computation (recomputeLocalScore) for backward compat
-            // with older backends or pre-fetch state.
-            val prevLocal = _cellVizState.value.localScore
-            val local = data.localScore?.toFloat() ?: prevLocal
+            _capacity.value = capacityReading(data)
             _cellVizState.value = ai.ciris.mobile.shared.ui.screens.graph.CellVizState(
                 c = data.c.toFloat(),
                 iInt = data.iInt.toFloat(),
                 r = data.r.toFloat(),
                 iInc = data.iInc.toFloat(),
                 s = data.s.toFloat(),
-                compositeScore = data.compositeScore.toFloat(),
-                fragilityIndex = data.fragilityIndex.toFloat(),
-                category = data.category,
-                isPreFetch = false,
-                localScore = local,
-                federationDataPresent = true,
             ).sanitized()
-            logInfo(method, "Capacity OK: ${data.agentName} ${data.category} " +
+            logInfo(method, "Capacity OK: ${data.category} scope=${data.scope} " +
                     "composite=${data.compositeScore} local=${data.localScore} cached=${data.cached}")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Log at INFO so we can see failures in logcat
-            logInfo(method, "Capacity fetch failed: ${e::class.simpleName}: ${e.message}")
-            // Lens failed - compute local score from runtime signals (services + LLM health).
-            // Wait briefly for status poll if it hasn't completed yet.
-            if (_lastSystemStatus == null) {
-                logInfo(method, "Waiting for status poll to compute local score...")
-                kotlinx.coroutines.delay(500)
-            }
-            recomputeLocalScore()
-            val localScore = _cellVizState.value.localScore ?: 0f
-            val localCat = when {
-                localScore >= 0.85f -> "healthy"
-                localScore >= 0.6f -> "moderate"
-                else -> "high_fragility"
-            }
-            _cellVizState.value = _cellVizState.value.copy(
-                isPreFetch = false,  // Stop the spinner
-                category = localCat,
-                compositeScore = localScore,  // Use local as composite when lens unavailable
-                localScore = localScore,
-                // EXPLICITLY FALSE, not merely left alone: `copy` would carry a
-                // previous success forward, so a fetch that starts working and
-                // then fails would keep claiming federation backing.
-                federationDataPresent = false,
-            )
-            logInfo(method, "Fell back to local: score=$localScore category=$localCat")
+            logInfo(method, "Capacity fetch failed: ${errorForLog(e)}")
+            // No answer is no score: nothing is worked out here in its place (CSD-004). The AI assistant serves the route,
+            // so a 404 with one loaded is a failed read and not a fact about the device.
+            _capacity.value = CapacityReading.NotRead(ReadFailure.of(e).servedEverywhere())
         }
     }
 
@@ -951,7 +1007,7 @@ class InteractViewModel(
                 }
                 logInfo(method, "Loaded ${_adapterOrbits.value.size} adapter orbits")
             } catch (e: Exception) {
-                logError(method, "Failed to fetch adapters for orbits: ${e.message}")
+                logError(method, "Failed to fetch adapters for orbits: ${errorForLog(e)}")
                 // Leave list empty — LiveGraphBackground will just not draw satellites.
             }
         }
@@ -972,13 +1028,13 @@ class InteractViewModel(
         val policy = _attachmentPolicy.value
         // Type first: a type the agent cannot read has no kind to count against.
         if (!policy.accepts(file.mediaType)) {
-            logWarn(method, "File ${file.name} is ${file.mediaType}, outside the policy's types; refusing")
+            logWarn(method, "a file is ${file.mediaType}, outside the policy's types; refusing")
             _attachmentRefused.value = AttachmentRefusal.UnsupportedType(file.name, file.mediaType)
             return
         }
         val total = policy.maxTotal
         if (total != null && current.size >= total) {
-            logWarn(method, "Max attachments ($total) reached, refusing ${file.name}")
+            logWarn(method, "Max attachments ($total) reached, refusing one more")
             _attachmentRefused.value = AttachmentRefusal.TooMany(file.name, total)
             return
         }
@@ -986,18 +1042,18 @@ class InteractViewModel(
         val sameKind = current.count { policy.isImageType(it.mediaType) == isImage }
         val maxCount = policy.maxCountFor(file.mediaType)
         if (sameKind >= maxCount) {
-            logWarn(method, "Max ${if (isImage) "images" else "documents"} ($maxCount) reached, refusing ${file.name}")
+            logWarn(method, "Max ${if (isImage) "images" else "documents"} ($maxCount) reached, refusing one more")
             _attachmentRefused.value = AttachmentRefusal.TooMany(file.name, maxCount)
             return
         }
         val maxBytes = policy.maxBytesFor(file.mediaType)
         if (file.sizeBytes > maxBytes) {
-            logWarn(method, "File ${file.name} exceeds max size (${file.sizeBytes} > $maxBytes)")
+            logWarn(method, "a file exceeds max size (${file.sizeBytes} > $maxBytes)")
             _attachmentRefused.value =
                 AttachmentRefusal.TooLarge(ai.ciris.mobile.shared.platform.PickTooLarge(file.name, file.sizeBytes, maxBytes))
             return
         }
-        logInfo(method, "Adding attachment: ${file.name} (${file.mediaType}, ${file.sizeBytes} bytes)")
+        logInfo(method, "Adding attachment: ${file.mediaType}, ${file.sizeBytes} bytes")
         _attachedFiles.value = current + file
     }
 
@@ -1016,7 +1072,7 @@ class InteractViewModel(
             val (kind, index) = if (f.isImage) "image" to images++ else "document" to documents++
             val outcome = outcomes.firstOrNull { it.kind == kind && it.index == index }
             if (outcome?.refused == true) {
-                logWarn("sendMessage", "agent refused ${f.name}: ${outcome.reason}")
+                logWarn("sendMessage", "agent refused a file: ${outcome.reason}")
             }
             SentAttachment(f.name, f.mediaType, outcome)
         }
@@ -1025,7 +1081,7 @@ class InteractViewModel(
     fun removeAttachment(index: Int) {
         val current = _attachedFiles.value
         if (index in current.indices) {
-            logInfo("removeAttachment", "Removing attachment at index $index: ${current[index].name}")
+            logInfo("removeAttachment", "Removing attachment at index $index")
             _attachedFiles.value = current.filterIndexed { i, _ -> i != index }
         }
     }
@@ -1046,7 +1102,7 @@ class InteractViewModel(
         viewModelScope.launch {
             TestAutomation.fileInjectionRequests.collect { file ->
                 if (file != null) {
-                    logInfo(method, "Test automation injected file: ${file.name} (${file.mediaType})")
+                    logInfo(method, "Test automation injected a file (${file.mediaType})")
                     addAttachment(file)
                     TestAutomation.clearFileInjectionRequest()
                 }
@@ -1116,9 +1172,10 @@ class InteractViewModel(
             return
         }
 
-        logInfo(method, "Sending message: '${text.take(50)}...' with ${files.size} attachments")
+        logInfo(method, "Sending a message of ${text.length} characters with ${files.size} attachments")
 
         val localMessageId = generateMessageId()
+        val stopsBefore = stopsTaken
         viewModelScope.launch {
             try {
                 _isSending.value = true
@@ -1150,11 +1207,12 @@ class InteractViewModel(
                 // content+timestamp-window fallback at line ~1254 can't rescue
                 // us when the agent's retry cascade takes longer than the dedup
                 // window (we've seen 300-600s retries in live Tiananmen runs).
-                val displayText = if (text.isNotEmpty()) text else "Sent ${files.size} file${if (files.size > 1) "s" else ""}"
-                if (text.isEmpty()) wireTextOf[localMessageId] = "Please review the attached file(s)."
+                // Files without words go out with some. The bubble says the same ones, in the person's language, as the
+                // agent's own copy of the message will.
+                val words = text.ifEmpty { LocalizationHelper.getString("mobile.interact_files_only") }
                 val userMessage = ChatMessage(
                     id = localMessageId,
-                    text = displayText,
+                    text = words,
                     type = MessageType.USER,
                     timestamp = Clock.System.now(),
                     attachmentCount = files.size,
@@ -1187,7 +1245,7 @@ class InteractViewModel(
                         sleep = shedSleep,
                     ) {
                         apiClient.sendMessage(
-                            message = if (text.isNotEmpty()) text else "Please review the attached file(s).",
+                            message = words,
                             images = imagePayloads,
                             documents = documentPayloads
                         )
@@ -1222,7 +1280,7 @@ class InteractViewModel(
                 // Add agent response to chat
                 val agentResponse = response.response
                 if (!agentResponse.isNullOrBlank()) {
-                    logInfo(method, "Agent response: '${agentResponse.take(100)}...'")
+                    logInfo(method, "The assistant answered with ${agentResponse.length} characters")
                     val agentMessage = ChatMessage(
                         // "<message_id>_response", NOT the bare message_id.
                         //
@@ -1257,8 +1315,9 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Failed to send message: ${e::class.simpleName}: ${e.message}")
-                val errorMsg = e.message ?: ""
+                logError(method, "Failed to send message: ${errorForLog(e)}")
+                // Something holds the agent: which of its holds it is, the page asks at once.
+                if (e is ai.ciris.mobile.shared.api.AgentHeldException) readWhatHolds()
 
                 when (classifySendFailure(e)) {
                     SendFailure.REFUSED -> {
@@ -1275,7 +1334,7 @@ class InteractViewModel(
                                         if (e.kind == "stopped_by_owner") "mobile.interact_send_held_owner" else "mobile.interact_send_held"
                                     )
                                 isNotSent(e) -> LocalizationHelper.getString("mobile.interact_send_unreachable")
-                                else -> getUserFriendlyErrorMessage(errorMsg)
+                                else -> LocalizationHelper.getString(sendRefusedKey(e))
                             },
                             type = MessageType.SYSTEM,
                             timestamp = Clock.System.now()
@@ -1283,13 +1342,24 @@ class InteractViewModel(
                         _processingStatus.value = ""
 
                         // If it's a credit error, refresh credit status
-                        if (errorMsg.contains("credit", ignoreCase = true) ||
-                            errorMsg.contains("insufficient", ignoreCase = true) ||
-                            errorMsg.contains("payment", ignoreCase = true)) {
+                        if ((e as? AnsweredError)?.status == 402) {
                             viewModelScope.launch {
                                 fetchHealthData()
                             }
                         }
+                    }
+                    SendFailure.TAKEN -> {
+                        // The agent took the message just before an accord halt and keeps it: the bubble stays, the
+                        // composer stays empty, and nothing is offered back to be sent a second time.
+                        logInfo(method, "Send held under an accord halt after it was taken: keeping the bubble")
+                        ownCopyDue += localMessageId
+                        _messages.value = (_messages.value + ChatMessage(
+                            id = generateMessageId(),
+                            text = LocalizationHelper.getString("mobile.interact_send_taken_held"),
+                            type = MessageType.SYSTEM,
+                            timestamp = Clock.System.now()
+                        )).takeLast(50)
+                        _processingStatus.value = ""
                     }
                     SendFailure.UNKNOWN -> {
                         // No answer (timeout, dropped connection, a 5xx that is not
@@ -1298,11 +1368,15 @@ class InteractViewModel(
                         // nothing is sent again. A later history read that holds
                         // the message replaces the mark.
                         logInfo(method, "Send not confirmed: keeping the bubble, marked")
+                        ownCopyDue += localMessageId
                         _messages.value = (_messages.value.map { msg ->
                             if (msg.id == localMessageId) msg.copy(unconfirmed = true) else msg
                         } + ChatMessage(
                             id = generateMessageId(),
-                            text = LocalizationHelper.getString("mobile.interact_send_unconfirmed"),
+                            text = LocalizationHelper.getString(
+                                // It was still answering when the person stopped it: that is why, and no error.
+                                if (stopsTaken > stopsBefore) "mobile.interact_send_stopped" else "mobile.interact_send_unconfirmed"
+                            ),
                             type = MessageType.SYSTEM,
                             timestamp = Clock.System.now()
                         )).takeLast(50)
@@ -1341,37 +1415,46 @@ class InteractViewModel(
     fun clearStopOutcome() { stopPress++; _stopOutcome.value = null }
 
     /** How long the health read is asked after an accepted stop before the sheet says it is still running. */
-    internal var stopRereadMs: Long = 10_000
+    internal var stopRereadMs: Long = STOP_ASKED_FOR_MS
     internal var stopRereadEveryMs: Long = 1_000
+    internal var stopApartMs: Long = STOP_REFUSALS_APART_MS
+
+    /** The stops that were accepted while this app runs. */
+    private var stopsTaken = 0
+
+    /** The presses whose answer may still be out. */
+    private var stopPresses: List<kotlinx.coroutines.Job> = emptyList()
 
     /**
      * Ask the assistant's health again after an accepted stop (CSD-145 gap owner-stop-reread), through
-     * the node (CIRISServer#1041). An answer whose cognitive state is SHUTDOWN is stopped. Two reads in a
-     * row that find no assistant are stopped too, either of two ways: unanswered (an embedded install,
-     * desktop or phone, where the node stops with the assistant and its port refuses), or answered by a
-     * node that still runs and says its folded assistant does not (`data.agent` folded and not reachable,
-     * CIRISServer 0.7.4 `src/health.rs`; a separate node process outlives its assistant). Still answering
-     * at the deadline is still running.
+     * the node (CIRISServer#1041), and say only what the reads found ([StopEvidence]). Stopped: nobody is found by any
+     * read over [STOP_REFUSALS_APART_MS], either because the node stops with it (an embedded install, desktop or phone), or because a node that
+     * outlives it says that it can't reach it. Still running: the last read was answered by it. A single read can take the
+     * whole time, so after one that found nobody it is asked on until that is settled. Where the last read told
+     * nothing, it is unclear, and is said to be.
      */
-    private suspend fun rereadAfterStop(): StopOutcome {
-        var unanswered = 0
-        val deadline = kotlinx.datetime.Clock.System.now().toEpochMilliseconds() + stopRereadMs
-        while (true) {
-            try {
-                val h = apiClient.getNodeHealth()
-                if (h.cognitiveState.equals("SHUTDOWN", ignoreCase = true)) return StopOutcome.STOPPED
-                if (h.agentFolded && !h.agentReachable) {
-                    if (++unanswered >= 2) return StopOutcome.STOPPED
-                } else {
-                    unanswered = 0
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (++unanswered >= 2) return StopOutcome.STOPPED
-            }
-            if (kotlinx.datetime.Clock.System.now().toEpochMilliseconds() >= deadline) return StopOutcome.STILL_RUNNING
-            kotlinx.coroutines.delay(stopRereadEveryMs)
+    private suspend fun rereadAfterStop(): StopOutcome = whatBecameOfTheStop(stopRereadMs, stopRereadEveryMs, stopApartMs) {
+        try {
+            evidenceOf(apiClient.getNodeHealth()) ?: askTheAssistantItself()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            evidenceOf(e)
+        }
+    }
+
+    /** A route the node doesn't serve itself but passes on: only there does it say that it can't reach the assistant. */
+    private suspend fun askTheAssistantItself(): StopEvidence =
+        kotlinx.coroutines.withTimeoutOrNull(5_000) { apiClient.getAgentConditions(); StopEvidence.ANSWERS } ?: StopEvidence.NOTHING
+
+    /** "Look again" where it wasn't over or couldn't be told: only the health is asked, nothing is sent a second time. */
+    fun checkStopAgain() {
+        if (_stopOutcome.value?.mayLookAgain != true) return
+        val press = stopPress
+        _stopOutcome.value = StopOutcome.SENT
+        viewModelScope.launch {
+            val after = rereadAfterStop()
+            if (press == stopPress) _stopOutcome.value = after
         }
     }
 
@@ -1383,8 +1466,9 @@ class InteractViewModel(
         logInfo(method, "Initiating shutdown: emergency=$emergency")
         val press = if (emergency) ++stopPress else stopPress
         if (emergency) _stopOutcome.value = StopOutcome.SENDING
+        val earlier = stopPresses.filter { it.isActive }
 
-        viewModelScope.launch {
+        val job = viewModelScope.launch {
             try {
                 if (emergency) {
                     logWarn(method, "Emergency shutdown triggered")
@@ -1395,6 +1479,7 @@ class InteractViewModel(
                 }
 
                 logInfo(method, if (emergency) "Emergency shutdown requested" else "Shutdown requested")
+                if (emergency) stopsTaken++
                 if (emergency && press == stopPress) {
                     _stopOutcome.value = StopOutcome.SENT
                     val after = rereadAfterStop()
@@ -1403,10 +1488,23 @@ class InteractViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logError(method, "Shutdown failed: ${e::class.simpleName}: ${e.message}")
-                if (emergency && press == stopPress) _stopOutcome.value = StopOutcome.NOT_CONFIRMED
+                logError(method, "Shutdown failed: ${errorForLog(e)}")
+                if (!emergency || press != stopPress) return@launch
+                // Pressed again with no answer to it, after a stop that was accepted: that one may have ended the assistant
+                // meanwhile, so it is asked. Where it hasn't, this press is what isn't confirmed. The answer to a press just
+                // before can still be out when this one is dropped: it is waited for, because it may say that the stop was taken.
+                if (stopsTaken == 0) earlier.forEach { it.join() }
+                if (press != stopPress) return@launch
+                if (stopsTaken > 0 && e !is ai.ciris.mobile.shared.api.NodeRefusal && e !is AnsweredError) {
+                    _stopOutcome.value = StopOutcome.SENT
+                    val after = rereadAfterStop()
+                    if (press == stopPress) _stopOutcome.value = after.takeIf { it == StopOutcome.STOPPED || it == StopOutcome.STILL_ENDING } ?: StopOutcome.NOT_CONFIRMED
+                } else {
+                    _stopOutcome.value = StopOutcome.NOT_CONFIRMED
+                }
             }
         }
+        if (emergency) stopPresses = earlier + job
     }
 
     /**
@@ -1427,8 +1525,6 @@ class InteractViewModel(
                 pollCount++
                 try {
                     val status = apiClient.getSystemStatus()
-                    _lastSystemStatus = status
-                    recomputeLocalScore()
                     val wasConnected = _isConnected.value
                     // "Can the user type?", not "is every subsystem nominal?".
                     //
@@ -1465,8 +1561,9 @@ class InteractViewModel(
                         logDebug(method, "Status poll #$pollCount: connected=${_isConnected.value}, state=${_agentStatus.value}")
                     }
                 } catch (e: Exception) {
+                    if (!isActive) break  // A sign-out cut this read off: it says nothing about the AI assistant.
                     if (_isConnected.value) {
-                        logError(method, "Status poll failed: ${e::class.simpleName}: ${e.message}")
+                        logError(method, "Status poll failed: ${errorForLog(e)}")
                     }
                     _isConnected.value = false
                     _agentStatus.value = "Disconnected"
@@ -1486,6 +1583,8 @@ class InteractViewModel(
     private fun startHealthPolling() {
         val method = "startHealthPolling"
         logInfo(method, "Starting health polling (fast until LLM ready)")
+        creditsAsk.again()
+        saysWhoAnswers = true
 
         healthJob = viewModelScope.launch {
             var llmReady = false  // True once LLM health is loaded successfully
@@ -1569,12 +1668,29 @@ class InteractViewModel(
         if (!attestationAsk.dueOnPending()) return
         logInfo(method, "Level pending=true, asking the host for the device attestation...")
         callback.onDeviceAttestationRequested { result ->
-            logInfo(method, "Device attestation completed: $result")
+            logInfo(method, "Device attestation completed: ${result::class.simpleName}")
             // The backend re-attests with the device attestation included; read it once it has had time to.
             viewModelScope.launch {
                 delay(2000)
                 trustPoll.readNow()
             }
+        }
+    }
+
+    /** Whether CIRIS's hosted AI answers, where the AI assistant says so; null leaves it to the address in its settings. */
+    private suspend fun hostedAnswers(): Boolean? {
+        if (!saysWhoAnswers) return null
+        return try {
+            val providers = apiClient.getLlmProviders()
+            // An older assistant names nobody, and will not in the next minute either.
+            if (providers.isNotEmpty() && providers.all { it.inUse == null }) saysWhoAnswers = false
+            hostedInUse(providers)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if ((e as? AnsweredError)?.status in 400..499) saysWhoAnswers = false
+            logDebug("hostedAnswers", "who answers was not read: ${errorForLog(e)}")
+            null
         }
     }
 
@@ -1589,18 +1705,17 @@ class InteractViewModel(
             var configLoaded = false
             try {
                 val config = apiClient.getLlmConfig()
+                val hosted = hostedAnswers() ?: config.isCirisProxy
                 _llmHealth.value = LlmHealthStatus(
                     provider = config.provider,
-                    isHealthy = config.apiKeySet || config.isCirisProxy,
+                    isHealthy = config.apiKeySet || hosted,
                     model = config.model,
-                    isCirisProxy = config.isCirisProxy
+                    isCirisProxy = hosted
                 )
-                recomputeLocalScore()
-                logDebug(method, "LLM health from API: provider=${config.provider}, isCirisProxy=${config.isCirisProxy}")
+                logDebug(method, "LLM health from API: provider=${config.provider}, hosted=$hosted")
                 configLoaded = true
 
-                // Only fetch credits if using CIRIS proxy
-                if (config.isCirisProxy) {
+                if (creditsAsk.due(hosted = hosted)) {
                     try {
                         val credits = apiClient.getCredits()
                         _creditStatus.value = CreditStatus(
@@ -1609,15 +1724,17 @@ class InteractViewModel(
                             freeUsesRemaining = credits.freeUsesRemaining,
                             dailyFreeUsesRemaining = credits.dailyFreeUsesRemaining ?: 0,
                             planName = credits.planName,
+                            counted = credits.counted,
                             isLoaded = true
                         )
                         logDebug(method, "Credits: paid=${credits.creditsRemaining}, free=${credits.freeUsesRemaining}, daily=${credits.dailyFreeUsesRemaining}")
                     } catch (e: Exception) {
-                        logWarn(method, "Failed to fetch credits: ${e.message}")
+                        creditsAsk.refused(e)
+                        logWarn(method, "Failed to fetch credits: ${errorForLog(e)}")
                     }
                 }
             } catch (e: Exception) {
-                logWarn(method, "Failed to fetch LLM config from API: ${e.message}")
+                logWarn(method, "Failed to fetch LLM config from API: ${errorForLog(e)}")
             }
 
             // Fallback: Read from local .env file if API failed
@@ -1634,21 +1751,24 @@ class InteractViewModel(
                         logInfo(method, "LLM health from .env fallback: provider=${envConfig.provider}, isCirisProxy=${envConfig.isCirisProxy}")
                     }
                 } catch (e: Exception) {
-                    logWarn(method, "Failed to read LLM config from .env: ${e.message}")
+                    logWarn(method, "Failed to read LLM config from .env: ${errorForLog(e)}")
                 }
             }
             if (llmOnly) return
 
-            // Fetch pending deferrals count for WA banner
+            // Fetch pending deferrals count for WA banner: the ones its page lists. The agent's own count
+            // (GET /v1/wa/status) holds a shipped template's base link too, which nobody is asked about (#410).
             try {
-                val waStatus = apiClient.getWAStatus()
+                val pending = if (apiClient.isNodeMode()) 0
+                else ai.ciris.mobile.shared.approvals.ClaimAnchor.shown(apiClient.getDeferralList().deferrals)
+                    .count { it.status.equals("pending", ignoreCase = true) }
                 val prevCount = _pendingDeferrals.value
-                _pendingDeferrals.value = waStatus.pendingDeferrals
-                if (waStatus.pendingDeferrals != prevCount && waStatus.pendingDeferrals > 0) {
-                    logInfo(method, "Pending deferrals: ${waStatus.pendingDeferrals}")
+                _pendingDeferrals.value = pending
+                if (pending != prevCount && pending > 0) {
+                    logInfo(method, "Pending deferrals: $pending")
                 }
             } catch (e: Exception) {
-                logDebug(method, "Failed to fetch WA status: ${e.message}")
+                logDebug(method, "Failed to fetch the deferrals: ${errorForLog(e)}")
             }
 
             // Fetch system warnings (e.g., no LLM provider)
@@ -1659,10 +1779,10 @@ class InteractViewModel(
                     logInfo(method, "System warnings: ${systemHealth.warnings.map { it.code }}")
                 }
             } catch (e: Exception) {
-                logDebug(method, "Failed to fetch system health: ${e.message}")
+                logDebug(method, "Failed to fetch system health: ${errorForLog(e)}")
             }
         } catch (e: Exception) {
-            logWarn(method, "Health polling error: ${e.message}")
+            logWarn(method, "Health polling error: ${errorForLog(e)}")
         }
     }
 
@@ -1695,17 +1815,17 @@ class InteractViewModel(
             val pace = PollPace()
             while (isActive) {
                 try {
-                    fetchHistory()
+                    readHistory()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    logError(method, "Message polling failed: ${e::class.simpleName}: ${e.message}")
+                    logError(method, "Message polling failed: ${errorForLog(e)}")
                 } finally {
                     // The chat's spinner is the history's, and ends with it: it used to wait for the
                     // audit read below too, 8 s more on a phone (CIRISClient#494).
-                    if (isFirstLoad) {
-                        logInfo(method, "First load complete")
-                        _isLoading.value = false
-                        isFirstLoad = false
-                    }
+                    if (isFirstLoad) logInfo(method, "First load complete")
+                    _isLoading.value = false
+                    isFirstLoad = false
                 }
                 try {
                     // Audit actions are pushed by SSE as they happen; this is a
@@ -1717,7 +1837,7 @@ class InteractViewModel(
                         fetchAuditActions()
                     }
                 } catch (e: Exception) {
-                    logError(method, "Audit backstop failed: ${e::class.simpleName}: ${e.message}")
+                    logError(method, "Audit backstop failed: ${errorForLog(e)}")
                 }
                 val interval = pace.pause(if (replyWaitLeftMs > 0) REPLY_POLL_INTERVAL_MS else POLL_INTERVAL_MS)
                 sinceAuditMs += interval
@@ -1740,6 +1860,19 @@ class InteractViewModel(
         authErrorCount = 0
     }
 
+    /** One read of the history. After one that failed, reading again is said once it lasts: `loading`, no longer `error`. */
+    private suspend fun readHistory() = coroutineScope {
+        val lasting = if (_historyFailure.value == null) null else launch {
+            delay(READ_AGAIN_SAID_AFTER_MS)
+            _isLoading.value = true
+        }
+        try {
+            fetchHistory()
+        } finally {
+            lasting?.cancel()
+        }
+    }
+
     private suspend fun fetchHistory() {
         val method = "fetchHistory"
         try {
@@ -1747,6 +1880,8 @@ class InteractViewModel(
             // every later read is a poll.
             val messages = if (isFirstLoad) asAgentUser { apiClient.getMessages(limit = 50) }
             else asAgentBackground { apiClient.getMessages(limit = 50) }
+            historyAnswered = true
+            _historyFailure.value = null
             // Success - clear any auth error
             if (_authError.value != null) {
                 logInfo(method, "Auth restored, clearing error")
@@ -1775,17 +1910,17 @@ class InteractViewModel(
                     // Only rows NEW in this read can confirm, and one row confirms one bubble.
                     val arrived = newMessages.filter { it.type == MessageType.USER }.toMutableList()
                     val kept = _messages.value.filterNot { local ->
-                        if (!local.unconfirmed) return@filterNot false
+                        if (local.id !in ownCopyDue) return@filterNot false
                         val i = arrived.indexOfFirst {
-                            (it.text == local.text || it.text == wireTextOf[local.id]) &&
+                            it.text == local.text &&
                                 it.timestamp.toEpochMilliseconds() >= local.timestamp.toEpochMilliseconds() - 30_000
                         }
-                        if (i >= 0) { arrived.removeAt(i); true } else false
+                        if (i >= 0) { arrived.removeAt(i); ownCopyDue -= local.id; true } else false
                     }
                     val allMessages = (kept + deduplicatedMessages)
                         .distinctBy { msg ->
                             when (msg.type) {
-                                MessageType.USER -> if (msg.unconfirmed) "UNCONFIRMED:${msg.id}" else {
+                                MessageType.USER -> if (msg.id in ownCopyDue) "UNCONFIRMED:${msg.id}" else {
                                     // Dedupe USER messages by content + timestamp window (30 sec)
                                     // Wide window because optimistic local add and server fetch
                                     // can have different timestamps
@@ -1809,16 +1944,15 @@ class InteractViewModel(
                     _messages.value = allMessages
                 }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
-            // Check for auth errors (401)
-            val errorMessage = e.message ?: ""
-            val isAuthError = errorMessage.contains("401") ||
-                              errorMessage.contains("Unauthorized", ignoreCase = true) ||
-                              errorMessage.contains("authentication", ignoreCase = true)
+            // Until one has answered there is nothing to draw, and that is said; afterwards the rows stay as they are.
+            if (!historyAnswered) _historyFailure.value = ReadFailure.of(e).servedEverywhere()
 
-            if (isAuthError) {
+            if ((e as? AnsweredError)?.status == 401) {
                 authErrorCount++
-                logWarn(method, "Auth error #$authErrorCount: $errorMessage")
+                logWarn(method, "Auth error #$authErrorCount: ${errorForLog(e)}")
                 // On first auth error, trigger automatic token refresh via TokenManager
                 if (authErrorCount == 1) {
                     logInfo(method, "Triggering automatic token refresh via TokenManager")
@@ -1830,12 +1964,12 @@ class InteractViewModel(
                     _authError.value = "Session expired. Please sign in again."
                 }
             } else {
-                logWarn(method, "Non-auth error: ${e::class.simpleName}: $errorMessage")
+                logWarn(method, "Non-auth error: ${errorForLog(e)}")
             }
 
             // Log on first load
             if (isFirstLoad) {
-                logWarn(method, "Failed to fetch history on first load: ${e.message}")
+                logWarn(method, "Failed to fetch history on first load: ${errorForLog(e)}")
             }
         }
     }
@@ -1938,7 +2072,7 @@ class InteractViewModel(
         } catch (e: Exception) {
             // Don't log errors on every poll, only on first failure
             if (isFirstLoad) {
-                logWarn(method, "Failed to fetch audit actions: ${e.message}")
+                logWarn(method, "Failed to fetch audit actions: ${errorForLog(e)}")
             }
         }
     }
@@ -2167,7 +2301,7 @@ class InteractViewModel(
                 }
             }
         } catch (e: Exception) {
-            logInfo("parsePonderQuestionsDirect", "Failed to parse: ${e.message}")
+            logInfo("parsePonderQuestionsDirect", "Failed to parse: ${errorForLog(e)}")
         }
         return emptyList()
     }
@@ -2206,7 +2340,7 @@ class InteractViewModel(
                 }
             }
         } catch (e: Exception) {
-            logDebug("parsePonderQuestions", "Failed to parse: ${e.message}")
+            logDebug("parsePonderQuestions", "Failed to parse: ${errorForLog(e)}")
             return emptyList()
         }
     }
@@ -2261,76 +2395,6 @@ class InteractViewModel(
         // The sequence keeps two ids made in the same millisecond apart: a mark
         // or a withdrawal addresses one row by id and must find only that row.
         return "msg_${Clock.System.now().toEpochMilliseconds()}_${messageSeq++}"
-    }
-
-    /**
-     * Convert raw error message to user-friendly localized message.
-     * Avoids showing raw JSON or technical details to users.
-     */
-    private fun getUserFriendlyErrorMessage(rawError: String): String {
-        val method = "getUserFriendlyErrorMessage"
-        val lowerError = rawError.lowercase()
-
-        return when {
-            // Credit/billing errors
-            lowerError.contains("insufficient") && lowerError.contains("credit") -> {
-                logDebug(method, "Detected credit insufficiency error")
-                LocalizationHelper.getString("mobile.credits_no_credits")
-            }
-            lowerError.contains("no credit") || lowerError.contains("out of credit") -> {
-                logDebug(method, "Detected no credits error")
-                LocalizationHelper.getString("mobile.credits_no_credits")
-            }
-            lowerError.contains("payment") || lowerError.contains("billing") -> {
-                logDebug(method, "Detected payment/billing error")
-                LocalizationHelper.getString("mobile.credits_purchase_required")
-            }
-
-            // Network errors
-            lowerError.contains("network") || lowerError.contains("unreachable") ||
-            lowerError.contains("connection refused") || lowerError.contains("no route") -> {
-                logDebug(method, "Detected network error")
-                LocalizationHelper.getString("mobile.credits_error_network")
-            }
-
-            // Server errors
-            lowerError.contains("500") || lowerError.contains("502") ||
-            lowerError.contains("503") || lowerError.contains("504") ||
-            lowerError.contains("internal server") || lowerError.contains("service unavailable") -> {
-                logDebug(method, "Detected server error")
-                LocalizationHelper.getString("mobile.credits_error_server")
-            }
-
-            // Auth errors - don't show raw 401
-            lowerError.contains("401") || lowerError.contains("unauthorized") ||
-            lowerError.contains("authentication") -> {
-                logDebug(method, "Detected auth error")
-                LocalizationHelper.getString("mobile.credits_error_generic")
-            }
-
-            // JSON parse errors - hide technical details
-            lowerError.contains("json") || lowerError.contains("parse") ||
-            lowerError.contains("deserialize") || lowerError.contains("serialization") -> {
-                logDebug(method, "Detected parsing error")
-                LocalizationHelper.getString("mobile.credits_error_server")
-            }
-
-            // Generic fallback - use localized message with truncated error
-            else -> {
-                // Only include error summary, not full JSON/stack traces
-                val cleanError = rawError
-                    .substringBefore("{")  // Remove JSON
-                    .substringBefore("\n") // Take first line only
-                    .trim()
-                    .take(100)  // Limit length
-
-                if (cleanError.isNotEmpty() && !cleanError.contains("Exception")) {
-                    LocalizationHelper.getString("mobile.processing_failed", mapOf("error" to cleanError))
-                } else {
-                    LocalizationHelper.getString("mobile.credits_error_generic")
-                }
-            }
-        }
     }
 
     /**
@@ -2408,16 +2472,12 @@ class InteractViewModel(
                                 // carrier for the event's semantic summary.
                                 addBubbleEmoji(event.emoji, event.payload)
 
-                                // Record into the per-stage ring buffer so the
-                                // nucleus-shell selection panel can show recent
-                                // rationales / conscience values without a poll.
-                                recordStageEvent(event)
-
                                 // Add to timeline (persists for bubble net)
                                 addTimelineEvent(event.emoji, event.eventType)
 
-                                // Check if this is one of the 10 CIRIS action symbols
-                                val actionType = ActionType.fromSymbol(event.emoji)
+                                // Check if this is one of the 10 CIRIS action symbols. Only an action's: a thought that starts
+                                // carries the sign of a recall, and a snapshot the sign of a reply.
+                                val actionType = if (event.eventType == "action_result") ActionType.fromSymbol(event.emoji) else null
                                 if (actionType != null) {
                                     fetchAndAddLatestAction(actionType)
                                     // Tier-1 event: route the action to its bus.
@@ -2458,7 +2518,7 @@ class InteractViewModel(
                         }
                     }
                 } catch (e: Exception) {
-                    logError(method, "SSE error: ${e.message}")
+                    logError(method, "SSE error: ${errorForLog(e)}")
                     _sseConnected.value = false
                 }
 
@@ -2589,22 +2649,10 @@ class InteractViewModel(
     private fun addTimelineEvent(emoji: String, eventType: String) {
         val event = TimelineEvent(
             emoji = emoji,
-            eventType = formatEventTypeName(eventType),
+            eventType = eventType,
             timestamp = Clock.System.now().toEpochMilliseconds()
         )
         _timelineEvents.value = (_timelineEvents.value + event).takeLast(MAX_TIMELINE_EVENTS)
-    }
-
-    /**
-     * Format event type for display (e.g., "action_result" -> "Action Result")
-     */
-    private fun formatEventTypeName(eventType: String): String {
-        return eventType
-            .replace("_", " ")
-            .split(" ")
-            .joinToString(" ") { word ->
-                word.replaceFirstChar { it.uppercase() }
-            }
     }
 
     /**
@@ -2612,340 +2660,6 @@ class InteractViewModel(
      */
     fun clearTimeline() {
         _timelineEvents.value = emptyList()
-    }
-
-    // =========================================================================
-    // FG selection + per-stage ring buffer + 1 Hz poll
-    //
-    // See FSD §12 — the detail panel in FG reads live agent data for the
-    // element the user tapped. Nucleus shells use a client-side SSE
-    // ring buffer (no poll), everything else polls @ 1 Hz while selected.
-    // =========================================================================
-
-    /** One entry in the per-stage SSE ring buffer. */
-    data class StageEvent(
-        val eventType: String,
-        val emoji: String,
-        val timestampMs: Long,
-        /** Truncated semantic summary (<= 160 chars per ReasoningEvent). */
-        val payload: String?,
-    )
-
-    /**
-     * Parsed live data for whatever is currently selected in FG.
-     * Kind-tagged so the panel composable can render the right shape.
-     */
-    sealed interface SelectionDetail {
-        /** One-line status line common to every variant. */
-        val summaryLine: String
-
-        data class AdapterPort(
-            override val summaryLine: String,
-            val adapterId: String,
-            val adapterType: String,
-            val isRunning: Boolean,
-            val messagesProcessed: Int,
-            val errorsCount: Int,
-            val lastError: String?,
-            val lastActivity: String?,
-            /** Queue depth if available (null = not yet surfaced). */
-            val queueSize: Int?,
-        ) : SelectionDetail
-
-        data class BusArc(
-            override val summaryLine: String,
-            val bus: ai.ciris.mobile.shared.ui.screens.graph.CellBus,
-            val messagesSent: Long,
-            val averageLatencyMs: Double,
-            val errorsLastHour: Int,
-            val queueDepth: Int,
-            /** LLM bus only: per-provider detail. Empty for other buses. */
-            val llmProviders: List<LLMProviderRow> = emptyList(),
-        ) : SelectionDetail
-
-        data class LLMProviderRow(
-            val name: String,
-            val healthy: Boolean,
-            val priority: String,
-            val circuitBreakerState: String,  // "closed" / "open" / "half_open"
-            val failureCount: Int,
-            val rateLimited: Boolean,
-        )
-
-        data class NucleusShell(
-            override val summaryLine: String,
-            val stageIndex: Int,
-            val stageLabel: String,
-            val eventType: String,
-            val recentEvents: List<StageEvent>,
-        ) : SelectionDetail
-
-        data class NucleusCore(
-            override val summaryLine: String,
-            val cognitiveState: String,
-            val systemStatus: String,
-            val servicesOnline: Int,
-            val servicesTotal: Int,
-        ) : SelectionDetail
-
-        data class Mote(
-            override val summaryLine: String,
-            val nodeId: String,
-            val scope: String,
-            val nodeType: String?,
-            val attributesJson: String?,
-        ) : SelectionDetail
-
-        data class Gratitude(
-            override val summaryLine: String,
-            val recentCompletions: List<String>,
-        ) : SelectionDetail
-
-        data class Loading(override val summaryLine: String = "Loading…") : SelectionDetail
-
-        data class Error(override val summaryLine: String) : SelectionDetail
-    }
-
-    private fun recordStageEvent(event: ReasoningEvent.Emoji) {
-        val entry = StageEvent(
-            eventType = event.eventType,
-            emoji = event.emoji,
-            timestampMs = Clock.System.now().toEpochMilliseconds(),
-            payload = event.payload,
-        )
-        _stageEvents.value = _stageEvents.value.toMutableMap().apply {
-            val list = (get(event.eventType).orEmpty() + entry).takeLast(STAGE_EVENT_BUFFER)
-            put(event.eventType, list)
-        }
-    }
-
-    /**
-     * Set the current FG selection. Starts / cancels / swaps the 1 Hz
-     * poll job so we never poll endpoints for elements the user isn't
-     * looking at.
-     */
-    fun setSelection(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?,
-        anchorXFraction: Float = 0.5f,
-    ) {
-        val prev = _selectionKind.value
-        _selectionKind.value = kind
-        _selectionAnchorX.value = anchorXFraction.coerceIn(0f, 1f)
-        // No change → keep the existing poll running.
-        if (prev == kind) return
-
-        selectionPollJob?.cancel()
-        selectionPollJob = null
-        _selectionDetail.value = null
-        if (kind == null) return
-
-        _selectionDetail.value = SelectionDetail.Loading()
-        selectionPollJob = viewModelScope.launch {
-            val pace = PollPace()
-            while (isActive) {
-                try {
-                    // A refresh of what is on screen, repeating: background.
-                    val fresh = asAgentBackground { fetchSelectionDetail(kind) }
-                    // Cooperative cancel check: a rapid tap sequence can
-                    // cancel this job while an HTTP call is in flight.
-                    // Don't write the stale value after cancel — that's
-                    // what used to wedge the UI on "Loading…" and
-                    // occasionally trigger a fatal coroutine wrap.
-                    if (!isActive) break
-                    _selectionDetail.value = fresh
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    // Rethrow — coroutine hygiene rule: never swallow
-                    // CancellationException, it must propagate so the
-                    // coroutine unwinds cleanly.
-                    throw e
-                } catch (e: Exception) {
-                    logDebug("fetchSelectionDetail", "poll error: ${e.message}")
-                    if (!isActive) break
-                    // Friendlier message for the common case — a node
-                    // that was in the timeline at viz load but has
-                    // since rotated out of the window returns 404 when
-                    // the user taps. Don't scare the user with the
-                    // raw HTTP code.
-                    val msg = e.message ?: e::class.simpleName ?: "unknown error"
-                    val friendly = when {
-                        msg.contains("404") -> "This node is no longer available"
-                        msg.contains("401") || msg.contains("403") ->
-                            "Sign-in required to view this detail"
-                        else -> "Couldn't fetch detail: $msg"
-                    }
-                    _selectionDetail.value = SelectionDetail.Error(summaryLine = friendly)
-                }
-                // Nucleus shells read the SSE ring buffer on every tick
-                // too so newly-arrived events show up without a manual
-                // refresh. For HTTP-backed kinds this is the rate cap.
-                // Local (SSE ring buffer) kinds stay fast because they cost
-                // nothing; HTTP-backed kinds back off. See the constants above.
-                pace.pause(
-                    if (isLocallyBackedSelection(kind)) SELECTION_POLL_INTERVAL_MS
-                    else SELECTION_HTTP_POLL_INTERVAL_MS
-                )
-            }
-        }
-    }
-
-    /**
-     * Does this selection kind resolve from local state rather than the network?
-     *
-     * NucleusShell and SignalChannel read the in-process SSE ring buffer, so
-     * their tick costs nothing and should stay fast. Everything else issues at
-     * least one request per tick.
-     */
-    private fun isLocallyBackedSelection(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind?
-    ): Boolean = when (kind) {
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell -> true
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel -> true
-        else -> false
-    }
-
-    private suspend fun fetchSelectionDetail(
-        kind: ai.ciris.mobile.shared.ui.screens.graph.SelectionKind,
-    ): SelectionDetail = when (kind) {
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort -> {
-            val details = apiClient.getAdapterDetails(kind.adapterId)
-            SelectionDetail.AdapterPort(
-                summaryLine = "${kind.adapterType}:${kind.adapterId.take(12)} -" +
-                    (if (details.isRunning) "running" else "stopped"),
-                adapterId = kind.adapterId,
-                adapterType = kind.adapterType,
-                isRunning = details.isRunning,
-                messagesProcessed = details.metrics?.messagesProcessed ?: 0,
-                errorsCount = details.metrics?.errorsCount ?: 0,
-                lastError = details.metrics?.lastError,
-                lastActivity = details.lastActivity,
-                // Adapter-level queue depth isn't surfaced yet.
-                queueSize = null,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.BusArc -> {
-            // LLM bus gets rich per-provider detail from the existing
-            // /v1/system/llm/status + /v1/system/llm/providers endpoints.
-            // Other buses fall back to the bus-name summary until a
-            // per-bus telemetry endpoint is wired.
-            if (kind.bus == ai.ciris.mobile.shared.ui.screens.graph.CellBus.LLM) {
-                val status = try { apiClient.getLlmBusStatus() } catch (_: Exception) { null }
-                val providers = try { apiClient.getLlmProviders() } catch (_: Exception) { emptyList() }
-                val providerRows = providers.map { p ->
-                    SelectionDetail.LLMProviderRow(
-                        name = p.name,
-                        healthy = p.healthy,
-                        priority = p.priorityLabel,
-                        circuitBreakerState = p.circuitBreaker.state.name.lowercase(),
-                        failureCount = p.circuitBreaker.failureCount,
-                        rateLimited = p.metrics.isRateLimited,
-                    )
-                }
-                SelectionDetail.BusArc(
-                    summaryLine = if (status != null) {
-                        "LLM -${status.providersAvailable}/${status.providersTotal} providers -" +
-                            "${status.totalRequests} req -${status.circuitBreakersSummary}"
-                    } else "LLM bus",
-                    bus = kind.bus,
-                    messagesSent = status?.totalRequests?.toLong() ?: 0L,
-                    averageLatencyMs = status?.averageLatencyMs?.toDouble() ?: 0.0,
-                    errorsLastHour = status?.failedRequests ?: 0,
-                    queueDepth = status?.providersRateLimited ?: 0,
-                    llmProviders = providerRows,
-                )
-            } else {
-                // Non-LLM buses — pull per-bus operational telemetry from
-                // /v1/telemetry/unified?category=buses. Keyed by backend
-                // bus name (``memory_bus``, ``communication_bus``, ...).
-                val telem = try { apiClient.getBusTelemetry() } catch (_: Exception) { emptyMap() }
-                val key = when (kind.bus) {
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.COMM -> "communication_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.MEMORY -> "memory_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.TOOL -> "tool_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.WISE -> "wise_bus"
-                    ai.ciris.mobile.shared.ui.screens.graph.CellBus.RUNTIME -> "runtime_control_bus"
-                    else -> ""
-                }
-                val t = telem[key]
-                SelectionDetail.BusArc(
-                    summaryLine = if (t != null) {
-                        val health = if (t.healthy) "healthy" else "degraded"
-                        "${kind.bus.name} -$health -${t.messagesSent} msg"
-                    } else "${kind.bus.name} bus",
-                    bus = kind.bus,
-                    messagesSent = t?.messagesSent ?: 0L,
-                    averageLatencyMs = t?.averageLatencyMs ?: 0.0,
-                    errorsLastHour = t?.errorsLastHour ?: 0,
-                    queueDepth = t?.queueDepth ?: 0,
-                )
-            }
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusShell -> {
-            val recent = _stageEvents.value[kind.eventType].orEmpty()
-            SelectionDetail.NucleusShell(
-                summaryLine = kind.eventType.replace('_', ' ')
-                    .replaceFirstChar { it.uppercase() } + " -${recent.size} recent",
-                stageIndex = kind.stageIndex,
-                stageLabel = kind.eventType.replace('_', ' ').uppercase(),
-                eventType = kind.eventType,
-                recentEvents = recent,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.NucleusCore -> {
-            val status = apiClient.getSystemStatus()
-            val cog = status.cognitive_state ?: "unknown"
-            SelectionDetail.NucleusCore(
-                summaryLine = "$cog -${status.services_online}/${status.services_total} services",
-                cognitiveState = cog,
-                systemStatus = status.status,
-                servicesOnline = status.services_online,
-                servicesTotal = status.services_total,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.CytoplasmMote -> {
-            val node = apiClient.getMemoryNode(kind.nodeId)
-            SelectionDetail.Mote(
-                summaryLine = "${node.type} -${node.scope}",
-                nodeId = kind.nodeId,
-                scope = kind.scope,
-                nodeType = node.type,
-                attributesJson = node.attributesJson,
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.SignalChannel -> {
-            // A channel is the correspondent-facing surface of a port —
-            // same data source.
-            fetchSelectionDetail(
-                ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.AdapterPort(
-                    adapterId = kind.adapterId,
-                    adapterType = "",
-                    bus = kind.bus,
-                )
-            )
-        }
-        is ai.ciris.mobile.shared.ui.screens.graph.SelectionKind.GratitudeMote -> {
-            // Latest completed tasks from the audit trail. We filter by
-            // event_type=handler_action_task_complete (see
-            // HANDLER_ACTION_TASK_COMPLETE in audit/core.py) and pull
-            // only the most recent 5 — this is the "signalled gratitude"
-            // surface, not a full history view.
-            val audits = try {
-                apiClient.getAuditEntries(
-                    eventType = "handler_action_task_complete",
-                    limit = 5,
-                )
-            } catch (_: Exception) { null }
-            val rows = audits?.entries.orEmpty().map { e ->
-                val desc = e.context?.description ?: e.context?.entityId ?: e.id
-                val ts = e.timestamp.take(19).replace('T', ' ')
-                "$ts -$desc"
-            }
-            SelectionDetail.Gratitude(
-                summaryLine = if (rows.isEmpty()) {
-                    "No recent task completions"
-                } else "${rows.size} recent task${if (rows.size == 1) "" else "s"} completed",
-                recentCompletions = rows,
-            )
-        }
     }
 
     override fun onCleared() {
@@ -2958,7 +2672,6 @@ class InteractViewModel(
         sseJob?.cancel()
         languageObserverJob?.cancel()
         capacityRefreshJob?.cancel()
-        selectionPollJob?.cancel()
     }
 }
 
@@ -2974,15 +2687,41 @@ enum class RuntimeHold {
         fun of(processorState: String?): RuntimeHold =
             if (processorState?.lowercase() == "paused") PAUSED else RUNNING
 
-        fun forbidden(message: String?): Boolean = message?.contains("403") == true
+        /** The agent answered 403. No other failure says anything about this sign-in. */
+        fun forbidden(e: Throwable): Boolean = (e as? AnsweredError)?.status == 403
     }
+}
+
+/** Where the last read of the agent's runtime stands (CSD-010): the word of `state_interact_runtime`. */
+sealed interface RuntimeRead {
+    data object Idle : RuntimeRead
+    data object Reading : RuntimeRead
+
+    /** It answered; a 403 is an answer too ([RuntimeHold.UNREADABLE]). */
+    data object Answered : RuntimeRead
+    data class Failed(val why: ReadFailure) : RuntimeRead
 }
 
 /** A pause or resume the agent declined, with its reason as the agent gave it. */
 data class RuntimeRefusal(val ofPause: Boolean, val reason: String, val unconfirmed: Boolean = false)
 
-/** How a failed request reads: the agent answered no, or there was no answer to read. */
-internal enum class SendFailure { REFUSED, UNKNOWN }
+/** How a failed request reads: the agent answered no, there was no answer to read, or the agent has the message and holds it. */
+internal enum class SendFailure { REFUSED, UNKNOWN, TAKEN }
+
+/**
+ * Why the agent refused a send, as the bundle's sentence: read from the answer's status and reason, never from its text
+ * (CSD-010 §3). A 402 is the credits, unless the agent says that the billing service itself failed.
+ */
+internal fun sendRefusedKey(e: Throwable): String {
+    val answer = e as? AnsweredError ?: return "mobile.credits_error_generic"
+    if (answer.status == 402 && answer.refusal.detail != "billing_error") return "mobile.credits_no_credits"
+    return when (val because = refusedBecause(answer.refusal, answer.heldKind, answer.carriedSession)) {
+        null -> "mobile.credits_error_generic"
+        // The agent's 403 is about writing to it, which its owner can grant: not "this needs the owner account".
+        RefusedText.NOT_THE_OWNER -> "mobile.interact_send_not_allowed"
+        else -> because
+    }
+}
 
 /** A failure to connect: nothing left the device, so the message was knowably not sent. */
 internal fun isNotSent(e: Throwable): Boolean =
@@ -3000,10 +2739,10 @@ internal fun isNotSent(e: Throwable): Boolean =
 internal fun classifySendFailure(e: Throwable): SendFailure {
     if (e is ai.ciris.mobile.shared.api.AgentShedException) return SendFailure.REFUSED
     if (e is ai.ciris.mobile.shared.api.RuntimeActionDeclined) return SendFailure.REFUSED
-    if (e is ai.ciris.mobile.shared.api.AgentHeldException) return SendFailure.REFUSED
+    if (e is ai.ciris.mobile.shared.api.AgentHeldException) return if (e.heldTaskId != null) SendFailure.TAKEN else SendFailure.REFUSED
     if (e::class.simpleName == "ClientRequestException") return SendFailure.REFUSED
     if (isNotSent(e)) return SendFailure.REFUSED
-    val code = Regex("HTTP (\\d{3})").find(e.message.orEmpty())?.groupValues?.get(1)?.toInt()
+    val code = (e as? AnsweredError)?.status
     return if (code != null && code in 400..499 && code != 408) SendFailure.REFUSED else SendFailure.UNKNOWN
 }
 
@@ -3012,4 +2751,9 @@ internal fun classifySendFailure(e: Throwable): SendFailure {
  * Stop everything's sheet (CSD-145 §2.1). SENT is the transient "asked, checking" line while the health
  * read is asked again; STOPPED and STILL_RUNNING are what that read said. Never STOPPED from the press alone.
  */
-enum class StopOutcome { SENDING, SENT, STOPPED, STILL_RUNNING, NOT_CONFIRMED }
+enum class StopOutcome {
+    SENDING, SENT, STOPPED, STILL_RUNNING, STILL_ENDING, UNCLEAR, NOT_CONFIRMED;
+
+    /** Asking again may say more, and sends nothing. */
+    val mayLookAgain: Boolean get() = this == STILL_ENDING || this == UNCLEAR
+}

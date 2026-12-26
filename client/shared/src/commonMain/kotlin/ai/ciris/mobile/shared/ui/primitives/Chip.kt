@@ -1,7 +1,7 @@
 package ai.ciris.mobile.shared.ui.primitives
 
-import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.theme.CirisShape
@@ -71,7 +71,7 @@ fun Chip(spec: ChipSpec, modifier: Modifier = Modifier) {
         .border(CirisShape.hairlineWidth, outline, CirisShape.chip)
     val gesture = when {
         spec.onClick != null && spec.tag != null -> base.testableClickable(spec.tag, spec.label) { spec.onClick.invoke() }
-        spec.tag != null -> base.testable(spec.tag, spec.label)
+        spec.tag != null -> base.testableResting(spec.tag, spec.label)
         else -> base
     }
     Row(

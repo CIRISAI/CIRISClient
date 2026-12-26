@@ -31,7 +31,7 @@ sealed interface RosterLine {
 /**
  * The line for a 0.6 room, from the room row read; null when the row has nothing to say about it. A pair is
  * named from [RoomRosterRead.Known.room]'s `chat_with`, [pairName] first when the screen already has the
- * contact's name. A room says `member_count` and names only the members whose `person` it knows.
+ * contact's name. A room says `member_count` and names only the members it has a name for.
  */
 fun rosterLineFor(read: RoomRosterRead, isPair: Boolean, pairName: String?, listedCount: Int?): RosterLine {
     if (read is RoomRosterRead.Known) {
@@ -42,8 +42,10 @@ fun rosterLineFor(read: RoomRosterRead, isPair: Boolean, pairName: String?, list
             return if (who != null) RosterLine.Pair(who) else RosterLine.Unknown
         }
         val others = room.members.filter { !it.isMe }
+        // By name only: this person's own for them, else the one they gave themselves. Whoever has none is in the count; a
+        // piece of their key is no name (their messages say "Member {key}").
         val named = others.filter { !it.person.isNullOrBlank() }
-            .map { m -> read.aliases[m.contactKey] ?: keyLabel(m.contactKey) }
+            .mapNotNull { m -> read.aliases[m.contactKey] ?: m.servedName?.takeIf { it.isNotBlank() && !it.startsWith("urn:") } }
         val count = maxOf(room.memberCount, room.members.size)
         if (count < 2) return RosterLine.Unknown
         return RosterLine.Room(count, named, (count - 1 - named.size).coerceAtLeast(0))
@@ -65,6 +67,9 @@ class RoomNames(
     private val pairName: String?,
     private val isPair: Boolean,
 ) {
+    /** The room's own word that it is private, so that what is written in it is encrypted for its members; null where nothing says. */
+    val isPrivate: Boolean? get() = (read as? RoomRosterRead.Known)?.room?.isPrivate
+
     /** A two-person chat (no roles to show in it). */
     val isPairRoom: Boolean get() = isPair
 
@@ -93,6 +98,16 @@ class RoomNames(
         val sent = served?.takeIf { it.isNotBlank() && !it.startsWith("urn:") }
         return RoomName(known?.let { aliases[it] } ?: aliases[key] ?: sent, keyLabel(known ?: key))
     }
+}
+
+/** The person behind [key], where the room's own row or the message itself ([person]) names one; else null. Never a guess. */
+fun RoomRosterRead.personBehind(key: String, person: String? = null): String? = person?.takeIf { it.isNotBlank() }
+    ?: (this as? RoomRosterRead.Known)?.room?.members?.firstOrNull { it.keyId == key }?.person?.takeIf { it.isNotBlank() }
+
+/** What this viewer may do in the room, by the room's own row (0.6: `duty_holders` and `my_key_id`); null where it doesn't say. */
+fun RoomRosterRead.viewerDuties(): List<String>? = (this as? RoomRosterRead.Known)?.room?.let { r ->
+    val mine = r.myKeyId ?: return null
+    r.dutyHolders?.filterValues { mine in it }?.keys?.toList()
 }
 
 /** [name] is the contact's name when one is known; [shortKey] is what the "Member {key}" line shows otherwise. */

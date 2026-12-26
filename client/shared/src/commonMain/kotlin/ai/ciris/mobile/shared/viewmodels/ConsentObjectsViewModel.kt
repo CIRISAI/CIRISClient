@@ -9,13 +9,22 @@ import ai.ciris.mobile.shared.api.ConsentWithdrawApi
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.PeeringApi
 import ai.ciris.mobile.shared.api.isRouteMissing
+import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.models.NodeProfile
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.PeeringRequest
+import ai.ciris.mobile.shared.models.federation.PeeringResponse
+import ai.ciris.mobile.shared.models.federation.SignedKeyRecord
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,20 +36,41 @@ import kotlinx.coroutines.launch
 enum class GrantDirectionState { IDLE, IN_PROGRESS, GRANTED, FAILED }
 
 /**
+ * The read of the person's own devices (CSD-053 `nodes`). Not asked, still out and failed are three things, and none of
+ * them says that the person has only one device: that takes an answer.
+ */
+sealed interface NodesRead {
+    data object Idle : NodesRead
+    data object Pending : NodesRead
+    data class Failed(val failure: ReadFailure) : NodesRead
+
+    /** Answered: the pair it named is [ConsentObjectsState.nodeA] and [ConsentObjectsState.nodeB]. */
+    data object Answered : NodesRead
+}
+
+/**
  * UI state for the consent-objects card.
  *
  * The bilateral grant is **ratified iff both directions are [GrantDirectionState.GRANTED]**.
  */
 data class ConsentObjectsState(
+    val nodes: NodesRead = NodesRead.Idle,
+    /** Which mesh this device is on; null until it answered. Only edition 1 links two devices this way ([canRun]). */
+    val edition: NodeEdition? = null,
+    /** The pair, held only while [nodes] is answered. [nodeB] null then means that the person has one device. */
     val nodeA: NodeProfile? = null,
     val nodeB: NodeProfile? = null,
     /** Direction A→B: node A grants consent:replication to B (e.g. prefixes ["capacity:"]). */
     val aToB: GrantDirectionState = GrantDirectionState.IDLE,
     /** Direction B→A: node B grants consent:replication to A (e.g. prefixes ["health:"]). */
     val bToA: GrantDirectionState = GrantDirectionState.IDLE,
+    /** The kinds a direction allows, when the device granted fewer than it was asked for; null when it is not narrower. */
+    val aToBOnly: List<String>? = null,
+    val bToAOnly: List<String>? = null,
     val isRunning: Boolean = false,
+    /** A bundle key: a set-up that sent nothing, or got no answer. */
     val error: String? = null,
-    /** A bundle key (`mobile.manage_consent_msg_*`), resolved by the screen with [messageParams]. */
+    /** A bundle key (`mobile.manage_consent_msg_*`) for a set-up both devices answered; the [messageParams] are keys too. */
     val message: String? = null,
     val messageParams: Map<String, String> = emptyMap(),
     /**
@@ -59,9 +89,8 @@ data class ConsentObjectsState(
     val remainingGrants: List<String> = emptyList(),
     /** The `withdraws` row the node signed as the person, after a complete revoke. */
     val withdrawnBy: String? = null,
-    /** The node's typed refusal of the last revoke, if any. */
-    val revokeRefusalId: String? = null,
-    val revokeRefusalDetail: String? = null,
+    /** The node's refusal of the last revoke, if any. The screen says it in the bundle's words, never in the node's. */
+    val revokeRefused: NodeRefusal? = null,
     /**
      * The last revoke got no answer (nothing arrived, a 5xx, or a status with no
      * reason id): it is not known whether the grant was withdrawn. Never drawn
@@ -74,23 +103,28 @@ data class ConsentObjectsState(
 
     /**
      * This state with the LAST revoke's outcome forgotten: the still-active
-     * list, the `withdraws` id, the refusal and the message line. Taken at the
+     * list, the `withdraws` id, the refusal and the set-up's own lines. Taken at the
      * start of a revoke, at the start of a new bilateral set-up and when its
      * A→B grant is accepted — a fresh grant under "Withdrawn. The node recorded
      * your withdrawal" would be reporting the previous grant's fate as this
      * one's (Codex, PR #115).
      */
     fun withoutRevokeOutcome(): ConsentObjectsState = copy(
+        error = null,
         message = null,
         messageParams = emptyMap(),
         remainingGrants = emptyList(),
         withdrawnBy = null,
-        revokeRefusalId = null,
-        revokeRefusalDetail = null,
+        revokeRefused = null,
         revokeNotKnown = false,
     )
+
+    /** From edition 2 on the device refuses every set-up of this kind, and an edition nobody read is no permission to try. */
+    val offersSetup: Boolean
+        get() = nodeA != null && nodeB != null && edition == NodeEdition.EDITION_1
+    /** One change at a time: a revoke's answer that lands after a new grant would take that grant's name away. */
     val canRun: Boolean
-        get() = nodeA != null && nodeB != null && !isRunning
+        get() = offersSetup && !isRunning && !isRevoking
     /** Revoke is live when there is a named grant to withdraw and nothing is running. */
     val canRevoke: Boolean
         get() = nodeA != null && !aToBGrantId.isNullOrBlank() && !isRevoking && !isRunning
@@ -156,14 +190,38 @@ class ConsentObjectsViewModel(
     /** Advanced by [resetSession]; a coroutine from an older epoch publishes nothing. */
     private var sessionEpoch = 0L
 
-    /** The load [sessionStarted] owns, so a session that begins twice loads once. Cancelled by [resetSession]. */
+    /** The one read of the pair: a new one ends the one before it, so that only the newest can answer. Cancelled by [resetSession]. */
     private var loadJob: Job? = null
+
+    /** Node A's own session, kept across re-reads and visits (see [loadNodes]). Forgotten by [resetSession]. */
+    private var sessionOfA: String? = initialState.nodeA?.sessionToken
 
     /** The set-up and revoke in flight, if any — cancelled by [resetSession] before they can write. */
     private var setupJob: Job? = null
     private var revokeJob: Job? = null
 
     init {
+        reload()
+    }
+
+    /**
+     * The page opened. A visit starts with nothing read and asks anew, and a read of the visit before can no longer answer
+     * it. What a set-up or a revoke came to is said once, in the visit it happened in; one still out is left alone and says
+     * it here. The grant this session named stays: the device serves no read it could be learned from again.
+     */
+    fun enter() {
+        _state.value = _state.value.withoutRevokeOutcome()
+        reload()
+    }
+
+    /** Ask the device again. Nothing while it is being asked already. */
+    fun refresh() {
+        if (_state.value.nodes != NodesRead.Pending) reload()
+    }
+
+    private fun reload() {
+        loadJob?.cancel()
+        _state.value = _state.value.copy(nodes = NodesRead.Pending, edition = null, nodeA = null, nodeB = null)
         loadJob = viewModelScope.launch { loadNodes() }
     }
 
@@ -181,8 +239,9 @@ class ConsentObjectsViewModel(
      * Default the two peering endpoints LIVE from the local node's owned-nodes
      * projection (#125 — no client-side profile cache): node A = this local node,
      * node B = the first owned REMOTE node, if any. The card lets the user re-pick.
+     * A read that fails names no pair and is said as a failure, never as one device only.
      *
-     * NOTE: owned REMOTE nodes carry no reachable endpoint yet (just a key_id), so
+     * NOTE: owned REMOTE nodes carry no reachable endpoint yet (a key_id and a label), so
      * a live B has an empty [NodeProfile.baseUrl] and the bilateral peering POSTs
      * are part of the OUT-OF-SCOPE mesh-addressing phase; the card surfaces the
      * pair but the cross-node grant needs the mesh transport to land first.
@@ -193,31 +252,46 @@ class ConsentObjectsViewModel(
      * Only a card holding no session for A takes the client's — the first
      * load, and the first load after [resetSession].
      */
-    suspend fun loadNodes() {
+    private suspend fun loadNodes() = coroutineScope {
         val epoch = sessionEpoch
+        val edition = async { peering.edition(CIRISApiClient.LOCAL_NODE_URL) }
         val owned = try {
-            peering.ownedNodes()
+            peering.ownedNodes().nodes
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            PlatformLogger.w(TAG, "[loadNodes] owned-nodes unavailable (${e.message})")
+            PlatformLogger.w(TAG, "[loadNodes] owned-nodes unavailable (${errorForLog(e)})")
+            // Every device serves this read itself, so a 404 is a failure and not "it isn't here".
+            publish(epoch) { it.copy(nodes = NodesRead.Failed(ReadFailure.of(e).servedEverywhere())) }
             null
         }
-        if (!live(epoch)) return
-        val kept = _state.value.nodeA?.takeIf { it.baseUrl == CIRISApiClient.LOCAL_NODE_URL }?.sessionToken
-        val a = NodeProfile(
-            id = NodeProfile.idFor(CIRISApiClient.LOCAL_NODE_URL),
-            name = NodeProfile.LOCAL_STORED_NAME,
-            baseUrl = CIRISApiClient.LOCAL_NODE_URL,
-            sessionToken = kept ?: apiClient.getAccessToken(),
-            pinnedKeyId = owned?.nodes?.firstOrNull { it.isSelf }?.keyId,
-            isLocal = true,
-            isOwned = true,
-        )
-        val b = owned?.nodes?.firstOrNull { !it.isSelf }?.let { on ->
-            NodeProfile(id = on.keyId, name = on.keyId, baseUrl = "", pinnedKeyId = on.keyId, isOwned = true)
+        if (owned != null && live(epoch)) {
+            val token = sessionOfA ?: apiClient.getAccessToken().also { sessionOfA = it }
+            val a = NodeProfile(
+                id = NodeProfile.idFor(CIRISApiClient.LOCAL_NODE_URL),
+                name = NodeProfile.LOCAL_STORED_NAME,
+                baseUrl = CIRISApiClient.LOCAL_NODE_URL,
+                sessionToken = token,
+                pinnedKeyId = owned.firstOrNull { it.isSelf }?.keyId,
+                isLocal = true,
+                isOwned = true,
+            )
+            val b = owned.firstOrNull { !it.isSelf }?.let { on ->
+                NodeProfile(
+                    id = on.keyId,
+                    // The person's own name for the device; its key, cut short, only where they gave it none.
+                    name = on.label?.takeIf { it.isNotBlank() } ?: shortKey(on.keyId),
+                    // The answer carries no address for another device (CSD-053 §3).
+                    baseUrl = "",
+                    pinnedKeyId = on.keyId,
+                    isOwned = true,
+                )
+            }
+            publish(epoch) { it.copy(nodes = NodesRead.Answered, nodeA = a, nodeB = b) }
         }
-        publish(epoch) { it.copy(nodeA = a, nodeB = b) }
+        val answered = edition.await()
+        publish(epoch) { it.copy(edition = answered) }
+        Unit
     }
 
     /**
@@ -242,7 +316,7 @@ class ConsentObjectsViewModel(
             return
         }
         val epoch = sessionEpoch
-        _state.value = s.withoutRevokeOutcome().copy(isRevoking = true, error = null)
+        _state.value = s.withoutRevokeOutcome().copy(isRevoking = true)
         revokeJob = viewModelScope.launch {
             try {
                 // The withdrawal is an act on the owner's behalf: not for an
@@ -256,6 +330,7 @@ class ConsentObjectsViewModel(
                     publish(epoch) {
                         it.copy(
                             aToB = GrantDirectionState.IDLE,
+                            aToBOnly = null,
                             aToBGrantId = null,
                             withdrawnBy = resp.withdraws,
                         )
@@ -278,22 +353,19 @@ class ConsentObjectsViewModel(
                     publish(epoch) { it.copy(revokeNotKnown = true) }
                 } else {
                     PlatformLogger.w(TAG, "[revokeAToB] refused reason_id=${e.reasonId ?: "<none>"} status=${e.statusCode}")
-                    publish(epoch) { it.copy(revokeRefusalId = e.reasonId, revokeRefusalDetail = e.detail) }
+                    publish(epoch) { it.copy(revokeRefused = e) }
                 }
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[revokeAToB] ${e.message}", e)
+                PlatformLogger.e(TAG, "[revokeAToB] ${errorForLog(e)}")
                 publish(epoch) { it.copy(revokeNotKnown = true) }
             } finally {
                 publish(epoch) { it.copy(isRevoking = false) }
             }
             // THE RE-READ of what can be read: the node pair. Not for a session that ended while the POST was out.
-            if (live(epoch)) loadNodes()
+            if (live(epoch)) reload()
         }
     }
 
-    fun setNodes(a: NodeProfile?, b: NodeProfile?) {
-        _state.value = _state.value.copy(nodeA = a, nodeB = b, aToB = GrantDirectionState.IDLE, bToA = GrantDirectionState.IDLE)
-    }
 
     fun clearMessages() {
         _state.value = _state.value.copy(error = null, message = null)
@@ -332,18 +404,18 @@ class ConsentObjectsViewModel(
         loadJob = null
         setupJob = null
         revokeJob = null
+        sessionOfA = null
         _state.value = ConsentObjectsState()
     }
 
     /**
-     * A session began (CIRISApp's token effect). Loads the node pair when the
-     * card holds none — after [resetSession], or while the initial load has not
-     * landed — and otherwise does nothing, so the effect firing on first
-     * composition does not double the load [init] already owns.
+     * A session began (CIRISApp's token effect). Loads the node pair when it was
+     * not asked for since [resetSession], and otherwise does nothing, so the
+     * effect firing on first composition does not double the load [init]
+     * already owns.
      */
     fun sessionStarted() {
-        if (_state.value.nodeA != null || loadJob?.isActive == true) return
-        loadJob = viewModelScope.launch { loadNodes() }
+        if (_state.value.nodes == NodesRead.Idle) reload()
     }
 
     /**
@@ -357,8 +429,8 @@ class ConsentObjectsViewModel(
         val s = _state.value
         val nodeA = s.nodeA
         val nodeB = s.nodeB
-        if (nodeA == null || nodeB == null || s.isRunning) {
-            PlatformLogger.w(TAG, "[runBilateralPeering] need two nodes (a=$nodeA b=$nodeB) and not already running")
+        if (!s.canRun || nodeA == null || nodeB == null) {
+            PlatformLogger.w(TAG, "[runBilateralPeering] not offered (a=${nodeA != null} b=${nodeB != null} edition=${s.edition} running=${s.isRunning})")
             return
         }
         val epoch = sessionEpoch
@@ -371,126 +443,114 @@ class ConsentObjectsViewModel(
         // was about a grant this run replaces.
         _state.value = s.withoutRevokeOutcome().copy(
             isRunning = true,
-            error = null,
             aToB = GrantDirectionState.IN_PROGRESS,
             bToA = GrantDirectionState.IN_PROGRESS,
         )
 
         setupJob = viewModelScope.launch {
-            try {
-                // 1 + 2: fetch each node's self-key-record.
-                PlatformLogger.i(TAG, "[runBilateralPeering] fetching self-key-records A=${nodeA.baseUrl} B=${nodeB.baseUrl}")
-                val recordA = peering.selfKeyRecord(nodeA.baseUrl, nodeA.sessionToken)
-                val recordB = peering.selfKeyRecord(nodeB.baseUrl, nodeB.sessionToken)
-
-                // The owner may have left while the records were read. A grant
-                // is written for a person, and node A's token being still
-                // valid does not make it theirs to write.
-                if (!live(epoch)) return@launch
-
-                // 3: POST peering to A with peer = B. Keep the grant row id the
-                // node names: it is the only handle the revoke route takes.
-                var aNoAnswer = false
-                val aGrant = try {
-                    peering.peer(
-                        nodeA.baseUrl,
-                        nodeA.sessionToken,
-                        PeeringRequest(
-                            peerKeyId = recordB.keyId,
-                            peerKeyRecord = recordB,
-                            attestationPrefixes = aToBPrefixes,
-                        ),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    PlatformLogger.e(TAG, "[runBilateralPeering] A→B failed: ${e.message}", e)
-                    aNoAnswer = peeringNoAnswer(e)
-                    null
-                }
-                val aGranted = aGrant?.isGranted == true
-                // An accepted grant is a NEW grant: whatever the last revoke
-                // reported was about its predecessor.
-                if (!publish(epoch) {
-                        it.withoutRevokeOutcome().copy(
-                            aToB = if (aGranted) GrantDirectionState.GRANTED
-                            else if (aNoAnswer) priorA else GrantDirectionState.FAILED,
-                            // No answer: a grant id this screen already holds is kept.
-                            aToBGrantId = if (aNoAnswer) it.aToBGrantId else aGrant?.grantRowId,
-                        )
-                    }
-                ) return@launch
-
-                // 4: POST peering to B with peer = A — again only for a session
-                // that is still on.
-                if (!live(epoch)) return@launch
-                var bNoAnswer = false
-                val bGranted = try {
-                    val resp = peering.peer(
-                        nodeB.baseUrl,
-                        nodeB.sessionToken,
-                        PeeringRequest(
-                            peerKeyId = recordA.keyId,
-                            peerKeyRecord = recordA,
-                            attestationPrefixes = bToAPrefixes,
-                        ),
-                    )
-                    resp.isGranted
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    PlatformLogger.e(TAG, "[runBilateralPeering] B→A failed: ${e.message}", e)
-                    bNoAnswer = peeringNoAnswer(e)
-                    false
-                }
-                val ratified = aGranted && bGranted
-                val anyNoAnswer = aNoAnswer || bNoAnswer
-                publish(epoch) {
-                    it.copy(
-                        bToA = if (bGranted) GrantDirectionState.GRANTED
-                        else if (bNoAnswer) priorB else GrantDirectionState.FAILED,
-                        isRunning = false,
-                        message = when {
-                            anyNoAnswer -> peeringNoAnswerMessage(aNoAnswer, it.aToBGrantId)
-                            ratified -> "mobile.manage_consent_msg_ratified"
-                            else -> "mobile.manage_consent_msg_partial"
-                        },
-                        messageParams = mapOf("a" to aGranted.toString(), "b" to bGranted.toString()),
-                    )
-                }
-                // A direction with no answer may have been written. The only read there
-                // is is the node list; the node serves no read of its peering grants.
-                if (anyNoAnswer) loadNodes()
+            // 1 + 2: fetch each node's self-key-record. Until both are here nothing has been sent, and a set-up that ends
+            // here says so: whether they refused or didn't answer, no grant can have been written.
+            PlatformLogger.i(TAG, "[runBilateralPeering] fetching self-key-records A=${nodeA.baseUrl} B=${nodeB.baseUrl}")
+            val (recordA, recordB) = try {
+                peering.selfKeyRecord(nodeA.baseUrl, nodeA.sessionToken) to peering.selfKeyRecord(nodeB.baseUrl, nodeB.sessionToken)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                PlatformLogger.e(TAG, "[runBilateralPeering] failed before grants: ${e.message}", e)
-                if (peeringNoAnswer(e)) {
-                    publish(epoch) {
-                        it.copy(
-                            isRunning = false,
-                            aToB = priorA,
-                            bToA = priorB,
-                            message = "mobile.manage_consent_msg_no_answer",
-                            messageParams = emptyMap(),
-                        )
-                    }
-                    loadNodes()
-                } else publish(epoch) {
-                    it.copy(
-                        isRunning = false,
-                        aToB = GrantDirectionState.FAILED,
-                        bToA = GrantDirectionState.FAILED,
-                        error = "Peering failed: ${e.message}",
+                PlatformLogger.w(TAG, "[runBilateralPeering] a key record could not be read, nothing was sent: ${errorForLog(e)}")
+                publish(epoch) {
+                    it.copy(isRunning = false, aToB = priorA, bToA = priorB, error = "mobile.manage_consent_msg_nothing_sent")
+                }
+                if (live(epoch)) reload()
+                return@launch
+            }
+
+            // The owner may have left while the records were read. A grant
+            // is written for a person, and node A's token being still
+            // valid does not make it theirs to write.
+            if (!live(epoch)) return@launch
+
+            // 3: POST peering to A with peer = B. Keep the grant row id the
+            // node names: it is the only handle the revoke route takes.
+            val a = ask("A→B", nodeA, recordB, aToBPrefixes)
+            // An accepted grant is a NEW grant: whatever the last revoke
+            // reported was about its predecessor.
+            if (!publish(epoch) {
+                    it.withoutRevokeOutcome().copy(
+                        aToB = a.after(priorA),
+                        aToBOnly = if (a is Direction.Granted) a.only else it.aToBOnly,
+                        // Refused or no answer: a grant this screen already names is still there to be withdrawn.
+                        aToBGrantId = if (a is Direction.Granted) a.grantId else it.aToBGrantId,
                     )
                 }
+            ) return@launch
+
+            // 4: POST peering to B with peer = A — again only for a session
+            // that is still on.
+            if (!live(epoch)) return@launch
+            val b = ask("B→A", nodeB, recordA, bToAPrefixes)
+            val anyNoAnswer = a is Direction.NoAnswer || b is Direction.NoAnswer
+            publish(epoch) {
+                it.copy(
+                    bToA = b.after(priorB),
+                    bToAOnly = if (b is Direction.Granted) b.only else it.bToAOnly,
+                    isRunning = false,
+                    error = if (anyNoAnswer) peeringNoAnswerMessage(a is Direction.NoAnswer, it.aToBGrantId) else null,
+                    message = when {
+                        anyNoAnswer -> null
+                        a is Direction.Granted && b is Direction.Granted -> "mobile.manage_consent_msg_ratified"
+                        else -> "mobile.manage_consent_msg_partial"
+                    },
+                    messageParams = mapOf("a" to a.word(), "b" to b.word()),
+                )
             }
+            // A direction with no answer may have been written. The only read there
+            // is is the node list; the node serves no read of its peering grants.
+            if (anyNoAnswer && live(epoch)) reload()
         }
+    }
+
+    /** What one direction's POST came to. */
+    private sealed interface Direction {
+        /** [grantId]: the row a revoke names. [only]: the kinds that landed, when fewer than were asked for. */
+        data class Granted(val grantId: String?, val only: List<String>?) : Direction
+        data object Refused : Direction
+
+        /** Nothing readable came back: the node may have written the grant. */
+        data object NoAnswer : Direction
+
+        /** The row after it. No answer moves nothing, and a refusal takes nothing away that was granted before. */
+        fun after(prior: GrantDirectionState): GrantDirectionState = when {
+            this is Granted -> GrantDirectionState.GRANTED
+            this is NoAnswer || prior == GrantDirectionState.GRANTED -> prior
+            else -> GrantDirectionState.FAILED
+        }
+
+        /** The bundle key of its word in the line about both. */
+        fun word(): String = if (this is Granted) "mobile.manage_consent_granted" else "mobile.manage_consent_failed"
+    }
+
+    /** One grant, asked of [node] for the device [peer] describes. */
+    private suspend fun ask(leg: String, node: NodeProfile, peer: SignedKeyRecord, prefixes: List<String>): Direction = try {
+        val answer = peering.peer(
+            node.baseUrl,
+            node.sessionToken,
+            PeeringRequest(peerKeyId = peer.keyId, peerKeyRecord = peer, attestationPrefixes = prefixes),
+        )
+        if (answer.isGranted) Direction.Granted(answer.grantRowId, answer.narrowerThan(prefixes)) else Direction.Refused
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.e(TAG, "[runBilateralPeering] $leg failed: ${errorForLog(e)}")
+        if (peeringNoAnswer(e)) Direction.NoAnswer else Direction.Refused
     }
 }
 
+/** The kinds the node says it granted, when they are fewer than [asked]; null when all landed, or the node named none. */
+internal fun PeeringResponse.narrowerThan(asked: List<String>): List<String>? =
+    attestationPrefixes.takeIf { landed -> landed.isNotEmpty() && asked.any { it !in landed } }
+
 /**
- * A peering POST (or the key read before it) got no answer: it threw something that
+ * A peering POST got no answer: it threw something that
  * is not a typed refusal, or the refusal is a 5xx with no `reason_id`. The node may
  * have written the grant, so the direction is not drawn as failed. A refusal that
  * carries an id is an answer.

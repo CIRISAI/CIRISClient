@@ -64,57 +64,57 @@ fields:
     type: string
     example: "wa-2026-08-14-A3F2B1"
     renders: "one row per account (row_users_user.<id>); the id is shown only in the detail sheet"
-    tag: "item_user_{userId}"
+    tag: "row_users_user.*"
   - ceg: x_private:username
     use: display-only
     type: string
     example: "ada"
-    renders: "ada — the row's headline, over an avatar of its first two letters (`oauth_picture` is not loaded: UsersScreen.kt:514)"
-    tag: "proposed:row_users_user"
+    renders: "ada — the row's headline, over an avatar of its first two letters; without one 'No name' and the short id. An address is no name"
+    tag: "row_users_user.*"
   - ceg: x_private:oauth_email
     use: display-only
     type: string
     example: "ada@example.org"
-    renders: "ada@example.org — in the detail sheet only (txt_users_detail_email). Drawn on the row today (gap email-on-the-row)"
-    tag: "proposed:txt_users_detail_email"
+    renders: "ada@example.org — in the detail sheet only"
+    tag: txt_users_detail_email
   - ceg: "partner_role:{role}"
     bind: {role: community}
     use: display-only
     type: "enum[observer,admin,authority,system_admin,service_account]"
-    example: "observer"
-    renders: "an API-role chip, drawn only for a role above OBSERVER (gap observer-drawn-as-a-role). THE VOCABULARY IS NOT CC's: CC 4.4.3.4.3's ladder is observer → member → server/attester → steward, and CC 4.1.3 rejected `observer` as a grantable capability outright."
-    tag: "chip_api_role_observer"
+    example: "admin"
+    renders: "an API-role chip, drawn only for a role above OBSERVER. THE VOCABULARY IS NOT CC's: CC 4.4.3.4.3's ladder is observer → member → server/attester → steward, and CC 4.1.3 rejected `observer` as a grantable capability outright."
+    tag: "chip_users_user_api_role.*"
   - ceg: "duty:{kind}"
     bind: {kind: moderate}
     use: display-only
     type: "enum[root,authority,observer]"
     example: "authority"
-    renders: "a WA-role chip (lowercase on the wire, uppercase in the chip), `WA:AUTHORITY` (mobile.users_wa_role). Drawn today as the bare words WA ROLE, with no role (gap wa-role-chip-drops-role)"
-    tag: "proposed:chip_users_user_wa_role"
+    renders: "a WA-role chip (lowercase on the wire, uppercase in the chip), `WA:AUTHORITY` (mobile.users_wa_role)"
+    tag: "chip_users_user_wa_role.*"
   - ceg: x_private:auth_type
     use: display-only
     type: "enum[password,oauth,api_key,certificate]"
     example: "oauth"
-    renders: "an auth-type chip; also a filter (chip_auth_type_oauth). `certificate` is what the AI assistant sends for a WA-certificate account with no password (services/auth_service.py:253), and for the node-claimed owner with neither a password nor an OAuth link (routes/users.py:232-238); the filter does not offer it"
-    tag: "chip_auth_type_oauth"
+    renders: "an auth-type chip; also a filter (opt_users_auth_type_filter.oauth). `certificate` is what the AI assistant sends for a WA-certificate account with no password (services/auth_service.py:253), and for the node-claimed owner with neither a password nor an OAuth link (routes/users.py:232-238); the filter does not offer it"
+    tag: "chip_users_user_auth_type.*"
   - ceg: x_private:is_active
     use: display-only
     type: bool
     example: true
     renders: "Active / Inactive, and the status filter chips"
-    tag: "chip_status_active"
+    tag: "chip_users_user_active.*"
   - ceg: x_private:last_login
     use: display-only
     type: timestamp
     example: "2026-09-24T19:03:00Z"
-    renders: "Last login — 2026-09-24 19:03:00 (detail sheet only, where the AI assistant sent one)"
-    tag: "proposed:txt_users_detail_last_login"
+    renders: "Last login — 2026-09-24 19:03 by this device's own clock, and the time alone on the day itself (detail sheet only, where the AI assistant sent one)"
+    tag: txt_users_detail_last_login
   - ceg: x_private:effective_permissions
     use: display-only
     type: "list[string]"
     example: ["send_messages", "resolve_deferrals"]
     renders: "the account's permission list as the AI assistant sent it, one token each (detail sheet only)"
-    tag: "proposed:txt_users_detail_permission"
+    tag: "txt_users_detail_permission.*"
   - ceg: x_private:listed_optin
     use: display-only
     type: unconfirmed
@@ -133,12 +133,12 @@ the family anyway is what forces the mismatch into view rather than letting an
 family the field identifier.
 
 ```yaml csd:states
-populated: {tag: users_list, renders: "the count line (mobile.users_count, mobile.users_page_count), one row per account, and the page arrows when there is more than one page. users_list is also drawn while a read is out and under an error, over the last rows (gaps rows-kept-under-a-reread, rows-kept-after-a-failed-read)"}
-empty:     {tag: users_empty, renders: "'No users match your filters' (mobile.users_no_filters) when a filter or a search was asked, 'No users found' (mobile.users_no_users) when none was. Drawn today from the top-level keys, 'No Filters' and 'No Users Found' (gap empty-sentence-wrong-key), and also under a failed read (gap rows-kept-after-a-failed-read)"}
+populated: {tag: users_list, renders: "the count line (mobile.users_count, mobile.users_page_count), one row per account, and the page arrows when there is more than one page"}
+empty:     {tag: users_empty, renders: "'No users match your filters' (mobile.users_no_filters) when a filter or a search was asked, 'No users found' (mobile.users_no_users) when none was"}
 loading:   {tag: users_loading, renders: "a progress bar under the search box, and nothing of an earlier answer"}
-error:     {tag: users_error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body): no answer, a 5xx, the node's 502. Drawn today as the view model's English sentence with the exception in it (gap error-drawn-as-exception-text)"}
-refused:   {tag: "proposed:state_users_list__refused", renders: "the AI assistant answered no: the owner's stop (notice.stop.text), an account without users.read (403, a sentence the bundle does not hold), or its rate limiter (429). Drawn today as the error card (gap refusals-drawn-as-failed)"}
-not_on_this_node: {tag: "proposed:state_users_list__not_on_this_node", renders: "a bare 404: this device has no AI assistant to pass the route to (mobile.state_not_on_this_node). Drawn today as the error card"}
+error:     {tag: state_users_list__error, renders: "'Couldn't read this' and its second line (mobile.state_read_failed, mobile.state_read_failed_body): no answer, a 5xx, the node's 502"}
+refused:   {tag: state_users_list__refused, renders: "the AI assistant answered no: the owner's stop (notice.stop.text), an account without users.read (403, mobile.users_not_allowed), or its rate limiter (429, mobile.state_too_many_requests)"}
+not_on_this_node: {tag: state_users_list__not_on_this_node, renders: "a bare 404: this device has no AI assistant to pass the route to (mobile.state_not_on_this_node)"}
 idle:      {tag: "proposed:state_users_list__idle", renders: "before the first ask of a visit, and after the search text was edited and not yet searched"}
 ```
 
@@ -158,18 +158,18 @@ with a bare 404, which the model has as the `not_here` answer.
 
 ```yaml csd:inputs
 local:
-  # The first read of the visit has been asked (Screen.Users' LaunchedEffect(Unit) -> refresh()). Not drawn: it keeps
+  # The first read of the visit has been asked (Screen.Users' LaunchedEffect(Unit) -> enter()). Not drawn: it keeps
   # the entry from asking again after an edit of the search text leaves the list unasked.
   asked:        {type: bool}
   # The filter row is open (UsersScreen.kt `showFilters`, a remember: closed each time the screen opens).
   filters_open: {type: bool}
-  # The search text (UsersScreen.kt `searchQuery`).
+  # The search text (UsersScreen.kt `searchQuery`, told to the view model as it is edited: every ask is over it).
   query:        {type: text}
   # The three filters. `all` asks for every account; `one` stands for any one option picked (below the blocks).
   api_role:     {type: enum, values: [all, one]}
   auth_type:    {type: enum, values: [all, one]}
   status:       {type: enum, values: [all, one]}
-  # An account's row was pressed and its sheet is open (UsersScreenState.selectedUser). One row stands for each.
+  # An account's row was pressed and its sheet is open (UsersScreenState.openedId). One row stands for each.
   opened:       {type: bool}
 reads:
   # GET /v1/users?page&page_size=20 with search, auth_type, api_role and is_active when set (routes/users.py:350-413,
@@ -254,9 +254,9 @@ instances:
   - {id: search, primitive: Field, var: query, present: "not opened", on_change: [{drop: [roster]}]}
   # The filters (FilterChipsRow): All or one API role, All or one way of signing in, All, Active or Inactive.
   # Picking one asks the list again over it.
-  - {id: api_role_filter, primitive: Choice, var: api_role, present: "filters_open and not opened", on_change: [{ask: roster}], was: [chip_api_role_all, "chip_api_role_$role"]}
-  - {id: auth_type_filter, primitive: Choice, var: auth_type, present: "filters_open and not opened", on_change: [{ask: roster}], was: [chip_auth_type_all, "chip_auth_type_$authType"]}
-  - {id: status_filter, primitive: Choice, var: status, present: "filters_open and not opened", on_change: [{ask: roster}], was: [chip_status_all, chip_status_active, chip_status_inactive]}
+  - {id: api_role_filter, primitive: Choice, var: api_role, present: "filters_open and not opened", on_change: [{ask: roster}], was: ["opt_users_api_role_filter.$role"]}
+  - {id: auth_type_filter, primitive: Choice, var: auth_type, present: "filters_open and not opened", on_change: [{ask: roster}], was: ["opt_users_auth_type_filter.$authType"]}
+  - {id: status_filter, primitive: Choice, var: status, present: "filters_open and not opened", on_change: [{ask: roster}], was: [opt_users_status_filter.active, opt_users_status_filter.inactive]}
   # The list.
   - id: list
     primitive: StateBlock
@@ -271,19 +271,21 @@ instances:
       populated:        has_rows
     was:
       loading: users_loading
-      error: users_error
       empty: users_empty
       populated: users_list
   # The count line over the rows: how many accounts the answer counted, and which page this is.
   - {id: total, primitive: Metric, of: roster, present: has_rows, shown: has_rows}
   - {id: page_position, primitive: FieldRow, of: roster, present: has_rows}
-  # One card per account (UserListItem): its name, how it signs in, its API role above OBSERVER, its WA role, and
+  # One card per account (UserListItem): its name, or that it has none and its short id, how it signs in, its API role above OBSERVER, its WA role, and
   # whether it is active.
-  - {id: user, primitive: ItemRow, of: roster, per: user, present: has_rows, was: "item_user_${user.userId}"}
-  - {id: user_auth_type, primitive: Chip, of: roster, per: user, present: has_rows}
-  - {id: user_api_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.granted"}
-  - {id: user_wa_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.wa"}
-  - {id: user_active, primitive: Chip, of: roster, per: user, present: has_rows}
+  - {id: user, primitive: ItemRow, of: roster, per: user, present: has_rows, was: "row_users_user.${user.userId}"}
+  - {id: user_name, primitive: FieldRow, of: roster, per: user, present: has_rows, was: "txt_users_user_name.${user.userId}"}
+  # Only under a row without a name; which rows have one is not followed (section 2.1, the row).
+  - {id: user_id, primitive: FieldRow, of: roster, per: user, present: has_rows, was: "txt_users_user_id.${user.userId}"}
+  - {id: user_auth_type, primitive: Chip, of: roster, per: user, present: has_rows, was: "chip_users_user_auth_type.${user.userId}"}
+  - {id: user_api_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.granted", was: "chip_users_user_api_role.${user.userId}"}
+  - {id: user_wa_role, primitive: Chip, of: roster, per: user, present: "has_rows and roster.wa", was: "chip_users_user_wa_role.${user.userId}"}
+  - {id: user_active, primitive: Chip, of: roster, per: user, present: has_rows, was: "chip_users_user_active.${user.userId}"}
   # The detail sheet over the page (ModalBottomSheet -> UserDetailsPanel), open from the press of a row.
   - {id: details, primitive: CardShell, present: opened}
   - id: detail
@@ -305,30 +307,30 @@ instances:
   - {id: detail_status, primitive: FieldRow, of: detail, present: "opened and found"}
   - {id: detail_created, primitive: FieldRow, of: detail, present: "opened and found"}
   - {id: detail_last_login, primitive: FieldRow, of: detail, present: "opened and found and detail.last_login"}
-  - {id: detail_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.permissions"}
-  - {id: detail_custom_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.custom"}
-  - {id: detail_linked, primitive: FieldRow, of: detail, per: account, present: "opened and found and detail.linked"}
+  - {id: detail_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.permissions", was: "txt_users_detail_permission.$permission"}
+  - {id: detail_custom_permission, primitive: FieldRow, of: detail, per: permission, present: "opened and found and detail.custom", was: "txt_users_detail_custom_permission.$permission"}
+  - {id: detail_linked, primitive: FieldRow, of: detail, per: account, present: "opened and found and detail.linked", was: "txt_users_detail_linked.${account.provider}_${account.externalId}"}
 ```
 
 ```yaml csd:acts
 acts:
-  # Not a press: the screen asks when it opens (CIRISApp.kt, Screen.Users -> LaunchedEffect(Unit) -> refresh()).
+  # Not a press: the screen asks when it opens (CIRISApp.kt, Screen.Users -> LaunchedEffect(Unit) -> enter()).
   - {id: entry, present: "not asked", effect: [{set: {asked: true}}, {ask: roster}]}
   # The top bar's two: the filter row opens and closes; Refresh asks again from the first page, and is off while the
   # list's read is out and says why.
   - {id: filters, present: "not opened", effect: [{toggle: filters_open}]}
-  - {id: refresh, present: "not opened", enabled: "roster != pending", reason: mobile.common_loading, effect: [{ask: roster}]}
+  - {id: refresh, present: "not opened", slots: [reason], enabled: "roster != pending", reason: mobile.common_loading, effect: [{ask: roster}]}
   # The keyboard's search action asks over the text in the box; the box's clear empties it and asks again.
   - {id: search_submit, present: "not opened", effect: [{ask: roster}]}
   - {id: search_clear, present: "query != blank and not opened", effect: [{set: {query: blank}}, {ask: roster}]}
   # The page arrows, under the rows when there is more than one page. Each is off at its end and says which page
   # this is of how many.
-  - {id: previous_page, present: "paged and not opened", enabled: "roster.pages in [middle, last]", reason: mobile.users_page_count, effect: [{ask: roster}]}
-  - {id: next_page, present: "paged and not opened", enabled: "roster.pages in [first, middle]", reason: mobile.users_page_count, effect: [{ask: roster}]}
+  - {id: previous_page, present: "paged and not opened", slots: [reason], enabled: "roster.pages in [middle, last]", reason: mobile.users_page_count, effect: [{ask: roster}]}
+  - {id: next_page, present: "paged and not opened", slots: [reason], enabled: "roster.pages in [first, middle]", reason: mobile.users_page_count, effect: [{ask: roster}]}
   # A row's press opens its sheet and asks for that account.
-  - {id: open, per: user, present: "has_rows and not opened", effect: [{set: {opened: true}}, {ask: detail}]}
+  - {id: open, per: user, present: "has_rows and not opened", effect: [{set: {opened: true}}, {ask: detail}], was: "btn_users_open.${user.userId}"}
   # The sheet's close, and a swipe or a tap outside it (onDismissRequest), which do the same.
-  - {id: details_close, present: opened, effect: [{set: {opened: false}}, {drop: [detail]}], was: btn_user_details_close}
+  - {id: details_close, present: opened, effect: [{set: {opened: false}}, {drop: [detail]}]}
 ```
 
 **Reading the blocks.** Nothing on this screen writes: it reads two routes and
@@ -342,10 +344,9 @@ text, and the block waits (`idle`) until the search is asked. Clearing the box
 asks again with no search.
 
 *The filters.* `one` stands for any one option, so the model checks one picked
-value against All and not each of them. The API-role filter offers the five
-values of the AI assistant's `APIRole`, OBSERVER among them (gap
-`observer-drawn-as-a-role`). The sign-in filter offers password, oauth and
-api_key; the AI assistant also sends `certificate`, for a WA-certificate account
+value against All and not each of them. The API-role filter offers the values of
+the AI assistant's `APIRole` but OBSERVER, which is no role. The sign-in filter
+offers password, oauth and api_key; the AI assistant also sends `certificate`, for a WA-certificate account
 with no password (services/auth_service.py:253) and for the node-claimed owner
 with neither a password nor an OAuth link (routes/users.py:232-238), which
 cannot be picked. The status filter
@@ -355,8 +356,11 @@ carries it and nothing on the screen sets it.
 *A row.* Each listed account is one card, keyed by its `user_id`: its name over
 its initials, how it signs in, its API role where that is above OBSERVER, its WA
 role where it holds one (`WA:AUTHORITY`, `mobile.users_wa_role`), and a dot that
-says whether it is active. Its email is not on the row (CC 2.1, §6); the sheet
-draws it.
+says whether it is active. An account without a name says "No name" and its short
+id; where an older assistant puts an address in place of a name, that is no name.
+The row draws no email, no name of a linked account and no picture (CC 2.1, §6),
+and from CIRISAgent 3.1.3 on the list sends none of the three; the sheet draws
+the email.
 
 *The pages.* The count line says how many accounts the answer counted and which
 page of how many this is (`mobile.users_count`, `mobile.users_page_count`).
@@ -375,27 +379,8 @@ down or a tap outside closes it.
 
 *What the card leaves out.* Who may list whom is the AI assistant's rule (the
 reads above); the model has one caller. A 401 is the session layer's. The
-avatar is the first two letters of the name: `oauth_picture` is not fetched
-(UsersScreen.kt:514), so no third-party image is drawn, and the model has no
-Media.
-
-*The back arrow is a draft.* The fence below is not checked by the gate, which
-reads only the `id:` it names. `UsersScreen` passes `btn_users_back` as
-`ScreenTopBar`'s `navigationIcon` on a window that is not compact
-(UsersScreen.kt:78-95), and `ScreenTopBar` drops `navigationIcon` inside the
-shell (`ui/shell/ScreenTopBar.kt:84-106`): "two arrows meaning different things
-in the same corner". The shell wraps every signed-in screen, Users included
-(CIRISApp.kt, `showSidebar`), and its own arrow leaves. So the Kotlin's button
-is never drawn. *Why it is a draft:* as a gated act it would be an instance
-present in no state a person can reach. *Whose the mismatch is:* the client's,
-since the arrow is code that cannot run. *What moves it:* nothing moves it into
-the gated blocks; deleting the button from `UsersScreen.kt` closes gap
-`back-never-drawn`, and the fence is deleted with it.
-
-```yaml csd5-draft
-acts:
-  - {id: back, effect: [{leave: true}]}
-```
+avatar is the first two letters of the name: `oauth_picture` is not read, so
+no third-party image is drawn, and the model has no Media.
 
 ### 2.2 Where the code is behind the card
 
@@ -405,126 +390,14 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: list-state-not-said
-  card: 'the list is in exactly one state and says which (state_users_list, whose value is the state): idle, loading, error, refused, not_on_this_node, empty or populated'
-  code: 'no tag carries the list''s state: users_loading, users_error, users_empty and users_list are separate tags, and two or three of them are drawn together (the progress bar over the last rows, the error card over the empty sentence; while any read is out with no rows held, users_list is drawn empty beside users_loading, because the empty branch is taken only when nothing is loading)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_until: '"state_users_list"'
-- id: rows-kept-under-a-reread
-  card: 'while the list''s read is out the list is loading and no row, count or page arrow of an earlier answer is drawn (CSD/5 L3); each visit starts with nothing read'
-  code: 'the progress bar is drawn over the rows the view model already holds while a read is out (a refresh, a filter, a search, a page), with the count line and the arrows of the last answer; the view model is the app''s (CIRISApp.kt, viewModel { UsersViewModel(apiClient) }), so a second visit draws the last visit''s rows until its first read lands'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'if \(state\.users\.isEmpty\(\) && !state\.isLoading\)'
-- id: rows-kept-after-a-failed-read
-  card: 'a list read that failed is the error state and draws no row and no empty sentence (CSD/5 L3)'
-  code: 'fetchUsers keeps the last rows and the last page counts when the call throws, so the error card is drawn over rows from an earlier answer, and over the empty sentence when there were none'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
-  open_while: 'isLoading = false,\s*error = "Failed to load users: \$\{e\.message\}"'
-- id: stats-drawn-without-answer
-  card: 'the count line is drawn only from an answer that listed accounts (stat_users_total, txt_users_page_position; CSD/5 L4)'
-  code: 'the count line is drawn while pagination.totalItems > 0, and the view model keeps the last answer''s pagination through a read in flight and a failed one'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'if \(state\.pagination\.totalItems > 0\)'
-- id: error-drawn-as-exception-text
-  card: 'the error state draws mobile.state_read_failed and mobile.state_read_failed_body, in the person''s language'
-  code: 'the error card draws the view model''s English sentence with the exception in it (Failed to load users: API error: HTTP 503), and the same card carries a failed read of one account (Failed to load user: ...)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: '\.testable\("users_error", error\)'
-- id: refusals-drawn-as-failed
-  card: 'the AI assistant''s no is the refused state of the list and of the sheet: the owner''s stop (423, detail.kind stopped_by_owner) with notice.stop.text, an account without users.read (403) and the rate limiter (429, error rate_limit_exceeded) each with its own sentence; a bare 404 on the list is not_on_this_node (mobile.state_not_on_this_node), and a 404 for one account is gone'
-  code: 'listUsers and getUser throw on every status but 2xx with the status alone in the message and never read the body, so each is drawn as the error card ("Failed to load users: API error: HTTP 403")'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
-  open_while: 'listUsersV1UsersGet\([^@]*?authorization = authHeader\(\)\s*\)\s*logDebug\(method, "Response: status=\$\{response\.status\}"\)\s*if \(!response\.success\) \{\s*logError\(method, "API returned non-success status: \$\{response\.status\}"\)\s*throw RuntimeException\("API error: HTTP \$\{response\.status\}"\)'
-- id: detail-drawn-only-when-found
-  card: 'a press of a row opens the sheet at once, loading while the account is read; a refusal, a 404 or a failure is drawn in the sheet'
-  code: 'the sheet is drawn only once getUser answered 200 (state.selectedUser); while the read is out nothing changes, so the sheet''s own spinner is never drawn, and a refusal, a 404 or a failure sets the page''s error card ("Failed to load user: ...") over the list and opens no sheet. The two reads share one error: a row''s press clears the list''s error card when its read starts (selectUser sets error = null), so a failed list read drawn over kept rows stops saying so'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
-  open_while: 'error = "Failed to load user: \$\{e\.message\}"'
-- id: empty-sentence-wrong-key
-  card: 'an empty answer says No users match your filters (mobile.users_no_filters) when a filter or a search was asked, and No users found (mobile.users_no_users) when none was'
-  code: 'the screen draws the top-level keys users_no_filters and users_no_users, whose English is "No Filters" and "No Users Found": a filtered list that matched nothing reads as if no filter were set'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'localizedString\("users_no_filters"\)'
-- id: wa-role-chip-drops-role
-  card: 'the WA-role chip names the role (mobile.users_wa_role, "WA:{role}")'
-  code: 'the chip draws the top-level key users_wa_role with a role parameter it has no place for ("WA Role"), so every WA chip reads WA ROLE and the role is never drawn on the row'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'localizedString\("users_wa_role", mapOf\("role"'
-- id: labels-made-by-replace
-  card: 'each line of the sheet has its own label from the bundle (the WA role, the WA id)'
-  code: 'the WA role''s and the WA id''s labels are made by replacing words in the API role''s English label (.replace("API", "WA"), .replace("API Role", "WA ID")); in every language whose label does not hold "API Role" (es, fr, ja, ...) the WA id is labelled as the API role'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: '\.replace\("API Role", "WA ID"\)'
-- id: words-built-in-code
-  card: 'every word the screen draws is in the person''s language, from the bundle'
-  code: 'the sign-in filter''s labels are made in code from the wire values (Password, Oauth, Api key), the API-role filter''s labels and every chip are the wire values upper-cased, the page arrows'' line is "1 / 3" built in code, and the bundle''s top-level users_* keys are used where mobile.users_* exist'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'replaceFirstChar \{ it\.uppercase\(\) \}'
-- id: observer-drawn-as-a-role
-  card: 'the absence of a role is drawn as an absence: an account whose API role is OBSERVER has no role chip, and OBSERVER is not offered as a filter (CC 4.1.3: observation is the zero state, not a grant; section 6)'
-  code: 'every row draws its API role as a chip, OBSERVER included, and the filter offers every APIRole value'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'text = user\.apiRole\.value,'
-- id: email-on-the-row
-  card: 'the email is drawn in the detail sheet only (CC 2.1: a roster is producer- and self-queryable, and a searchable list of every account''s email is the disclosure `listed` gates; section 6)'
-  code: 'UserListItem draws oauth_email under the name on every row'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'oauthEmail\?\.let \{ email ->\s*Text\(\s*text = email,\s*style = MaterialTheme\.typography\.bodySmall'
-- id: edit-keeps-results
-  card: 'editing the search text lets go of the list, which answered another text (L11); a filter asks over the text in the box'
-  code: 'typing changes only the box (searchQuery); the last answer stays drawn under the edited text, and a filter picked before the search is asked asks over the last searched text (state.filter.search), not the box'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'onQueryChange = \{ searchQuery = it \}'
-- id: filters-outlive-visit
-  card: 'each visit starts with no filter and no search, and asks over that'
-  code: 'the filter and the search are the view model''s, which is the app''s, and refresh() keeps them: a second visit asks over the last visit''s filters and search. The search box starts from the last searched text (UsersScreen''s searchQuery is remembered from state.filter.search), but the filter row is closed, so the list is filtered by something not drawn (L12 in spirit), and only the filter button''s tint says so'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt
-  open_while: 'val usersViewModel: UsersViewModel = viewModel \{'
-- id: paging-off-no-reason
-  card: 'Refresh off while the list is read says why (mobile.common_loading); a page arrow off at its end draws the page line (mobile.users_page_count)'
-  code: 'Refresh and the page arrows are disabled with no words: an IconButton''s enabled = false and nothing else'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'enabled = pagination\.page > 1,'
-- id: older-answer-drawn
-  card: 'a filter, a search, a page or Refresh asks the list again, and an answer to the question before it is not drawn (L11)'
-  code: 'fetchUsers launches a new read for every ask and neither cancels nor checks the one before it, so two reads can be out at once (a filter picked while the list is read, or two filters in a row) and whichever lands last is drawn, with its own page counts, under the filter chips of the newer question'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/UsersViewModel.kt
-  open_while: 'private fun fetchUsers\(resetPage: Boolean\) \{\s*val method = "fetchUsers"\s*viewModelScope\.launch \{'
-- id: disabled-still-pressable
-  card: 'Refresh off while the list is read cannot be pressed, and asks nothing (enabled: roster != pending); an arrow off at its end cannot be pressed'
-  code: 'Refresh and both arrows pass their enabled to the IconButton but not to testableClickable, whose own clickable (and /click handler) is always enabled (platform/TestAutomation.kt, "[enabled] must be the same value the control''s own enabled has"). A press on Refresh while a read is out starts a second fetchUsers beside it, and the last to land is drawn whichever question it answered. The arrows'' presses reach nextPage/previousPage, which ignore them at the ends'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'testableClickable\("btn_users_refresh"\) \{ onRefresh\(\) \}'
-- id: back-never-drawn
-  card: 'the screen draws no back of its own: inside the shell the shell''s arrow leaves'
-  code: 'UsersScreen passes btn_users_back as ScreenTopBar''s navigationIcon, which ScreenTopBar drops inside the shell, and every signed-in screen is inside it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_while: 'testableClickable\("btn_users_back"\)'
 - id: listed-without-an-assistant
   card: 'the row is listed only where an AI assistant is attached (CSD-149 section 2.11, rule 3): every route this card calls is the AI assistant''s'
-  code: 'ShellEntry.MORE_DEVICE names no agent-only card, so nav_epistemic_users is listed on a device with no AI assistant, and the screen opens there onto a bare 404 drawn as the error card'
+  code: 'ShellEntry.MORE_DEVICE names no agent-only card, so nav_epistemic_users is listed on a device with no AI assistant, and the screen opens there onto a bare 404, which it says is not on this device'
+  issue: 'CIRISClient#710'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ShellDestination.kt
   open_while: 'NavSurface\.Logs, NavSurface\.System, NavSurface\.Memory, NavSurface\.GraphMemory, NavSurface\.NodeSelf,\s*\),\s*\),'
   blocked_on: 'CSD-149 (the shell card''s owner): whether this device''s row lists an agent-only card, and how'
-- id: parts-untagged
-  card: 'the count is stat_users_total and txt_users_page_position; a row is row_users_user.<id> with chip_users_user_auth_type, chip_users_user_api_role, chip_users_user_wa_role and chip_users_user_active, and its press btn_users_open.<id>; the filters are opt_users_api_role_filter, opt_users_auth_type_filter and opt_users_status_filter; the sheet is card_users_details with state_users_detail and its txt_users_detail_* lines, and its close btn_users_details_close'
-  code: 'the count line, the chips, the status dot, the sheet and its lines register no tag; a row and the filters carry the older item_user_*, chip_api_role_*, chip_auth_type_* and chip_status_* tags, which do not name the surface'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/UsersScreen.kt
-  open_until: '(?s)\A(?=.*stat_users_total)(?=.*row_users_user)(?=.*chip_users_user_auth_type)(?=.*card_users_details)(?=.*state_users_detail)(?=.*opt_users_api_role_filter)'
 ```
-
-**Strings these need that the English bundle does not hold.** A sentence for an
-account without users.read (signed in, and this account may not list the
-sign-ins on this device). The 429's sentence (the AI assistant is answering too
-many requests just now). A sentence for `gone` in the sheet (this account is no
-longer on this device). Labels for the WA role and the WA id lines. A plural-
-aware count (`mobile.users_count` is "{count} users" for one too). Labels for
-the sign-in filter's values and for the API roles. Strings that exist and fit:
-`notice.stop.text` for the owner's stop, `mobile.state_not_on_this_node` for
-`not_on_this_node`, `mobile.state_read_failed` and `mobile.state_read_failed_body`
-for `error`, `mobile.common_loading` for Refresh's reason, `mobile.users_page_count`
-for the arrows' reason, `mobile.users_no_filters` and `mobile.users_no_users` for
-`empty`, `mobile.users_wa_role` for the WA chip.
 
 ## 3. Contracts (who)
 
@@ -566,15 +439,16 @@ above); open More › this device › Users (`destination_more`, `nav_more_devic
 ```yaml
 expect:
   state: populated
-  count: {of: "item_user_*", min: 1}
+  count: {of: "row_users_user.*", min: 1}
   visible: [input_users_search, users_list]
 ```
 
-Filter to OAuth accounts: click `btn_users_filters`, then `chip_auth_type_oauth`.
+Filter to OAuth accounts: click `btn_users_filters`, then
+`opt_users_auth_type_filter.oauth`.
 
 ```yaml
 expect:
-  each: {of: "item_user_*", visible: [chip_auth_type_oauth]}
+  each: {of: "row_users_user.*", visible: ["chip_users_user_auth_type.*"]}
 ```
 
 Search for a string nobody matches:
@@ -590,15 +464,14 @@ On a device with no AI assistant, where `/v1/users` has no host:
 ```yaml
 expect:
   state: not_on_this_node
-  visible: ["proposed:state_users_list__not_on_this_node"]
+  visible: [state_users_list__not_on_this_node]
   absent: [users_empty]
 ```
 
 ## 5. QA plan
 
 **Platforms.** All five with an AI assistant. A device with none reaches only the
-fourth block, and that block draws the error card today (gap
-`refusals-drawn-as-failed`).
+fourth block.
 
 **Observed and read.** Every `where:` and every answer in §2.1 is **read from
 source** (CIRISAgent v3.0.13, CIRISServer v0.7.5); none has been observed on a
@@ -625,22 +498,18 @@ page 2; the OAuth avatars, which are not fetched.
   (CIRISServer):** a per-community roster route honouring CC 2.1 — members who
   have set `listed: public`, never an enumeration — so the tab can hold the card
   its placement promises.
-* **A CC-rejected concept rendered as a chip.** CC 4.1.3 rejected `infra:observe`
+* **A CC-rejected concept in the account's role.** CC 4.1.3 rejected `infra:observe`
   and "any `observer:*` capability" with the finding that observation as a
   *granted* capability inverts consent: *"**No scope, deliberately.** Observation
-  is the zero state."* This screen draws `OBSERVER` as a role chip beside ADMIN
-  and AUTHORITY, and offers `chip_api_role_observer` as a filter — reifying the
-  zero state as a grant. **Ask (CIRISClient):** render the absence of a role as
-  an absence, not as a chip (gap `observer-drawn-as-a-role`); **ask
-  (CIRISAgent):** reconcile `APIRole` with CC 4.4.3.4.3's ladder, or document in
+  is the zero state."* The AI assistant sends `OBSERVER` as a role beside ADMIN
+  and AUTHORITY; the screen draws it as no role (no chip, no filter, "No role" in
+  the sheet). **Ask (CIRISAgent):** reconcile `APIRole` with CC 4.4.3.4.3's ladder, or document in
   one place that `APIRole` is a transport-auth concept and not a constitutional
   standing, so the UI stops presenting it as one. Open, CIRISAgent's to decide.
-* **Emails on the row.** `oauth_email` is rendered on the list row
-  (`UsersScreen.kt:450-458`), not only in the detail sheet. Under CC 2.1 a roster is
-  self- and producer-queryable by default; a searchable list of every account's
-  email is the disclosure `listed` is meant to gate. **Ask (CIRISClient):** move
-  the email into the detail sheet at minimum (gap `email-on-the-row`); the
-  `listed` work above is the full answer.
+* **Emails.** `oauth_email` is drawn in the detail sheet only. Under CC 2.1 a roster
+  is self- and producer-queryable by default; a searchable list of every account's
+  email is the disclosure `listed` is meant to gate, and the `listed` work above is
+  the full answer.
 
 ## Review — identity group
 
@@ -653,7 +522,3 @@ page 2; the OAuth avatars, which are not fetched.
   permissions (`PUT /{id}/permissions`), `request-permissions`,
   `permission-requests`, `api-keys`, `wa/key-check`. The card is read-only by
   construction; whether it should stay so is a product call, recorded here.
-* CC 2.1 `listed`: the list row shows email (`UsersScreen.kt:450`), and a
-  failed load can show the error banner and the empty sentence together
-  (`:160`, `:205`) — error looking like empty. Both are §2.2 gaps now
-  (`email-on-the-row`, `rows-kept-after-a-failed-read`).

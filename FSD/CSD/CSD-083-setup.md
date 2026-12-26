@@ -34,7 +34,8 @@ steward request. This client is stricter than the constitutional floor here by E
 text lets a person with no age row own a node, and this client does not let first run finish without
 an answer. A person who arrives with no age row some other way (an identity made before the
 question was asked, another client) is prompted to declare where an adult is asked for
-(CIRISClient#418), and is never shown the refusal.
+(CIRISClient#418), and is never shown the refusal. A device that is added to a CIRIS ID asks no
+age: the answer is the person's and is on record with that ID, and it is read there (§2.5).
 
 ## 2. Surface (what)
 
@@ -190,6 +191,8 @@ its states (gap `name-from-before-start-over`).
 ```yaml csd5-draft
 view:
   - {id: you_name_before, primitive: FieldRow, tag: txt_setup_you_name_before, present: "step = you and path = new and age != minor and signin in [provider, local] and name != blank and started_over"}
+  # A device its former owner released (CSD-080 section 3): one more two-way input the model has no room for either.
+  - {id: you_released, primitive: FieldRow, tag: txt_setup_you_released, present: "step = you and path = new and released"}
 ```
 
 Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
@@ -198,46 +201,48 @@ Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: joined-id-age-row-not-read
-  card: 'a device joined to a CIRIS ID is covered by that ID''s age row (the row is about the person): where the row places them in a minor band, this device''s node is not bound to them, and the wizard says so'
-  code: 'the add-a-device path asks no age and reads none: the band of the joined ID is not read before or after the join, and nothing is drawn for it'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
-  open_until: 'joinedAgeBand'
 - id: held-signin-lapse
   card: 'the model holds no clock: a held sign-in stays held until Apply'
   code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'HOLD_APPLY_MARGIN_MS'
 - id: provider-name-prefill
   card: 'a provider sign-in fills the name from the provider''s display name, which the model cannot write (a text is blank or filled), so the model asks the person to type it'
   code: 'holdProviderSignIn prefills the name from the display name when the person has not edited it'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
   open_while: 'fun holdProviderSignIn'
 - id: name-from-before-start-over
   card: 'after a Start over the name is filled in and a line under it says what the name means for the CIRIS ID; the model has no setup before this one, so its name starts blank and it asks the person to type it'
   code: 'loadPreviousName fills the name and YouStep draws previousNameLine under it'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/YouStep.kt
   open_while: 's\.previousNameLine'
+- id: owner-steps-not-modelled
+  card: 'every way into the wizard is one the model follows'
+  code: 'a signed-in owner opens it on Your agent, for the assistant alone (`IdentityPath.OWNER`, section 2.6); the model starts at step 1 and knows two paths. A third would come on top of 2,575,464 states of a bound of 3,000,000, and on top of CSD-147; what it takes was not measured. Your agent as a card of its own, which CIRISClient#615 names, would hold both ways in'
+  issue: 'CIRISClient#615'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'fun beginForOwner'
 - id: named-provider-rows-not-modelled
   card: 'a provider with a key is "Another provider" (`other_provider`, the agent''s `other`): its key, then its address, then its model; the named rows are not answers the model follows. Measured (CIRISClient#615): 2,688,240 states with `openai` as the provider with a key; 6,558,600 with `openai` kept beside a modelled "Another provider"; 3,498,000 with "Another provider" alone and its three fields drawn at once; 2,598,000 as modelled here; over the bound of 3,000,000'
   code: 'the provider question draws four named rows beside "Another provider" (OpenAI, Anthropic, Google AI, OpenRouter, `topProviders`), each its own provider id with a key and a model and no address, and their check goes to the provider''s own address'
+  issue: 'CIRISClient#615'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
   open_while: '"openai", "anthropic", "google", "openrouter"'
-- id: on-device-test-sends-nothing
-  card: 'Test asks the agent to check the provider (`test`, POST /v1/setup/validate-llm) for every provider that can be tested, the model on this device included, and the answer may be a failure'
-  code: 'for the model on this device the app answers the test itself: no request is sent and the line always reads that it works (`validateLlmConfiguration`: there is no remote endpoint to check)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
-  open_while: 'no remote endpoint to validate'
 # The two below moved here from CSD-148 (retired) with the privacy step.
 - id: phone-networks-not-drawn
   card: 'on a phone, Wi-Fi and mobile data are separate choices under "Hide when I''m active", and "Always hide" is one setting for both'
   code: 'nothing draws a network control; the build sends one position for both networks'
+  issue: 'CIRISClient#698'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/PrivateStep.kt
   open_until: 'PrivacyNetworkChoice'
   blocked_on: 'CIRISEdge#942'
 - id: phone-device-state-not-reported
   card: 'a phone reports its network and charging state to the node before the table is read (`shaping_set_device_state`), so the node''s class and the Wi-Fi-while-charging help line are right, and the person may override with the cost stated'
   code: 'the client never calls shaping_set_device_state; a phone is reported phone_wifi whatever the network, and the override is not drawn'
+  issue: 'CIRISClient#698'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/CIRISApiClient.kt
   open_until: 'shaping_set_device_state'
   blocked_on: 'CIRISEdge#942'
@@ -328,8 +333,8 @@ local:
   # The address of "Another provider" (`other_provider`). The agent sends the key to the address it is given, and with none
   # to OpenAI's, so Next waits for it (`agent_ready`). It is asked once the key is typed, and the model once the address is
   # (one field at a time, in screen order); emptying the key lets the address go in the model, where the code keeps it
-  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). A server the person
-  # runs has its address prefilled, so the model keeps none for it.
+  # hidden. A run types the leg's `base_url` text (an OpenRouter leg: `https://openrouter.ai/api/v1`). Ollama's usual address
+  # is filled in, so the model keeps none for `local`; emptied, it is a missing answer too (section 2.3).
   base_url:  {type: text, lives_while: "step = agent and provider = other_provider and api_key != blank"}
   # The model the assistant will use: the model field of a server the person runs and of a provider with a key. The agent
   # checks that exact model, refuses a blank one without a call and guesses none (CIRISClient#600), so Next waits for it
@@ -469,7 +474,7 @@ instances:
   - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
   - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
   - {id: private_traces, primitive: Choice, var: traces, present: "mode = node and step = private and private_open and trace_asked", was: opt_setup_private_traces}
-  - {id: private_scored, primitive: Choice, var: scored, present: "mode = node and step = private and private_open and trace_asked and traces = yes", was: opt_setup_private_scored}
+  # "Have them scored too?" is not asked here: scoring is the assistant's, and a device without one refuses the consent (CSD-147).
 
   # ── Your agent
   - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
@@ -510,6 +515,9 @@ instances:
   - {id: agent_scored, primitive: Choice, var: scored, present: "mode = agent and step = agent and trace_asked and traces = yes", was: opt_setup_agent_scored}
   - {id: agent_adapters, primitive: Chip, per: adapter, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any",
      was: [chip_setup_agent_adapters, "${SetupTags.ADAPTERS}.${a.id}"]}
+  # Which of the chosen ones have questions of their own (`requires_config`): "<names>: Configure after setup". Which are chosen is not
+  # followed, so the line is drawn here wherever the chips are (section 2.3).
+  - {id: agent_adapters_later, primitive: FieldRow, of: adapters, present: "mode = agent and step = agent and agent_open and adapters = ok and adapters.any"}
 ```
 
 ```yaml csd:acts
@@ -588,7 +596,7 @@ acts:
   - {id: agent_next_missing, present: "mode = agent and step = agent and not agent_ready", effect: []}
   # The check Next asked said `valid`: the step goes on by itself. Not a control.
   - {id: agent_go_on, present: "mode = agent and step = agent and next_asked and agent_ready and needs_check and checked", effect: [{set: {step: review}}, {drop: [disclosure, adapters, test, device]}]}
-  # Test is drawn for every answer that names one provider, the model on this device included (gap `on-device-test-sends-nothing`).
+  # Test is drawn for every answer that names one provider, the model on this device included.
   # Listed after Next on purpose: a person presses Next, and the planner takes the first of two equally short paths, so the
   # with-AI first run goes Next -> the check -> `agent_go_on` and never presses Test (CIRISAgent run 50953197024).
   - id: agent_test
@@ -612,7 +620,7 @@ destinations check passes with no entry for any of them in `other_ends`.
 | the with-AI pass never handed a minor to the chain (CSD-082's steward Next left the wizard) | **gone with the path.** Since 2026-12-11 a person who answers Under 18 is refused on step 1 on both builds (§2.5): there is no steward request and nothing is handed to CSD-147. That state is the wizard's own, reached with and without Your agent, and left by answering again |
 | Finish could hand over an unanswered age (CSD-083's Finish did not require it) | **impossible by construction.** Age is a missing answer of step 1 (`need_age`), and Next does not leave the step while anything is missing; Apply also refuses and returns to the step with the gap (`SetupViewModel.apply`) |
 | Continue was offered while writes were still pending on an agent build | **impossible by construction**, in CSD-147: Open is drawn only once every listed item has settled (`finished`), and nothing leaves while an item is in flight or can start (`running`). The model then found the opposite defect, a dead end: after the assistant's setup failed, the base link waited for it forever with nothing to press. **Fixed in the code** (`SetupApplyRunner`: the item leaves the list, as it does when there is nothing to approve) and modelled as `drop_anchor`; `SetupWizardTest.aBaseLinkThatCanNoLongerBeApprovedLeavesTheListAndApplyFinishes` covers it |
-| `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome; the code's "not on this node yet" line is a declared gap on each (`age-not-served`, `grant-not-served`, `capture-not-served`) |
+| `not_served` was declared on the age, the grant and the capture and never set | **impossible by construction.** A bare 404 is a defect of the node, never a state of the model (`CSD5.md` §5.1), so CSD-147 has no `not_served` outcome, and the code draws one as a refusal like any other, with a retry |
 | name, username and password were not modelled | **fixed in this model.** `name`, `username`, `password` and `confirm` are text locals, each a missing answer of step 1 in the screen's order, and each a Field the runner types into |
 
 ### 2.3 Where the model is coarser than the screen
@@ -656,8 +664,9 @@ destinations check passes with no entry for any of them in `other_ends`.
   local, so the model lets go of the answer the device does not offer (`provider`'s `lives_while`)
   in place of not offering it. On a phone a server the person runs is still reachable, as a chip
   under "Another provider" with its address and model; the model does not follow the chips.
-* Test for the model on this device sends nothing and always reads that it works (gap
-  `on-device-test-sends-nothing`); the model asks `test` for it as for any provider.
+* Test and Next ask the agent about the model on this device as about any provider, and draw what it
+  answers. Agent 3.1.1 answers `valid` without a call of its own, because there is no endpoint to
+  check (`llm_validation.py`); a no, and no answer, are drawn like any other.
 * **The check Next runs** (CIRISClient#600). The model holds what the answer says (`test.kind`:
   `valid`, or `refused` keyed on the answer's `reason`) and not the reason itself: each of the six
   reasons is the same state, `agent_check_refused`, drawing its own line (`mobile.setup_agent_check_<reason>`),
@@ -670,7 +679,9 @@ destinations check passes with no entry for any of them in `other_ends`.
   without a call and guesses none, so `model` is a missing answer of Your agent (`agent_ready`), marked
   under the field like the key. As soon as a key is typed, or for a server the person runs at its
   address, the step reads the provider's list (`POST /v1/setup/list-models`, no tokens, once, bounded
-  at 30 s; the field stays editable). A list from the provider fills an empty field with its
+  at 30 s; the field stays editable). Where the person types both a key and an address ("Another
+  provider"), the list comes with Test and not by itself: an address that is half typed is somebody
+  else's, and the key would go there. A list from the provider fills an empty field with its
   recommended model, else its first, where the person sees it before Next; a saved list
   (`source: static`, which a wrong key gets too) says so with the provider's words, fills nothing and
   is never taken as proof of the key: only the check is. A list that cannot be read says so, and the
@@ -678,6 +689,20 @@ destinations check passes with no entry for any of them in `other_ends`.
   model; the field is. A missing key and a missing model are answered `key_rejected` and
   `model_not_found` with no call, and the step then asks for the field rather than saying the
   provider refused it (`lineKey`).
+* **A key goes to the provider it was given for, and to no other** (CIRISClient#744). A provider with an
+  address of its own is asked there (`CLOUD_PROVIDERS`, the table the AI settings page uses too), for the
+  check, the list of models and the finished setup alike (`providerAddress`), and the step draws no
+  address field for it. Every other one (`needsBaseUrl`: "Another provider", Azure OpenAI, OpenAI
+  Compatible, and a server the person runs) is asked where the person says: without an address nothing is
+  sent, Next and Test mark the field ("Add the provider's address to continue."), and the client's own calls
+  refuse too. The agent takes a key without an address to api.openai.com, whoever it is for
+  (`llm_validation.py`). Picking another provider starts with an empty key, address and model (Ollama with
+  its usual address and model); going back to the one before brings nothing back. With no assistant wanted,
+  a key that was typed before is not handed over.
+* **An adapter's own questions are asked after setup.** Setup turns adapters on and asks nothing for them: a sign-in, an
+  address or a consent of an adapter belongs to the Adapters page (CSD-020), which has the wizard for it. A chosen adapter
+  that has such questions (`requires_config`) is named under the chips with "Configure after setup"
+  (`agent_adapters_later`); the code draws that line only while one is chosen.
 * The check's last points: A check whose answers changed while it ran is dropped; so is one the
   person stops waiting for (`agent_check_stop`), and leaving the step lets it go.
 
@@ -750,6 +775,23 @@ and this refusal covers it); at Apply (CSD-147, which does not start); and at cl
 (CSD-085). The third answer, "Prefer not to say", is removed by the same day's ruling: it wrote no
 row, and CIRISConstitution reads its removal as consistent with the text.
 
+**A device added to a CIRIS ID** (CIRISClient#684). The row is about the person, so it holds on this
+device too, and it is read, not asked again (`GET /v1/self/age`, which answers only the person's own
+session). Two checks stand on it:
+
+* the person's other device reads it before it sends the approval, and under 18 sends none and says
+  why (CSD-094): this device is not bound;
+* an older app on that device approves all the same, so this device reads the band as soon as it has
+  the person's session, and again each second for at most 20 s while it has none on record: the row
+  comes over the mesh a moment after the join. Under 18, Apply keeps no session, writes nothing more and sets up no AI
+  assistant, and says that the person responsible for a device has to be an adult and that this one
+  is to be removed in My devices on the other (CSD-147 §2.2).
+
+No age on record in that time, and a read that got no answer, say nothing against the person (CC 3.2:
+an owner with no band on record counts). A device that gets no session at the join cannot ask, and one
+that the row reaches later doesn't ask again, so there the first check is the only one. The server holds no such rule itself: 0.7.8 reads no age at the join
+or at the claim.
+
 **What the refusal is.** `ownership_result = adult_required`, set by the app as the answer is given
 (`refuse_minor`), with nothing asked of the node. While it stands the sign-in, the held browser
 sign-in, the form and "Already use CIRIS on another device?" are absent, so no act of this card that
@@ -799,6 +841,25 @@ so nothing has to be migrated.
 |---|---|
 | The refusal's name, and which act carries it | the CIRISConstitution owner (CIRISConstitution#249) |
 | What happens to an existing binding when its owner's band later changes | the CIRISConstitution owner. This card draws nothing for it |
+
+### 2.6 The owner sets up the assistant alone (CIRISClient#743)
+
+A device can have an owner and no assistant: it was set up without one, or its settings were cleared to set it up
+again (CSD-022). Its signed-in owner then gets this wizard with two steps, Your agent and Review:
+
+* Your agent asks which AI it uses, about traces, and what it can use. "Set up an AI assistant now" isn't drawn: that is
+  what the person pressed. CIRIS hosted AI isn't offered there, because it is paid with a sign-in with Apple or Google made
+  on this step, and none is made; the line that says so is drawn.
+* Back on the first step leads to where the person came from, with nothing sent.
+* Review lists the assistant's lines, and one sentence says that the CIRIS ID, the sign-in and the privacy choices stay as
+  they are.
+* Apply sends the assistant's setup (`POST /v1/setup/complete`), after scoring and the capture switch where the person said
+  yes to them. No CIRIS ID, no claim, no question about the owner, no age and no sign-in.
+* After no answer the assistant is asked whether it still waits for its setup (`cognitive_state` in
+  `GET /v1/system/health`): `GET /v1/setup/status` is about the device there, which is set up.
+
+The base link's approval is not part of it: a later owner session looks for it once (CSD-147). The model does not follow
+this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 
 ## 3. Contracts (who)
 

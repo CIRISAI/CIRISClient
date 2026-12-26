@@ -45,23 +45,25 @@ data class ServiceHealth(
 
 /**
  * Telemetry data from /v1/telemetry/overview
- * Matches SystemOverview from the backend API
+ * Matches SystemOverview from the backend API. A null was not sent: never a 0, and never a state.
  */
 @Serializable
 data class TelemetryData(
     val agent_id: String = "",
-    val uptime_seconds: Double = 0.0,
-    val cognitive_state: String = "unknown",
-    val services_online: Int = 0,
-    val services_total: Int = 22,
+    val uptime_seconds: Double? = null,
+    val cognitive_state: String? = null,
+    val services_online: Int? = null,
+    val services_total: Int? = null,
     val services: Map<String, ServiceHealth> = emptyMap(),
     // Resource usage
-    val cpu_percent: Double = 0.0,
-    val memory_mb: Double = 0.0,
+    val cpu_percent: Double? = null,
+    val memory_mb: Double? = null,
+    val disk_used_mb: Double? = null,
     // Activity metrics (24h)
-    val messages_processed_24h: Int = 0,
-    val tasks_completed_24h: Int = 0,
-    val errors_24h: Int = 0
+    val messages_processed_24h: Int? = null,
+    val tasks_completed_24h: Int? = null,
+    val errors_24h: Int? = null,
+    val tokens_24h: Double? = null
 )
 
 /**
@@ -75,14 +77,14 @@ data class TelemetryResponse(
 ) {
     // Convenience accessors
     val agent_id: String get() = data.agent_id
-    val uptime_seconds: Double get() = data.uptime_seconds
-    val cognitive_state: String get() = data.cognitive_state
-    val services_online: Int get() = data.services_online
-    val services_total: Int get() = data.services_total
+    val uptime_seconds: Double? get() = data.uptime_seconds
+    val cognitive_state: String? get() = data.cognitive_state
+    val services_online: Int? get() = data.services_online
+    val services_total: Int? get() = data.services_total
     val services: Map<String, ServiceHealth> get() = data.services
-    val cpu_percent: Double get() = data.cpu_percent
-    val memory_mb: Double get() = data.memory_mb
-    val messages_processed_24h: Int get() = data.messages_processed_24h
-    val tasks_completed_24h: Int get() = data.tasks_completed_24h
-    val errors_24h: Int get() = data.errors_24h
+    val cpu_percent: Double? get() = data.cpu_percent
+    val memory_mb: Double? get() = data.memory_mb
+    val messages_processed_24h: Int? get() = data.messages_processed_24h
+    val tasks_completed_24h: Int? get() = data.tasks_completed_24h
+    val errors_24h: Int? get() = data.errors_24h
 }

@@ -206,6 +206,7 @@ reads:
   #                (FSD/SERVER_0_6_REV1_PARKED.md: admin_ops "not day one"; src/ has no admin_ops).
   # failed: nothing readable arrived (SelfStandingOutcome.Unreachable).
   standings:
+    via: {verb: GET, path: "/v1/admin/self"}
     of: []
     carries:
       kind:      {type: enum, values: [read, refused, not_mounted]}
@@ -243,7 +244,7 @@ defs:
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
 instances:
-  - {id: directed, primitive: CardShell}
+  - {id: directed, primitive: CardShell, was: card_self_directed}
   - id: standings
     primitive: StateBlock
     of: standings
@@ -254,21 +255,21 @@ instances:
       refused:          "standings = ok and standings.kind = refused"
       not_on_this_node: "standings = ok and standings.kind = not_mounted"
       populated:        answered
-    was: {loading: progress_self_standing}
-  - {id: node_key, primitive: FieldRow, of: standings, present: answered}
-  - {id: unreadable_axes, primitive: FieldRow, of: standings, present: "answered and standings.partial"}
+    was: {loading: progress_self_standing, error: banner_self_unreachable, refused: banner_self_refused}
+  - {id: node_key, primitive: FieldRow, of: standings, present: answered, was: row_self_node_key}
+  - {id: unreadable_axes, primitive: FieldRow, of: standings, present: "answered and standings.partial", was: banner_self_unreadable_axes}
   - {id: distinct_zeroes, primitive: FieldRow, of: standings, present: "answered and standings.notes", was: text_self_distinct_zeroes}
   - {id: partition, primitive: FieldRow, of: standings, present: "answered and standings.notes", was: text_self_partition}
   - {id: axis, primitive: CardShell, of: standings, per: axis, present: answered, was: "card_self_axis_$tag"}
-  - {id: standing, primitive: Chip, of: standings, per: axis, present: answered}
+  - {id: standing, primitive: Chip, of: standings, per: axis, present: answered, was: "chip_self_standing_$tag"}
   - {id: meaning, primitive: FieldRow, of: standings, per: axis, present: answered, was: "text_self_meaning_$tag"}
-  - {id: since, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: recorded_reason, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: under_delegation, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
-  - {id: event, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record"}
+  - {id: since, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_since_$tag"}
+  - {id: recorded_reason, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_reason_$tag"}
+  - {id: under_delegation, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_delegation_$tag"}
+  - {id: event, primitive: FieldRow, of: standings, per: axis, present: "answered and standings.record", was: "row_self_event_$tag"}
   - {id: counts, primitive: FieldRow, of: standings, per: axis, present: answered, was: "text_self_counts_$tag"}
-  - {id: act_result, primitive: FieldRow, present: "act_result != none"}
-  - {id: delegation_named, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = one"}
+  - {id: act_result, primitive: FieldRow, present: "act_result != none", was: [banner_self_act_recorded, banner_self_act_refused, banner_self_act_unreachable], was_why: "each outcome of an act is a banner of its own"}
+  - {id: delegation_named, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = one", was: row_self_owner_delegation}
   - {id: delegation_pick, primitive: Choice, var: picked, present: "composing and answered and standings.authority = several", was: "opt_${tagPrefix}_owner_delegation_$i"}
   - {id: no_delegation, primitive: FieldRow, of: standings, present: "composing and answered and standings.authority = none_held", was: text_self_no_owner_delegation}
   - {id: delegation_fallback, primitive: FieldRow, of: standings, present: "composing and answered and typed", was: text_self_delegation_fallback}
@@ -279,7 +280,7 @@ instances:
 
 ```yaml csd:acts
 acts:
-  - {id: refresh, present: "dialog = none", enabled: "standings != pending", reason: mobile.state_loading, effect: [{ask: standings}], was: btn_self_refresh}
+  - {id: refresh, present: "dialog = none", enabled: "standings != pending", reason: mobile.state_loading, effect: [{ask: standings}], slots: [reason], was: {root: btn_self_refresh, reason: btn_self_refresh__reason}}
   - {id: declare, per: axis, present: "answered and dialog = none", effect: [{set: {dialog: declare}}], was: "btn_self_declare_$tag"}
   - {id: declare_compelled, present: "answered and dialog = none", effect: [{set: {dialog: declare_compelled}}]}
   - id: lift
@@ -303,9 +304,8 @@ acts:
   - {id: dialog_cancel, present: composing, effect: [{set: {dialog: none}}], was: btn_self_cancel}
 ```
 
-**Old tags.** The tags the scan can read are under `was:` above. The rest are
-passed to a helper as an argument or built in a `testTag =` named argument, which
-the scan does not read, so they cannot be listed there. Nothing is renamed with
+**Old tags.** Each is under `was:` above, but for `btn_self_declare_legal_compulsion`,
+one of `declare`'s family there. Nothing is renamed with
 this card; the flow and CIRISAgent's five-platform gate drive the old names.
 
 | today | derived |
@@ -357,28 +357,21 @@ node serves **none** of this card's routes.
 - id: act-confirms-one-step-write
   card: 'the six acts take one step: Record sends the write and no sheet stands in front of it (CC ruled it one step; a lift that supersedes is its way back)'
   code: 'every act opens a ConfirmSheet (sheet_self_act, three facts) after Review and sends only from its confirm'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'ConfirmSheet\('
-- id: idle-drawn-as-loading
-  card: 'before the standings are asked for, the card is in its own idle state; loading is only while a read is in flight (CSD/5 L3)'
-  code: 'loading starts true, so the card draws its progress bar from the first frame'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
-  open_while: 'var loading by remember \{ mutableStateOf\(true\) \}'
 - id: refresh-keeps-old-answer
   card: 'a re-read drops the old answer first and draws loading until the node answers (CSD/5 L3); Re-read is disabled with a reason while it runs'
   code: 'reloadStandings keeps the previous outcome on screen under the new read, and the progress bar is drawn only on the first read, so a disabled Re-read draws no reason'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(loading && outcome == null\)'
 - id: act-unanswered-not-reread
   card: 'an act the node never answered asks for the standings again, because it is not known whether it was recorded'
   code: 'the act result is set to Unreachable ("not known whether it was recorded; re-read once the node answers") and the standings are re-read only after Recorded'
+  issue: 'CIRISClient#732'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
   open_while: 'if \(result is SelfActOutcome\.Recorded\) reloadStandings\(\)'
-- id: refresh-undrawn-reason
-  card: 'a disabled Re-read draws the reason mobile.state_loading'
-  code: 'btn_self_refresh is disabled while loading and nothing on screen says why'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SelfReaderOpsSection.kt
-  open_until: 'mobile\.state_loading'
 ```
 
 ## 3. Contracts (who)
@@ -453,7 +446,7 @@ than CIRISServer#345 (404 with no id → `not_on_this_node`),
 and a node that reads no owner delegation (`text_self_no_owner_delegation`, the
 act unsendable).
 
-**The CSD/5 model (§2.1).** `check_csd5.py` reaches 8,937 states and finds no law
+**The CSD/5 model (§2.1).** `check_csd5.py` reaches 6,937 states and finds no law
 broken. Read from source, not observed on a node: every `where:` clause and the
 0.6 404. What it does not tie: the wording, the sheet staying open while the node
 answers, and three differences the card records as code gaps.

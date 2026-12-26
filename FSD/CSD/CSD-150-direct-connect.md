@@ -50,11 +50,12 @@ exit: "none of its own on This device; an answer, or Open, opens the app at the 
 The second ruling was given in the server's session and relayed to this repo by the
 coordinator; CIRISClient#369 does not carry it yet.
 
-**The node says where.** Whether to ask (`ask`), whether the device has the setting at all
-(`offered`) and what holds (`enabled`) are the node's, from 0.7.7 (**0.7.7: pending
-(CIRISServer)**). The app does not decide any of them by platform, with one exception: on
-an older node, which says none, an iPhone draws nothing. On an older node the question is
-never put.
+**The node says where.** Whether to ask (`ask`: nobody has answered yet, and it is neither
+a server install nor a phone), whether the device has the setting at all (`offered`: not
+on an iPhone) and what holds (`enabled`: the stored answer, and without one on for a
+server install only) are the node's, since 0.7.7 (`src/self_network.rs:38-71`). The app
+does not decide any of them by platform, with one exception: on an older node, which says
+none, an iPhone draws nothing. On an older node the question is never put.
 
 ### 2.1 The question
 
@@ -122,7 +123,7 @@ reads:
   #   refused: 401 / 403 / 503 auth.owner_gate.* (src/contacts_chat.rs `require_owner`): not the owner, no session, or
   #     the node could not tell. Nothing is drawn for any of them.
   #   not_served: a bare 404, from a node older than 0.6.14.
-  #   not_offered: 200 with `offered: false` (0.7.7: pending (CIRISServer)), or on an iPhone a 200 without the member.
+  #   not_offered: 200 with `offered: false` (an iPhone, since 0.7.7), or on an iPhone a 200 without the member.
   setting:
     via: {verb: GET, path: /v1/self/network/port-mapping}
     of: []
@@ -268,7 +269,7 @@ fields:
 
 ```yaml csd:states
 populated: {tag: "txt_direct_connect_what", renders: "the node answered the owner: what it opens, the switch as the node says it, and what the router did"}
-empty:     {tag: "txt_direct_connect_what", renders: "never asked (`setting: null`) reads as off: the same section with the switch off and no sentence about the router"}
+empty:     {tag: "txt_direct_connect_what", renders: "never asked (`setting: null`) is off: the same section with the switch off and no sentence about the router. A server install is on without an answer (`enabled`, since 0.7.7) and is drawn as populated"}
 loading:   {tag: "txt_direct_connect_what", renders: "before the first answer: nothing is drawn"}
 error:     {tag: "txt_direct_connect_what", renders: "no route, not the owner, or no answer: nothing is drawn, and nothing says the router is closed"}
 ```
@@ -286,15 +287,17 @@ error:     {tag: "txt_direct_connect_what", renders: "no route, not the owner, o
 | value | endpoint | owner | state |
 |---|---|---|---|
 | the setting, whether it is in force, and the router's word | `GET /v1/self/network/port-mapping` → `{setting: bool\|null, asked, applies: now\|next_boot, running: {enabled, status, …counts}\|null}` | CIRISServer (`src/self_network.rs`), owner only | served since 0.6.14. Read from source at 0.7.6 |
-| whether to ask, what holds, whether it is offered | `ask`, `enabled`, `offered` on the same answer | CIRISServer | **0.7.7: pending (CIRISServer).** Relayed, not read from source |
+| whether to ask, what holds, whether it is offered | `ask`, `enabled`, `offered` on the same answer | CIRISServer | served since 0.7.7. Read from source at 0.7.7 |
 | turn it on or off | `PUT /v1/self/network/port-mapping {enabled}` → the same body | CIRISServer, owner only; a delegate may not write config | served since 0.6.14. Read from source at 0.7.6 |
 
 The refusals are drawn with this device's settings' sentences (`config.*`, CSD-023). The
-owner gate's own ids (`auth.owner_gate.*`) carry sentences about contacts and chat, so
-each is read as the `config.*` id of the same name.
+owner gate's own ids (`auth.owner_gate.*`) carry sentences for any page, two of them about
+contacts and chat (`node_unowned`, `no_self_identity`), so each that has a `config.*` id of
+the same name is read as that one.
 
-**What the node does with a yes.** At its next start the mesh asks the router by PCP,
-then NAT-PMP, then UPnP, for its own connections and never for the node's HTTP API.
+**What the node does with a yes.** At its next start, and since 0.7.7 at once, the
+mesh asks the router by PCP, then NAT-PMP, then UPnP, for its own connections and
+never for the node's HTTP API.
 
 ### 3.1 What each platform needs
 
@@ -319,7 +322,7 @@ then NAT-PMP, then UPnP, for its own connections and never for the node's HTTP A
 | Case | Expectation |
 |---|---|
 | a node without the route (404), a reader who is not the owner (403), no answer | nothing drawn |
-| `setting: null` | off |
+| `setting: null` | off, or on where the node says `enabled: true` (a server install, since 0.7.7) |
 | each `running.status`, an unknown word, no `running` | the sentence of §2's table, or none |
 | `applies: next_boot` | the next-start line, and no router sentence |
 | a refused press | the switch as it was, and the reason |
@@ -347,13 +350,9 @@ has ended.
 - id: poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read'
   code: 'the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)'
+  issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/DirectConnect.kt
   open_while: 'pace\.pause\(DirectConnect\.ASK_AGAIN_MS\)'
-- id: this-device-second-door
-  card: 'the row for this device under Me, My devices, opens the same page (CSD-149 section 2.2)'
-  code: 'This device is reached from More only, so the switch has one door'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/MyDevicesScreen.kt
-  open_until: 'MorePage\("device"\)'
 ```
 
 ### 6.2 Open

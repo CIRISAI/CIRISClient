@@ -33,7 +33,7 @@ object KMPFileLogger {
         ensureDirectoryExists(logDir)
         // Test write to verify file I/O works
         val testPath = "$logDir/$LOG_FILENAME"
-        appendToFile(testPath, "=== KMP File Logger initialized, logDir=$logDir ===\n")
+        appendToFile(testPath, "=== KMP File Logger initialized, logDir=${folderForLog(logDir)} ===\n")
         this.initialized = true
         this.initFailed = false
     }

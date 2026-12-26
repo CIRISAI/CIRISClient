@@ -31,4 +31,25 @@ class NodesListBodyTest {
     fun before_the_first_read_nothing_is_empty_yet() {
         assertEquals(NodesListBody.LOADING, nodesListBody(null, emptyList()))
     }
+
+    @Test
+    fun while_a_read_is_out_an_earlier_list_is_not_its_answer() {
+        assertEquals(NodesListBody.LOADING, nodesListBody(OwnedNodesRead.Loading, listOf(local)))
+        assertEquals(emptyList(), nodesDrawn(OwnedNodesRead.Loading, listed = true, listOf(local)))
+        assertEquals(emptyList(), nodesDrawn(null, listed = false, listOf(local)))
+    }
+
+    @Test
+    fun an_answer_that_lists_nothing_is_not_a_list_of_this_device() {
+        assertEquals(emptyList(), nodesDrawn(OwnedNodesRead.Read, listed = false, listOf(local)))
+        assertEquals(listOf(local), nodesDrawn(OwnedNodesRead.Read, listed = true, listOf(local)))
+        val added = NodeProfile(id = "cabin", name = "Cabin", baseUrl = "http://192.0.2.7:4243")
+        assertEquals(listOf(local, added), nodesDrawn(OwnedNodesRead.Read, listed = false, listOf(local, added)), "it is the way back from the added one")
+    }
+
+    @Test
+    fun a_read_that_did_not_answer_draws_the_apps_own_list() {
+        val failed = OwnedNodesRead.Failed(ReadFailure.Failed(null))
+        assertEquals(listOf(local), nodesDrawn(failed, listed = false, listOf(local)))
+    }
 }

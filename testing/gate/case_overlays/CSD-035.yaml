@@ -1,0 +1,26 @@
+# The page asks nothing itself: the app asks for the devices as it starts and each time it lands on its home screen (the card's §2.1), and
+# the page draws what that came to. A case arms its answer and then opens the page, so the answer never got there: the page the run had left
+# to (Accord) asks the same route and took it, and the list from before was judged. None of the eight cases of `owned` can be played until a
+# run gives the answer first. `needs:` says so for each of them, and given.yaml says what that takes.
+given:
+  node: device
+merge:
+  inputs:
+    reads:
+      owned:
+        needs: answer_from_the_start
+        answers:
+          listed:     {real: device, carries: {answer: listed, owner: true, nodes: true}}
+          unclaimed:  {status: 200, body: {owner: null, nodes: []}, carries: {answer: listed, owner: false, nodes: false}}    # auth/bootstrap.rs:1740: no owner, no list
+          off_device: {status: 403, keyed_on: reason_id, reasons: [auth.loopback_only], carries: {answer: refused, owner: false, nodes: false}}   # auth/loopback.rs:55
+      # `pin` ("Connect & pin") asks the node at the address the typed code itself carries (NodeSwitcherViewModel.kt:685-725). So a case
+      # needs a code with the run's own address in it. A text that is no node code is refused by the app alone, and nobody is asked.
+      pin:
+        needs: own_code
+        answers:
+          same_node: {real: own_code, carries: {answer: pinned}}
+          other_node:                        # the code of a made-up node, "Case peer": another name and another key than the typed code's
+            status: 200
+            body: {code: CIRIS-V1-AGK6-R3FA-7B4R-XBEO-LE22-RDBA-GUP3-UI2E-SEVY-MKAG-TNSJ-45RT-EHWG-TFPI-5SQP-Q6I3-QSHF-SNNI-RQQD-KH52-ENCJ-CK4G-FADJ-WZE6-OYZS-D3DJ-BVRX-GZBN-MNQX-GZJN-OBSW-K4QA-BFBW-C43F-EBYG-KZLS-GJKA, key_id: csd-case-peer, alias_hint: Case peer,
+                   qr_payload: CIRIS-V1-AGK6R3FA7B4RXBEOLE22RDBAGUP3UI2ESEVYMKAGTNSJ45RTEHWGTFPI5SQPQ6I3QSHFSNNIRQQDKH52ENCJCK4GFADJWZE6OYZSD3DJBVRXGZBNMNQXGZJNOBSWK4QABFBWC43FEBYGKZLSGJKA}
+            carries: {answer: mismatch}

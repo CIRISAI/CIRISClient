@@ -1,0 +1,34 @@
+# Getting a file by its digest from one other node. No node since 0.6 serves the fetch itself (gap content-route-not-served):
+# its other answers are an older server's, 0.5.255 federation_surface.rs:598-690 (git 120d4ac6^).
+given:
+  peer: peer
+  "/v1/federation/content/{content_id}": device       # the digest is typed, so any home has a route for it
+merge:
+  inputs:
+    local:
+      content_id: {example: &digest 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08}      # of the four bytes "test"
+    reads:
+      peers:
+        asked: [open]          # the page asks as it opens
+        answers:
+          known:    {real: peer, carries: {answer: listed, rows: true}}
+          nobody:   {status: 200, body: {peers: [], total: 0}, carries: {answer: listed, rows: false}}                  # federation_peers.rs:531
+          # auth/operator_gate.rs:35 and federation_peers.rs:201: only an app that reads another node is ever told this. No reason id
+          not_the_owner: {status: 403, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}, carries: {answer: denied, rows: false}}
+      content:
+        answers:
+          not_served: {real: device, carries: {answer: not_served}}      # 404, no body
+          fetched:                           # :640-656
+            status: 200
+            body: {data: {content_id: *digest, content_type: null, payload_base64: dGVzdA==, size_bytes: 4, fetched_at: "2026-12-01T09:00:00+00:00"}}
+            carries: {answer: fetched}
+          miss:                              # :657-666
+            status: 404
+            keyed_on: error
+            reasons: [CONTENT_MISS, FETCH_FAILED]
+            words: Content not found at this peer      # network.content.error.not_found, the app's own for a miss
+            body: {content_id: *digest, peer_key_id: node-9f3c2a71, reason: not held}
+            by_id:                           # :667-690, and network.content.error.not_answered
+              FETCH_FAILED: {status: 503, words: "The peer didn't answer in time, or couldn't be reached", body: {detail: "transport error: link timed out"}}
+            carries: {answer: refused}
+          not_the_owner: {status: 403, body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}, carries: {answer: declined}}      # :604

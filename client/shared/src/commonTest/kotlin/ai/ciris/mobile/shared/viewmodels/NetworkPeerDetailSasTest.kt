@@ -1,6 +1,8 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.RefusedText
 import ai.ciris.mobile.shared.models.federation.FederationPeerSASResponse
 import ai.ciris.mobile.shared.models.federation.FederationPeerSASUpdateResponse
 import ai.ciris.mobile.shared.models.federation.PeerTrustState
@@ -97,7 +99,7 @@ class NetworkPeerDetailSasTest {
         assertEquals(SasRead.NotInDirectory, sasReadFailureOf(NodeRefusal.fromBody(404,
             """{"error":"PEER_SAS_UNAVAILABLE","key_id":"k","detail":"peer key_id not found in federation directory: \"k\""}""")))
         assertIs<SasRead.RouteAbsent>(sasReadFailureOf(NodeRefusal.fromBody(404, "")))
-        assertIs<SasRead.Failed>(sasReadFailureOf(NodeRefusal.fromBody(503, """{"error":"store: down"}""")))
+        assertNull(assertIs<SasRead.Failed>(sasReadFailureOf(NodeRefusal.fromBody(503, """{"error":"store: down"}"""))).detail, "that is for the log")
         assertIs<SasRead.Failed>(sasReadFailureOf(RuntimeException("connection refused")))
     }
 
@@ -112,8 +114,14 @@ class NetworkPeerDetailSasTest {
 
     @Test
     fun aFailedPeerReadIsNotNotFound() {
-        assertEquals(PeerDetailFailure.NotFound, peerDetailFailureOf(RuntimeException("Federation peer fetch failed: 404 Not Found for k")))
-        assertIs<PeerDetailFailure.Failed>(peerDetailFailureOf(RuntimeException("Federation peer fetch failed: 503 Service Unavailable for k")))
+        fun answered(status: Int, body: String = "", session: Boolean = true) =
+            peerDetailFailureOf(AnsweredError.of("Federation peer fetch failed: $status for k404", status, body, carriedSession = session))
+        assertEquals(PeerDetailFailure.NotFound, answered(404, """{"error":"peer not found"}"""))
+        assertIs<PeerDetailFailure.Failed>(answered(503))
+        assertIs<PeerDetailFailure.Failed>(peerDetailFailureOf(RuntimeException("connect to 10.0.4.04:4243 timed out for k404")), "a 404 in the text is not the answer")
+        assertEquals(PeerDetailFailure.Refused(RefusedText.NOT_SIGNED_IN), answered(401, """{"detail":"missing bearer session token"}""", session = false))
+        assertEquals(PeerDetailFailure.Refused(RefusedText.SESSION_ENDED), answered(401, """{"detail":"invalid session"}"""))
+        assertEquals(PeerDetailFailure.Refused(RefusedText.NOT_THE_OWNER), answered(403, """{"detail":"this device has another owner"}"""))
     }
 
     // ─── The wire ───────────────────────────────────────────────────────────

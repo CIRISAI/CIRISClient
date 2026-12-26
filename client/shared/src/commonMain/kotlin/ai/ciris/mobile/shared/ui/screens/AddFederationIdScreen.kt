@@ -1,15 +1,17 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.brokeBecause
+import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.localization.localizedString
-import ai.ciris.mobile.shared.platform.TestAutomation
-import ai.ciris.mobile.shared.platform.rememberInputSinks
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.AnnounceDecisionCard
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
+import ai.ciris.mobile.shared.viewmodels.FedIdAdd
 import ai.ciris.mobile.shared.viewmodels.FederationIdentitySetupState
 import ai.ciris.mobile.shared.viewmodels.NodeSwitcherViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -32,11 +34,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
+import kotlinx.coroutines.flow.first
 
 /**
  * **Add Federation ID (catch-up flow)** — the guided path for an EXISTING logged-in
@@ -65,9 +70,9 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
  *     there, and this screen points at it rather than issuing a second write it
  *     cannot read back (CSD-086 §3).
  *  3. Confirm — three facts, two buttons (CC: re-rooting the node on a new
- *     fed-ID is a supersede, not an undo) — then run the upgrade (mint → re-root →
- *     optional announce). On success the screen leaves via [onDone]; the
- *     success/soft-failure notice is surfaced by the node-management surface.
+ *     fed-ID signs an owner binding) — then run the upgrade (mint → re-root →
+ *     optional announce). On success the screen leaves via [onDone] and [FedIdResultSheet]
+ *     says so, or Manage Nodes; what did not land is said here ([FedIdAdd]).
  *
  * A device that already HAS a fed-ID ([NodeSwitcherViewModel.ownerHasFedId] true)
  * is told so and offered no form: a second mint would collide.
@@ -94,14 +99,13 @@ fun AddFederationIdScreen(
     /** Navigate away after a successful upgrade (typically back to Manage Nodes). */
     onDone: () -> Unit,
 ) {
-    val inProgress by viewModel.upgradeInProgress.collectAsState()
-    val error by viewModel.error.collectAsState()
+    val add by viewModel.fedIdAdd.collectAsState()
+    val inProgress = add == FedIdAdd.Running
     val ownerHasFedId by viewModel.ownerHasFedId.collectAsState()
 
     var label by remember { mutableStateOf("") }
     var announce by remember { mutableStateOf(false) }
-    var submitted by remember { mutableStateOf(false) }
-    // The confirm is open: three facts before a supersede nobody can undo here.
+    // The confirm is open: three facts before anything is made or signed.
     var confirming by remember { mutableStateOf(false) }
 
     // Label validation mirrors the first-run wizard: a name is REQUIRED and must not
@@ -113,32 +117,18 @@ fun AddFederationIdScreen(
     val alreadyHasFedId = ownerHasFedId == true
     val canConfirm = !labelHasError && !inProgress && !alreadyHasFedId
 
-    // Test automation: route /input requests into the label field (the pattern
-    // SetupScreen/LoginScreen/InteractScreen use — without this, /input on
-    // input_fed_label "succeeds" but the Compose state never updates).
-    val textInputRequest by TestAutomation.textInputRequests.collectAsState()
-    // The tags the dispatch below handles. Registration lives HERE, on the
-    // line after the collector, so it cannot be forgotten separately —
-    // check_ui_drivable.py fails the build if a dispatched tag is missing.
-    rememberInputSinks("input_fed_label")
-    LaunchedEffect(textInputRequest) {
-        textInputRequest?.let { request ->
-            if (request.testTag == "input_fed_label") {
-                label = if (request.clearFirst) request.text else label + request.text
-                TestAutomation.clearTextInputRequest()
-            }
-        }
+    // Each visit starts with nothing said, and leaves when all that was asked for went through.
+    val leave by rememberUpdatedState(onDone)
+    LaunchedEffect(Unit) {
+        viewModel.enterAddFedId()
+        viewModel.fedIdAdd.first { it is FedIdAdd.Done }
+        leave()
     }
-
-    // Leave on a clean completion; re-arm for retry if the upgrade errored.
-    LaunchedEffect(submitted, inProgress, error) {
-        if (submitted && !inProgress) {
-            if (error == null) {
-                onDone()
-            } else {
-                submitted = false
-            }
-        }
+    // What this page said goes with it. What it could not say any more, [FedIdResultSheet] says over the next one. Read here,
+    // with the page: by the time the effect runs a quick answer can be there that no frame has drawn yet.
+    val drawn = add
+    DisposableEffect(drawn) {
+        onDispose { if (drawn is FedIdAdd.NotAdded || drawn is FedIdAdd.NotAnnounced) viewModel.fedIdAddSaid(drawn) }
     }
 
     Scaffold(
@@ -147,17 +137,17 @@ fun AddFederationIdScreen(
                 title = {
                     Text(l10nOr("mobile.add_fedid_title", "Add Federation ID"))
                 },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testableClickable("btn_add_fedid_back") { onBack() },
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.common_back"),
-                            )
-                        }
+                // The shell has no back for this page, which is under no destination: it returns to where it was
+                // called from, so its own is drawn everywhere.
+                flowNavigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testableClickable("btn_add_fedid_back") { onBack() },
+                    ) {
+                        Icon(
+                            imageVector = CIRISIcons.arrowBack,
+                            contentDescription = localizedString("mobile.common_back"),
+                        )
                     }
                 },
             )
@@ -171,11 +161,20 @@ fun AddFederationIdScreen(
                 .testableVerticalScroll(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            // ── The ID is added and the announce did not land ────────────────
+            (add as? FedIdAdd.NotAnnounced)?.let { NotAnnounced(it.refusal) }
+            // No answer came to the ID, the list names one now, and the announce
+            // that was to follow was never sent.
+            if (alreadyHasFedId && (add as? FedIdAdd.NotAdded)?.announceNotSent == true) {
+                Said("txt_fedid_notice", neverSentText(), refused = false)
+            }
+
             // ── The EMPTY state: nothing to add ──────────────────────────────
             // Login hides the door when a fed-ID exists; the ManageNodes entry
             // and the catch-up effect do not, and a form here would mint a
             // second identity for a device that has one (CSD-086 §2).
-            if (alreadyHasFedId) {
+            // Not while this page's own ID is being added: the list says so before the chain has ended.
+            if (alreadyHasFedId && !inProgress) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(8.dp),
@@ -208,6 +207,7 @@ fun AddFederationIdScreen(
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+            rememberTextInputDriver("input_fed_label", label, enabled = !inProgress) { label = it }
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
@@ -255,6 +255,9 @@ fun AddFederationIdScreen(
                 traceOptIn = false,
                 onTraceOptInChange = {},
                 showTraceOptIn = false,
+                costTestTag = "txt_fedid_join_cost",
+                // What is signed is the answer the confirm stated.
+                enabled = !inProgress,
             )
             Text(
                 text = localizedString("mobile.add_fedid_traces_elsewhere", mapOf("me" to localizedString("nav.destination.me"), "data" to localizedString("nav.surface.data"))),
@@ -263,32 +266,22 @@ fun AddFederationIdScreen(
                 modifier = Modifier.testable("txt_fedid_traces_elsewhere"),
             )
 
-            // ── Errors: the node's own refusal, and the button re-armed ──────
-            error?.let { msg ->
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth().testable("txt_fedid_error", msg),
-                ) {
-                    Text(
-                        text = msg,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(10.dp),
-                    )
-                }
+            // ── The ID was not added, or it isn't known; the button is re-armed ──
+            (add as? FedIdAdd.NotAdded)?.let { a ->
+                if (a.refusal != null) Said("txt_fedid_error", refusedText(a.refusal), refused = true)
+                else Said("txt_fedid_unknown", notKnownText(listRead = ownerHasFedId != null, a.announceNotSent), refused = false)
             }
 
             // ── Step 3: confirm ──────────────────────────────────────────────
-            // The button opens the three-fact confirm; the guard lives inside
-            // the lambda so a /click on a disabled button is a no-op.
+            // The button opens the three-fact confirm; while it is greyed the
+            // keyboard cannot start it and a /click is refused.
             val onReview = { if (canConfirm) confirming = true }
             Button(
                 onClick = onReview,
                 enabled = canConfirm,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testableClickable("btn_add_fedid_confirm") { onReview() },
+                    .testableClickable("btn_add_fedid_confirm", enabled = canConfirm) { onReview() },
             ) {
                 if (inProgress) {
                     CircularProgressIndicator(
@@ -310,7 +303,7 @@ fun AddFederationIdScreen(
                 ConfirmFact(
                     localizedString("mobile.add_fedid_fact_changes"),
                     localizedString(
-                        if (announce) "mobile.add_fedid_fact_changes_announced" else "mobile.add_fedid_fact_changes_private",
+                        if (announce) "mobile.add_fedid_change_announced" else "mobile.add_fedid_change_private",
                     ),
                 ),
                 ConfirmFact(
@@ -321,13 +314,80 @@ fun AddFederationIdScreen(
             confirmLabel = l10nOr("mobile.add_fedid_confirm", "Add Federation ID"),
             onConfirm = {
                 confirming = false
-                if (canConfirm) {
-                    submitted = true
-                    viewModel.upgradeToFedId(label = labelTrimmed, announce = announce)
-                }
+                if (canConfirm) viewModel.upgradeToFedId(label = labelTrimmed, announce = announce)
             },
             onDismiss = { confirming = false },
             tagPrefix = "fedid",
+            note = if (announce) localizedString("mobile.announce_take_back") else null,
         )
     }
 }
+
+/** What the last confirm came to, when not all of it landed. */
+@Composable
+private fun Said(tag: String, text: String, refused: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        color = if (refused) scheme.errorContainer else scheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp),
+        modifier = Modifier.fillMaxWidth().testable(tag, text),
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.sp,
+            color = if (refused) scheme.onErrorContainer else scheme.onSurfaceVariant,
+            modifier = Modifier.padding(10.dp),
+        )
+    }
+}
+
+/** No answer came to the ID. The list was read again since: it names none, or it couldn't be read. Then what was left undone. */
+@Composable
+private fun notKnownText(listRead: Boolean, announceNotSent: Boolean): String = listOfNotNull(
+    "mobile.add_fedid_no_answer",
+    if (listRead) "mobile.add_fedid_no_answer_none" else "mobile.add_fedid_no_answer_unread",
+    "mobile.add_fedid_announce_not_sent".takeIf { announceNotSent },
+).map { localizedString(it) }.joinToString(" ")
+
+/** Where to see whether this device is announced, and to try again. */
+@Composable
+private fun announceLater(): String = localizedString(
+    "mobile.add_fedid_announce_later",
+    mapOf("people" to localizedString("nav.tab.people"), "share" to localizedString("mobile.contact_code_open")),
+)
+
+/** The ID is there, and the announcement that was to follow was never sent. */
+@Composable
+private fun neverSentText(): String = localizedString("mobile.add_fedid_announce_not_sent") + " " + announceLater()
+
+/** The ID is there; whether this device is announced is refused or not known. Then where to see it, and to try again. */
+@Composable
+private fun NotAnnounced(refusal: NodeRefusal?) =
+    Said(if (refusal != null) "txt_fedid_notice" else "txt_fedid_notice_unknown", notAnnouncedText(refusal), refused = false)
+
+@Composable
+private fun notAnnouncedText(refusal: NodeRefusal?): String = listOf(
+    localizedString("mobile.add_fedid_added"),
+    if (refusal != null) reachRefusal(refusal.reasonId) else localizedString("mobile.add_fedid_announce_no_answer"),
+    announceLater(),
+).joinToString(" ")
+
+/** What the last confirm came to, in this page's own sentences, for a person who has left it. Null while there is nothing to say. */
+@Composable
+internal fun fedIdAddText(add: FedIdAdd, ownerHasFedId: Boolean?): String? = when (add) {
+    FedIdAdd.Idle, FedIdAdd.Running -> null
+    is FedIdAdd.Done -> add.words.map { localizedString(it) }.joinToString(" ")
+    is FedIdAdd.NotAnnounced -> notAnnouncedText(add.refusal)
+    is FedIdAdd.NotAdded -> when {
+        add.refusal != null -> refusedText(add.refusal)
+        ownerHasFedId != true -> notKnownText(listRead = ownerHasFedId != null, add.announceNotSent)
+        add.announceNotSent -> localizedString("mobile.add_fedid_already") + " " + neverSentText()
+        else -> localizedString("mobile.add_fedid_already")
+    }
+}
+
+/** Why the ID was not added: the sentence for the device's reason, else what its status says. Never its own English. */
+@Composable
+private fun refusedText(refusal: NodeRefusal): String = localizedString(
+    refusedBecause(refusal, carriedSession = false) ?: brokeBecause(refusal) ?: "mobile.setup_apply_refused",
+)

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2598000 distinct states with this model; TLC
+   The Python explorer reaches 2575464 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -282,13 +282,6 @@ Pick_private_traces ==
     /\ TRUE
     /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_traces} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_traces = v]}}
-
-Pick_private_scored ==
-    /\ st.sheet = "none"
-    /\ (((((st.x_mode = "node") /\ (st.l_step = "private")) /\ (st.l_private_open = "true")) /\ (~((st.r_disclosure = "ok") /\ (~(st.c_disclosure_trace = "true"))))) /\ (st.l_traces = "yes"))
-    /\ TRUE
-    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_scored} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_scored = v]}}
 
 Pick_agent_want ==
     /\ st.sheet = "none"
@@ -590,7 +583,6 @@ Next ==
     \/ Pick_private_location
     \/ Pick_private_relay
     \/ Pick_private_traces
-    \/ Pick_private_scored
     \/ Pick_agent_want
     \/ Pick_agent_mode
     \/ Pick_agent_provider
@@ -650,5 +642,6 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.l_step = "private") /\ (st.l_private_open = "true")) /\ (st.r_options = "ok")) => st.r_options = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "valid")) => st.r_test = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ ((st.l_want = "yes") /\ ((st.l_llm = "own") \/ ((st.l_signin # "provider") /\ (st.l_llm = "none"))))) /\ (st.r_test = "ok")) /\ (st.c_test_kind = "refused")) => st.r_test = "ok")
+    /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
     /\ ((((((st.x_mode = "agent") /\ (st.l_step = "agent")) /\ (st.l_agent_open = "true")) /\ (st.r_adapters = "ok")) /\ (st.c_adapters_any = "true")) => st.r_adapters = "ok")
 ================================================================

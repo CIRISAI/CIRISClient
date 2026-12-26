@@ -2,23 +2,29 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.models.federation.TrustPosture
+import ai.ciris.mobile.shared.models.federation.TrustRootAcceptResult
 import ai.ciris.mobile.shared.models.federation.TrustRootFailure
 import ai.ciris.mobile.shared.models.federation.TrustRootImportResult
 import ai.ciris.mobile.shared.models.federation.TrustRootListingDto
 import ai.ciris.mobile.shared.models.federation.TrustRootUntrustResult
 import ai.ciris.mobile.shared.models.federation.TrustRootView
+import ai.ciris.mobile.shared.models.federation.SeedStatements
 import ai.ciris.mobile.shared.models.federation.ServedBundleRead
 import ai.ciris.mobile.shared.models.federation.servedBundleRead
 import ai.ciris.mobile.shared.models.federation.UntrustConsequence
 import ai.ciris.mobile.shared.models.federation.seedCharterRoot
+import ai.ciris.mobile.shared.models.federation.seedStatements
 import ai.ciris.mobile.shared.models.federation.trustPosture
 import ai.ciris.mobile.shared.models.federation.trustRootFailure
 import ai.ciris.mobile.shared.models.federation.trustRootView
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.federation.untrustConsequence
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,8 +53,18 @@ sealed interface ImportStage {
     data object Idle : ImportStage
     /** The text is not a JSON object, so nothing was sent. */
     data object NotJson : ImportStage
-    /** Parsed; waiting on the ConfirmSheet. [charterRoot] is null when the file names none this app can read. */
-    data class Confirming(val bundle: JsonElement, val charterRoot: String?, val familyKeyId: String?) : ImportStage
+    /** A JSON object, but it lists no signed statements, which are all this device takes (since 0.6): nothing was sent. */
+    data object NotASeed : ImportStage
+    /**
+     * Parsed; waiting on the ConfirmSheet. [charterRoot] is null when the file names none this app can read.
+     * [statements] is null for a seed of the 0.5 form, which a 0.5 node installs AND accepts.
+     */
+    data class Confirming(
+        val bundle: JsonElement,
+        val charterRoot: String?,
+        val familyKeyId: String?,
+        val statements: SeedStatements? = null,
+    ) : ImportStage
     data object Sending : ImportStage
     data class Done(val result: TrustRootImportResult, val charterRoot: String?) : ImportStage
     data class Failed(val failure: TrustRootFailure) : ImportStage
@@ -63,6 +79,14 @@ sealed interface UntrustStage {
     data class Failed(val rootKeyId: String, val failure: TrustRootFailure) : UntrustStage
 }
 
+/** Trusting a root again that this device holds and doesn't trust. One step: un-trusting it takes it back. */
+sealed interface AcceptStage {
+    data object Idle : AcceptStage
+    data class Sending(val rootKeyId: String) : AcceptStage
+    data class Done(val result: TrustRootAcceptResult) : AcceptStage
+    data class Failed(val rootKeyId: String, val failure: TrustRootFailure) : AcceptStage
+}
+
 /**
  * Drives **this node's trust root** — the detail reached from the Accord card.
  *
@@ -70,11 +94,12 @@ sealed interface UntrustStage {
  * `humanity-accord` first); this is the node's side of it — does its own
  * acceptance reach the root, is the root sound — and the two CC 3.2 levers:
  * adopt a portable seed (`POST /v1/trust-root/import`) and withdraw an
- * acceptance (`DELETE /v1/trust-root/{id}`). All three are loopback-only
+ * acceptance (`DELETE /v1/trust-root/{id}`), with the way back from the second
+ * (`POST /v1/trust-root/{id}/accept`, 0.7.7). All of them are loopback-only
  * (CIRISServer#652); off the node's machine every one of them reads as
  * [TrustRootFailure.LoopbackOnly], never as "no roots".
  *
- * Both writes go behind a ConfirmSheet the screen draws from [ImportStage.Confirming]
+ * Adopt and un-trust go behind a ConfirmSheet the screen draws from [ImportStage.Confirming]
  * and [UntrustStage.Confirming]; nothing is sent until the person confirms.
  */
 class TrustRootViewModel(
@@ -85,14 +110,19 @@ class TrustRootViewModel(
         private const val TAG = "TrustRootVM"
         private val lenient = Json { ignoreUnknownKeys = true }
 
-        /** Pure: the pasted/loaded text as a seed ready to confirm, or [ImportStage.NotJson]. */
-        fun prepareImport(text: String): ImportStage {
+        /**
+         * Pure: the pasted/loaded text as a seed ready to confirm, or why it is none. Only a 0.5 node reads a seed that
+         * lists no signed statements.
+         */
+        fun prepareImport(text: String, edition: NodeEdition): ImportStage {
             val element = try {
                 lenient.parseToJsonElement(text.trim())
             } catch (_: Exception) {
                 return ImportStage.NotJson
             }
             val obj = element as? JsonObject ?: return ImportStage.NotJson
+            seedStatements(obj)?.let { return ImportStage.Confirming(element, it.root, it.root, it) }
+            if (edition != NodeEdition.EDITION_1) return ImportStage.NotASeed
             val family = (obj["family_key_id"] as? JsonPrimitive)?.takeIf { it.isString }?.content
                 ?.takeIf { it.isNotBlank() }
             return ImportStage.Confirming(element, seedCharterRoot(element), family)
@@ -108,57 +138,96 @@ class TrustRootViewModel(
     private val _untrustStage = MutableStateFlow<UntrustStage>(UntrustStage.Idle)
     val untrustStage: StateFlow<UntrustStage> = _untrustStage.asStateFlow()
 
+    private val _acceptStage = MutableStateFlow<AcceptStage>(AcceptStage.Idle)
+    val acceptStage: StateFlow<AcceptStage> = _acceptStage.asStateFlow()
+
+    /** A change is on its way, and no other one starts until it is answered. */
+    private val busy get() =
+        _importStage.value is ImportStage.Sending || _untrustStage.value is UntrustStage.Sending || _acceptStage.value is AcceptStage.Sending
+
     /**
-     * The bundle this node runs on (`GET /v1/trust-root/bundle`, 0.5.220,
-     * public): its fingerprint and charter root, for the out-of-band compare.
-     * Absent on a node without the route (bare 404) or when it could not be
+     * The genesis this node runs on (`GET /v1/trust-root/lineage-head`, public): its object id, its root and
+     * the head of its lineage, for the out-of-band compare. A server from before 0.7 serves its seed at the older route.
+     * Absent on a node without either (bare 404) or when it could not be
      * read — no card, never an error over the listing; `409
      * trust_root.bundle_not_in_force` is its own named state.
      */
     private val _servedBundle = MutableStateFlow<ServedBundleRead>(ServedBundleRead.Absent)
     val servedBundle: StateFlow<ServedBundleRead> = _servedBundle.asStateFlow()
 
-    fun refresh() {
-        _read.value = TrustRootRead.Loading
-        viewModelScope.launch {
-            _servedBundle.value = try {
-                servedBundleRead(apiClient.getTrustRootBundle())
-            } catch (e: Exception) {
-                PlatformLogger.i(TAG, "[refresh] served bundle: ${e.message}")
-                servedBundleRead(e)
-            }
-        }
-        viewModelScope.launch {
-            _read.value = try {
-                loaded(apiClient.getTrustRoots())
-            } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[refresh] ${e.message}")
-                TrustRootRead.Failed(trustRootFailure(e))
-            }
-        }
+    private var reads: List<Job> = emptyList()
+
+    /** The page was opened: what an earlier visit said or left open is over. A change still on its way keeps its line. */
+    fun enter() {
+        if (_importStage.value !is ImportStage.Sending) _importStage.value = ImportStage.Idle
+        if (_untrustStage.value !is UntrustStage.Sending) _untrustStage.value = UntrustStage.Idle
+        if (_acceptStage.value !is AcceptStage.Sending) _acceptStage.value = AcceptStage.Idle
+        refresh()
     }
 
-    /** Which mesh the node is on (conformance `edition`); decides how a verdict is read. */
-    private var nodeEdition: NodeEdition = NodeEdition.UNKNOWN
+    fun refresh() {
+        reads.forEach { it.cancel() }
+        _read.value = TrustRootRead.Loading
+        _servedBundle.value = ServedBundleRead.Absent
+        reads = listOf(
+            viewModelScope.launch { _servedBundle.value = servedBundleNow() },
+            viewModelScope.launch {
+                _read.value = try {
+                    loaded(apiClient.getTrustRoots())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    PlatformLogger.w(TAG, "[refresh] ${errorForLog(e)}")
+                    TrustRootRead.Failed(trustRootFailure(e))
+                }
+            },
+        )
+    }
+
+    private suspend fun servedBundleNow(): ServedBundleRead = try {
+        servedBundleRead(apiClient.getTrustRootLineage())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.i(TAG, "[refresh] lineage: ${errorForLog(e)}")
+        if (trustRootFailure(e) == TrustRootFailure.NotOnThisNode) olderServedBundle() else servedBundleRead(e)
+    }
+
+    private suspend fun olderServedBundle(): ServedBundleRead = try {
+        servedBundleRead(apiClient.getTrustRootBundle())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.i(TAG, "[refresh] served bundle: ${errorForLog(e)}")
+        servedBundleRead(e)
+    }
+
+    /**
+     * Which mesh the node is on (conformance `edition`); decides how a verdict is read and what an adopt or an un-trust
+     * does there: a 0.5 node accepts the root of a seed it imports, a newer one does not.
+     */
+    private val _edition = MutableStateFlow(NodeEdition.UNKNOWN)
+    val edition: StateFlow<NodeEdition> = _edition.asStateFlow()
     private var lastListing: TrustRootListingDto? = null
 
     /** Set from the conformance probe; re-reads a loaded listing under the new edition. */
     fun setNodeEdition(edition: NodeEdition) {
-        if (edition == nodeEdition) return
-        nodeEdition = edition
+        if (edition == _edition.value) return
+        _edition.value = edition
         lastListing?.let { if (_read.value is TrustRootRead.Loaded) _read.value = loaded(it) }
     }
 
     private fun loaded(listing: TrustRootListingDto): TrustRootRead.Loaded {
         lastListing = listing
-        return TrustRootRead.Loaded(listing.trustPosture(), listing.roots.map { trustRootView(it, nodeEdition) })
+        return TrustRootRead.Loaded(listing.trustPosture(), listing.roots.map { trustRootView(it, _edition.value) })
     }
 
     // ── Adopt a seed ────────────────────────────────────────────────────────
 
     /** Parse the seed and open the confirm. Nothing is sent. */
     fun beginImport(text: String) {
-        _importStage.value = prepareImport(text)
+        if (busy) return
+        _importStage.value = prepareImport(text, _edition.value)
     }
 
     fun cancelImport() {
@@ -173,8 +242,10 @@ class TrustRootViewModel(
             _importStage.value = try {
                 val res = apiClient.importTrustRoot(c.bundle, allegianceFrom)
                 ImportStage.Done(res, c.charterRoot)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmImport] ${e.message}")
+                PlatformLogger.w(TAG, "[confirmImport] ${errorForLog(e)}")
                 ImportStage.Failed(trustRootFailure(e))
             }
             refresh()
@@ -184,6 +255,7 @@ class TrustRootViewModel(
     // ── Un-trust a root ─────────────────────────────────────────────────────
 
     fun beginUntrust(root: TrustRootView) {
+        if (busy) return
         val roots = (_read.value as? TrustRootRead.Loaded)?.roots.orEmpty()
         _untrustStage.value = UntrustStage.Confirming(root, untrustConsequence(roots, root.rootKeyId))
     }
@@ -196,12 +268,36 @@ class TrustRootViewModel(
         val c = _untrustStage.value as? UntrustStage.Confirming ?: return
         val id = c.root.rootKeyId
         _untrustStage.value = UntrustStage.Sending(id)
+        _acceptStage.value = AcceptStage.Idle
         viewModelScope.launch {
             _untrustStage.value = try {
                 UntrustStage.Done(apiClient.untrustRoot(id))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                PlatformLogger.w(TAG, "[confirmUntrust] ${e.message}")
+                PlatformLogger.w(TAG, "[confirmUntrust] ${errorForLog(e)}")
                 UntrustStage.Failed(id, trustRootFailure(e))
+            }
+            refresh()
+        }
+    }
+
+    // ── Trust a root again ──────────────────────────────────────────────────
+
+    /** One step: the acceptance is the owner's own, stays on this device, and [beginUntrust] takes it back. */
+    fun trustAgain(root: TrustRootView) {
+        if (busy || !root.canTrustAgain) return
+        val id = root.rootKeyId
+        _acceptStage.value = AcceptStage.Sending(id)
+        _untrustStage.value = UntrustStage.Idle
+        viewModelScope.launch {
+            _acceptStage.value = try {
+                AcceptStage.Done(apiClient.acceptTrustRoot(id))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlatformLogger.w(TAG, "[trustAgain] ${errorForLog(e)}")
+                AcceptStage.Failed(id, trustRootFailure(e))
             }
             refresh()
         }

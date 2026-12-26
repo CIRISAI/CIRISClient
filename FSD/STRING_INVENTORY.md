@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**6654 keys in 29 languages.**
+**7546 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 5408 |
-| server | 513 |
+| client | 6121 |
+| server | 526 |
 | agent | 28 |
-| unclaimed | 705 |
+| unclaimed | 871 |
 
 ## Held in the app
 
@@ -25,19 +25,19 @@ bound: the node serves that screen once it answers.
 
 | Set | Keys |
 |---|---|
-| connect | 16 |
-| startup | 20 |
+| connect | 33 |
+| startup | 19 |
 
 ## Duplicates
 
-388 English strings sit under 1051 keys.
+409 English strings sit under 1110 keys.
 
-- **Same in every language:** 88 groups, 186 keys.
+- **Same in every language:** 92 groups, 198 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 276 groups, 813 keys. Context can explain these: read before merging.
-- **Sentences that differ:** 24 groups, 52 keys.
+- **Short, and differ in at least one language:** 291 groups, 856 keys. Context can explain these: read before merging.
+- **Sentences that differ:** 26 groups, 56 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 132 keys, 45 of them duplicates.
+- **Confirmation facts:** 137 keys, 44 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -45,82 +45,89 @@ Sentences that differ, most languages first:
 | English | Keys | Languages |
 |---|---|---|
 | Your age range is set. Protective defaults are active. | 2 | 25 |
-| No answer: it isn't known whether this was recorded. | 2 | 24 |
+| No answer: it isn't known whether this was recorded. | 2 | 23 |
 | This was reported and nobody kept it within 48 hours, so it isn' | 2 | 22 |
 | This session's delegation does not grant that action. | 4 | 21 |
 | This message couldn't be opened right now. Refresh to try again. | 2 | 18 |
+| Ignored. They aren't told. | 2 | 18 |
 | Your sign-in has ended. Sign in again. | 2 | 16 |
 | That request didn't come through whole. | 2 | 16 |
 | Households aren't available on this device yet. | 2 | 15 |
 | Waiting for {who} to accept | 2 | 15 |
 | The request couldn't be read. | 3 | 14 |
 | You left the call. | 2 | 14 |
+| Waiting for your decision | 2 | 14 |
 | Use a different account | 2 | 14 |
 | This isn't available on this device yet. | 3 | 13 |
-| Who can read it | 2 | 12 |
-| invalid or expired session | 2 | 11 |
+| someone in this room | 2 | 13 |
 | Waiting for CIRIS on this device to start ({seconds} s)… | 2 | 11 |
-| someone in this room | 2 | 11 |
 | This device has no owner yet. | 2 | 10 |
 | this device already has an owner | 2 | 9 |
 | Signed in with {provider} | 2 | 9 |
 | This device has not judged its accord holders yet. This is not a | 2 | 7 |
+| Invalid username or password. Please try again. | 2 | 2 |
 | This device could not read its identity store, so sign-in could  | 2 | 2 |
+| Your session is no longer valid. Sign in again to continue. | 2 | 2 |
 | AI assistant network mode | 2 | 2 |
 | No accord holders on this device yet. | 2 | 1 |
 
 ## Dead root keys
 
-0 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
+39 root keys nobody calls, each beside a `mobile.` twin. Lookup never falls
 back to them, so they are unreachable and still translated. Marked `dead_root`.
 
 ## Unclaimed, by section
 
 | Section | Keys |
 |---|---|
+| `duty` | 65 |
 | `operator` | 64 |
-| `commons_surface` | 58 |
-| `setup` | 57 |
-| `admin` | 56 |
+| `commons_surface` | 57 |
+| `surfaces` | 57 |
+| `admin` | 55 |
+| `setup` | 53 |
 | `adapters` | 43 |
-| `drive` | 37 |
+| `network` | 38 |
+| `drive` | 36 |
 | `mesh_config` | 34 |
-| `network` | 34 |
-| `commons` | 28 |
+| `commons` | 30 |
 | `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |
-| `duty` | 21 |
 | `errors` | 20 |
 | `accord` | 18 |
 | `moderation` | 18 |
 | `family` | 17 |
+| `emergency` | 15 |
 | `membership` | 14 |
 | `add_device` | 12 |
+| `nav` | 11 |
 | `contacts` | 10 |
-| `nav` | 10 |
 | `notes` | 9 |
 | `community` | 8 |
 | `custody` | 7 |
 | `mesh` | 7 |
-| `self` | 6 |
-| `startup` | 6 |
+| `scheduler` | 7 |
+| `self` | 7 |
 | `consent` | 5 |
+| `startup` | 4 |
 | `trust_root` | 4 |
+| `operator_ui` | 3 |
 | `system` | 3 |
 | `decisions` | 2 |
+| `audit_try_filters` | 1 |
 | `auth` | 1 |
 | `call_room_has_no_key` | 1 |
-| `config` | 1 |
+| `erasure_not_in_62` | 1 |
 | `families` | 1 |
 | `files_chunked_not_served` | 1 |
+| `memory` | 1 |
 | `mesh_shape_file_too_large` | 1 |
 | `mesh_wire_shape_never_shaped` | 1 |
 | `network_ops` | 1 |
 | `onion_tier_unavailable_floor` | 1 |
 | `onion_tier_unavailable_liveness` | 1 |
 | `owner_requests` | 1 |
-| `setup_anonymous_requires_unannounced` | 1 |
 | `setup_options_bad_request` | 1 |
 | `setup_options_store_unavailable` | 1 |
 | `setup_seat_must_relay` | 1 |
@@ -138,4 +145,5 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `setup_validation_trace_consent_required` | 1 |
 | `setup_validation_username_required` | 1 |
 | `setup_validation_username_reserved` | 1 |
+| `transport` | 1 |
 | `write_author_has_no_wrap_target` | 1 |

@@ -1,13 +1,45 @@
 # CSD-005 is a CSD/5 card. This adds only the members the prototype proposes; nothing the card says is changed.
 # The bodies are read off the card's own comment on `reads.contacts` ("0.6: {contacts: [...], total}").
+# A `pending` row (a code the node would not take yet) is a server's before 0.7.7: no home made here has one.
+given:
+  contact: contact
+  group: group
+  /v1/contacts/{key_id}: contact
+  /v1/contacts/connect-requests/{request_id}: request_waiting
+  /v1/self/invites/{proposal_id}/accept: chat_invite
+  /v1/self/invites/{proposal_id}/decline: chat_invite
+# The row's own button for its receipt is ItemRow's, on every screen the same.
+tags:
+  receipt: ["btn_receipt_$keyId"]
 merge:
   inputs:
     reads:
       contacts:
+        # "How a request stands is `GET /v1/contacts/connect-requests`, read with the contact list" (section 2)
+        also: ["GET /v1/contacts/connect-requests"]
         answers:
+          # `flagged` is left out: it is one member for five lines, and the card does not say which of them a row carries
+          populated:  {real: contact, carries: {refused: false, rows: true, keys_missing: false, held: false}}
           empty:      {status: 200, body: {contacts: [], total: 0}, carries: {refused: false, rows: false, keys_missing: false, held: false, flagged: false}}
-          # "a non-2xx with a reason id is a refusal": the status is this overlay's, the card names none.
-          refused:    {status: 403, keyed_on: reason_id, carries: {refused: true, rows: false, keys_missing: false, held: false, flagged: false}}
+          refused:    {status: 403, keyed_on: reason_id, reasons: [contacts.delegation_denied], carries: {refused: true, rows: false, keys_missing: false, held: false, flagged: false}}   # contacts_chat.rs:739
+      groups:
+        answers:
+          populated: {real: group, carries: {kind: listed, any: true}}
+          empty:     {absent: group, carries: {kind: listed, any: false}}
+          refused:   {status: 403, keyed_on: reason_id, reasons: [community.delegation_denied], carries: {kind: refused, any: false}}   # communities.rs:56
     writes:
       add:
-        refused: {status: 403, keyed_on: reason_id}
+        refused: {status: 403, keyed_on: reason_id}      # no id of the server's: testing/test_case_proxy.py pins this answer
+      remove:
+        refused: {status: 404, keyed_on: reason_id, reasons: [contacts.no_contact_record]}         # contacts_chat.rs:1937
+      decline:
+        refused: {status: 404, keyed_on: reason_id, reasons: [membership.invite_not_found]}        # rooms.rs:7758, said by membership_invites.rs:242
+        needs: chat_invite                    # of all the rows, the one who invites to a chat has it
+      cancel_request: {needs: request_waiting}   # and the one whose request has not left has this
+    local:
+      # A whole, well-formed code each (CIRIS-V4, ciris-verify-core edition2/fedcode.rs), of a person nobody is and of a device nobody
+      # has, at 127.0.0.1:9, where nobody listens. The node records them (contacts_chat.rs:1649-1745) and reaches nobody.
+      add_key:
+        example:
+          user: "CIRIS-V4-AQA3-WXMX-VOLR-ZZWQ-XMDP-IVZR-YQBH-Y37Q-QQHH-IHQG-IQ5M-ZK5B-5II3-HJIB-L4JQ-YNDL-OK34-INBW-IOH7-Q7SR-5T6Y-ZP6U-TYW6-7P4F-36O7-RXK5-QXBG-NO53-GMST-GT4D-K4ZJ-B2AZ-4G2A-56IB-5DSF-4PTY-JAPI-LLUP-ZT2A-3YA6-DK4Z-ZWKG-3OHK-JBVG-F2WV-CVNR-TZ5I-4L6G-4B3W-7YZD-ZDZD-VTJQ-RYAQ-CCYA-BEYT-ENZO-GAXD-ALRR-XSMA"
+          node: "CIRIS-V4-AQBV-6EYM-GRVX-FN6E-GQ3E-HD7Y-PZI6-Z7MM-X7KJ-4LPP-X6C5-7HPY-3VOY-LQTG-XO5T-GJJT-J6BV-OMUQ-5AM6-DNAO-7EA6-RZC6-HZ4E-QHUF-V2H4-Z5AN-4APB-VOM4-3FDN-XDVE-Q2TC-5LKR-KWYZ-46UO-F7DO-A53P-4MR4-R4R2-ZUYI-4AIB-BMAA-SMJS-G4XD-ALRQ-FYY4-RBI"

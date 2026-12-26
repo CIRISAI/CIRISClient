@@ -162,6 +162,49 @@ data class TicketProposal(
     val goalDescription: String?,
 )
 
+/** `proposed_by` of what the AI assistant proposes itself (CIRISAgent `create_ticket`, `budget_envelope.py`). */
+const val ASSISTANT_ITSELF = "agent"
+
+/** `proposed_by` of a request from somebody who has no session at the AI assistant (CIRISAgent 3.1.3, `POST /v1/dsar`). */
+const val UNKNOWN_SENDER = "unknown_sender"
+
+/** What a request about personal data asks for, by the ticket's own members: the person's words are made of these. */
+data class DataRequest(
+    /** The bundle key of the sentence, with `{who}`. */
+    val key: String,
+    /** Whom it is about, as the request says it ([asPlainWords]). */
+    val who: String,
+    /** The address it says it came from, where that is not [who] already. */
+    val from: String?,
+) {
+    companion object {
+        private val SAYS = mapOf(
+            "DSAR_ACCESS" to "mobile.approval_dsar_access", "DSAR_DELETE" to "mobile.approval_dsar_delete",
+            "DSAR_EXPORT" to "mobile.approval_dsar_export", "DSAR_RECTIFY" to "mobile.approval_dsar_rectify",
+        )
+
+        /** Null for an [sop] this app has no words for, or a request that names nobody: then the ticket's own text stands. */
+        fun of(sop: String, userIdentifier: String?, email: String?): DataRequest? {
+            val address = email?.asPlainWords(60)?.takeIf { it.isNotEmpty() }
+            val who = userIdentifier?.asPlainWords(40)?.takeIf { it.isNotEmpty() } ?: address ?: return null
+            return SAYS[sop]?.let { DataRequest(it, who, address.takeIf { a -> a != who }) }
+        }
+    }
+}
+
+/**
+ * Words a stranger wrote, as one line of plain text: without line ends, without characters that aren't seen or turn the
+ * direction round, and no longer than [most].
+ */
+internal fun String.asPlainWords(most: Int): String {
+    val seen = map { if (it.isWhitespace() || it.isISOControl()) ' ' else it }
+        .filterNot { it.category == CharCategory.FORMAT || it.category == CharCategory.PRIVATE_USE || it == '\uFFFC' }
+        .joinToString("").replace(Regex(" +"), " ").trim()
+    if (seen.length <= most) return seen
+    // Not through the middle of a character of two halves.
+    return seen.take(most - 1).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }.trimEnd() + "…"
+}
+
 /**
  * One pending approval, normalized across both sources.
  *
@@ -191,7 +234,20 @@ data class PendingApproval(
     /** Present only when spend has occurred against a grant. */
     val budgetSpend: BudgetSpend? = null,
     val proposal: TicketProposal? = null,
+    /** Only of a request that is not the AI assistant's ([fromOutside]). */
+    val dataRequest: DataRequest? = null,
 ) {
+    /**
+     * The ticket is not the AI assistant's own, by the value of `proposed_by`. One without a value is from before it was
+     * sent, and the assistant's.
+     */
+    val fromOutside: Boolean
+        get() = kind == ApprovalKind.TICKET_PROPOSAL && requestedBy != ASSISTANT_ITSELF
+
+    /** Somebody without a session asks. Of any other value than these two nothing is said about who it is. */
+    val fromUnknownSender: Boolean
+        get() = kind == ApprovalKind.TICKET_PROPOSAL && requestedBy == UNKNOWN_SENDER
+
     /** True when this approval is holding the agent up on a money decision. */
     val needsBudgetDecision: Boolean
         get() = requestedBudget != null && grantedBudget == null
@@ -307,7 +363,10 @@ enum class BudgetGrantError {
     /** 404/405 on the endpoint — this server does not expose budget issuance. */
     ENDPOINT_UNAVAILABLE,
 
-    /** Anything else (network, 5xx, malformed body). */
+    /** No answer (network, a 5xx without a reason, a body that is not a grant): it is not known whether it landed. */
+    NO_ANSWER,
+
+    /** Any other no (the owner's stop, an ended session, the rate limiter). */
     UNKNOWN,
 }
 
@@ -315,7 +374,10 @@ enum class BudgetGrantError {
 data class BudgetGrantOutcome(
     val ok: Boolean,
     val error: BudgetGrantError? = null,
-    /** Server-supplied explanation, when there is one worth showing. */
+    /** Why not, as a bundle key with [reasonArgs] to fill in; null where the bundle has no sentence for it. */
+    val reason: String? = null,
+    val reasonArgs: Map<String, String> = emptyMap(),
+    /** The AI assistant's own words for a refusal, drawn only where [reason] is null. */
     val message: String? = null,
     val granted: GrantedBudget? = null,
     /**

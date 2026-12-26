@@ -24,10 +24,9 @@ import ai.ciris.mobile.shared.models.federation.MintedIdentity
 /**
  * A node (and agent) for the first-run tests that records every call, in order, and answers from a script.
  * Each answer is a lambda so a test can make it refuse ([NodeRefusal]), not answer (any other exception) or
- * suspend.
+ * suspend. A test whose poll records from a thread of its own gives the list, one that takes that.
  */
-class RecordingSetupNode : SetupNode {
-    val calls = mutableListOf<String>()
+class RecordingSetupNode(val calls: MutableList<String> = mutableListOf()) : SetupNode {
     /** The writes only: what "nothing reaches the node before Apply" is checked against. */
     val writes: List<String> get() = calls.filter { it !in READS }
 
@@ -35,6 +34,10 @@ class RecordingSetupNode : SetupNode {
     var editionAnswer: () -> NodeEdition = { NodeEdition.EDITION_2 }
     var probe: () -> NodeOwnershipProbe = { NodeOwnershipProbe.Known(NodeOwnership.FRESH) }
     var setupRequiredAnswer: () -> Boolean? = { false }
+    var firstRunOpen: () -> Boolean? = { null }
+    var released: () -> Boolean = { false }
+    /** The assistant's own word on whether it still needs its setup. */
+    var assistantWaits: () -> Boolean? = { null }
     var mint: (String?, String?, Boolean?) -> MintedIdentity = { _, _, _ -> MintedIdentity(keyId = "k-1", fedcode = "CIRIS-V2-X") }
     var claimAnswer: () -> ClaimRemoteResponse = {
         ClaimRemoteResponse(waId = "wa-1", identityKeyId = "k-1", role = "SYSTEM_ADMIN", accessToken = "tok-owner")
@@ -44,7 +47,10 @@ class RecordingSetupNode : SetupNode {
     var exchange: () -> String = { "tok-provider" }
     var age: () -> Unit = {}
     var announceAnswer: () -> Unit = {}
-    var consent: () -> Unit = {}
+    /** What the node holds when it is read back: the age band on record, the kept announce, the capture switch. Null = it doesn't say. */
+    var ageBand: () -> String? = { null }
+    var announceStands: () -> Boolean? = { null }
+    var captureSwitch: () -> Boolean? = { null }
     var grant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", "row-1") }
     var readGrant: () -> CapacityAnswer = { CapacityAnswer.Done("granted", null) }
     var capture: () -> CaptureWrite = { CaptureWrite.Done(true) }
@@ -64,6 +70,9 @@ class RecordingSetupNode : SetupNode {
     override suspend fun ownerProbe(): NodeOwnershipProbe { calls += "owner-probe"; return probe() }
     override suspend fun inspectKeyset(dir: String): KeysetInspection? { calls += "inspect"; return null }
     override suspend fun setupRequired(): Boolean? { calls += "setup-status"; return setupRequiredAnswer() }
+    override suspend fun nodeFirstRunOpen(): Boolean? { calls += "node-first-run"; return firstRunOpen() }
+    override suspend fun wasReleased(): Boolean { calls += "released"; return released() }
+    override suspend fun assistantInSetup(): Boolean? { calls += "assistant-state"; return assistantWaits() }
     override suspend fun mintIdentity(label: String?, backend: String?, provision: Boolean?): MintedIdentity {
         calls += "mint"; return mint(label, backend, provision)
     }
@@ -80,6 +89,9 @@ class RecordingSetupNode : SetupNode {
     override suspend fun loginOwner(username: String, password: String): String { calls += "login"; return login() }
     override suspend fun exchangeProviderToken(idToken: String, subject: String?, provider: String): String { calls += "exchange"; return exchange() }
     override fun useSession(token: String) { sessions += token }
+    /** How often the session taken last was let go again. */
+    var dropped = 0
+    override fun dropSession() { dropped++ }
     /** What the owner's surface answers after a join, in order; the last repeats (CIRISClient#408). */
     var ownerSurfaces: MutableList<OwnerSurface> = mutableListOf(OwnerSurface.OPENS)
     override suspend fun ownerSurfaceOpens(): OwnerSurface {
@@ -88,7 +100,9 @@ class RecordingSetupNode : SetupNode {
     }
     override suspend fun setAge(band: String) { calls += "age:$band"; age() }
     override suspend fun announce() { calls += "announce"; announceAnswer() }
-    override suspend fun federationConsent(analyze: Boolean) { calls += "consent:$analyze"; consent() }
+    override suspend fun ageOnRecord(): String? { calls += "read-age"; return ageBand() }
+    override suspend fun announceKept(): Boolean? { calls += "read-announce"; return announceStands() }
+    override suspend fun captureOn(): Boolean? { calls += "read-capture"; return captureSwitch() }
     override suspend fun grantScoring(): CapacityAnswer { calls += "grant"; return grant() }
     override suspend fun readScoring(): CapacityAnswer { calls += "read-grant"; return readGrant() }
     override suspend fun putCapture(): CaptureWrite { calls += "capture"; return capture() }
@@ -100,7 +114,6 @@ class RecordingSetupNode : SetupNode {
     override suspend fun anchorBaseLink(lookForMs: Long, onApproving: (label: String, digest: String) -> Unit): ClaimAnchorResult {
         calls += "anchor"; lastAnchorLookMs = lookForMs; return anchor(onApproving)
     }
-    override suspend fun persistLocation(location: LocationSearchResult) { calls += "location" }
     override fun heldSignInUrl(provider: String, nonce: String): String =
         "http://127.0.0.1:4243/v1/auth/oauth/$provider/login?app_nonce=$nonce&intent=hold"
     override suspend fun pollHandoff(nonce: String): ai.ciris.mobile.shared.models.OAuthHandoffPoll {
@@ -127,7 +140,10 @@ class RecordingSetupNode : SetupNode {
     }
 
     companion object {
-        val READS = setOf("signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface")
+        val READS = setOf(
+            "signin-state", "edition", "owner-probe", "inspect", "setup-status", "read-grant", "node-code", "handoff", "owner-surface",
+            "read-age", "read-announce", "read-capture", "node-first-run", "assistant-state", "released",
+        )
         fun refusal(status: Int, id: String?, body: String? = id?.let { """{"reason_id":"$it"}""" }) =
             NodeRefusal(id, id?.let { "english for $it" }, status, body)
     }

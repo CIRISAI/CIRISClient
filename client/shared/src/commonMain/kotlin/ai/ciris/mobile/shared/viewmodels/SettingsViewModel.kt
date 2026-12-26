@@ -6,28 +6,39 @@ import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
+import ai.ciris.mobile.shared.models.AgentMode
+import ai.ciris.mobile.shared.models.AgentModeChangeResult
+import ai.ciris.mobile.shared.models.AgentModeStatus
+import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.api.LlmConfigData
 import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
+import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
+import ai.ciris.mobile.shared.ui.screens.graph.CellVizKeeper
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
  * Settings ViewModel
  * Manages app settings with context-awareness for CIRIS Proxy vs BYOK mode.
  *
- * Mode detection is done by reading the .env file directly (not via API),
- * which is more reliable for mobile since the API requires authentication.
+ * Mode detection is the AI assistant's answer (its configuration and its hosted AI status), never the .env file: an
+ * assistant that didn't answer has no mode to show ([configFailure]).
  *
  * - CIRIS Proxy: llmBaseUrl contains CIRIS proxy hostnames
  * - BYOK: User's own API key with custom provider
@@ -48,6 +59,10 @@ class SettingsViewModel(
          * `.env` value on the agent.
          */
         const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
+
+        /** The AI assistant's place search takes 2 to 100 characters (`routes/setup/location.py`). */
+        private const val MIN_PLACE_QUERY = 2
+        private const val MAX_PLACE_QUERY = 100
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -75,6 +90,11 @@ class SettingsViewModel(
     // LLM configuration from backend
     private val _llmConfig = MutableStateFlow<LlmConfigData?>(null)
     val llmConfig: StateFlow<LlmConfigData?> = _llmConfig.asStateFlow()
+
+    /** Why the last read of the AI configuration gave none; null while it is out, and once it answered. */
+    private val _configFailure = MutableStateFlow<ReadFailure?>(null)
+    val configFailure: StateFlow<ReadFailure?> = _configFailure.asStateFlow()
+    private var askingConfig: Job? = null
 
     // Is using CIRIS Proxy (vs BYOK)
     private val _isCirisProxy = MutableStateFlow(false)
@@ -106,6 +126,16 @@ class SettingsViewModel(
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    // Writes the four choices about the look, one at a time, and knows which of them this device did not keep (CSD-022).
+    private val lookKeeper = LookKeeper(viewModelScope) { choice, value ->
+        runCatching { secureStorage.save(choice.storedAs, value).getOrThrow() }
+            .onFailure { logWarn("lookKeeper", "Not kept on this device: $choice (${it::class.simpleName})") }
+            .isSuccess
+    }
+
+    /** The choices about the look that are gone at the next start of the app; Settings says so under each. */
+    val lookNotKept: StateFlow<Set<LookChoice>> = lookKeeper.notKept
+
     // Live background setting (persisted)
     private val _liveBackgroundEnabled = MutableStateFlow(true)  // Default enabled
     val liveBackgroundEnabled: StateFlow<Boolean> = _liveBackgroundEnabled.asStateFlow()
@@ -127,10 +157,22 @@ class SettingsViewModel(
     private val _cellVizConfig = MutableStateFlow(CellVizConfig.DEFAULT)
     val cellVizConfig: StateFlow<CellVizConfig> = _cellVizConfig.asStateFlow()
 
-    // The last viz-config write that did NOT stick, or null. A slider that
-    // failed to persist otherwise looks saved until the next launch (CSD-026 §6.3).
-    private val _cellVizSaveError = MutableStateFlow<String?>(null)
-    val cellVizSaveError: StateFlow<String?> = _cellVizSaveError.asStateFlow()
+    // Writes them one position at a time, the last one last (CSD-026).
+    private val vizKeeper = CellVizKeeper(
+        viewModelScope,
+        save = { config ->
+            CellVizConfigStore.save(secureStorage, config).also { if (it.isNotEmpty()) logWarn("updateCellVizConfig", "Not kept on this device: $it") }
+        },
+        clear = {
+            CellVizConfigStore.clear(secureStorage).also { if (it.isNotEmpty()) logWarn("resetCellVizConfig", "Not removed from this device: $it") }
+        },
+    )
+
+    /**
+     * How many of the settings the page offers did NOT stick at the last write or reset. A slider that
+     * failed to persist otherwise looks saved until the next launch (CSD-026 §6.3).
+     */
+    val cellVizNotKept: StateFlow<Int> = vizKeeper.notKept
 
     // Color theme setting (persisted) - Vapor (pink/cyan/plum) is default
     private val _colorTheme = MutableStateFlow(ColorTheme.DEFAULT)
@@ -154,23 +196,46 @@ class SettingsViewModel(
         }
     }
 
+    // ========== The AI assistant's network mode (CSD-022) ==========
+
+    /** The mode it is set to, with the free space Server needs, as it last answered. */
+    private val _agentMode = MutableStateFlow<LlmRead<AgentModeStatus>>(LlmRead.Idle)
+    val agentMode: StateFlow<LlmRead<AgentModeStatus>> = _agentMode.asStateFlow()
+
+    /** The mode a switch is out for. One at a time. */
+    private val _switchingTo = MutableStateFlow<AgentMode?>(null)
+    val switchingTo: StateFlow<AgentMode?> = _switchingTo.asStateFlow()
+
+    private val _modeOutcome = MutableStateFlow<ModeOutcome?>(null)
+    val modeOutcome: StateFlow<ModeOutcome?> = _modeOutcome.asStateFlow()
+
+    private var askingMode: Job? = null
+
     // ========== Location Settings ==========
+
+    /** Where the person is, as the AI assistant last answered. */
+    private val _place = MutableStateFlow<LlmRead<KeptPlace>>(LlmRead.Idle)
+    val place: StateFlow<LlmRead<KeptPlace>> = _place.asStateFlow()
+    private var askingPlace: Job? = null
 
     // Location search state
     private val _locationSearchQuery = MutableStateFlow("")
     val locationSearchQuery: StateFlow<String> = _locationSearchQuery.asStateFlow()
 
-    private val _locationSearchResults = MutableStateFlow<List<LocationResultData>>(emptyList())
-    val locationSearchResults: StateFlow<List<LocationResultData>> = _locationSearchResults.asStateFlow()
+    /** What the search found for the text as it stands; an edit lets the old answer go. */
+    private val _places = MutableStateFlow<LlmRead<List<LocationResultData>>>(LlmRead.Idle)
+    val places: StateFlow<LlmRead<List<LocationResultData>>> = _places.asStateFlow()
 
-    private val _locationSearchLoading = MutableStateFlow(false)
-    val locationSearchLoading: StateFlow<Boolean> = _locationSearchLoading.asStateFlow()
+    /** Whether the search's answer is drawn under the field: an edit opens it, a pick and Clear close it. */
+    private val _placesOpen = MutableStateFlow(false)
+    val placesOpen: StateFlow<Boolean> = _placesOpen.asStateFlow()
 
-    private val _selectedLocation = MutableStateFlow<LocationResultData?>(null)
-    val selectedLocation: StateFlow<LocationResultData?> = _selectedLocation.asStateFlow()
+    /** A pick is on its way. One at a time. */
+    private val _savingPlace = MutableStateFlow(false)
+    val savingPlace: StateFlow<Boolean> = _savingPlace.asStateFlow()
 
-    private val _currentLocationDisplay = MutableStateFlow<String?>(null)
-    val currentLocationDisplay: StateFlow<String?> = _currentLocationDisplay.asStateFlow()
+    private val _placeNotSaved = MutableStateFlow<PlaceNotSaved?>(null)
+    val placeNotSaved: StateFlow<PlaceNotSaved?> = _placeNotSaved.asStateFlow()
 
     private var locationSearchJob: Job? = null
 
@@ -223,6 +288,8 @@ class SettingsViewModel(
     private val _selectedServer = MutableStateFlow<DiscoveredLlmServer?>(null)
     val selectedServer: StateFlow<DiscoveredLlmServer?> = _selectedServer.asStateFlow()
 
+    private val setupDue = AssistantSetupDue.stored(secureStorage)
+
     // Track if we've loaded config
     private var hasLoadedConfig = false
 
@@ -247,15 +314,17 @@ class SettingsViewModel(
                     val newValue = value?.toBooleanStrictOrNull() ?: true
                     logInfo("loadDisplaySettings", ">>> Raw value='$value', parsed=$newValue")
                     _liveBackgroundEnabled.value = newValue
+                    lookKeeper.found(LookChoice.LIVE_BACKGROUND, newValue.toString())
                     logInfo("loadDisplaySettings", ">>> Live background state set to: ${_liveBackgroundEnabled.value}")
                 }.onFailure { error ->
-                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${error.message}, defaulting to true")
+                    logWarn("loadDisplaySettings", ">>> Storage get failed: ${errorForLog(error)}, defaulting to true")
                     _liveBackgroundEnabled.value = true
                 }
 
                 // Load color theme
                 secureStorage.get("color_theme").onSuccess { value ->
                     _colorTheme.value = ColorTheme.fromString(value)
+                    lookKeeper.found(LookChoice.THEME, _colorTheme.value.name)
                     logInfo("loadDisplaySettings", ">>> Color theme loaded: ${_colorTheme.value}")
                 }.onFailure {
                     _colorTheme.value = ColorTheme.DEFAULT
@@ -268,6 +337,7 @@ class SettingsViewModel(
                 // Load brightness preference
                 secureStorage.get("brightness_preference").onSuccess { value ->
                     _brightnessPreference.value = BrightnessPreference.fromString(value)
+                    lookKeeper.found(LookChoice.BRIGHTNESS, _brightnessPreference.value.name)
                     logInfo("loadDisplaySettings", ">>> Brightness preference loaded: ${_brightnessPreference.value}")
                 }.onFailure {
                     _brightnessPreference.value = BrightnessPreference.SYSTEM
@@ -277,6 +347,7 @@ class SettingsViewModel(
                 // (let the capability probe decide).
                 secureStorage.get("force_classic_viz").onSuccess { value ->
                     _forceClassicViz.value = value?.toBooleanStrictOrNull() == true
+                    lookKeeper.found(LookChoice.CLASSIC_VIZ, _forceClassicViz.value.toString())
                     logInfo("loadDisplaySettings", ">>> Force classic viz: ${_forceClassicViz.value}")
                 }.onFailure {
                     _forceClassicViz.value = false
@@ -290,11 +361,11 @@ class SettingsViewModel(
                     _cellVizConfig.value = loaded
                     logInfo("loadDisplaySettings", ">>> Cell viz config loaded (rotationDegPerSec=${loaded.rotationDegPerSec}, maxMemoryMotes=${loaded.maxMemoryMotes})")
                 } catch (e: Exception) {
-                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${e.message}, using DEFAULT")
+                    logWarn("loadDisplaySettings", ">>> Cell viz config load failed: ${errorForLog(e)}, using DEFAULT")
                     _cellVizConfig.value = CellVizConfig.DEFAULT
                 }
             } catch (e: Exception) {
-                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${e.message}, defaulting to true")
+                logWarn("loadDisplaySettings", ">>> Exception loading display settings: ${errorForLog(e)}, defaulting to true")
                 _liveBackgroundEnabled.value = true
             }
         }
@@ -302,70 +373,59 @@ class SettingsViewModel(
 
     /**
      * Load LLM configuration from the API (same endpoint as InteractScreen badge).
-     * Falls back to .env file if the API call fails.
      *
      * Uses apiClient.getLlmConfig() to ensure the badge and settings page
      * always show the same provider, model, and proxy status.
+     *
+     * Asking starts with nothing read, and no answer stays no answer ([configFailure]): the values of the .env file, or of
+     * what was stored here once, are not what the AI assistant uses now (CSD-021, CSD-022).
      */
     private fun loadLlmConfig() {
         val method = "loadLlmConfig"
         logInfo(method, "Loading LLM configuration")
 
-        viewModelScope.launch {
-            _isLoading.value = true
-            _errorMessage.value = null
-
-            try {
-                // Primary: use the same API endpoint as the InteractScreen badge
+        askingConfig?.cancel()
+        _isLoading.value = true
+        _errorMessage.value = null
+        _configFailure.value = null
+        _llmConfig.value = null
+        _isCirisProxy.value = false
+        askingConfig = viewModelScope.launch {
+            _configFailure.value = try {
                 val config = apiClient.getLlmConfig()
-                applyConfig(config, method, "API")
-            } catch (e: Exception) {
-                logWarn(method, "API config fetch failed: ${e.message}, falling back to .env")
-
-                // Fallback: read .env file directly
-                try {
-                    val envConfig = envFileUpdater.readLlmConfig()
-                    if (envConfig != null) {
-                        val config = LlmConfigData(
-                            provider = envConfig.provider,
-                            baseUrl = envConfig.baseUrl,
-                            model = envConfig.model ?: "default",
-                            apiKeySet = envConfig.apiKeySet,
-                            isCirisProxy = envConfig.isCirisProxy,
-                            backupBaseUrl = null,
-                            backupModel = null,
-                            backupApiKeySet = false
-                        )
-                        applyConfig(config, method, ".env")
-                    } else {
-                        logWarn(method, ".env file not found, using secure storage fallback")
-                        loadFallbackConfig()
-                    }
-                } catch (envErr: Exception) {
-                    logError(method, "All config sources failed: ${envErr.message}")
-                    _errorMessage.value = "Failed to load configuration: ${e.message}"
-                    loadFallbackConfig()
+                if (config.proxyKnown) {
+                    applyConfig(config, method)
+                    null
+                } else {
+                    // The address is CIRIS's own, and whether its AI is in use was not answered: no mode to show.
+                    ReadFailure.Failed(null)
                 }
-            } finally {
-                _isLoading.value = false
+            } catch (e: CancellationException) {
+                // Let go by the next question. A time limit inside the call is a cancellation too, and is no answer.
+                if (!currentCoroutineContext().isActive) throw e
+                ReadFailure.Failed(null)
+            } catch (e: Exception) {
+                logWarn(method, "The configuration was not answered: ${errorForLog(e)}")
+                ReadFailure.of(e)
             }
+            _isLoading.value = false
         }
     }
 
     /**
      * Apply a loaded LlmConfigData to the view model state.
-     * Shared by both API and .env loading paths.
      */
-    private suspend fun applyConfig(config: LlmConfigData, method: String, source: String) {
+    private suspend fun applyConfig(config: LlmConfigData, method: String) {
         _llmConfig.value = config
         _isCirisProxy.value = config.isCirisProxy
         hasLoadedConfig = true
 
-        logInfo(method, "LLM config loaded from $source: provider=${config.provider}, " +
+        logInfo(method, "LLM config loaded: provider=${config.provider}, " +
                 "isCirisProxy=${config.isCirisProxy}, model=${config.model}")
 
         if (!config.isCirisProxy) {
             // BYOK mode - populate form fields
+            changingProvider?.cancel()
             _llmProvider.value = config.provider
             _llmModel.value = config.model
             _llmBaseUrl.value = config.baseUrl ?: ""
@@ -373,61 +433,48 @@ class SettingsViewModel(
 
             // The key stored here is read and goes nowhere: opening a page sends no key. The assistant that answered may
             // run on another device, and no page draws the list of models it would have been sent for (CSD-021, CSD-022).
+            forgetKey()
             loadApiKeyFromStorage(config.provider)
         }
 
-        logInfo(method, "Configuration loaded successfully from $source")
+        logInfo(method, "Configuration loaded successfully")
+    }
+
+    /** The key in the field came from this device's store, and nobody typed it for the address beside it. */
+    private var keyIsStored = false
+
+    /** The key in the field goes with the provider it is for (CIRISClient#744). */
+    private fun forgetKey() {
+        _apiKey.value = ""
+        _apiKeyMasked.value = ""
+        keyIsStored = false
     }
 
     /**
-     * Load API key from secure storage for BYOK mode.
+     * Put the key that is stored here for [provider] into the field. One that isn't there leaves the field empty; one that
+     * comes when another provider is picked, or a key is typed, is not taken.
      */
     private suspend fun loadApiKeyFromStorage(provider: String) {
         val method = "loadApiKeyFromStorage"
-        logDebug(method, "Loading API key for provider: $provider")
-
-        try {
-            secureStorage.getApiKey(provider).onSuccess { key ->
-                if (key != null) {
-                    _apiKeyMasked.value = maskApiKey(key)
-                    _apiKey.value = key
-                    logDebug(method, "Loaded API key for $provider (masked)")
-                } else {
-                    logDebug(method, "No API key found for $provider")
-                }
-            }
-        } catch (e: Exception) {
-            logWarn(method, "Failed to load API key: ${e.message}")
+        val key = secureStorage.getApiKey(provider).getOrElse {
+            logWarn(method, "The key for $provider could not be read: ${it::class.simpleName}")
+            null
         }
+        currentCoroutineContext().ensureActive()
+        if (key.isNullOrEmpty() || _llmProvider.value != provider || _apiKey.value.isNotEmpty()) return
+        _apiKeyMasked.value = maskApiKey(key)
+        _apiKey.value = key
+        keyIsStored = true
     }
 
     /**
-     * Fallback config loading if backend call fails.
+     * Whether the key stored for [provider] is stored for another one too. Until 0.7.2 the field kept the key of the
+     * provider before, and Save stored it under the new one's name: such a key is nobody's to send.
      */
-    private suspend fun loadFallbackConfig() {
-        val method = "loadFallbackConfig"
-        logInfo(method, "Loading fallback config from secure storage")
-
-        try {
-            secureStorage.get("llm_provider").onSuccess { provider ->
-                if (provider != null) {
-                    _llmProvider.value = provider
-                    _availableModels.value = modelsByProvider[provider] ?: emptyList()
-                    _isCirisProxy.value = false // Assume BYOK if we have stored provider
-                    logDebug(method, "Fallback provider: $provider")
-                }
-            }
-
-            secureStorage.get("llm_model").onSuccess { model ->
-                _llmModel.value = model ?: ""
-            }
-
-            secureStorage.get("llm_base_url").onSuccess { url ->
-                _llmBaseUrl.value = url ?: ""
-            }
-        } catch (e: Exception) {
-            logError(method, "Fallback config load failed: ${e.message}")
-        }
+    private suspend fun storedForAnotherToo(provider: String): Boolean {
+        val key = secureStorage.getApiKey(provider).getOrNull()
+        if (key.isNullOrEmpty()) return false
+        return availableProviders.any { (other, _) -> other != provider && secureStorage.getApiKey(other).getOrNull() == key }
     }
 
     /**
@@ -438,6 +485,84 @@ class SettingsViewModel(
         loadLlmConfig()
     }
 
+    // ========== One visit of the settings page (CSD-022) ==========
+
+    /**
+     * The settings page opens (CIRISClient#701): nothing typed, nothing found and no outcome of the last visit. A switch, a
+     * pick or a clearing that is still out goes on, and says what it came to when it ends.
+     */
+    fun enter() {
+        clearLocationSearch()
+        _modeOutcome.value = null
+        _placeNotSaved.value = null
+        _resetFailed.value = false
+    }
+
+    /** Ask what this page draws from the AI assistant. Without one nobody is asked: this device keeps none of it. */
+    fun readAssistant() {
+        refresh()
+        readMode()
+        readPlace()
+    }
+
+    /**
+     * What [read] was answered, or why there is no answer. Let go by the next question it ends without a word; a time limit
+     * inside the call is a cancellation too, and is no answer. No log carries the message: a place search's names the place.
+     */
+    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> = try {
+        LlmRead.Ok(read())
+    } catch (e: CancellationException) {
+        if (!currentCoroutineContext().isActive) throw e
+        LlmRead.Failed(ReadFailure.Failed(null))
+    } catch (e: Exception) {
+        logWarn("answerOf", "$what was not answered: ${e::class.simpleName}")
+        LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
+    }
+
+    /** Ask which network mode the AI assistant is set to. */
+    fun readMode() {
+        askingMode?.cancel()
+        _agentMode.value = LlmRead.Loading
+        askingMode = viewModelScope.launch { _agentMode.value = answerOf("the network mode") { apiClient.getAgentMode() } }
+    }
+
+    /** Ask where the person is, as the AI assistant holds it. */
+    fun readPlace() {
+        askingPlace?.cancel()
+        _place.value = LlmRead.Loading
+        askingPlace = viewModelScope.launch {
+            _place.value = answerOf("the place") {
+                val held = apiClient.getCurrentLocation()
+                KeptPlace((held.displayName ?: held.city)?.takeIf { held.configured && it.isNotBlank() })
+            }
+        }
+    }
+
+    /**
+     * Set the AI assistant's network mode, once for one press. It is stored and comes into effect when the AI assistant has
+     * started again; what it is set to is read again whatever came back.
+     */
+    fun switchMode(target: AgentMode) {
+        if (_switchingTo.value != null) return
+        _switchingTo.value = target
+        _modeOutcome.value = null
+        viewModelScope.launch {
+            _modeOutcome.value = try {
+                when (val answer = apiClient.setAgentMode(target)) {
+                    is AgentModeChangeResult.Success -> if (answer.requiresRestart) ModeOutcome.Saved(answer.status.mode) else null
+                    is AgentModeChangeResult.InsufficientDisk -> ModeOutcome.NoRoom(answer.availableBytes, answer.requiredBytes)
+                }
+            } catch (e: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw e
+                ModeOutcome.NotDone(AssistantSaid.Unknown)
+            } catch (e: Exception) {
+                ModeOutcome.NotDone(AssistantSaid.of(e))
+            }
+            _switchingTo.value = null
+            readMode()
+        }
+    }
+
     // ========== BYOK Mode: Form Updates ==========
 
     // Default base URLs for providers that need them
@@ -446,9 +571,12 @@ class SettingsViewModel(
         "openai_compatible" to "http://127.0.0.1:8080/v1"  // Generic local server
     )
 
+    /** What picking a provider started: its stored key, and its models. The next pick lets it go. */
+    private var changingProvider: Job? = null
+
     /**
-     * Update LLM provider (BYOK mode only).
-     * Resets base URL and API key to provider defaults, then fetches available models.
+     * Pick another provider (BYOK mode only). It starts with its own address and model, and with the key that is stored here
+     * for it, or none (CIRISClient#744). Its models are asked for with that key; with none, only where none is needed.
      */
     fun onProviderChanged(provider: String) {
         if (_isCirisProxy.value) {
@@ -463,28 +591,24 @@ class SettingsViewModel(
             logWarn(method, "On-device inference is not open yet; $provider not picked")
             return
         }
+        if (provider == _llmProvider.value) return
         logInfo(method, "Provider changed to: $provider")
 
+        changingProvider?.cancel()
         _llmProvider.value = provider
+        forgetKey()
+        _modelListWarning.value = null
+        _selectedServer.value = null
 
         // Reset base URL to provider's default (clear for cloud providers, set localhost for local)
         val defaultBaseUrl = defaultBaseUrlsByProvider[provider] ?: ""
         _llmBaseUrl.value = defaultBaseUrl
         logInfo(method, "Reset base URL to: ${defaultBaseUrl.ifEmpty { "(empty - use provider default)" }}")
 
-        // Clear API key for local providers (they don't need one)
-        // For cloud providers, load from storage
-        if (provider == "local" || provider == "openai_compatible" || provider == "local_inference") {
-            _apiKey.value = ""
-            _apiKeyMasked.value = ""
-            logInfo(method, "Cleared API key for local provider")
-        }
-
         // For local_inference, reset model selection - discovery is triggered by LLMSettingsViewModel
         if (provider == "local_inference") {
             _availableModels.value = emptyList()
             _llmModel.value = ""
-            _selectedServer.value = null
             return
         }
 
@@ -495,10 +619,9 @@ class SettingsViewModel(
         _llmModel.value = modelsByProvider[provider]?.firstOrNull() ?: ""
 
         // Load API key for cloud providers and fetch live models
-        viewModelScope.launch {
-            if (provider != "local" && provider != "openai_compatible") {
-                loadApiKeyFromStorage(provider)
-            }
+        changingProvider = viewModelScope.launch {
+            // A key stored for a provider without an address of its own was given for an address that is no longer there.
+            if (ownAddressOf(provider) != null && !storedForAnotherToo(provider)) loadApiKeyFromStorage(provider)
             fetchModelsForProvider(provider)
         }
     }
@@ -511,7 +634,7 @@ class SettingsViewModel(
      */
     fun selectServer(server: DiscoveredLlmServer) {
         val method = "selectServer"
-        logInfo(method, "Selected server: ${server.label} (${server.url})")
+        logInfo(method, "Selected a found server: type=${server.serverType}, models=${server.models.size}")
 
         _selectedServer.value = server
 
@@ -521,16 +644,17 @@ class SettingsViewModel(
             else -> "${server.url}/v1"      // Most servers use /v1
         }
         _llmBaseUrl.value = baseUrl
-        logInfo(method, "Set base URL to: $baseUrl")
+        logInfo(method, "Set the base URL to the found server")
 
         // If server reported models, use them directly
         if (server.models.isNotEmpty()) {
             _availableModels.value = server.models
             _llmModel.value = server.models.first()
-            logInfo(method, "Using ${server.models.size} models from discovery: ${server.models}")
+            logInfo(method, "Using ${server.models.size} models from discovery")
         } else {
             // Otherwise fetch from the server's API
-            viewModelScope.launch {
+            changingProvider?.cancel()
+            changingProvider = viewModelScope.launch {
                 fetchModelsForProvider("local")
             }
         }
@@ -564,24 +688,28 @@ class SettingsViewModel(
             // `mobile_local` provider is keyless by design — it talks to
             // a loopback server spawned by the Python adapter — so treat
             // it the same way as the `local` (Ollama) provider here.
-            val apiKey = _apiKey.value
-            if (apiKey.isEmpty() && provider != "local" && provider != LOCAL_ON_DEVICE_PROVIDER_ID) {
+            val keyless = runsWithoutKey(provider)
+            val apiKey = if (keyless) "" else _apiKey.value
+            if (apiKey.isEmpty() && !keyless) {
                 logWarn(method, "No API key available, using static model list")
                 return
             }
 
+            val askedFor = Triple(_llmProvider.value, _apiKey.value, _llmBaseUrl.value)
             val result = apiClient.listModels(
                 provider = providerId,
                 apiKey = apiKey,
-                baseUrl = _llmBaseUrl.value.takeIf { it.isNotEmpty() }
+                baseUrl = providerAddress(provider, askedFor.third)
             )
+            // An answer about a provider, a key or an address that is no longer in the form is not taken.
+            if (askedFor != Triple(_llmProvider.value, _apiKey.value, _llmBaseUrl.value)) return
             val models = result.models
 
             // A static fallback is CACHED DATA, not this provider's catalogue
             // (CIRISAgent#1062). Auto-selecting from it is how a Groq user ends
             // up on an OpenAI model name that fails every request.
             if (!result.isLive) {
-                logWarn(method, "Model list is ${result.source}, not live: ${result.error ?: "no reason given"}")
+                logWarn(method, "Model list is ${result.source}, not live")
                 _modelListWarning.value = result.error
             } else {
                 _modelListWarning.value = null
@@ -598,8 +726,10 @@ class SettingsViewModel(
             } else {
                 logWarn(method, "API returned no models, keeping static list")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            logError(method, "Failed to fetch models: ${e.message}")
+            logError(method, "Failed to fetch models: ${errorForLog(e)}")
             // Keep static fallback
         }
     }
@@ -623,7 +753,10 @@ class SettingsViewModel(
             logWarn("onBaseUrlChanged", "Cannot change base URL in CIRIS Proxy mode")
             return
         }
+        if (url == _llmBaseUrl.value) return
         _llmBaseUrl.value = url
+        // A stored key was given for the address it was stored with. One that was typed is the person's to send.
+        if (keyIsStored) forgetKey()
     }
 
     /**
@@ -635,6 +768,7 @@ class SettingsViewModel(
             return
         }
         _apiKey.value = key
+        keyIsStored = false
         if (key.isNotEmpty()) {
             _apiKeyMasked.value = key // Don't mask while typing
         }
@@ -649,11 +783,17 @@ class SettingsViewModel(
 
         if (_isCirisProxy.value) {
             logWarn(method, "Cannot save settings in CIRIS Proxy mode")
-            _errorMessage.value = "Settings are managed by CIRIS in proxy mode"
+            _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.settings_managed_by_ciris")
             return
         }
 
-        logInfo(method, "Saving BYOK settings: provider=${_llmProvider.value}, model=${_llmModel.value}, baseUrl=${_llmBaseUrl.value}")
+        // As they are at the press: the form can change while the assistant answers.
+        val provider = _llmProvider.value
+        val key = _apiKey.value
+        val address = _llmBaseUrl.value
+        val model = _llmModel.value
+        val running = _llmConfig.value
+        logInfo(method, "Saving BYOK settings: provider=${_llmProvider.value}, model=${_llmModel.value}, own address=${_llmBaseUrl.value.isNotBlank()}")
 
         viewModelScope.launch {
             _isSaving.value = true
@@ -664,11 +804,9 @@ class SettingsViewModel(
                 // Validate — the on-device `mobile_local` provider has no
                 // external key. Everything else still requires one unless
                 // the user is using the Ollama-style "local" provider.
-                val providerLower = _llmProvider.value.lowercase()
-                val isKeylessProvider = providerLower == "local" ||
-                    providerLower == LOCAL_ON_DEVICE_PROVIDER_ID ||
-                    providerLower == "on-device (local gemma 4)"
-                if (_apiKey.value.isEmpty() && !isKeylessProvider) {
+                val providerLower = provider.lowercase()
+                val isKeylessProvider = runsWithoutKey(provider) || providerLower == "on-device (local gemma 4)"
+                if (key.isEmpty() && !isKeylessProvider) {
                     logWarn(method, "Validation failed: API key is required")
                     throw Exception("API key is required")
                 }
@@ -683,41 +821,47 @@ class SettingsViewModel(
                     "together ai", "together" -> "together"
                     "local", "localai" -> "local"
                     LOCAL_ON_DEVICE_PROVIDER_ID, "on-device (local gemma 4)" -> LOCAL_ON_DEVICE_PROVIDER_ID
-                    else -> _llmProvider.value.lowercase()
+                    else -> providerLower
                 }
 
                 // Save to backend .env file first - this is the source of truth
                 logInfo(method, "Calling API to update .env: provider=$providerId")
                 val result = apiClient.updateLlmConfig(
                     provider = providerId,
-                    apiKey = _apiKey.value.takeIf { it.isNotEmpty() },
-                    baseUrl = _llmBaseUrl.value.takeIf { it.isNotEmpty() },
-                    model = _llmModel.value.takeIf { it.isNotEmpty() }
+                    // No key at all means "keep the one there is". For another provider, or at another address, that one is
+                    // somebody else's: the word that stands for "no key" takes its place.
+                    apiKey = when {
+                        !isKeylessProvider -> key
+                        running?.provider == provider && running.baseUrl.orEmpty() == address -> null
+                        else -> "local"
+                    },
+                    baseUrl = address.ifEmpty { null },
+                    model = model.takeIf { it.isNotEmpty() }
                 )
 
                 // Fail the save if backend update fails - the agent reads from .env, not local storage
                 result.onFailure { e ->
-                    logError(method, "API update failed: ${e.message}")
+                    logError(method, "API update failed: ${errorForLog(e)}")
                     throw Exception("Failed to update agent configuration: ${e.message}")
                 }
 
                 logInfo(method, "API update successful")
 
                 // Only save to local storage AFTER backend succeeds (for quick UI access)
-                secureStorage.save("llm_provider", _llmProvider.value).getOrThrow()
-                secureStorage.save("llm_model", _llmModel.value).getOrThrow()
-                secureStorage.save("llm_base_url", _llmBaseUrl.value).getOrThrow()
-                secureStorage.saveApiKey(_llmProvider.value, _apiKey.value).getOrThrow()
-
-                // Update masked version
-                _apiKeyMasked.value = maskApiKey(_apiKey.value)
+                secureStorage.save("llm_provider", provider).getOrThrow()
+                secureStorage.save("llm_model", model).getOrThrow()
+                secureStorage.save("llm_base_url", address).getOrThrow()
+                if (key.isNotEmpty() && !isKeylessProvider) {
+                    secureStorage.saveApiKey(provider, key).getOrThrow()
+                    if (_llmProvider.value == provider && _apiKey.value == key) _apiKeyMasked.value = maskApiKey(key)
+                }
 
                 _saveSuccess.value = true
                 logInfo(method, "Settings saved successfully")
 
             } catch (e: Exception) {
-                logError(method, "Failed to save settings: ${e::class.simpleName}: ${e.message}")
-                _errorMessage.value = "Failed to save settings: ${e.message}"
+                logError(method, "Failed to save settings: ${errorForLog(e)}")
+                _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.settings_not_saved")
             } finally {
                 _isSaving.value = false
             }
@@ -727,13 +871,14 @@ class SettingsViewModel(
     // ========== Logout ==========
 
     /**
-     * Logout - clears all tokens and notifies for navigation.
+     * Logout - clears all tokens and notifies for navigation. The job ends with it, also where it failed and [onComplete] was
+     * not called.
      */
-    fun logout(onComplete: () -> Unit = {}) {
+    fun logout(onComplete: () -> Unit = {}): kotlinx.coroutines.Job {
         val method = "logout"
         logInfo(method, "Starting logout process")
 
-        viewModelScope.launch {
+        return viewModelScope.launch {
             try {
                 // The session leaves secure storage: the access token (a
                 // failure throws), then the refresh token, user info and the
@@ -750,7 +895,7 @@ class SettingsViewModel(
                     apiClient.logout()
                     logInfo(method, "API logout successful")
                 } catch (e: Exception) {
-                    logWarn(method, "API logout failed (may already be logged out): ${e.message}")
+                    logWarn(method, "API logout failed (may already be logged out): ${errorForLog(e)}")
                 }
 
                 // Clear in-memory token to stop background polling with revoked token
@@ -761,8 +906,8 @@ class SettingsViewModel(
                 onComplete()
 
             } catch (e: Exception) {
-                logError(method, "Logout failed: ${e::class.simpleName}: ${e.message}")
-                _errorMessage.value = "Logout failed: ${e.message}"
+                logError(method, "Logout failed: ${errorForLog(e)}")
+                _errorMessage.value = ai.ciris.mobile.shared.localization.LocalizationHelper.getString("mobile.sign_out_failed")
             }
         }
     }
@@ -775,6 +920,15 @@ class SettingsViewModel(
 
     private val _resetSuccess = MutableStateFlow(false)
     val resetSuccess: StateFlow<Boolean> = _resetSuccess.asStateFlow()
+
+    /** Set up the AI assistant again couldn't clear its settings. It is said until the next press (CSD-022). */
+    private val _resetFailed = MutableStateFlow(false)
+    val resetFailed: StateFlow<Boolean> = _resetFailed.asStateFlow()
+
+    /** Set up again is pressed anew: what the last press came to is no longer said. */
+    fun forgetResetFailure() {
+        _resetFailed.value = false
+    }
 
     /**
      * Re-run setup wizard without wiping data.
@@ -790,24 +944,30 @@ class SettingsViewModel(
         viewModelScope.launch {
             _isResetting.value = true
             _errorMessage.value = null
+            _resetFailed.value = false
 
             try {
+                // First what opens setup afterwards, then the clearing: without it the assistant would only be gone.
+                setupDue.ask()
                 // Only delete the .env file - keep everything else
                 envFileUpdater.deleteEnvFile().getOrThrow()
-
-                logInfo(method, ".env deleted successfully - restarting for setup")
-                // The restart first: [onSuccess] ends this app session, and this view model with it (AppSessions).
-                // Android ends the process here and a desktop closes; an iPhone signals the runtime and goes on.
-                ai.ciris.mobile.shared.backend.BackendHold.hold()
-                AppRestarter.restartApp()
-                _resetSuccess.value = true
-                onSuccess()
-
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                logError(method, "Failed to re-run setup: ${e::class.simpleName}: ${e.message}")
-                _errorMessage.value = "Failed to re-run setup: ${e.message}"
+                logError(method, "Failed to re-run setup: ${errorForLog(e)}")
+                runCatching { setupDue.done() }
+                _resetFailed.value = true
                 _isResetting.value = false
+                return@launch
             }
+
+            logInfo(method, ".env deleted successfully - restarting for setup")
+            // The restart first: [onSuccess] ends this app session, and this view model with it (AppSessions).
+            // Android ends the process here and a desktop closes; an iPhone signals the runtime and goes on.
+            ai.ciris.mobile.shared.backend.BackendHold.hold()
+            AppRestarter.restartApp()
+            _resetSuccess.value = true
+            onSuccess()
         }
     }
 
@@ -849,7 +1009,7 @@ class SettingsViewModel(
                 AppRestarter.restartApp()
 
             } catch (e: Exception) {
-                logError(method, "Failed to factory reset: ${e::class.simpleName}: ${e.message}")
+                logError(method, "Failed to factory reset: ${errorForLog(e)}")
                 _errorMessage.value = "Failed to factory reset: ${e.message}"
                 _isResetting.value = false
             }
@@ -938,15 +1098,7 @@ class SettingsViewModel(
         logInfo(method, "Setting live background to: $enabled")
 
         _liveBackgroundEnabled.value = enabled
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("live_background_enabled", enabled.toString()).getOrThrow()
-                logDebug(method, "Live background setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist live background setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.LIVE_BACKGROUND, enabled.toString())
     }
 
     /**
@@ -962,15 +1114,7 @@ class SettingsViewModel(
         logInfo(method, "Setting force-classic-viz to: $enabled")
 
         _forceClassicViz.value = enabled
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("force_classic_viz", enabled.toString()).getOrThrow()
-                logDebug(method, "Force-classic-viz setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist force-classic-viz setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.CLASSIC_VIZ, enabled.toString())
     }
 
     /**
@@ -981,45 +1125,20 @@ class SettingsViewModel(
      * surface always agree on what's safe.
      */
     fun updateCellVizConfig(config: CellVizConfig) {
-        val method = "updateCellVizConfig"
         val sanitized = config.sanitized()
         _cellVizConfig.value = sanitized
-
-        viewModelScope.launch {
-            try {
-                val failed = CellVizConfigStore.save(secureStorage, sanitized)
-                if (failed.isEmpty()) {
-                    _cellVizSaveError.value = null
-                    logDebug(method, "Cell viz config persisted")
-                } else {
-                    _cellVizSaveError.value = "${failed.size} of ${CellVizConfigStore.ALL_KEYS.size} settings"
-                    logWarn(method, "Cell viz config: ${failed.size} key(s) not persisted: $failed")
-                }
-            } catch (e: Exception) {
-                _cellVizSaveError.value = e.message ?: "unknown error"
-                logWarn(method, "Failed to persist cell viz config: ${e.message}")
-            }
-        }
+        vizKeeper.keep(sanitized)
     }
 
     /**
      * Reset every cell-viz tunable to its [CellVizConfig] default and
-     * wipe the persisted `viz_config_*` keys from secure storage. Used
-     * by the Visualization Settings screen's Reset-to-defaults button.
+     * wipe the persisted `viz_config_*` keys from secure storage. What was set
+     * is kept nowhere, so the Visualization Settings screen asks first.
      */
     fun resetCellVizConfig() {
-        val method = "resetCellVizConfig"
-        logInfo(method, "Resetting cell viz config to DEFAULT")
+        logInfo("resetCellVizConfig", "Resetting cell viz config to DEFAULT")
         _cellVizConfig.value = CellVizConfig.DEFAULT
-
-        viewModelScope.launch {
-            try {
-                CellVizConfigStore.clear(secureStorage)
-                logDebug(method, "Cell viz config keys cleared from secure storage")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to clear cell viz config: ${e.message}")
-            }
-        }
+        vizKeeper.forget()
     }
 
     /**
@@ -1031,15 +1150,7 @@ class SettingsViewModel(
         logInfo(method, "Setting color theme to: $theme")
 
         _colorTheme.value = theme
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("color_theme", theme.name).getOrThrow()
-                logDebug(method, "Color theme setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist color theme setting: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.THEME, theme.name)
     }
 
     /**
@@ -1051,15 +1162,7 @@ class SettingsViewModel(
         logInfo(method, "Setting brightness preference to: $brightness")
 
         _brightnessPreference.value = brightness
-
-        viewModelScope.launch {
-            try {
-                secureStorage.save("brightness_preference", brightness.name).getOrThrow()
-                logDebug(method, "Brightness preference setting persisted")
-            } catch (e: Exception) {
-                logWarn(method, "Failed to persist brightness preference: ${e.message}")
-            }
-        }
+        lookKeeper.keep(LookChoice.BRIGHTNESS, brightness.name)
     }
 
     // ========== Location Settings ==========
@@ -1069,93 +1172,57 @@ class SettingsViewModel(
      * Debounces input with 300ms delay.
      */
     fun searchLocations(query: String) {
-        val method = "searchLocations"
         _locationSearchQuery.value = query
 
-        // Cancel previous search
+        // An edit lets the old answer go. Fewer than two characters are never asked.
         locationSearchJob?.cancel()
-
-        // Clear results if query is too short
-        if (query.length < 2) {
-            _locationSearchResults.value = emptyList()
-            _locationSearchLoading.value = false
-            return
-        }
+        _places.value = LlmRead.Idle
+        _placesOpen.value = query.length >= MIN_PLACE_QUERY
+        if (query.length < MIN_PLACE_QUERY) return
 
         locationSearchJob = viewModelScope.launch {
-            _locationSearchLoading.value = true
             delay(300) // Debounce
-
-            try {
-                val response = apiClient.searchLocations(query = query, limit = 10)
-                _locationSearchResults.value = response.results
-                logDebug(method, "Found ${response.results.size} locations for query: $query")
-            } catch (e: Exception) {
-                logError(method, "Location search failed: ${e.message}")
-                _locationSearchResults.value = emptyList()
-            } finally {
-                _locationSearchLoading.value = false
+            _places.value = LlmRead.Loading
+            // The AI assistant takes no longer search, and no city has a longer name.
+            _places.value = answerOf("the place search") {
+                apiClient.searchLocations(query = query.take(MAX_PLACE_QUERY), limit = 10).results
             }
         }
     }
 
     /**
-     * Select a location and save it to the backend.
+     * Save the place that was picked, once for one press. What the AI assistant holds then is read again whatever came back:
+     * no answer is not its no, and its yes is not drawn as a reading.
      */
     fun selectLocation(location: LocationResultData) {
-        val method = "selectLocation"
-        logInfo(method, "Selecting location: ${location.displayName}")
-
-        _selectedLocation.value = location
+        if (_savingPlace.value) return
+        locationSearchJob?.cancel()
+        _savingPlace.value = true
+        _placeNotSaved.value = null
+        _placesOpen.value = false
         _locationSearchQuery.value = location.displayName
-        _locationSearchResults.value = emptyList()
 
         viewModelScope.launch {
-            try {
-                val result = apiClient.updateUserLocation(location)
-                if (result.success) {
-                    _currentLocationDisplay.value = result.locationDisplay
-                    logInfo(method, "Location saved successfully: ${result.locationDisplay}")
-                } else {
-                    logError(method, "Failed to save location: ${result.message}")
-                    _errorMessage.value = "Failed to save location: ${result.message}"
-                }
+            _placeNotSaved.value = try {
+                if (apiClient.updateUserLocation(location).success) null else PlaceNotSaved(location.displayName, known = true)
+            } catch (e: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw e
+                PlaceNotSaved(location.displayName, known = false)
             } catch (e: Exception) {
-                logError(method, "Location update failed: ${e.message}")
-                _errorMessage.value = "Failed to update location: ${e.message}"
+                PlaceNotSaved(location.displayName, known = AssistantSaid.of(e) is AssistantSaid.Declined)
             }
+            _savingPlace.value = false
+            readPlace()
         }
     }
 
     /**
-     * Clear the location search results.
+     * Clear the location search: the text and what it found.
      */
     fun clearLocationSearch() {
         locationSearchJob?.cancel()
         _locationSearchQuery.value = ""
-        _locationSearchResults.value = emptyList()
-        _locationSearchLoading.value = false
-    }
-
-    /**
-     * Load the current location display from backend API (.env file).
-     */
-    fun loadCurrentLocation() {
-        val method = "loadCurrentLocation"
-        viewModelScope.launch {
-            try {
-                val location = apiClient.getCurrentLocation()
-                if (location.configured && location.displayName != null) {
-                    _currentLocationDisplay.value = location.displayName
-                    logDebug(method, "Loaded current location: ${location.displayName}")
-                } else {
-                    _currentLocationDisplay.value = null
-                    logDebug(method, "No location configured")
-                }
-            } catch (e: Exception) {
-                logWarn(method, "Failed to load current location: ${e.message}")
-                _currentLocationDisplay.value = null
-            }
-        }
+        _places.value = LlmRead.Idle
+        _placesOpen.value = false
     }
 }

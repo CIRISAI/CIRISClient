@@ -126,6 +126,28 @@ class CommunitiesViewModelTest {
         } finally { node.stop(0) }
     }
 
+    /** Signed in to another device, this page asks its own without a session, and says that; the groups from before are gone (CSD-084). */
+    @Test
+    fun a_page_of_a_device_nobody_is_signed_in_to_says_so_and_shows_nothing() = runBlocking<Unit> {
+        val first = "https://first.example"
+        val said = ai.ciris.mobile.shared.api.FakeSessionNode.Reply(401, """{"error":"missing or malformed bearer token","reason_id":"auth.session.missing_bearer"}""")
+        val devices = ai.ciris.mobile.shared.api.FakeSessionNode(Dispatchers.Default) { hit ->
+            if (hit.bearer == null) said else ai.ciris.mobile.shared.api.FakeSessionNode.Reply(200, """{"communities":[$room],"total":1}""")
+        }
+        val client = CIRISApiClient(first, "of-the-first", devices.engine)
+        val vm = CommunitiesViewModel(client, "community") { first }.also { made += it }
+        vm.refresh().join()
+        assertEquals("Allotment", assertIs<CommunityListRead.Loaded>(vm.rooms.value).rooms.single().name)
+
+        client.updateBaseUrl("https://second.example"); client.setAccessToken("of-the-second", from = "https://second.example")
+        vm.clearSessionState()
+        assertEquals(CommunityListRead.NotAsked, vm.rooms.value)
+        vm.refresh().join()
+        val refused = assertIs<CommunityReadFailure.Refused>(assertIs<CommunityListRead.Failed>(vm.rooms.value).failure)
+        assertEquals("auth.session.missing_bearer", refused.reasonId)
+        assertTrue(devices.answered.none { it.hit.bearer == "of-the-second" })
+    }
+
     @Test
     fun every_call_goes_to_the_node_url_not_the_base_url() {
         val (node, nodeLog) = serving(mapOf("GET /v1/communities" to (200 to """{"communities":[$room],"total":1}""")))
@@ -173,6 +195,28 @@ class CommunitiesViewModelTest {
                 val sent = log.last { it.path.endsWith("/changes/assemble") }.body
                 assertTrue("\"k-ann\"" in sent && "\"k-me\"" in sent, "assemble must carry both signatures: $sent")
                 assertTrue("\"prior_persist_row_hash\":\"h1\"" in sent, "assemble must carry the envelope unchanged: $sent")
+            }
+        } finally { node.stop(0) }
+    }
+
+    /** One outcome is said at a time: a "Done" beside the refusal of the next act told two stories (CSD-102 `result`). */
+    @Test
+    fun the_last_acts_done_goes_as_the_next_one_starts() {
+        val (node, _) = serving(mapOf(
+            "GET /v1/communities" to (200 to """{"communities":[$room],"total":1}"""),
+            "GET /v1/communities/chat:room:v1:abc" to (200 to room),
+            "POST /v1/communities" to (200 to room),
+            "POST /v1/communities/chat:room:v1:abc/leave" to (403 to """{"error":"no","reason_id":"community.not_a_member"}"""),
+        ))
+        try {
+            runBlocking {
+                val vm = CommunitiesViewModel(CIRISApiClient(node.url()), "community") { node.url() }.also { made += it }
+                vm.create("Allotment", listOf("k-ann"), null)
+                awaitThat("the group is made") { !vm.busy.value && (vm.applied.value != null || vm.refusal.value != null) }
+                assertEquals("create", vm.applied.value)
+                vm.leave("chat:room:v1:abc")
+                awaitThat("the leave is answered") { !vm.busy.value && vm.refusal.value != null }
+                assertNull(vm.applied.value, "the group's \"Done\" stood beside the refusal")
             }
         } finally { node.stop(0) }
     }
@@ -395,12 +439,12 @@ class CommunitiesViewModelTest {
                     "cosign" to { vm.cosign(c, """{"op":"add","key_id":"k"}""") },
                 )
                 for ((op, go) in writes) {
-                    vm.clearRefusal(); go()
+                    vm.clearOutcome(); go()
                     awaitThat("$op settles") { !vm.busy.value && vm.refusal.value?.op == op }
                     assertEquals(false, vm.refusal.value!!.answered, "$op: a 5xx is not an answer")
                 }
                 // A bare 404 on a write: answered, with no reason id, status 404 (drawn "not served").
-                vm.clearRefusal(); vm.dissolve(c)
+                vm.clearOutcome(); vm.dissolve(c)
                 awaitThat("dissolve settles") { !vm.busy.value && vm.refusal.value?.op == "dissolve" }
                 assertEquals(404, vm.refusal.value!!.statusCode)
                 assertNull(vm.refusal.value!!.reasonId)
@@ -466,39 +510,6 @@ class CommunitiesViewModelTest {
                 assertEquals(true, vm.refusal.value!!.answered)
             }
         } finally { node.stop(0) }
-    }
-
-    @Test
-    fun edition_two_and_unread_send_nothing_to_the_duty_routes_and_edition_one_does() {
-        val hits = CopyOnWriteArrayList<String>()
-        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { ex -> hits += ex.requestURI.rawPath; ex.requestBody.readBytes(); ex.sendResponseHeaders(404, -1); ex.close() }
-            start()
-        }
-        val url = "http://127.0.0.1:${server.address.port}"
-        val before = CIRISApiClient.LOCAL_NODE_URL
-        CIRISApiClient.setLocalNodeUrl(url)
-        try {
-            runBlocking {
-                val api = CIRISApiClient(url)
-                fun ready(e: ai.ciris.mobile.shared.models.capability.NodeEdition) =
-                    DutyConferralViewModel(api) { e }.also {
-                        made += it
-                        it.setSubjectKeyId("k"); it.setHolderKeyId("h"); it.setUsbPath("/u")
-                        it.setPartial(kotlinx.serialization.json.JsonObject(emptyMap()))
-                    }
-                for (e in listOf(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2, ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN)) {
-                    val vm = ready(e)
-                    vm.load(); vm.propose(); vm.cosign()
-                    delay(400)
-                    if (e == ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN) assertEquals(DutyConferralViewModel.ERROR_EDITION_UNREAD, vm.error.value, "an unread edition says so")
-                }
-                assertTrue(hits.none { it.contains("/accord") }, "no accord or duty request on edition 2 or unread: $hits")
-                val one = ready(ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_1)
-                one.load(); one.propose(); one.cosign()
-                awaitThat("edition 1 asks the accord routes") { hits.any { it.contains("/accord") } }
-            }
-        } finally { CIRISApiClient.setLocalNodeUrl(before); server.stop(0) }
     }
 
     // ── 0.6.0 does not carry these doors: nothing is sent, and the named 501 is "not on this node" ──

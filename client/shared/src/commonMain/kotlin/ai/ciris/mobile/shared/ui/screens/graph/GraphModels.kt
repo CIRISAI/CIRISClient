@@ -4,6 +4,7 @@ import ai.ciris.api.models.GraphNode
 import ai.ciris.api.models.GraphEdge
 import ai.ciris.api.models.GraphScope
 import ai.ciris.api.models.NodeType
+import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -120,8 +121,18 @@ data class GraphDisplayState(
     val layout: GraphLayout = GraphLayout.CYLINDER,
     val isSimulationRunning: Boolean = false,
     val isLoading: Boolean = false,
-    val error: String? = null,
-    val dataVersion: Int = 0  // Increments each time data is loaded to trigger re-layout
+    /** The device was asked. Before that nothing is known of the range, and nothing says that it is empty. */
+    val asked: Boolean = false,
+    /** Why there is no picture. */
+    val failure: ReadFailure? = null,
+    /** The range holds more memories than the picture shows. */
+    val cut: Boolean = false,
+    val dataVersion: Int = 0,  // Increments each time data is loaded to trigger re-layout
+    /**
+     * Counts the steps of the settling picture. A step moves the points in place, so the list before and after it holds
+     * the same objects and compares as equal: without this no step would reach the screen until the last one.
+     */
+    val step: Int = 0
 ) {
     val selectedNode: GraphNodeDisplay?
         get() = selectedNodeId?.let { id -> nodes.find { it.id == id } }
@@ -129,15 +140,15 @@ data class GraphDisplayState(
     val nodeMap: Map<String, GraphNodeDisplay> by lazy {
         nodes.associateBy { it.id }
     }
+
+    /** This picture after the points were moved in place by one step. */
+    fun moved(): GraphDisplayState = copy(step = step + 1)
 }
 
 /**
- * Filter options for graph data.
- * Note: scope is non-nullable because cross-scope edges are not supported,
- * so we always display one scope at a time.
+ * Filter options for graph data. The picture is of all four scopes at once.
  */
 data class GraphFilter(
-    val scope: GraphScope = GraphScope.LOCAL,
     val nodeTypes: Set<NodeType> = emptySet(),
     val hours: Int = 168,  // 1 week default
     val searchQuery: String = "",

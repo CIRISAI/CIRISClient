@@ -16,6 +16,9 @@ fun isLoopbackUrl(url: String): Boolean {
     // CIRISClient#316).
     val authority = afterScheme.takeWhile { it != '/' && it != '?' && it != '#' }.substringAfterLast('@')
     val host = if (authority.startsWith("[")) {
+        // Behind the bracket stands a port or nothing: `[::1].example` is no name of this device.
+        val behind = authority.substringAfter(']', "?")
+        if (behind.isNotEmpty() && !behind.startsWith(":")) return false
         authority.substringAfter('[').substringBefore(']')
     } else {
         authority.substringBefore(':')

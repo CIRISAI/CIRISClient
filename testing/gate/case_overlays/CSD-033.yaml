@@ -1,0 +1,27 @@
+merge:
+  inputs:
+    local:
+      # A made-up peer, in the form the assistant reads (its logic/utils/node_code_codec.py): key id `csd-case-peer`, alias "Case peer",
+      # no address, and a public key nobody has the other half of. It is kept in this home's assistant and nobody is asked for it.
+      code: {example: CIRIS-V1-AGK6-R3FA-7B4R-XBEO-LE22-RDBA-GUP3-UI2E-SEVY-MKAG-TNSJ-45RT-EHWG-TFPI-5SQP-Q6I3-QSHF-SNNI-RQQD-KH52-ENCJ-CK4G-FADJ-WZE6-OYZS-D3DJ-BVRX-GZBN-MNQX-GZJN-OBSW-K4QA-BFBW-C43F-EBYG-KZLS-GJKA}
+    reads:
+      peers:
+        answers:
+          known:  {real: peer, carries: {answer: listed, organic: true, canonical: false}}
+          nobody: {status: 200, body: {peers: [], total: 0}, carries: {answer: listed, organic: false, canonical: false}}       # federation_peers.rs:531
+          # auth/operator_gate.rs:35 and federation_peers.rs:201: only an app that reads another node is ever told this. No reason id
+          # is sent; the sentence is the bundle's `auth.not_the_owner`, which the card names for it.
+          not_the_owner:
+            status: 403
+            keyed_on: none
+            words: You are signed in, but not as this device's owner
+            body: {error: federation peer sideband writes require the owner (SYSTEM_ADMIN) role}
+            carries: {answer: declined, organic: false, canonical: false}
+    writes:
+      add_peer:
+        only_with: agent                    # the assistant's own route (routes/system/peers.py:250); the app doesn't ask a device without one
+        refused:                            # peers.py:276
+          status: 400
+          keyed_on: error
+          reasons: [INVALID_NODE_CODE]
+          body: {subtype: MALFORMED, detail: "NodeCode does not start with 'CIRIS-V1-' (or its undashed equivalent)"}

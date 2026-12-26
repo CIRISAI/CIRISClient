@@ -10,7 +10,6 @@ import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.ui.theme.Ground
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +68,9 @@ internal object FirstRunKit {
      * last one when the scene closes. The [Image] [frames] returns is valid until the
      * next [frames] call or [close].
      */
-    class Scene(widthDp: Int, heightDp: Int, density: Float, fontScale: Float = 1f, content: @Composable () -> Unit) : AutoCloseable {
+    class Scene(
+        widthDp: Int, heightDp: Int, density: Float, fontScale: Float = 1f, content: @Composable () -> Unit,
+    ) : AutoCloseable {
         val widthPx = (widthDp * density).toInt()
         val heightPx = (heightDp * density).toInt()
         private val scene = ImageComposeScene(widthPx, heightPx, Density(density, fontScale), content = content)

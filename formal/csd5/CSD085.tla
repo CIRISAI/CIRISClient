@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 5014 distinct states with this model; TLC
+   The Python explorer reaches 4048 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -95,7 +95,7 @@ Outcome_anchor ==
 
 Edit_node_code ==
     /\ st.sheet = "none"
-    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
+    /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_node_code /\ (c = "blank"))
@@ -103,7 +103,7 @@ Edit_node_code ==
 
 Edit_pin ==
     /\ st.sheet = "none"
-    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
+    /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_pin /\ (c = "blank"))
@@ -111,7 +111,7 @@ Edit_pin ==
 
 Edit_display_name ==
     /\ st.sheet = "none"
-    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
+    /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))
     /\ (st.w_claim # "pending")
     /\ \E c \in {"blank", "filled"} :
          /\ ~(c = st.l_display_name /\ (c = "blank"))
@@ -143,8 +143,8 @@ Press_refused_help ==
 
 Press_claim_node ==
     /\ st.sheet = "none"
-    /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
-    /\ (st.w_claim # "pending")
+    /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))
+    /\ ((((st.r_signer = "ok") /\ (st.w_claim # "pending")) /\ (st.l_node_code # "blank")) /\ (st.l_pin # "blank"))
     /\ st' \in {Norm(t) : t \in {Start_claim(Set_claim_result_none(st))}}
 
 Press_back ==
@@ -199,10 +199,10 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_deferrals_seen # "idle" => Match_deferrals_seen(st))
     /\ (st.r_owned # "idle" => Match_owned(st))
 Inv_L12_claim_from_claim_node_shown_is_sent ==
-    (st.sheet = "none" /\ ((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))) /\ (st.w_claim # "pending")) =>
-    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
-    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
-    /\ (((st.r_signer = "ok") /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true"))))))
+    (st.sheet = "none" /\ ((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))) /\ ((((st.r_signer = "ok") /\ (st.w_claim # "pending")) /\ (st.l_node_code # "blank")) /\ (st.l_pin # "blank"))) =>
+    /\ (((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
+    /\ (((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
+    /\ (((st.r_age_seen = "failed") \/ ((st.r_age_seen = "ok") /\ (~(st.c_age_seen_minor = "true")))))
 Inv_L3_drawn_only_when_answered ==
     ((st.w_anchor = "pending") => st.w_anchor = "pending")
 ================================================================

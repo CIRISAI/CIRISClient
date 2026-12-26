@@ -88,7 +88,7 @@ class FinalGenesisViewModelTest {
     private val nodes = mutableListOf<Node>()
     private fun node(routes: Map<String, List<Pair<Int, String>>>) = Node(routes).also { nodes += it }
     private fun vm(n: Node) = FinalGenesisViewModel(
-        CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner") },
+        CIRISApiClient(baseUrl = "http://127.0.0.1:9").also { it.setAccessToken("owner", from = it.baseUrl) },
         nodeUrl = { n.url },
     ).also { made += it }
 

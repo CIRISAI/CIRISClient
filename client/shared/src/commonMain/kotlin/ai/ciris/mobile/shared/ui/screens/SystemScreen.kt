@@ -10,10 +10,12 @@ import ai.ciris.mobile.shared.models.NodeStateReadout
 import ai.ciris.mobile.shared.models.OperatorBand
 import ai.ciris.mobile.shared.models.OperatorMessage
 import ai.ciris.mobile.shared.models.OperatorSource
+import ai.ciris.mobile.shared.models.TelemetryOverview
 import ai.ciris.mobile.shared.models.TracePlaneReading
 import ai.ciris.mobile.shared.models.TracePlaneStanding
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
+import ai.ciris.mobile.shared.platform.testableResting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -42,7 +44,9 @@ import ai.ciris.mobile.shared.ui.theme.SemanticColors
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import kotlin.math.roundToInt
 
 /**
  * System management and control screen
@@ -52,13 +56,14 @@ import ai.ciris.mobile.shared.ui.primitives.StateBlock
  * - System health overview
  * - Resource usage (CPU, Memory, Disk)
  * - Environmental impact metrics
- * - Services health grid
  * - The agent's processor state, READ-ONLY, with a way to Runtime. Pause and
  *   resume used to be here too — a second door onto
  *   `POST /v1/system/runtime/{action}` (CSD-024 / CSD-025 dedup). Runtime owns
  *   that act; this screen says the state and links there.
  * - Active channels display
- * - **The operator surface (`GET /v1/node/state`)** — CIRISServer#356/#369/#370
+ * - **What the node says of itself (`GET /v1/node/state`)** — a card for each
+ *   block of an edition-2 answer (CIRISServer#912, [NodePlaneCards]); 0.5's
+ *   operator surface for a 0.5 answer (CIRISServer#356/#369/#370)
  *
  * The node-state band is the FIRST thing on this screen, above the telemetry,
  * and it is never replaced by the telemetry spinner. That placement is the
@@ -81,10 +86,13 @@ fun SystemScreen(
      * healthy zero — the collapse this whole surface exists to prevent.
      */
     nodeState: NodeStateReadout = NodeStateReadout.Loading,
+    /** The probed mode names no AI assistant here. False while the mode is not known: that is not "none". */
+    noAssistant: Boolean = false,
     /** This install's versions and its upgrade (plan 2.6), shown where an agent says (CIRISAgent 2.24). */
     install: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
+        modifier = systemStateTags(systemData, nodeState),
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.nav_system")) },
@@ -109,18 +117,7 @@ fun SystemScreen(
                         Spacer(Modifier.width(56.dp))
                     }
                 },
-                actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isLoading,
-                        modifier = Modifier.testableClickable("btn_system_refresh") { onRefresh() }
-                    ) {
-                        Icon(
-                            imageVector = CIRISIcons.refresh,
-                            contentDescription = localizedString("mobile.common_refresh")
-                        )
-                    }
-                },
+                actions = { RefreshAction("btn_system_refresh", isLoading, onRefresh) },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -150,56 +147,48 @@ fun SystemScreen(
             }
             install?.let { item { it() } }
 
-            if (isLoading && systemData.health == null) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else {
-                // System Overview — the health is the node's too; uptime and
-                // CPU are the agent's, so a bare node shows "—", not "N/A".
-                item {
-                    SystemOverviewCard(
-                        health = systemData.health,
-                        uptime = systemData.uptime,
-                        memoryMb = systemData.memoryMb,
-                        cpuPercent = systemData.cpuPercent
-                    )
-                }
+            // System Overview — the health is the node's too; uptime is the
+            // agent's, so a bare node shows "—", not "N/A".
+            item {
+                SystemOverviewCard(
+                    health = systemData.health,
+                    healthState = systemData.healthState,
+                    uptimeSeconds = systemData.overview?.uptimeSeconds,
+                )
+            }
 
-                if (!systemData.agentAttached) {
-                    // No agent: the agent half is not drawn, and the screen
-                    // says why instead of drawing zeros (CSD-025 §6.1).
-                    item {
-                        StateBlock(
-                            state = ListState.Empty(
-                                localizedString("mobile.system_agent_half_absent"),
-                                glyph = GlyphName.INFO,
-                            ),
-                            tag = "system_agent_half_absent",
-                        )
-                    }
+            if (noAssistant) {
+                // No agent: the agent half is not drawn, and the screen
+                // says why instead of drawing zeros (CSD-025 §6.1).
+                item {
+                    StateBlock(
+                        state = ListState.Empty(
+                            localizedString("mobile.system_agent_half_absent"),
+                            glyph = GlyphName.INFO,
+                        ),
+                        tag = "system_agent_half_absent",
+                    )
                 }
             }
 
             val agentFailure = systemData.agentReadFailure
-            if (systemData.agentAttached && agentFailure != null) {
+            if (systemData.agentAttached && systemData.agentLoading) {
+                item {
+                    StateBlock(state = ListState.Loading, tag = "state_system_agent__loading")
+                }
+            } else if (systemData.agentAttached && agentFailure != null) {
                 item {
                     ReadFailureBlock(
                         failure = agentFailure,
                         tagPrefix = "system_agent",
-                        notOnThisNode = localizedString("mobile.state_not_on_this_node"),
+                        refusedTag = "state_system_agent__refused",
+                        notOnThisNode = localizedString("mobile.telemetry_not_on_this_node"),
                     )
                 }
             }
 
-            if (systemData.agentAttached && agentFailure == null && !(isLoading && systemData.health == null)) {
+            val overview = systemData.overview
+            if (systemData.agentState == "populated" && overview != null) {
                 // Resource Usage
                 item {
                     Text(
@@ -211,10 +200,10 @@ fun SystemScreen(
 
                 item {
                     ResourceUsageCard(
-                        cpuPercent = systemData.cpuPercent,
-                        memoryMb = systemData.memoryMb,
-                        memoryPercent = systemData.memoryPercent,
-                        diskUsedMb = systemData.diskUsedMb
+                        cpuPercent = overview.cpuPercent?.roundToInt(),
+                        memoryMb = overview.memoryMb,
+                        diskUsedMb = overview.diskUsedMb,
+                        modifier = Modifier.testable("card_system_resources"),
                     )
                 }
 
@@ -229,11 +218,11 @@ fun SystemScreen(
 
                 item {
                     EnvironmentalImpactCard(
-                        carbonGrams = systemData.carbonGrams,
-                        energyKwh = systemData.energyKwh,
-                        costCents = systemData.costCents,
-                        tokensLastHour = systemData.tokensLastHour,
-                        tokens24h = systemData.tokens24h,
+                        carbonGrams = overview.carbonLastHourGrams,
+                        energyKwh = overview.energyLastHourKwh,
+                        costCents = overview.costLastHourCents,
+                        tokensLastHour = overview.tokensLastHour?.toLong(),
+                        tokens24h = overview.tokens24h?.toLong(),
                         modifier = Modifier.testable("system_environmental"),
                     )
                 }
@@ -254,27 +243,20 @@ fun SystemScreen(
                     )
                 }
 
-                // Services Health
-                if (systemData.services.isNotEmpty()) {
+                // Active Channels — a failed read is said, not drawn as "none".
+                if (systemData.channelsLoading) {
                     item {
-                        Text(
-                            text = localizedString("mobile.system_services_health", mapOf("count" to systemData.services.size.toString())),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    item {
-                        ServicesHealthGrid(services = systemData.services)
+                        StateBlock(state = ListState.Loading, tag = "state_system_channels__loading", inline = true)
                     }
                 }
-
-                // Active Channels — a failed read is said, not drawn as "none".
                 systemData.channelsFailure?.let { failure ->
                     item {
                         ReadFailureBlock(
                             failure = failure,
                             tagPrefix = "system_channels",
+                            refusedTag = "state_system_channels__refused",
+                            // The AI assistant is there, it was just asked: what it doesn't have is the list.
+                            notOnThisNode = localizedString("mobile.system_channels_not_listed"),
                             inline = true,
                         )
                     }
@@ -289,7 +271,7 @@ fun SystemScreen(
                     }
 
                     items(systemData.channels) { channel ->
-                        ChannelCard(channel = channel, modifier = Modifier.testable("system_channels"))
+                        ChannelCard(channel = channel, modifier = Modifier.testable("row_system_channel.${channel.channelId}", channel.displayName))
                     }
                 }
             }
@@ -301,27 +283,42 @@ fun SystemScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SystemOverviewCard(
     health: String?,
-    uptime: String?,
-    memoryMb: Int,
-    cpuPercent: Int,
+    healthState: String,
+    uptimeSeconds: Double?,
     modifier: Modifier = Modifier
 ) {
+    val uptime = durationWord(uptimeSeconds)
     Card(modifier = modifier.fillMaxWidth()) {
-        Row(
+        // The health's own read: still out, or failed, it has no verdict to draw.
+        when (healthState) {
+            "loading" -> StateBlock(state = ListState.Loading, tag = "state_system_health__loading", inline = true)
+            "error" -> StateBlock(
+                state = ListState.Error(localizedString("mobile.state_read_failed"), localizedString("mobile.state_read_failed_body")),
+                tag = "state_system_health__error",
+                inline = true,
+            )
+        }
+        // What has no room beside the other stands under it.
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Health status
-            Column(
+            if (healthState == "populated") Column(
+                modifier = Modifier.padding(horizontal = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 val healthColor = getHealthColor(health)
+                val verdict = healthWord(health)
                 Surface(
+                    modifier = Modifier.testableResting(tag = "chip_system_verdict", text = verdict),
                     color = healthColor.copy(alpha = 0.2f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
@@ -337,7 +334,7 @@ private fun SystemOverviewCard(
                             tint = healthColor
                         )
                         Text(
-                            text = health?.uppercase() ?: "UNKNOWN",
+                            text = verdict,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = healthColor
@@ -353,10 +350,11 @@ private fun SystemOverviewCard(
 
             // Uptime
             Column(
+                modifier = Modifier.padding(horizontal = 4.dp).testable("stat_system_uptime", uptime),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = uptime ?: NOT_READ,
+                    text = uptime,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -372,10 +370,9 @@ private fun SystemOverviewCard(
 
 @Composable
 private fun ResourceUsageCard(
-    cpuPercent: Int,
-    memoryMb: Int,
-    memoryPercent: Int?,
-    diskUsedMb: Double,
+    cpuPercent: Int?,
+    memoryMb: Double?,
+    diskUsedMb: Double?,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -388,38 +385,25 @@ private fun ResourceUsageCard(
             // CPU
             ResourceBar(
                 label = localizedString("mobile.telemetry_cpu_usage"),
-                value = "$cpuPercent%",
-                progress = cpuPercent / 100f,
-                color = getUsageColor(cpuPercent)
+                value = percentWord(cpuPercent),
+                percent = cpuPercent,
+                tag = "stat_system_cpu",
             )
 
-            // Memory
+            // Memory and disk: the overview carries no total, so there is no share of it to draw.
             ResourceBar(
                 label = localizedString("mobile.telemetry_memory_usage"),
-                value = "$memoryMb MB",
-                progress = (memoryPercent ?: 0) / 100f,
-                color = getUsageColor(memoryPercent ?: 0),
-                subtitle = memoryPercent?.let { "$it% utilized" }
+                value = megabytesWord(memoryMb),
+                percent = null,
+                tag = "stat_system_memory",
             )
 
-            // Disk
-            val diskGb = diskUsedMb / 1024.0
-            val diskDisplay = if (diskGb >= 1.0) "${((diskGb * 10).toInt() / 10.0)} GB" else "${diskUsedMb.toInt()} MB"
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = localizedString("mobile.system_disk"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = diskDisplay,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = SemanticColors.Default.success
-                )
-            }
+            ResourceBar(
+                label = localizedString("mobile.system_disk"),
+                value = diskWord(diskUsedMb),
+                percent = null,
+                tag = "stat_system_disk",
+            )
         }
     }
 }
@@ -428,13 +412,13 @@ private fun ResourceUsageCard(
 private fun ResourceBar(
     label: String,
     value: String,
-    progress: Float,
-    color: Color,
-    subtitle: String? = null,
+    /** The share in use, when it was sent: the bar and its colour. */
+    percent: Int?,
+    tag: String,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testable(tag, value),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
@@ -450,35 +434,29 @@ private fun ResourceBar(
                 text = value,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
-                color = color
+                color = if (percent != null) getUsageColor(percent) else Color.Unspecified
             )
         }
-        LinearProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
+        if (percent != null) LinearProgressIndicator(
+            progress = { (percent / 100f).coerceIn(0f, 1f) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(RoundedCornerShape(4.dp)),
-            color = color,
+            color = getUsageColor(percent),
             trackColor = MaterialTheme.colorScheme.surfaceVariant,
         )
-        subtitle?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EnvironmentalImpactCard(
-    carbonGrams: Double,
-    energyKwh: Double,
-    costCents: Double,
-    tokensLastHour: Int,
-    tokens24h: Int,
+    carbonGrams: Double?,
+    energyKwh: Double?,
+    costCents: Double?,
+    tokensLastHour: Long?,
+    tokens24h: Long?,
     modifier: Modifier = Modifier
 ) {
     Card(modifier = modifier.fillMaxWidth()) {
@@ -488,33 +466,37 @@ private fun EnvironmentalImpactCard(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Impact metrics row
-            Row(
+            // Impact metrics row. A tile that finds no room beside the others goes under them; in a plain row the last one, the cost, was left without any.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // CO2
                 ImpactCard(
                     icon = CIRISIcons.globe,  // Earth/Globe
-                    value = "${formatDecimal(carbonGrams / 1000, 3)} kg",
+                    value = unitWord("mobile.unit_kg", carbonGrams?.let { decimalWord(it / 1000, 3) }),
                     label = localizedString("mobile.telemetry_co2_hour"),
-                    color = SemanticColors.Default.success
+                    color = SemanticColors.Default.success,
+                    tag = "stat_system_carbon",
                 )
 
                 // Energy
                 ImpactCard(
                     icon = CIRISIcons.lightning,  // Lightning bolt
-                    value = "${formatDecimal(energyKwh, 4)} kWh",
+                    value = unitWord("mobile.unit_kwh", energyKwh?.let { decimalWord(it, 4) }),
                     label = localizedString("mobile.telemetry_energy_hour"),
-                    color = SemanticColors.Default.info
+                    color = SemanticColors.Default.info,
+                    tag = "stat_system_energy",
                 )
 
                 // Cost
                 ImpactCard(
                     icon = CIRISIcons.wallet,  // Dollar/Wallet
-                    value = "$${formatDecimal(costCents / 100, 2)}",
+                    value = unitWord("mobile.unit_dollars", costCents?.let { decimalWord(it / 100, 2) }),
                     label = localizedString("mobile.telemetry_cost_hour"),
-                    color = SemanticColors.Default.accentTertiary
+                    color = SemanticColors.Default.accentTertiary,
+                    tag = "stat_system_cost",
                 )
             }
 
@@ -527,12 +509,13 @@ private fun EnvironmentalImpactCard(
                 fontWeight = FontWeight.Medium
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = tokens24h)
-                TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = tokensLastHour)
+                TokenMetric(label = localizedString("mobile.telemetry_tokens_24h"), value = countWord(tokens24h), tag = "stat_system_tokens_24h")
+                TokenMetric(label = localizedString("mobile.telemetry_tokens_hour"), value = countWord(tokensLastHour), tag = "stat_system_tokens_hour")
             }
         }
     }
@@ -544,10 +527,11 @@ private fun ImpactCard(
     value: String,
     label: String,
     color: Color,
+    tag: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
         color = color.copy(alpha = 0.1f),
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -579,11 +563,12 @@ private fun ImpactCard(
 @Composable
 private fun TokenMetric(
     label: String,
-    value: Int,
+    value: String,
+    tag: String,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
+        modifier = modifier.padding(horizontal = 4.dp).testable(tag, value),
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(8.dp)
     ) {
@@ -592,7 +577,7 @@ private fun TokenMetric(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = value.toString(),
+                text = value,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -611,7 +596,8 @@ private fun ProcessorReadCard(
     onOpenRuntime: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(modifier = modifier.fillMaxWidth().testable("system_processor", cognitiveState ?: NOT_READ)) {
+    val state = cognitiveStateWord(cognitiveState)
+    Card(modifier = modifier.fillMaxWidth().testable("system_processor", state)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -625,7 +611,9 @@ private fun ProcessorReadCard(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = cognitiveState ?: NOT_READ,
+                    text = state,
+                    // The em dash is not a state.
+                    modifier = if (cognitiveState != null) Modifier.testableResting(tag = "chip_system_cognitive_state", text = state) else Modifier,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = getCognitiveStateColor(cognitiveState ?: "")
@@ -664,128 +652,6 @@ private fun ProcessorReadCard(
 }
 
 @Composable
-private fun ServicesHealthGrid(
-    services: List<SystemServiceInfo>,
-    modifier: Modifier = Modifier
-) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Status legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                StatusLegendItem(color = SemanticColors.Default.success, label = localizedString("mobile.services_healthy"))
-                StatusLegendItem(color = SemanticColors.Default.warning, label = localizedString("mobile.services_degraded"))
-                StatusLegendItem(color = SemanticColors.Default.error, label = localizedString("mobile.services_unhealthy"))
-            }
-
-            HorizontalDivider()
-
-            // Services grid (2 columns)
-            val chunkedServices = services.chunked(2)
-            chunkedServices.forEach { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    row.forEach { service ->
-                        ServiceChip(
-                            service = service,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    // Fill empty space if odd number
-                    if (row.size == 1) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusLegendItem(
-    color: Color,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun ServiceChip(
-    service: SystemServiceInfo,
-    modifier: Modifier = Modifier
-) {
-    val semantic = SemanticColors.Default
-    val color = when {
-        service.healthy -> semantic.success
-        service.available -> semantic.warning
-        else -> semantic.error
-    }
-
-    Surface(
-        modifier = modifier,
-        color = color.copy(alpha = 0.1f),
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(color)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = service.name,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-                service.serviceType?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun ChannelCard(
     channel: SystemChannelInfo,
     modifier: Modifier = Modifier
@@ -810,12 +676,14 @@ private fun ChannelCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = localizedString("mobile.system_channel_messages", mapOf("count" to channel.messageCount.toString())),
+                    text = localizedString("mobile.system_channel_messages", mapOf("count" to countWord(channel.messageCount))),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Box(
+            // Active or not is what the AI assistant says of it: where it said neither, neither is drawn.
+            if (channel.isActive == null) Text(NOT_READ, style = MaterialTheme.typography.bodyMedium)
+            else Box(
                 modifier = Modifier
                     .size(12.dp)
                     .clip(CircleShape)
@@ -970,11 +838,15 @@ private fun OperatorFactRow(
 }
 
 /**
- * The whole operator surface, top of the System screen.
+ * What the node says of itself, top of the System screen.
  *
- * Five arms, and the four non-[NodeStateReadout.Present] ones are deliberately
- * NOT drawn as bands: an unreachable node has no band, and dressing it as red
- * would be a fabricated reading.
+ * Only a 0.5 node's answer ([NodeStateReadout.Present]) is drawn as a band: an
+ * edition-2 node names none and has a card for each block it sent, and an
+ * unreachable node has no reading at all, so dressing it as red would be a
+ * fabricated one. A read that failed is one state whatever
+ * failed, and says what did: no answer, an answer that is not the reading, or a
+ * body nobody understood. What the answer or the error said in English is in
+ * the log.
  */
 @Composable
 private fun NodeStateSection(readout: NodeStateReadout, modifier: Modifier = Modifier) {
@@ -991,33 +863,29 @@ private fun NodeStateSection(readout: NodeStateReadout, modifier: Modifier = Mod
             is NodeStateReadout.Loading -> NotABandCard(
                 title = localizedString("operator_ui.reading_title"),
                 body = localizedString("operator_ui.reading_body"),
-                detail = null,
                 testTagName = "node_state_loading"
             )
             is NodeStateReadout.Unreachable -> NotABandCard(
                 title = localizedString("operator_ui.unreachable_title"),
                 body = localizedString("operator_ui.unreachable_body"),
-                detail = readout.detail,
-                testTagName = "node_state_unreachable"
+                testTagName = "state_system_node_state__error"
             )
             is NodeStateReadout.Refused -> NotABandCard(
                 title = localizedString("operator_ui.refused_title"),
-                body = localizedString("operator_ui.refused_body"),
-                detail = "HTTP ${readout.status} — ${readout.detail}",
+                body = localizedString(readout.textKey),
                 testTagName = "node_state_refused"
             )
-            is NodeStateReadout.NotOffered -> NotABandCard(
-                title = localizedString("operator_ui.not_offered_title"),
-                body = localizedString("operator_ui.not_offered_body"),
-                detail = null,
-                testTagName = "node_state_not_offered"
+            is NodeStateReadout.Failed -> NotABandCard(
+                title = localizedString("mobile.state_read_failed"),
+                body = localizedString(readout.because ?: "mobile.state_read_failed_body"),
+                testTagName = "state_system_node_state__error"
             )
             is NodeStateReadout.Malformed -> NotABandCard(
                 title = localizedString("operator_ui.malformed_title"),
                 body = localizedString("operator_ui.malformed_body"),
-                detail = readout.detail,
-                testTagName = "node_state_malformed"
+                testTagName = "state_system_node_state__error"
             )
+            is NodeStateReadout.Planes -> NodePlaneCards(readout.planes)
             is NodeStateReadout.Present -> NodeStatePresent(readout.state)
         }
     }
@@ -1032,13 +900,13 @@ private fun NodeStateSection(readout: NodeStateReadout, modifier: Modifier = Mod
  * answered. This is "no answer", and it says so in words.
  */
 @Composable
-private fun NotABandCard(title: String, body: String, detail: String?, testTagName: String) {
+private fun NotABandCard(title: String, body: String, testTagName: String) {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .border(1.dp, neutral.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-            .testable(testTagName),
+            .testable(testTagName, "$title\n$body"),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
@@ -1065,18 +933,11 @@ private fun NotABandCard(title: String, body: String, detail: String?, testTagNa
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            detail?.takeIf { it.isNotBlank() }?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = neutral.copy(alpha = 0.8f)
-                )
-            }
         }
     }
 }
 
-/** A real reading from a reachable node. Only here does a band mean anything. */
+/** A 0.5 node's reading, from a reachable node. Only here does a band mean anything. */
 @Composable
 private fun NodeStatePresent(state: NodeOperatorState) {
     // The roll-up headline. persist's band, carried; the sentence is the
@@ -1206,7 +1067,6 @@ private fun TracePlaneCard(reading: TracePlaneReading?) {
         NotABandCard(
             title = localizedString("operator_ui.trace_plane"),
             body = localizedString("operator_ui.reading_absent"),
-            detail = null,
             testTagName = "node_state_trace_absent"
         )
         return
@@ -1369,7 +1229,6 @@ private fun IngestCard(reading: IngestReading?) {
         NotABandCard(
             title = localizedString("operator_ui.ingest"),
             body = localizedString("operator_ui.reading_absent"),
-            detail = null,
             testTagName = "node_state_ingest_absent"
         )
         return
@@ -1423,7 +1282,7 @@ private fun IngestCard(reading: IngestReading?) {
                 reading.refusalsPerHour?.let {
                     OperatorFactRow(
                         label = localizedString("operator_ui.refusals_per_hour"),
-                        value = formatDecimal(it, 1),
+                        value = decimalWord(it, 1),
                         valueColor = color
                     )
                 }
@@ -1649,10 +1508,22 @@ private fun AbsentSourcesCard(absent: List<OperatorSource>) {
 }
 
 // Helper functions
+
+/** The node's verdict in the person's language; one this app has no word for as it was sent, and "—" where none was. */
+@Composable
+private fun healthWord(health: String?): String = when (health?.lowercase()) {
+    null, "" -> NOT_READ
+    "ok", "healthy" -> localizedString("mobile.services_healthy")
+    "degraded" -> localizedString("mobile.services_degraded")
+    "unhealthy" -> localizedString("mobile.services_unhealthy")
+    else -> health
+}
+
 private fun getHealthColor(health: String?): Color {
     val semantic = SemanticColors.Default
     return when (health?.lowercase()) {
-        "healthy" -> semantic.success
+        // `ok` is what a well node says (CIRISServer src/degradation.rs), `healthy` an AI assistant's word for it.
+        "ok", "healthy" -> semantic.success
         "degraded" -> semantic.warning
         "unhealthy" -> semantic.error
         else -> Color.Gray
@@ -1661,7 +1532,7 @@ private fun getHealthColor(health: String?): Color {
 
 private fun getHealthIcon(health: String?): ImageVector {
     return when (health?.lowercase()) {
-        "healthy" -> CIRISIcons.check
+        "ok", "healthy" -> CIRISIcons.check
         "degraded" -> CIRISIcons.warning
         "unhealthy" -> CIRISIcons.xmark
         else -> CIRISIcons.question
@@ -1699,26 +1570,27 @@ data class SystemScreenData(
      * the caller says there is an agent.
      */
     val agentAttached: Boolean = false,
+    /** The health read failed: there is no verdict, and none is made up. */
+    val healthFailure: ReadFailure? = null,
+    /** Each block's read is out and was asked by the opening or the person: its last answer is not drawn as this one's. */
+    val healthLoading: Boolean = true,
+    val agentLoading: Boolean = true,
+    val channelsLoading: Boolean = true,
+    /** What the AI assistant sent of itself; null while it is not read. A null in it was not sent, and draws as "—". */
+    val overview: TelemetryOverview? = null,
     /** The agent half's telemetry read failed: said, and no zero drawn. */
     val agentReadFailure: ReadFailure? = null,
-    val uptime: String? = null,
-    val memoryMb: Int = 0,
-    /** Null: `/v1/telemetry/overview` carries no memory percentage. */
-    val memoryPercent: Int? = null,
-    val cpuPercent: Int = 0,
-    val diskUsedMb: Double = 0.0,
-    val carbonGrams: Double = 0.0,
-    val energyKwh: Double = 0.0,
-    val costCents: Double = 0.0,
-    val tokensLastHour: Int = 0,
-    val tokens24h: Int = 0,
     /** Null when no reading carried one — never a defaulted "WORK". */
     val cognitiveState: String? = null,
-    val services: List<SystemServiceInfo> = emptyList(),
     val channels: List<SystemChannelInfo> = emptyList(),
     /** The channels read failed — distinct from "no channels". */
     val channelsFailure: ReadFailure? = null,
-)
+) {
+    /** How each block stands, by CSD-025's names. */
+    val healthState: String get() = if (healthLoading) "loading" else if (healthFailure != null) "error" else "populated"
+    val agentState: String get() = if (agentLoading) "loading" else agentReadFailure?.stateWord() ?: "populated"
+    val channelsState: String get() = if (channelsLoading) "loading" else channelsFailure?.stateWord() ?: "populated"
+}
 
 /**
  * A cognitive state as read, or null. The client's health mapper writes
@@ -1728,48 +1600,30 @@ data class SystemScreenData(
 fun knownCognitiveState(raw: String?): String? =
     raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("UNKNOWN", ignoreCase = true) }?.uppercase()
 
-data class SystemServiceInfo(
-    val name: String,
-    val healthy: Boolean,
-    val available: Boolean,
-    val serviceType: String? = null,
-    val capabilities: List<String> = emptyList()
-)
-
 data class SystemChannelInfo(
     val channelId: String,
     val displayName: String,
     val channelType: String,
-    val isActive: Boolean,
-    val messageCount: Int = 0,
-    val lastActivity: String? = null
+    /** Null where the AI assistant did not say. */
+    val isActive: Boolean?,
+    val messageCount: Int? = null,
 )
 
 /**
- * Format a double value with the specified number of decimal places.
- * KMP-compatible replacement for String.format("%.Xf", value)
+ * The four blocks' own tags: each says how its read stands, by CSD-025's names. They sit on the page, because an item of
+ * the list leaves with a scroll. A timed read keeps the last answer, and says nothing here.
  */
-private fun formatDecimal(value: Double, decimals: Int): String {
-    val multiplier = when (decimals) {
-        1 -> 10.0
-        2 -> 100.0
-        3 -> 1000.0
-        4 -> 10000.0
-        5 -> 100000.0
-        else -> 10.0.let { base -> (1..decimals).fold(1.0) { acc, _ -> acc * base } }
+private fun systemStateTags(data: SystemScreenData, nodeState: NodeStateReadout): Modifier {
+    val node = when (nodeState) {
+        is NodeStateReadout.Loading -> "loading"
+        is NodeStateReadout.Planes, is NodeStateReadout.Present -> "populated"
+        is NodeStateReadout.Refused -> "refused"
+        is NodeStateReadout.Unreachable, is NodeStateReadout.Failed, is NodeStateReadout.Malformed -> "error"
     }
-    val rounded = (value * multiplier).toLong() / multiplier
-    val str = rounded.toString()
-    // Ensure we have enough decimal places
-    val dotIndex = str.indexOf('.')
-    return if (dotIndex < 0) {
-        "$str.${"0".repeat(decimals)}"
-    } else {
-        val currentDecimals = str.length - dotIndex - 1
-        if (currentDecimals < decimals) {
-            str + "0".repeat(decimals - currentDecimals)
-        } else {
-            str
-        }
+    val tags = Modifier.testable("state_system_node_state", node).testable("state_system_health", data.healthState)
+    return when {
+        !data.agentAttached -> tags
+        data.agentState != "populated" -> tags.testable("state_system_agent", data.agentState)
+        else -> tags.testable("state_system_agent", data.agentState).testable("state_system_channels", data.channelsState)
     }
 }

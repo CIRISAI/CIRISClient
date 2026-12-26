@@ -162,7 +162,7 @@ class OpenReadsTest {
         ask(2, "asked while the claim is out")
         claim.await()
         ask(3, "claimed: neither the one from before it nor the one from during it")
-        client.setAccessToken("owner-session")
+        client.setAccessToken("owner-session", from = client.baseUrl)
         ask(4, "signed in")
         client.resetAccount()
         ask(5, "started over")
@@ -183,15 +183,15 @@ class OpenReadsTest {
             assertEquals(before + 1, slow.gets("/v1/contacts").size, what)
         }
         advanceTimeBy(100)
-        client.setAccessToken("session-b")
+        client.setAccessToken("session-b", from = client.baseUrl)
         ask("another person signed in")
         assertEquals("session-b", slow.gets("/v1/contacts").last().bearer)
         client.clearAccessToken()
         ask("signed out")
-        client.setAccessToken("session-b")
+        client.setAccessToken("session-b", from = client.baseUrl)
         ask("signed in again, with the same session")
-        ask("another node", "http://other-node.test:4243")
-        client.updateBaseUrl("http://other-node.test:4243")
+        ask("another node", "https://other-node.test:4243")
+        client.updateBaseUrl("https://other-node.test:4243")
         ask("the client moved to another node")
         val opened = slow.gets("/v1/contacts").size
         waiting += async { client.listContacts(slow.node.url) }

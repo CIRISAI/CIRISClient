@@ -42,6 +42,10 @@ lang	key	reason
 *	mobile.settings_provider_together	Together AI, a company name
 *	mobile.setup_privacy_unit_gb	GB, the unit
 *	mobile.setup_privacy_unit_mb	MB, the unit
+*	mobile.unit_kg	kg, the unit
+*	mobile.unit_kwh	kWh, the unit
+*	mobile.viz_settings_unit_milliseconds	ms, the unit
+*	mobile.viz_settings_unit_pixels	px, the unit
 *	mobile.skill_req_platform_linux	Linux, an operating system's name
 *	mobile.skill_req_platform_macos	macOS, an operating system's name
 *	mobile.skill_req_platform_windows	Windows, an operating system's name
@@ -50,6 +54,14 @@ lang	key	reason
 *	network.federation_id.cap_reticulum	Reticulum, the name of a network stack
 *	network.identity_card.crate_version	Edge, the name of the CIRIS networking library, and its version
 *	network.stream.last_event_id	Last-Event-ID, the name of an HTTP header, and its value
+de	mobile.llm_order_standard	the German word is the same
+de	mobile.skill_type_text	the German word is the same
+es	mobile.skill_category_general	the Spanish word is the same
+fr	mobile.llm_order_standard	the French word is the same
+fr	mobile.skill_category_communication	the French word is the same
+fr	mobile.skill_category_secrets	the French word is the same
+it	mobile.llm_order_standard	the Italian word is the same
+it	network.interfaces.peers_one	Italian uses the same word ('peer' is written this way in Italian UI)
 # Added by hand after the only_untranslated run 50401201550 (CIRISClient#527): each value
 # below was returned unchanged by the ladder, and a person read it and agreed.
 de	adapters.connector_test_result	German uses the same word ('Test' is written this way in German UI)
@@ -79,6 +91,9 @@ de	mobile.llm_priority_fallback	German uses the same word ('Fallback' is written
 de	mobile.llm_priority_normal	German uses the same word ('Normal' is written this way in German UI)
 de	mobile.logs_limit_label	German uses the same word ('Limit:' is written this way in German UI)
 de	mobile.logs_show_filters	German uses the same word ('Filter' is written this way in German UI)
+de	mobile.manage_nodes_view_graph	German uses the same word ('Graph' is written this way in German UI)
+de	mobile.memory_type_channel	German uses the same word ('Chats' is written this way in German UI)
+de	mobile.memory_type_moderation	German uses the same word ('Moderation' is written this way in German UI)
 de	mobile.moderation_title	German uses the same word ('Moderation' is written this way in German UI)
 de	mobile.nav_governance	German uses the same word ('Governance' is written this way in German UI)
 de	mobile.nav_system	German uses the same word ('System' is written this way in German UI)
@@ -88,6 +103,8 @@ de	mobile.runtime_tokens	German uses the same word ('Tokens: {count}' is written
 de	mobile.runtime_tokens_label	German uses the same word ('Tokens' is written this way in German UI)
 de	mobile.services_handler_label	this language's shipped strings keep Handler as the term
 de	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service
+de	mobile.settings_palette_elite	German uses the same word ('Elite' is the name of a palette of colours)
+de	mobile.settings_palette_gold	German uses the same word ('Gold' is the name of a palette of colours)
 de	mobile.settings_version	German uses the same word ('Version' is written this way in German UI)
 de	mobile.setup_details_expand	German uses the same word ('Details' is written this way in German UI)
 de	mobile.setup_hw_backend_software	German uses the same word ('Software' is written this way in German UI)
@@ -98,7 +115,9 @@ de	mobile.telemetry_format	German uses the same word ('Format' is written this w
 de	mobile.telemetry_name	German uses the same word ('Name' is written this way in German UI)
 de	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
 de	mobile.trust_root_halt_label	German uses the same word ('Halt' is written this way in German UI)
+de	mobile.users_api_role_admin	German uses the same word ('Administrator' is written this way in German UI)
 de	mobile.users_status	German uses the same word ('Status' is written this way in German UI)
+de	mobile.users_wa_role_root	German uses the same word ('Root' is written this way in German UI)
 de	mobile.wa_identity_template_version	German uses the same word ('Version' is written this way in German UI)
 de	mobile.wa_status	German uses the same word ('Status: {status}' is written this way in German UI)
 de	nav.group.client	German uses the same word ('Client' is written this way in German UI)
@@ -111,10 +130,11 @@ de	nav.tab.chats	German uses the same word ('Chats' is written this way in Germa
 de	network.interfaces.row.status	German uses the same word ('Status' is written this way in German UI)
 de	network.mode_card.client_label	German uses the same word ('Client' is written this way in German UI)
 de	network.mode_card.server_label	German uses the same word ('Server' is written this way in German UI)
+de	network.peers.add_confirm_code	German uses the same word ('Code' is written this way in German UI)
 de	network.peers.title	German uses the same word ('Peers' is written this way in German UI)
-de	network.stats_strip.peers	German uses the same word ('Peers' is written this way in German UI)
 de	network.tiles.peers	German uses the same word ('Peers' is written this way in German UI)
 de	network_ops.reader.dimension	German uses the same word ('Dimension' is written this way in German UI)
+de	operator_ui.load_normal	German uses the same word ('Normal' is written this way in German UI)
 de	setup.nav_service	German uses the same word ('Navigation' is written this way in German UI)
 de	setup.optional	German uses the same word ('Optional' is written this way in German UI)
 de	transport.peers	German uses the same word ('Peers' is written this way in German UI)
@@ -124,6 +144,7 @@ de	wa_status	German uses the same word ('Status' is written this way in German U
 es	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 es	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
 es	mobile.att_history_step_original	Spanish uses the same word ('Original' is written this way in Spanish UI)
+es	mobile.billing_plan	'Plan' is the Spanish word too, and the rest is the plan's own name
 es	mobile.call_chat	Spanish uses the same word ('Chat' is written this way in Spanish UI)
 es	mobile.common_no	Spanish uses the same word ('No' is written this way in Spanish UI)
 es	mobile.community_detail_roles	Spanish uses the same word ('Roles' is written this way in Spanish UI)
@@ -132,7 +153,9 @@ es	mobile.files_custody_no	Spanish uses the same word ('No' is written this way 
 es	mobile.install_app	Spanish uses the same word ('App' is written this way in Spanish UI)
 es	mobile.interact_legend_terminal	Spanish uses the same word ('Terminal' is written this way in Spanish UI)
 es	mobile.llm_priority_normal	Spanish uses the same word ('Normal' is written this way in Spanish UI)
+es	mobile.memory_type_channel	Spanish uses the same word ('Chats' is written this way in Spanish UI)
 es	mobile.nav_tickets	Spanish uses the same word ('Tickets' is written this way in Spanish UI)
+es	mobile.settings_palette_vapor	Spanish uses the same word ('Vapor' is the name of a palette of colours)
 es	mobile.setup_hw_backend_software	Spanish uses the same word ('Software' is written this way in Spanish UI)
 es	mobile.skill_mode_simple	Spanish uses the same word ('Simple' is written this way in Spanish UI)
 es	mobile.skill_studio	Spanish uses the same word ('Skill Studio' is written this way in Spanish UI)
@@ -143,8 +166,10 @@ es	nav.surface.tickets	Spanish uses the same word ('Tickets' is written this way
 es	nav.tab.chats	Spanish uses the same word ('Chats' is written this way in Spanish UI)
 es	network.mode_card.proxy_label	Spanish uses the same word ('Proxy' is written this way in Spanish UI)
 es	network.tiles.interfaces	Spanish uses the same word ('Interfaces' is written this way in Spanish UI)
+es	operator_ui.load_normal	Spanish uses the same word ('Normal' is written this way in Spanish UI)
 es	transport.radio_title	Spanish uses the same word ('Radio (LoRa / RNode)' is written this way in Spanish UI)
 fr	adapters.connector_test_result	French uses the same word ('Test' is written this way in French UI)
+fr	audit_description	French uses the same word ('Description' is written this way in French UI)
 fr	audit_questions	French uses the same word ('Questions' is written this way in French UI)
 fr	audit_signature	French uses the same word ('Signature' is written this way in French UI)
 fr	consent_impact	French uses the same word ('Impact' is written this way in French UI)
@@ -163,7 +188,6 @@ fr	mobile.accord_invocations_title	French uses the same word ('Invocations' is w
 fr	mobile.accord_quorum	French uses the same word ('Quorum {signed} / {threshold}' is written this way in French UI)
 fr	mobile.audit_questions	French uses the same word ('Questions' is written this way in French UI)
 fr	mobile.audit_signature	French uses the same word ('Signature' is written this way in French UI)
-fr	mobile.chat_badge_message	French uses the same word ('MESSAGE' is written this way in French UI)
 fr	mobile.chat_title_fallback	French uses the same word ('Conversation' is written this way in French UI)
 fr	mobile.child_safety_mode_label	French uses the same word ('Mode' is written this way in French UI)
 fr	mobile.consent_interactions	French uses the same word ('Interactions' is written this way in French UI)
@@ -188,10 +212,14 @@ fr	mobile.llm_priority_normal	French uses the same word ('Normal' is written thi
 fr	mobile.manage_nodes_authed	French uses the same word ('session' is written this way in French UI)
 fr	mobile.memory_label_type	French uses the same word ('Type' is written this way in French UI)
 fr	mobile.memory_scope_local	French uses the same word ('LOCAL' is written this way in French UI)
+fr	mobile.memory_scope_name_local	French uses the same word ('Local' is written this way in French UI)
+fr	mobile.memory_type_observation	French uses the same word ('Observations' is written this way in French UI)
 fr	mobile.nav_services	French uses the same word ('Services' is written this way in French UI)
 fr	mobile.nav_sessions	French uses the same word ('Sessions' is written this way in French UI)
 fr	mobile.nav_tickets	French uses the same word ('Tickets' is written this way in French UI)
 fr	mobile.runtime_pause	French uses the same word ('Pause' is written this way in French UI)
+fr	mobile.scheduler_status_active	French uses the same word ('Active', the feminine: a task is 'une tâche')
+fr	mobile.services_type_infrastructure	French uses the same word ('Infrastructure' is written this way in French UI)
 fr	mobile.settings_mode	French uses the same word ('Mode' is written this way in French UI)
 fr	mobile.setup_privacy_unit_minutes	French uses the same word ('{n} minutes' is written this way in French UI)
 fr	mobile.skill_mode_simple	French uses the same word ('Simple' is written this way in French UI)
@@ -217,7 +245,7 @@ fr	network.identity_card.qr_label	QR and ratchet are protocol terms; rotation is
 fr	network.mode_card.client_label	French uses the same word ('Client' is written this way in French UI)
 fr	network.mode_card.proxy_label	French uses the same word ('Proxy' is written this way in French UI)
 fr	network.peer_detail.notes_title	French uses the same word ('Notes' is written this way in French UI)
-fr	network.stats_strip.transports	French uses the same word ('Transports' is written this way in French UI)
+fr	network.peers.add_confirm_code	French uses the same word ('Code' is written this way in French UI)
 fr	network.stream.pause	French uses the same word ('Pause' is written this way in French UI)
 fr	network.tiles.diagnostics	French uses the same word ('Diagnostics' is written this way in French UI)
 fr	network.tiles.interfaces	French uses the same word ('Interfaces' is written this way in French UI)
@@ -231,6 +259,7 @@ fr	transport.radio_title	French uses the same word ('Radio (LoRa / RNode)' is wr
 fr	transport.title	this language's shipped strings keep Transport as the network term
 ha	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service
 ha	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
+hi	mobile.users_wa_id	Wise Authority is the role's name, kept in Latin letters as this language's shipped strings do, and so is ID
 id	filter_info	Indonesian uses the same word ('Info' is written this way in Indonesian UI)
 id	mesh.video.title	Indonesian uses the same word ('Video' is written this way in Indonesian UI)
 id	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
@@ -252,21 +281,27 @@ id	mobile.interact_legend_terminal	Indonesian uses the same word ('Terminal' is 
 id	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 id	mobile.llm_priority_normal	Indonesian uses the same word ('Normal' is written this way in Indonesian UI)
 id	mobile.logs_show_filters	Indonesian uses the same word ('Filter' is written this way in Indonesian UI)
+id	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 id	mobile.settings_mode	Indonesian uses the same word ('Mode' is written this way in Indonesian UI)
 id	mobile.settings_model	Indonesian uses the same word ('Model' is written this way in Indonesian UI)
+id	mobile.settings_palette_elite	Indonesian uses the same word ('Elite' is the name of a palette of colours)
 id	mobile.settings_platform	Indonesian uses the same word ('Platform' is written this way in Indonesian UI)
 id	mobile.setup_agent_model	Indonesian uses the same word ('Model' is written this way in Indonesian UI)
 id	mobile.telemetry_format	Indonesian uses the same word ('Format' is written this way in Indonesian UI)
 id	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
 id	mobile.trust_root_import_seed_hint	Indonesian uses the same word ('Seed JSON' is written this way in Indonesian UI)
+id	mobile.users_api_role_admin	Indonesian uses the same word ('Administrator' is written this way in Indonesian UI)
 id	mobile.users_status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
+id	mobile.users_wa_role_root	Indonesian uses the same word ('Root' is written this way in Indonesian UI)
 id	mobile.wa_status	Indonesian uses the same word ('Status: {status}' is written this way in Indonesian UI)
 id	nav.surface.audit	Indonesian uses the same word ('Audit' is written this way in Indonesian UI)
 id	nav.surface.data	Indonesian uses the same word ('Data' is written this way in Indonesian UI)
 id	nav.surface.transport	Indonesian uses the same word ('Transport' is written this way in Indonesian UI)
+id	network.interfaces.peers_one	Indonesian uses the same word ('peer' is written this way in Indonesian UI)
 id	network.interfaces.row.status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
 id	network.mode_card.server_label	Indonesian uses the same word ('Server' is written this way in Indonesian UI)
 id	network.queue.throughput.title	Indonesian uses the same word ('Throughput' is written this way in Indonesian UI)
+id	operator_ui.load_normal	Indonesian uses the same word ('Normal' is written this way in Indonesian UI)
 id	transport.radio_title	Indonesian uses the same word ('Radio (LoRa / RNode)' is written this way in Indonesian UI)
 id	transport.title	this language's shipped strings keep Transport as the network term
 id	users_status	Indonesian uses the same word ('Status' is written this way in Indonesian UI)
@@ -283,6 +318,7 @@ it	mobile.accord_quorum	Italian uses the same word ('Quorum {signed} / {threshol
 it	mobile.call_chat	Italian uses the same word ('Chat' is written this way in Italian UI)
 it	mobile.chat_reason_privacy	Italian uses the same word ('Privacy' is written this way in Italian UI)
 it	mobile.common_no	Italian uses the same word ('No' is written this way in Italian UI)
+it	mobile.config_category_database	Italian uses the same word ('Database' is written this way in Italian UI)
 it	mobile.data_endpoint	Italian uses the same word ('Endpoint' is written this way in Italian UI)
 it	mobile.device_class_server	Italian uses the same word ('Server' is written this way in Italian UI)
 it	mobile.files_custody_no	Italian uses the same word ('No' is written this way in Italian UI)
@@ -291,9 +327,11 @@ it	mobile.interact_file_count	Italian uses the same word ('{count} file' is writ
 it	mobile.llm_distribution_round_robin	round robin is the scheduling term used as is in this language
 it	mobile.llm_priority_fallback	Italian uses the same word ('Fallback' is written this way in Italian UI)
 it	mobile.login_password_label	Italian uses the same word ('Password' is written this way in Italian UI)
+it	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 it	mobile.nav_governance	Italian uses the same word ('Governance' is written this way in Italian UI)
 it	mobile.nav_runtime	Italian uses the same word ('Runtime' is written this way in Italian UI)
 it	mobile.settings_account	Italian uses the same word ('Account' is written this way in Italian UI)
+it	mobile.settings_palette_lime	Italian uses the same word ('Lime' is the name of a palette of colours)
 it	mobile.setup_hw_backend_software	Italian uses the same word ('Software' is written this way in Italian UI)
 it	mobile.setup_you_password	Italian uses the same word ('Password' is written this way in Italian UI)
 it	mobile.skill_remove_fact_skill	Italian uses the same word ('Skill' is written this way in Italian UI)
@@ -313,10 +351,11 @@ it	surfaces.commons.policy	Italian uses the same word ('Policy' is written this 
 it	transport.radio_title	Italian uses the same word ('Radio (LoRa / RNode)' is written this way in Italian UI)
 ja	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 ko	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+ko	mobile.users_wa_id	Wise Authority is the role's name, kept in Latin letters as this language's shipped strings do, and so is ID
 my	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 my	mobile.constitutional_killswitch_heading	HUMANITY_ACCORD is an identifier, and this language's shipped strings keep KILL-SWITCH as the term
-my	mobile.services_handler_label	this language's shipped strings keep Handler as the term
 pa	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+pa	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 pt	mobile.accord_coscrub_badge	scrub is kept as the term in this language's shipped strings (scrub feito por, co-scrub)
 pt	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
 pt	mobile.accord_detail_status	Portuguese uses the same word ('status' is written this way in Portuguese UI)
@@ -330,6 +369,8 @@ pt	mobile.llm_priority_normal	Portuguese uses the same word ('Normal' is written
 pt	mobile.nav_logs	Portuguese uses the same word ('Logs' is written this way in Portuguese UI)
 pt	mobile.runtime_tokens	Portuguese uses the same word ('Tokens: {count}' is written this way in Portuguese UI)
 pt	mobile.runtime_tokens_label	Portuguese uses the same word ('Tokens' is written this way in Portuguese UI)
+pt	mobile.settings_palette_elite	Portuguese uses the same word ('Elite' is the name of a palette of colours)
+pt	mobile.settings_palette_vapor	Portuguese uses the same word ('Vapor' is the name of a palette of colours)
 pt	mobile.setup_hw_backend_software	Portuguese uses the same word ('Software' is written this way in Portuguese UI)
 pt	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
 pt	mobile.users_status	Portuguese uses the same word ('Status' is written this way in Portuguese UI)
@@ -337,6 +378,7 @@ pt	mobile.wa_status	Portuguese uses the same word ('Status: {status}' is written
 pt	nav.surface.client_interface	Portuguese uses the same word ('Interface' is written this way in Portuguese UI)
 pt	network.mode_card.proxy_label	Portuguese uses the same word ('Proxy' is written this way in Portuguese UI)
 pt	network.tiles.interfaces	Portuguese uses the same word ('Interfaces' is written this way in Portuguese UI)
+pt	operator_ui.load_normal	Portuguese uses the same word ('Normal' is written this way in Portuguese UI)
 pt	users_status	Portuguese uses the same word ('Status' is written this way in Portuguese UI)
 pt	wa_status	Portuguese uses the same word ('Status' is written this way in Portuguese UI)
 ru	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
@@ -346,16 +388,23 @@ sw	mobile.nav_adapters	this language's shipped strings write Adapters (Hakuna Ad
 sw	nav.surface.data	Swahili uses the same word ('Data' is written this way in Swahili UI)
 ta	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
 te	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+te	mobile.manage_nodes_graph_stewardship	Stewardship is the word this language's legend uses for it (mobile.graph_legend_stewardship)
 tr	adapters.connector_test	Turkish uses the same word ('Test' is written this way in Turkish UI)
 tr	adapters.connector_test_result	Turkish uses the same word ('Test' is written this way in Turkish UI)
+tr	mobile.billing_plan	'Plan' is the Turkish word too, and the rest is the plan's own name
 tr	mobile.settings_mode_proxy	CIRIS Proxy, the name of the service
 tr	mobile.settings_model	Turkish uses the same word ('Model' is written this way in Turkish UI)
 tr	mobile.settings_platform	Turkish uses the same word ('Platform' is written this way in Turkish UI)
 tr	mobile.setup_agent_model	Turkish uses the same word ('Model' is written this way in Turkish UI)
 tr	mobile.telemetry_bearer	Bearer is the HTTP scheme's name, and the glossary keeps Token as Token
+tr	operator_ui.load_normal	Turkish uses the same word ('Normal' is written this way in Turkish UI)
 vi	mesh.video.title	Vietnamese uses the same word ('Video' is written this way in Vietnamese UI)
 vi	mobile.accord_badge_accord	ACCORD is the Humanity Accord's badge name, kept in Latin capitals as this language's shipped strings do
 vi	mobile.accord_detail_id	the field's literal name id, kept lowercase as this language's shipped strings write it
 vi	network.mode_card.proxy_label	Vietnamese uses the same word ('Proxy' is written this way in Vietnamese UI)
 yo	mobile.trust_hash	hash is the term this language's shipped strings use (27 of 28 values that render it keep it)
 zh	mobile.accord_trust_1of1	threshold notation; the shipped mobile.accord_admit_desc keeps (1-of-N) in Latin form in this language
+de	mobile.delegations_link	the German word for it
+it	mobile.delegations_link	the Italian word for it
+pt	mobile.delegations_link	the Portuguese word for it
+fr	mobile.service_incidents	the French word is spelled the same

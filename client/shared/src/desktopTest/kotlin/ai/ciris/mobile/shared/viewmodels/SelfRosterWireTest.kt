@@ -64,7 +64,7 @@ class SelfRosterWireTest {
         nodes.forEach { it.server.stop(0) }
     }
 
-    private fun client(n: Node) = CIRISApiClient(n.url, null).also { it.setAccessToken("tok-owner") }
+    private fun client(n: Node) = CIRISApiClient(n.url, null).also { it.setAccessToken("tok-owner", from = it.baseUrl) }
 
     /** A pending add from the laptop, one approval short, lone path open. */
     private val pendingAdd = """{"proposal":{"id":"prop-add-c","kind":"add","proposer":"fed-owner-a1a1","target":"fed-owner-c3c3",""" +

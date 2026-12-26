@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.ui.screens.setup
 
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.getPlatform
+import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.OwnerSession
 import ai.ciris.mobile.shared.viewmodels.SetupViewModel
 import ai.ciris.mobile.shared.viewmodels.WizardStep
@@ -38,6 +39,8 @@ fun SetupWizard(
     onOwnerSignIn: (() -> Unit)? = null,
     /** Opens the held sign-in's address in the system browser; false when no browser took it. Tests record it. */
     openBrowser: (String) -> Boolean = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
+    /** Back from the assistant's own step, for an owner who opened the wizard for it ([SetupViewModel.beginForOwner]). */
+    onLeave: () -> Unit = {},
 ) {
     val s by viewModel.state.collectAsState()
     // Apply is done. Where this device's node says to, one question is put before the app opens (CSD-150, [RouterStep]).
@@ -55,15 +58,18 @@ fun SetupWizard(
     applied?.let { session ->
         LaunchedEffect(session) { if (question != null && routerQuestionDue(question)) asking = true else onFinished(session) }
     }
-    val env = remember(viewModel, sources, providerSignIn, finish, onOwnerSignIn) {
-        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, finish, onOwnerSignIn, openBrowser)
+    val env = remember(viewModel, sources, providerSignIn, finish, onOwnerSignIn, s.changes.path == IdentityPath.OWNER) {
+        SetupEnv(viewModel, sources, providerSignIn, claimPin, nodeCode, finish, onOwnerSignIn, openBrowser, onLeave.takeIf { s.changes.path == IdentityPath.OWNER })
     }
     LaunchedEffect(viewModel) {
-        viewModel.loadPreviousName()
-        viewModel.probeAddDevice()
-        // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
-        if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()
-        viewModel.loadPrivacyOptions()
+        if (s.changes.path != IdentityPath.OWNER) {
+            viewModel.loadPreviousName()
+            viewModel.loadReleased()
+            viewModel.probeAddDevice()
+            // Read where a provider could be offered: the native control, or (no native control) a held browser sign-in.
+            if (!s.build.nativeProviderSignIn || providerSignIn != null) viewModel.loadSigninState()
+            viewModel.loadPrivacyOptions()
+        }
         sources.consentDisclosure?.let { viewModel.loadConsentDisclosure(it) }
         if (s.build.hasAgent) {
             sources.toolDisclosure?.let { viewModel.loadToolDisclosure(it) }

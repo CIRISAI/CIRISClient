@@ -7,11 +7,15 @@
  "card": "CSD-039",
  "surface": "data",
  "registry_draft": 7,
- "distinct_states": 200089,
+ "distinct_states": 837747,
  "context": [
   "mode"
  ],
  "locals": {
+  "elsewhere": {
+   "type": "bool",
+   "lives_while": null
+  },
   "erase_id": {
    "type": "text",
    "lives_while": "drawn"
@@ -28,7 +32,7 @@
    "type": "enum",
    "values": [
     "none",
-    "error",
+    "refused",
     "capture",
     "no_answer"
    ],
@@ -47,7 +51,8 @@
    "values": [
     "none",
     "requested",
-    "refused"
+    "refused",
+    "no_answer"
    ],
    "lives_while": null
   }
@@ -70,11 +75,38 @@
       "known",
       "unknown"
      ]
+    },
+    "edition": {
+     "type": "enum",
+     "values": [
+      "one",
+      "two",
+      "unread"
+     ]
     }
    },
    "where": [
-    "page.accord = settings or page.capture = unknown"
-   ]
+    "page.accord = settings or (page.capture = unknown and page.edition = unread)",
+    "page.edition != one or page.capture = known"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/my-data/lens-identifier"
+   }
+  },
+  "after_act": {
+   "of": [],
+   "carries": {
+    "happened": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/status"
+   }
   },
   "rkey": {
    "of": [],
@@ -89,7 +121,11 @@
      "served_by": "agent"
     }
    },
-   "where": []
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/verification/keys/current"
+   }
   },
   "check": {
    "of": [
@@ -115,7 +151,11 @@
    "where": [
     "check.kind = checked or not check.not_current",
     "not check.unreadable or (check.kind = checked and not check.not_current)"
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/verification/deletion"
+   }
   }
  },
  "previews": {},
@@ -152,7 +192,11 @@
      "enabled": null,
      "per": null
     }
-   ]
+   ],
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/config/traces.capture"
+   }
   },
   "delete": {
    "family": null,
@@ -192,7 +236,11 @@
       }
      ]
     }
-   ]
+   ],
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/my-data/lens-traces"
+   }
   },
   "reset": {
    "family": null,
@@ -223,8 +271,8 @@
      "opened_by": [
       {
        "id": "reset_open",
-       "present": "drawn",
-       "enabled": "act_error != no_answer",
+       "present": "drawn and not elsewhere",
+       "enabled": "act_error != no_answer or (after_act = ok and not after_act.happened)",
        "per": null,
        "tags": {
         "root": "btn_data_reset_open"
@@ -232,7 +280,11 @@
       }
      ]
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/data/reset-account"
+   }
   },
   "wipe": {
    "family": null,
@@ -263,8 +315,8 @@
      "opened_by": [
       {
        "id": "wipe_open",
-       "present": "drawn",
-       "enabled": "act_error != no_answer",
+       "present": "drawn and not elsewhere",
+       "enabled": "act_error != no_answer or (after_act = ok and not after_act.happened)",
        "per": null,
        "tags": {
         "root": "btn_data_wipe_open"
@@ -272,7 +324,11 @@
       }
      ]
     }
-   ]
+   ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/system/data/wipe-signing-key"
+   }
   },
   "erase": {
    "family": null,
@@ -318,6 +374,10 @@
      ]
     }
    ],
+   "via": {
+    "verb": "POST",
+    "path": "/v1/federation/erase-agent-traces"
+   },
    "in_flight": true
   }
  },
@@ -345,13 +405,13 @@
    }
   },
   {
-   "id": "act_error",
+   "id": "reset_elsewhere",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "act_error = error",
+   "present": "drawn and elsewhere",
    "tags": {
-    "root": "txt_data_act_error"
+    "root": "txt_data_reset_elsewhere"
    }
   },
   {
@@ -359,7 +419,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "act_error = error",
+   "present": "act_error = refused",
    "tags": {
     "root": "txt_data_act_refused"
    }
@@ -477,7 +537,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "agent_loaded",
+   "present": "agent_loaded and page.edition = two",
    "tags": {
     "root": "txt_data_capture_on_node"
    }
@@ -509,7 +569,7 @@
     "read": "page"
    },
    "per": null,
-   "present": "agent_loaded",
+   "present": "agent_loaded and page.edition != two",
    "tags": {
     "root": "txt_data_community_peer"
    }
@@ -521,9 +581,19 @@
     "read": "page"
    },
    "per": null,
-   "present": "agent_loaded",
+   "present": "agent_loaded and page.edition != two",
    "tags": {
     "root": "txt_data_community_pending"
+   }
+  },
+  {
+   "id": "community_peer_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and page.edition != two",
+   "tags": {
+    "root": "txt_data_community_peer_unread"
    }
   },
   {
@@ -583,7 +653,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "agent_loaded and delete_result = requested",
+   "present": "agent_loaded and delete_result = requested and page.edition = one",
    "tags": {
     "root": "txt_data_delete_local"
    }
@@ -603,7 +673,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "agent_loaded and act_error = no_answer",
+   "present": "agent_loaded and delete_result = no_answer",
    "tags": {
     "root": "txt_data_delete_no_answer"
    }
@@ -616,6 +686,16 @@
    "present": "agent_loaded and delete_result = refused",
    "tags": {
     "root": "txt_data_delete_refused"
+   }
+  },
+  {
+   "id": "delete_not_sent",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "agent_loaded and delete_result = refused",
+   "tags": {
+    "root": "txt_data_delete_not_sent"
    }
   },
   {

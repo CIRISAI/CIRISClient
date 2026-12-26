@@ -336,7 +336,7 @@ internal fun FederationStreamControlBar(
             }
         }
         Text(
-            text = localizedString(
+            text = if (eventCount == 1) localizedString("network.stream.event_count_one") else localizedString(
                 key = "network.stream.event_count",
                 paramName = "count",
                 paramValue = eventCount.toString(),

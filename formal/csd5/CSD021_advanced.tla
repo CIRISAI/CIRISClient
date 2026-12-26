@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 4200 distinct states with this model; TLC
+   The Python explorer reaches 6000 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,7 @@ Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_bus(s) == [s EXCEPT !.r_bus = "pending"]
 Ask_hosted(s) == [s EXCEPT !.r_hosted = "pending", !.c_hosted_allowed = "-"]
 Ask_owner(s) == [s EXCEPT !.r_owner = "pending", !.c_owner_offered = "-"]
-Ask_providers(s) == [s EXCEPT !.r_providers = "pending", !.c_providers_rows = "-", !.c_providers_tripped = "-"]
+Ask_providers(s) == [s EXCEPT !.r_providers = "pending", !.c_providers_rows = "-", !.c_providers_tripped = "-", !.c_providers_own = "-"]
 Set_adv_said_declined(s) == [s EXCEPT !.l_adv_said = "declined"]
 Set_adv_said_none(s) == [s EXCEPT !.l_adv_said = "none"]
 Set_adv_said_unknown(s) == [s EXCEPT !.l_adv_said = "unknown"]
@@ -28,7 +28,7 @@ Drop_bus(s) == [s EXCEPT !.r_bus = "idle"]
 Drop_hosted(s) == [s EXCEPT !.r_hosted = "idle", !.c_hosted_allowed = "-"]
 Drop_owner(s) == [s EXCEPT !.r_owner = "idle", !.c_owner_offered = "-"]
 Drop_priority_open(s) == [s EXCEPT !.l_priority_open = "false"]
-Drop_providers(s) == [s EXCEPT !.r_providers = "idle", !.c_providers_rows = "-", !.c_providers_tripped = "-"]
+Drop_providers(s) == [s EXCEPT !.r_providers = "idle", !.c_providers_rows = "-", !.c_providers_tripped = "-", !.c_providers_own = "-"]
 Match_owner(s) == TRUE
 Match_hosted(s) == TRUE
 Match_bus(s) == TRUE
@@ -52,6 +52,7 @@ Init == st =
          r_providers |-> "idle",
          c_providers_rows |-> "-",
          c_providers_tripped |-> "-",
+         c_providers_own |-> "-",
          sheet |-> "none"]
 
 Answers_owner == {a \in [offered : {"false", "true"}] : TRUE}
@@ -75,12 +76,12 @@ Answer_bus ==
     /\ \/ st' = Norm([st EXCEPT !.r_bus = "failed"])
        \/ \E a \in Answers_bus : st' = Norm([st EXCEPT !.r_bus = "ok"])
 
-Answers_providers == {a \in [rows : {"false", "true"}, tripped : {"false", "true"}] : ((a.rows = "true") \/ (~(a.tripped = "true")))}
+Answers_providers == {a \in [rows : {"false", "true"}, tripped : {"false", "true"}, own : {"false", "true"}] : ((a.rows = "true") \/ (~(a.tripped = "true"))) /\ ((a.rows = "true") \/ (~(a.own = "true")))}
 
 Answer_providers ==
     /\ st.r_providers = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_providers = "failed"])
-       \/ \E a \in Answers_providers : st' = Norm([st EXCEPT !.r_providers = "ok", !.c_providers_rows = a.rows, !.c_providers_tripped = a.tripped])
+       \/ \E a \in Answers_providers : st' = Norm([st EXCEPT !.r_providers = "ok", !.c_providers_rows = a.rows, !.c_providers_tripped = a.tripped, !.c_providers_own = a.own])
 
 Press_toggle_advanced ==
     /\ st.sheet = "none"
@@ -208,6 +209,7 @@ Inv_L11_answer_is_about_its_question ==
     /\ (st.r_providers # "idle" => Match_providers(st))
 Inv_L3_drawn_only_when_answered ==
     (((st.l_open_advanced = "true") /\ (st.r_bus = "ok")) => st.r_bus = "ok")
+    /\ ((((st.l_open_advanced = "true") /\ (st.r_providers = "ok")) /\ (st.c_providers_rows = "true")) => st.r_providers = "ok")
     /\ ((((st.l_open_advanced = "true") /\ (st.r_providers = "ok")) /\ (st.c_providers_rows = "true")) => st.r_providers = "ok")
     /\ (((st.l_open_advanced = "true") /\ (st.r_hosted = "ok")) => st.r_hosted = "ok")
     /\ ((((st.l_open_advanced = "true") /\ ((st.r_hosted = "ok") /\ (~(st.c_hosted_allowed = "true")))) /\ ((st.r_owner = "ok") /\ (st.c_owner_offered = "true"))) => st.r_owner = "ok")

@@ -7,13 +7,13 @@
  "card": "CSD-021",
  "surface": "llm_settings",
  "registry_draft": 7,
- "sum_of_part_states": 91420,
+ "sum_of_part_states": 128280,
  "distinct_states": null,
  "parts": {
-  "add": 23220,
-  "advanced": 4200,
-  "page": 15000,
-  "sections": 49000
+  "add": 35280,
+  "advanced": 6000,
+  "page": 20000,
+  "sections": 67000
  },
  "crossings": [
   "adapters",
@@ -99,6 +99,14 @@
   "server_pick": {
    "type": "bool",
    "lives_while": "open_add and discovery = ok and discovery.found and discovery.many"
+  },
+  "server_model": {
+   "type": "enum",
+   "values": [
+    "first",
+    "other"
+   ],
+   "lives_while": "open_add and discovery = ok and discovery.found and discovery.many and server_pick"
   }
  },
  "reads": {
@@ -177,10 +185,15 @@
     "tripped": {
      "type": "bool",
      "facet": "data"
+    },
+    "own": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
-    "providers.rows or not providers.tripped"
+    "providers.rows or not providers.tripped",
+    "providers.rows or not providers.own"
    ],
    "via": {
     "verb": "GET",
@@ -596,7 +609,8 @@
      "id": "add_cloud",
      "primitive": "Action",
      "tags": {
-      "root": "btn_llm_settings_add_cloud"
+      "root": "btn_llm_settings_add_cloud",
+      "reason": "btn_llm_settings_add_cloud__reason"
      },
      "shows": [],
      "sent_from": "action",
@@ -694,7 +708,7 @@
     "read": "config"
    },
    "per": null,
-   "present": "config = ok",
+   "present": "config = ok and (not config.proxy or hosted = ok)",
    "tags": {
     "root": "txt_llm_settings_mode_line"
    }
@@ -801,10 +815,10 @@
    "id": "proxy_line",
    "primitive": "FieldRow",
    "bound_to": {
-    "read": "config"
+    "read": "providers"
    },
    "per": null,
-   "present": "open_providers and proxy_on",
+   "present": "open_providers and proxy_on and providers = ok and providers.rows and not providers.own",
    "tags": {
     "root": "txt_llm_settings_proxy_line"
    }
@@ -992,6 +1006,18 @@
    }
   },
   {
+   "id": "server_model",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "server_model"
+   },
+   "per": null,
+   "present": "server_pick and servers and discovery.many",
+   "tags": {
+    "root": "opt_llm_settings_server_model.other"
+   }
+  },
+  {
    "id": "cloud_card",
    "primitive": "CardShell",
    "bound_to": null,
@@ -1111,6 +1137,18 @@
    "present": "breaker_rows",
    "tags": {
     "root": "txt_llm_settings_breaker.<provider>"
+   }
+  },
+  {
+   "id": "order_line",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "providers"
+   },
+   "per": null,
+   "present": "breaker_rows",
+   "tags": {
+    "root": "txt_llm_settings_order_line"
    }
   },
   {

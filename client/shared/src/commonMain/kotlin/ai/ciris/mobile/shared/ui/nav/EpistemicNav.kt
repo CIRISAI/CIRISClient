@@ -1,6 +1,7 @@
 package ai.ciris.mobile.shared.ui.nav
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 
 /**
@@ -216,7 +217,7 @@ sealed class NavSurface(
      * "log in as yourself on another device". Laptop-loss resilience (§5.6.8.8 /
      * §11.7). The app holds no keys; the node signs. Live (no gate).
      */
-    object IdentityManagement : NavSurface("identity-management", "My keys", CIRISIcons.identity,
+    object IdentityManagement : NavSurface("identity-management", "My keys", CIRISIcons.key,
         labelKey = "nav.surface.identity_management")
 
     /** My devices (CSD-133): the owned nodes that run no agent, each with its release. */
@@ -236,34 +237,6 @@ sealed class NavSurface(
      */
     object Accord : NavSurface("accord", "Trust Root", CIRISIcons.shield,
         labelKey = "nav.surface.accord")
-
-    /**
-     * Provision Accord Holder — the foolproof guided flow (CIRISServer #41, the
-     * safe-mesh custody floor). A would-be accord holder mints their portable-2FA
-     * HUMANITY_ACCORD identity from an already-FIPS-approved FIPS YubiKey + a
-     * chosen ML-DSA USB path, producing the holder record + custody attestation
-     * the node owner then registers. Drives the loopback-only
-     * `POST /v1/accord/provision-holder`; the app holds no keys (the node does the
-     * crypto). Reachable from the Accord screen + the Manage group. Live (no gate).
-     */
-    object ProvisionAccordHolder : NavSurface(
-        id = "provision-accord-holder", label = "Provision Holder", icon = CIRISIcons.keySecure,
-        labelKey = "nav.surface.provision_accord_holder",
-    )
-
-    /**
-     * Accord Genesis Ceremony — the foolproof guided wizard (CIRISServer #41) that
-     * stands up a NEW mesh's 2-of-3 human kill-switch: 3 humans, each a primary
-     * SEAT + a cold SPARE (6 keys). Provisions + registers each key, then the 3
-     * primaries cosign the family envelope and the node assembles the genesis (the
-     * cold-start bake artifact). Reachable from the Accord screen ONLY when no
-     * accord family exists yet. Drives the loopback + owner-gated accord endpoints;
-     * the app holds no keys (the re-inserted YubiKey signs). Live (no gate).
-     */
-    object AccordCeremony : NavSurface(
-        id = "accord-ceremony", label = "Genesis Ceremony", icon = CIRISIcons.shield,
-        labelKey = "nav.surface.accord_ceremony",
-    )
 
     // ═══════════════════════════════════════════════════════════════════════════
     // Safety group — the holistic SAFETY surface (CIRISServer v0.4.6
@@ -337,7 +310,8 @@ sealed class NavSurface(
      * is where its authority comes from. The `/v1/admin` routes and `/v1/mesh-config`
      * are authority acting ON a node; this is the commons acting on itself, and
      * one member is enough to raise a brake. The cohorts whose rosters supply
-     * the quorum are the layers beside it. Live (no gate).
+     * the quorum are the layers beside it. Offered only where the device serves
+     * its routes ([servesCommons]).
      */
     object Commons : NavSurface("commons", "Commons", CIRISIcons.handler,
         labelKey = "nav.surface.commons")
@@ -420,8 +394,15 @@ sealed class NavSurface(
 }
 
 /**
+ * Does a device of this [edition] serve the routes of [NavSurface.Commons] (CSD-070 §3)? Only the 0.5 line does: 0.6 took
+ * them away (CIRISServer#919), and the page could only answer there that it isn't available. A device that has not said
+ * which it is is not offered the page either.
+ */
+internal fun servesCommons(edition: NodeEdition): Boolean = edition == NodeEdition.EDITION_1
+
+/**
  * Surfaces NOT placed in any destination (CSD-149 §2.7) — flow-only screens reached
- * by direct app routing (the pre-login flow, ceremonies, the top-bar
+ * by direct app routing (the pre-login flow, the top-bar
  * utilities). Listed here so the nav module has a single authoritative
  * inventory for the no-orphans test in `ShellDestinationTest`.
  *
@@ -432,5 +413,4 @@ val FLOW_ONLY_SURFACES = listOf(
     "login",
     "setup",
     "server-connection",
-    "accord-ceremony",
 )

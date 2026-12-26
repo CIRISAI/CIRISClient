@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.api.refusedBecause
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.safety.AgeBand
 import ai.ciris.mobile.shared.models.safety.WatchlistClass
@@ -7,11 +9,11 @@ import ai.ciris.mobile.shared.models.safety.WatchlistMode
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
-import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.CirisTextField
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
+import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
 import ai.ciris.mobile.shared.viewmodels.AgeRestate
 import ai.ciris.mobile.shared.viewmodels.SafetyState
@@ -31,8 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -89,7 +89,6 @@ import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 @Composable
 fun ChildSafetyScreen(
     viewModel: SafetyViewModel,
-    onBack: () -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     // Which confirm is open, if any: an enable, a disable, or a band restate.
@@ -102,13 +101,6 @@ fun ChildSafetyScreen(
         topBar = {
             ScreenTopBar(
                 title = { Text(localizedString("mobile.child_safety_title")) },
-                navigationIcon = {
-                    if (!LocalIsCompactWindow.current) {
-                        IconButton(onClick = onBack, modifier = Modifier.testableClickable("btn_child_safety_back") { onBack() }) {
-                            Icon(CIRISIcons.arrowBack, contentDescription = localizedString("mobile.back"))
-                        }
-                    }
-                },
             )
         },
     ) { padding ->
@@ -145,7 +137,7 @@ fun ChildSafetyScreen(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(16.dp).testable("state_child_safety_subject", postureSubjectState(state))) {
                     SectionHeader(CIRISIcons.person, localizedString("mobile.child_safety_posture_section"))
                     PostureSubject(state.subjectKeyId, state.subjectIsOwner, state.identityProbed)
                     Spacer(Modifier.height(8.dp))
@@ -166,32 +158,38 @@ fun ChildSafetyScreen(
                             ReadFailureBlock(
                                 failure = state.subjectFailure!!,
                                 tagPrefix = "posture_subject",
+                                refusedTag = null,
                                 inline = true,
                             )
                         }
-                        state.statusLoading -> CircularProgressIndicator(
-                            Modifier.width(20.dp).height(20.dp).testable("spinner_posture"),
-                            strokeWidth = 2.dp,
-                        )
-                        state.statusFailure != null -> ReadFailureBlock(
-                            failure = state.statusFailure!!,
-                            tagPrefix = "posture",
-                            notOnThisNode = localizedString("mobile.child_safety_posture_not_on_this_node"),
-                            inline = true,
-                        )
-                        state.subjectKeyId != null -> {
-                            val band = state.ageAssurance?.band
-                            val posture = localizedString(
-                                ai.ciris.mobile.shared.viewmodels.postureLineKey(band, state.postureOwnStatementOnly),
-                            )
-                            Text(posture, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.testable("txt_posture_band", band?.name?.lowercase() ?: "unknown"))
-                            state.statusHonesty?.let {
-                                if (it.selfLevelUnfalsifiable) {
-                                    Text(localizedString("mobile.child_safety_posture_self_unfalsifiable"),
-                                        fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(top = 6.dp).testable("txt_posture_self_unfalsifiable"))
+                        else -> Column(Modifier.fillMaxWidth().testable("state_child_safety_status", postureStatusState(state))) {
+                            when {
+                                state.statusLoading -> CircularProgressIndicator(
+                                    Modifier.width(20.dp).height(20.dp).testable("spinner_posture"),
+                                    strokeWidth = 2.dp,
+                                )
+                                state.statusFailure != null -> ReadFailureBlock(
+                                    failure = state.statusFailure!!,
+                                    tagPrefix = "posture",
+                                    refusedTag = null,
+                                    notOnThisNode = localizedString("mobile.child_safety_posture_not_on_this_node"),
+                                    inline = true,
+                                )
+                                state.subjectKeyId != null -> {
+                                    val band = state.ageAssurance?.band
+                                    val posture = localizedString(
+                                        ai.ciris.mobile.shared.viewmodels.postureLineKey(band, state.postureOwnStatementOnly),
+                                    )
+                                    Text(posture, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.testable("txt_posture_band", band?.name?.lowercase() ?: "unknown"))
+                                    state.statusHonesty?.let {
+                                        if (it.selfLevelUnfalsifiable) {
+                                            Text(localizedString("mobile.child_safety_posture_self_unfalsifiable"),
+                                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(top = 6.dp).testable("txt_posture_self_unfalsifiable"))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -209,20 +207,21 @@ fun ChildSafetyScreen(
                             OutlinedButton(
                                 onClick = stateAdult,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_adult") { stateAdult() },
+                                modifier = Modifier.testableClickable("btn_age_state_adult", enabled = !working) { stateAdult() },
                             ) { Text(localizedString("mobile.age_range_adult")) }
                             val stateMinor = { if (!working) confirmBand = AgeBand.MINOR }
                             OutlinedButton(
                                 onClick = stateMinor,
                                 enabled = !working,
-                                modifier = Modifier.testableClickable("btn_age_state_minor") { stateMinor() },
+                                modifier = Modifier.testableClickable("btn_age_state_minor", enabled = !working) { stateMinor() },
                             ) { Text(localizedString("mobile.age_range_minor")) }
                         }
+                        OffReason("btn_age_state_adult", off = working, reason = localizedString("mobile.change_being_sent"))
                         when (val r = state.ageRestate) {
                             AgeRestate.Idle -> Unit
                             is AgeRestate.Working -> StateBlock(ListState.Loading, tag = "spinner_age_state", inline = true)
                             is AgeRestate.Recorded -> Text(
-                                localizedString(r.messageKey()),
+                                localizedString(r.messageKey(state.standingBand())),
                                 fontSize = 12.sp, color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(top = 6.dp).testable("txt_age_state_recorded"),
                             )
@@ -230,7 +229,6 @@ fun ChildSafetyScreen(
                                 ListState.Error(
                                     title = localizedString("mobile.child_safety_no_answer_title"),
                                     body = localizedString("mobile.child_safety_restate_unanswered"),
-                                    detail = r.detail,
                                 ),
                                 tag = "txt_age_state_unanswered",
                                 inline = true,
@@ -238,7 +236,7 @@ fun ChildSafetyScreen(
                             is AgeRestate.Failed -> StateBlock(
                                 ListState.Error(
                                     title = localizedString("mobile.child_safety_restate_failed"),
-                                    detail = r.detail,
+                                    body = r.refusal.said(),
                                 ),
                                 tag = "txt_age_state_failed",
                                 inline = true,
@@ -314,11 +312,11 @@ fun ChildSafetyScreen(
                     Spacer(Modifier.height(12.dp))
                     val canWrite = !state.watchlistMutating
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val onEnable = { if (canWrite) confirmEnable = true }
+                        val onEnable = { if (canWrite) viewModel.beforeWatchlistChange { confirmEnable = true } }
                         Button(
                             onClick = onEnable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_enable") { onEnable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_enable", enabled = canWrite) { onEnable() },
                         ) {
                             if (state.watchlistMutating) {
                                 CircularProgressIndicator(Modifier.width(16.dp).height(16.dp), strokeWidth = 2.dp)
@@ -326,34 +324,40 @@ fun ChildSafetyScreen(
                             }
                             Text(localizedString("mobile.child_safety_enable"))
                         }
-                        val onDisable = { if (canWrite) confirmEnable = false }
+                        val onDisable = { if (canWrite) viewModel.beforeWatchlistChange { confirmEnable = false } }
                         OutlinedButton(
                             onClick = onDisable,
                             enabled = canWrite,
-                            modifier = Modifier.testableClickable("btn_watchlist_disable") { onDisable() },
+                            modifier = Modifier.testableClickable("btn_watchlist_disable", enabled = canWrite) { onDisable() },
                         ) { Text(localizedString("mobile.child_safety_disable")) }
                         OutlinedButton(
                             onClick = { viewModel.loadWatchlist() },
                             modifier = Modifier.testableClickable("btn_watchlist_refresh") { viewModel.loadWatchlist() },
                         ) { Text(localizedString("mobile.child_safety_refresh")) }
                     }
+                    OffReason("btn_watchlist_enable", off = !canWrite, reason = localizedString("mobile.change_being_sent"))
 
                     // What the node did with the last write, when it did not take it.
                     state.watchlistWriteRefusal?.let { WriteRefusalBlock(it) }
 
                     // The read: four states, none of them blank.
                     Spacer(Modifier.height(12.dp))
-                    WatchlistReadBlock(state.watchlistRead)
+                    Column(Modifier.fillMaxWidth().testable("state_child_safety_watchlist_read", watchlistReadState(state.watchlistRead))) {
+                        WatchlistReadBlock(state.watchlistRead)
+                    }
                 }
             }
 
+            // Each a sentence of the bundle, by its key.
             state.error?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_child_safety_error", it))
+                val line = localizedString(it)
+                Text(line, color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_child_safety_error", line))
             }
             state.message?.let {
-                Text(it, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
-                    modifier = Modifier.testable("txt_child_safety_message", it))
+                val line = localizedString(it)
+                Text(line, color = MaterialTheme.colorScheme.primary, fontSize = 13.sp,
+                    modifier = Modifier.testable("txt_child_safety_message", line))
             }
         }
     }
@@ -394,7 +398,11 @@ fun ChildSafetyScreen(
                 ConfirmFact(
                     localizedString("mobile.child_safety_fact_changes"),
                     localizedString(
-                        if (band == AgeBand.ADULT) "mobile.child_safety_restate_adult" else "mobile.child_safety_restate_minor",
+                        when {
+                            band != AgeBand.ADULT -> "mobile.child_safety_restate_minor"
+                            state.standingBand() == AgeBand.MINOR -> "mobile.child_safety_restate_stays_minor"
+                            else -> "mobile.child_safety_restate_adult"
+                        },
                     ),
                 ),
                 ConfirmFact(
@@ -406,8 +414,33 @@ fun ChildSafetyScreen(
             onConfirm = { confirmBand = null; viewModel.restateAgeBand(band) },
             onDismiss = { confirmBand = null },
             tagPrefix = "age_state",
+            note = if (band == AgeBand.MINOR && state.minorStands()) localizedString("mobile.child_safety_restate_minor_stands") else null,
         )
     }
+}
+
+/** The state of whose posture this is, as CSD-066 names it (`subject`). The screen asks for it by itself. */
+private fun postureSubjectState(state: SafetyState): String = when {
+    !state.identityProbed -> "loading"
+    state.subjectFailure != null -> "error"
+    else -> "populated"
+}
+
+/** The state of the posture itself, as CSD-066 names it (`status`); drawn once the subject has answered. */
+private fun postureStatusState(state: SafetyState): String = when {
+    state.statusLoading -> "loading"
+    state.statusFailure is ReadFailure.NotOnThisNode -> "not_on_this_node"
+    state.statusFailure != null -> "error"
+    state.ageAssurance?.band == null -> "empty"
+    else -> "populated"
+}
+
+/** The state of the watchlist read, as CSD-066 names it (`watchlist_read`). */
+private fun watchlistReadState(read: WatchlistRead): String = when (read) {
+    WatchlistRead.NotAsked -> "idle"
+    WatchlistRead.Loading -> "loading"
+    is WatchlistRead.Failed -> if (read.failure is ReadFailure.NotOnThisNode) "not_on_this_node" else "error"
+    is WatchlistRead.Loaded -> if (read.enables.isEmpty()) "empty" else "populated"
 }
 
 /** Whose posture this is: the owner's fed-ID, or — on an unclaimed node — the node's own key, said so. */
@@ -460,10 +493,12 @@ private fun WatchlistReadBlock(read: WatchlistRead) {
             ReadFailureBlock(
                 failure = read.failure,
                 tagPrefix = "watchlist",
+                refusedTag = null,
                 notOnThisNode = localizedString("mobile.child_safety_watchlist_not_on_this_node"),
                 inline = true,
             )
-            Text(
+            // Only a read that got no answer says so: a device without the route has said what it has.
+            if (read.failure !is ReadFailure.NotOnThisNode) Text(
                 localizedString("mobile.child_safety_watchlist_read_failed_note"),
                 fontSize = 12.sp, color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 4.dp).testable("txt_watchlist_error_note"),
@@ -493,6 +528,14 @@ private fun WatchlistReadBlock(read: WatchlistRead) {
     }
 }
 
+/** A device without the route answers a bare 404. */
+private fun NodeRefusal.isNoRoute(): Boolean = statusCode == 404 && reasonId == null
+
+/** Why the device said no: the bundle's sentence for its reason, else its own words, never a status. Null where it gave none. */
+@Composable
+private fun NodeRefusal.said(): String? =
+    if (isNoRoute()) null else refusedBecause(this)?.let { localizedString(it) } ?: detail?.takeIf { it.isNotBlank() }
+
 /** Why the node did not take the write — four different facts, four tags. */
 @Composable
 private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
@@ -516,9 +559,9 @@ private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
         )
         is WatchlistWriteRefusal.Refused -> StateBlock(
             ListState.Error(
-                title = localizedString("mobile.child_safety_write_refused", "status", r.status.toString()),
-                body = r.reasonId?.let { id -> localizedString(id).takeIf { it != id } },
-                detail = r.detail,
+                title = r.refusal.said() ?: localizedString(
+                    if (r.refusal.isNoRoute()) "mobile.child_safety_watchlist_not_on_this_node" else "mobile.accord_declined_no_reason",
+                ),
             ),
             tag = "watchlist_write_refused",
             inline = true,
@@ -527,7 +570,6 @@ private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
             ListState.Error(
                 title = localizedString("mobile.child_safety_no_answer_title"),
                 body = localizedString("mobile.child_safety_write_unanswered"),
-                detail = r.detail,
             ),
             tag = "watchlist_write_error",
             inline = true,
@@ -535,9 +577,25 @@ private fun WriteRefusalBlock(r: WatchlistWriteRefusal) {
     }
 }
 
+/**
+ * A minor band stands once stated: the device goes by the youngest range the person ever stated (server 0.6.10 and later).
+ * So it is said before one is stated, and before "18 or older" is stated over one. A 0.5 node, the one that answers with
+ * its aggregate, keeps no such rule.
+ */
+internal fun SafetyState.minorStands(): Boolean = statusHonesty == null || postureOwnStatementOnly
+
+/** The band a later statement can't raise, where it stands. */
+internal fun SafetyState.standingBand(): AgeBand? = ageAssurance?.band.takeIf { minorStands() }
+
 /** The "this node has no owner yet" line is true only once the owner lookup answered with no owner. */
 internal fun SafetyState.needsOwnerLine(): Boolean = !subjectIsOwner && identityProbed && subjectFailure == null
 
-/** The line after a recorded band: protective defaults are named only for a minor. */
-internal fun AgeRestate.Recorded.messageKey(): String =
-    if (band == AgeBand.MINOR) "mobile.child_safety_restate_recorded_minor" else "mobile.child_safety_restate_recorded_adult"
+/**
+ * The line after a recorded band: protective defaults are named only for a minor. [standing] is the band the device reads;
+ * one stated over a minor band is recorded and changes nothing.
+ */
+internal fun AgeRestate.Recorded.messageKey(standing: AgeBand? = null): String = when {
+    band == AgeBand.MINOR -> "mobile.child_safety_restate_recorded_minor"
+    standing == AgeBand.MINOR -> "mobile.child_safety_restate_stays_minor"
+    else -> "mobile.child_safety_restate_recorded_adult"
+}

@@ -1,8 +1,13 @@
 package ai.ciris.mobile.shared.auth
 
 import ai.ciris.mobile.shared.models.SigninState
+import ai.ciris.mobile.shared.platform.LOOPBACK_LITERAL
 import ai.ciris.mobile.shared.platform.SecureStorage
+import ai.ciris.mobile.shared.platform.isLoopbackUrl
+import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.Clock
@@ -132,17 +137,28 @@ fun rememberedSessionFrom(status: Int, body: String?): RememberedSessionAnswer =
 
 // ─── The node and the store, as ports ───────────────────────────────────────────
 
-/** The three remember routes. The real one is `CIRISApiClient`; a test hands a fake. */
+/** The three remember routes, each at the address it is asked at. The real one is `CIRISApiClient`; a test hands a fake. */
 interface RememberRoutes {
-    suspend fun remember(bearer: String): RememberIssue
-    suspend fun session(rememberToken: String): RememberedSessionAnswer
+    suspend fun remember(bearer: String, at: String): RememberIssue
+    suspend fun session(rememberToken: String, at: String): RememberedSessionAnswer
     /** Best effort: the token leaves this device whatever the node answers. */
-    suspend fun forget(rememberToken: String, bearer: String?)
+    suspend fun forget(rememberToken: String, bearer: String?, at: String)
 }
 
-/** A remember token as kept: the token and when it was issued (ms). Never printed. */
-class KeptRemember(val token: String, val issuedAtMs: Long) {
-    override fun toString(): String = "KeptRemember(<held>, issuedAtMs=$issuedAtMs)"
+/**
+ * A remember token as kept: the token, when it was issued (ms), and the address that issued it ([addressOf]; null for one
+ * from before that was written down). Never printed.
+ */
+class KeptRemember(val token: String, val issuedAtMs: Long, val from: String?) {
+    override fun toString(): String = "KeptRemember(<held>, issuedAtMs=$issuedAtMs, from=$from)"
+}
+
+/**
+ * The address of the CIRIS at [url]: scheme, host and port, with the loopback names as one. Two on one computer differ in
+ * their port alone, and neither knows the other's remember token.
+ */
+internal fun addressOf(url: String): String? = runCatching { Url(url) }.getOrNull()?.takeIf { it.host.isNotBlank() }?.let {
+    "${it.protocol.name}://${if (isLoopbackUrl(url)) LOOPBACK_LITERAL else it.host.lowercase()}:${it.port}"
 }
 
 /** Where the remember token lives: the platform's secure storage (per CIRIS home on desktop, CIRISClient#413). */
@@ -155,6 +171,7 @@ interface RememberStore {
 /** The secure-storage keys of the remember token. Not in [SESSION_KEYS]: sign-out forgets it at the node first. */
 const val REMEMBER_TOKEN_KEY = "remember_token"
 const val REMEMBER_ISSUED_AT_KEY = "remember_token_issued_at"
+const val REMEMBER_FROM_KEY = "remember_token_from"
 
 fun SecureStorage.asRememberStore(): RememberStore {
     val storage = this
@@ -162,15 +179,19 @@ fun SecureStorage.asRememberStore(): RememberStore {
         override suspend fun read(): KeptRemember? {
             val token = storage.get(REMEMBER_TOKEN_KEY).getOrNull()?.takeIf { it.isNotBlank() } ?: return null
             val at = storage.get(REMEMBER_ISSUED_AT_KEY).getOrNull()?.toLongOrNull() ?: 0L
-            return KeptRemember(token, at)
+            val from = storage.get(REMEMBER_FROM_KEY).getOrNull()?.split(' ', limit = 2)?.takeIf { it.size == 2 && it[0] == mark(token) }
+            return KeptRemember(token, at, from?.get(1))
         }
         override suspend fun write(kept: KeptRemember) {
+            // The note first: a token is never kept without it.
+            if (kept.from == null) storage.delete(REMEMBER_FROM_KEY) else storage.save(REMEMBER_FROM_KEY, "${mark(kept.token)} ${kept.from}").getOrThrow()
             storage.save(REMEMBER_TOKEN_KEY, kept.token).getOrThrow()
             storage.save(REMEMBER_ISSUED_AT_KEY, kept.issuedAtMs.toString())
         }
         override suspend fun clear() {
             storage.delete(REMEMBER_TOKEN_KEY)
             storage.delete(REMEMBER_ISSUED_AT_KEY)
+            storage.delete(REMEMBER_FROM_KEY)
         }
     }
 }
@@ -210,19 +231,27 @@ sealed interface LaunchSession {
  * expired and send the owner to Login, where a Google sign-in that was never linked to the owner reached an
  * Observer. The node now issues a remember token (90 days, one use, rotated at each use, loopback only):
  *
- *  - after ANY session is adopted, [afterSession] asks for one (`POST /v1/auth/remember`) and keeps it;
+ *  - after ANY session is adopted, [afterSession] asks for one (`POST /v1/auth/remember`) and keeps it: after a setup
+ *    or a sign-in by hand whatever is kept (a phone's keychain outlives the app, and with it a token of a home that is
+ *    gone), after a session that only goes on ([goesOn]) when none is kept or it is getting old;
  *  - at launch, [launchSession]: the stored session; if it is missing, expired or refused, the remember token
  *    (`POST /v1/auth/remember/session`), whose NEW token is kept (the old one is spent); only then sign-in;
  *  - on sign-out, [forget] (`POST /v1/auth/remember/forget`) and clear.
  *
  * Only where the person signs in once ([allowed], `SignInLockState.signInOnce`): "Require sign-in every time"
- * means what it says, and a computer whose store another account could read keeps no 90-day token. An older
+ * means what it says, and a computer whose store another account could read keeps no 90-day token. The token goes to
+ * the address that issued it and to no other ([addressOf]): another CIRIS on this computer is not asked, and the token
+ * stays kept. One without a note, from before the app wrote that down, belongs to the app's own node ([own]). An older
  * node (404) is remembered for the process and never asked again; nothing the person sees changes.
  */
 class StaySignedIn(
     private val routes: RememberRoutes,
     private val store: RememberStore,
     private val allowed: () -> Boolean,
+    /** The address the app asks now. */
+    private val at: () -> String,
+    /** The address of the node this app runs, or was told is its own. */
+    private val own: () -> String,
     /** `signin-state` `owner_signin.remember`, as [authRouteGate] reads it. */
     private val gate: suspend () -> AuthRouteGate = { AuthRouteGate.UNKNOWN },
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
@@ -237,8 +266,19 @@ class StaySignedIn(
         const val REISSUE_AFTER_MS = 30L * 24L * 60L * 60L * 1000L
     }
 
+    private fun issuer(kept: KeptRemember): String? = kept.from ?: addressOf(own())
+
     private val mutex = Mutex()
     private var notServed = false
+
+    /** Sessions that go on from an earlier sign-in, or whose sign-in has its token already. */
+    private val settled = MutableStateFlow<List<String>>(emptyList())
+
+    /** The address of a sign-in by hand that has no token of its own yet: the next session there asks again. */
+    private var owedAt: String? = null
+
+    /** [session] is no new sign-in: the one kept on this device, or a renewal. */
+    fun goesOn(session: String) = settled.update { (it - session + session).takeLast(16) }
 
     /** True when a remember token is kept on this device. */
     suspend fun holdsRemembered(): Boolean = mutex.withLock { store.read() != null }
@@ -246,15 +286,22 @@ class StaySignedIn(
     /** A session was adopted (claim, add-device, password, a provider sign-in that reached the owner, a resume). */
     suspend fun afterSession(session: String) = mutex.withLock {
         if (notServed || !allowed() || session.isBlank()) return@withLock
+        val here = at()
         val kept = store.read()
-        if (kept != null && now() - kept.issuedAtMs < reissueAfterMs) return@withLock
+        val ours = kept != null && issuer(kept) == addressOf(here)
+        if (session !in settled.value) owedAt = addressOf(here)
+        val signedIn = owedAt != null && owedAt == addressOf(here)
+        // Of a session that only goes on: the token has its time, and one of another address stays.
+        if (!signedIn && kept != null && (!ours || now() - kept.issuedAtMs < reissueAfterMs)) return@withLock
         if (gateSays() == AuthRouteGate.NOT_OFFERED) return@withLock
-        when (val issue = call { routes.remember(session) } ?: RememberIssue.Unanswered) {
+        when (val issue = call { routes.remember(session, here) } ?: RememberIssue.Unanswered) {
             is RememberIssue.Issued -> {
-                store.write(KeptRemember(issue.token, now()))
+                store.write(KeptRemember(issue.token, now(), addressOf(here)))
+                goesOn(session)
+                owedAt = null
                 log("remember token kept (expires_in=${issue.expiresInSeconds})")
-                // The one it replaces is retired at the node, best effort.
-                if (kept != null) call { routes.forget(kept.token, session) }
+                // The one it replaces is retired where it was issued, best effort.
+                if (kept != null) retire(kept, session)
             }
             RememberIssue.NotServed -> {
                 notServed = true
@@ -268,13 +315,16 @@ class StaySignedIn(
     /** Trade the kept remember token for a session. */
     suspend fun resume(): RememberResume = mutex.withLock {
         if (!allowed()) return@withLock RememberResume.NothingKept
-        val kept = store.read() ?: return@withLock RememberResume.NothingKept
+        val here = at()
+        // One that another address issued says nothing here, and what is said here says nothing about it.
+        val kept = store.read()?.takeIf { issuer(it) == addressOf(here) } ?: return@withLock RememberResume.NothingKept
         // Not offered (an older node, or reached over the network): the token is kept, and sign-in shows as before.
         if (notServed || gateSays() == AuthRouteGate.NOT_OFFERED) return@withLock RememberResume.NotServed
-        when (val a = call { routes.session(kept.token) } ?: RememberedSessionAnswer.Unanswered) {
+        when (val a = call { routes.session(kept.token, here) } ?: RememberedSessionAnswer.Unanswered) {
             is RememberedSessionAnswer.Session -> {
                 // The presented token is spent: the new one replaces it before anything else can fail.
-                store.write(KeptRemember(a.rememberToken, now()))
+                store.write(KeptRemember(a.rememberToken, now(), addressOf(here)))
+                goesOn(a.accessToken)
                 log("resumed a session from the remember token (role=${a.role})")
                 RememberResume.Resumed(a.accessToken, a.role)
             }
@@ -310,12 +360,18 @@ class StaySignedIn(
         }
     }
 
-    /** Sign-out: the token leaves this device first, then the node is told (best effort). */
+    /** Sign-out: the token leaves this device first, then the node that issued it is told (best effort). */
     suspend fun forget(bearer: String?) = mutex.withLock {
         val kept = store.read() ?: return@withLock
         store.clear()
-        call { routes.forget(kept.token, bearer) }
+        retire(kept, bearer)
         log("remember token forgotten")
+    }
+
+    /** Its issuer is told, with this address's session only when it is this address. */
+    private suspend fun retire(kept: KeptRemember, bearer: String?) {
+        val from = issuer(kept) ?: return
+        call { routes.forget(kept.token, bearer.takeIf { from == addressOf(at()) }, from) }
     }
 
     private suspend fun gateSays(): AuthRouteGate {

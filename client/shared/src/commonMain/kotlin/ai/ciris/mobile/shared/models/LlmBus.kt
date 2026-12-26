@@ -9,25 +9,6 @@ import kotlinx.serialization.Serializable
  */
 
 // ============================================================================
-// Generic per-bus telemetry snapshot (non-LLM buses)
-// ============================================================================
-
-/**
- * Minimal shape needed by the FG BusArc detail panel for COMM / MEMORY /
- * TOOL / WISE / RUNTIME_CONTROL buses. LLM has a richer endpoint
- * ([LlmBusStatus] + [LlmProviderStatus]); this is for the others.
- *
- * Sourced from `/v1/telemetry/unified?category=buses&view=operational`.
- */
-data class BusTelemetrySnapshot(
-    val healthy: Boolean = true,
-    val messagesSent: Long = 0L,
-    val averageLatencyMs: Double = 0.0,
-    val queueDepth: Int = 0,
-    val errorsLastHour: Int = 0,
-)
-
-// ============================================================================
 // Enums
 // ============================================================================
 
@@ -108,7 +89,11 @@ data class LlmProviderStatus(
     val enabled: Boolean = true,
     val priority: ProviderPriority = ProviderPriority.NORMAL,
     val metrics: ProviderMetrics = ProviderMetrics(),
-    @SerialName("circuit_breaker") val circuitBreaker: CircuitBreakerStatus = CircuitBreakerStatus()
+    @SerialName("circuit_breaker") val circuitBreaker: CircuitBreakerStatus = CircuitBreakerStatus(),
+    /** From CIRISAgent 3.1.3: it would answer the next message. Null from an older one, which doesn't say. */
+    @SerialName("in_use") val inUse: Boolean? = null,
+    /** From CIRISAgent 3.1.3: CIRIS's hosted AI, told by its address. */
+    val hosted: Boolean? = null,
 ) {
     /**
      * User-friendly status message for display.
@@ -139,33 +124,23 @@ data class LlmProviderStatus(
 // Bus Status Schemas
 // ============================================================================
 
+/** What the bus says of itself. A number its answer did not carry is null, and is never drawn as a 0 (CSD/5 L4). */
 @Serializable
 data class LlmBusStatus(
     @SerialName("distribution_strategy") val distributionStrategy: DistributionStrategy,
-    @SerialName("total_requests") val totalRequests: Int = 0,
-    @SerialName("failed_requests") val failedRequests: Int = 0,
-    @SerialName("average_latency_ms") val averageLatencyMs: Float = 0.0f,
-    @SerialName("error_rate") val errorRate: Float = 0.0f,
-    @SerialName("providers_total") val providersTotal: Int = 0,
-    @SerialName("providers_available") val providersAvailable: Int = 0,
-    @SerialName("providers_rate_limited") val providersRateLimited: Int = 0,
-    @SerialName("circuit_breakers_closed") val circuitBreakersClosed: Int = 0,
-    @SerialName("circuit_breakers_open") val circuitBreakersOpen: Int = 0,
-    @SerialName("circuit_breakers_half_open") val circuitBreakersHalfOpen: Int = 0,
-    @SerialName("uptime_seconds") val uptimeSeconds: Float = 0.0f,
+    @SerialName("total_requests") val totalRequests: Int? = null,
+    @SerialName("failed_requests") val failedRequests: Int? = null,
+    @SerialName("average_latency_ms") val averageLatencyMs: Float? = null,
+    @SerialName("error_rate") val errorRate: Float? = null,
+    @SerialName("providers_total") val providersTotal: Int? = null,
+    @SerialName("providers_available") val providersAvailable: Int? = null,
+    @SerialName("providers_rate_limited") val providersRateLimited: Int? = null,
+    @SerialName("circuit_breakers_closed") val circuitBreakersClosed: Int? = null,
+    @SerialName("circuit_breakers_open") val circuitBreakersOpen: Int? = null,
+    @SerialName("circuit_breakers_half_open") val circuitBreakersHalfOpen: Int? = null,
+    @SerialName("uptime_seconds") val uptimeSeconds: Float? = null,
     val timestamp: String? = null
 ) {
-    /**
-     * Human-readable uptime string.
-     */
-    val uptimeDisplay: String
-        get() {
-            val seconds = uptimeSeconds.toLong()
-            val hours = seconds / 3600
-            val minutes = (seconds % 3600) / 60
-            return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
-        }
-
     /**
      * User-friendly distribution strategy label.
      */
@@ -182,16 +157,21 @@ data class LlmBusStatus(
      */
     val circuitBreakersSummary: String
         get() = when {
-            circuitBreakersOpen > 0 -> "${circuitBreakersOpen} paused"
-            circuitBreakersHalfOpen > 0 -> "${circuitBreakersHalfOpen} recovering"
-            else -> "All active"
+            (circuitBreakersOpen ?: 0) > 0 -> "${circuitBreakersOpen} paused"
+            (circuitBreakersHalfOpen ?: 0) > 0 -> "${circuitBreakersHalfOpen} recovering"
+            allCircuitBreakersHealthy == true -> "All active"
+            else -> ai.ciris.mobile.shared.ui.screens.NOT_READ
         }
 
     /**
-     * Whether all circuit breakers are healthy.
+     * Whether all circuit breakers are healthy; null where the numbers that came don't say it.
      */
-    val allCircuitBreakersHealthy: Boolean
-        get() = circuitBreakersOpen == 0 && circuitBreakersHalfOpen == 0
+    val allCircuitBreakersHealthy: Boolean?
+        get() = when {
+            (circuitBreakersOpen ?: 0) > 0 || (circuitBreakersHalfOpen ?: 0) > 0 -> false
+            circuitBreakersOpen == null || circuitBreakersHalfOpen == null -> null
+            else -> true
+        }
 }
 
 // ============================================================================
@@ -327,3 +307,10 @@ data class SimpleResponse(
     val success: Boolean,
     val message: String? = null
 )
+
+/**
+ * Whether CIRIS's hosted AI would answer the next message, as the AI assistant says it (3.1.3). Null where it doesn't: an
+ * older one, or while no provider can answer.
+ */
+fun hostedInUse(providers: List<LlmProviderStatus>): Boolean? =
+    providers.filter { it.inUse == true }.takeIf { it.isNotEmpty() }?.any { it.hosted == true }

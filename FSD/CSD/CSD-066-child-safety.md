@@ -121,7 +121,7 @@ rather than borrowing a prefix that means something else.
 populated: {tag: list_watchlist_enables, renders: "the enables for this group, each with its class and mode; who turned it on is NOT served (§3), and the card says so under the list"}
 empty:     {tag: txt_watchlist_none, renders: "Nothing is watched in this group. Default is off, and it stays off until a moderator turns it on. — only when the node answered with an empty list"}
 loading:   {tag: spinner_watchlist, renders: "the frame with a progress affordance; the honesty banner stays up, and the previous group's list is dropped"}
-error:     {tag: watchlist_error, renders: "ReadFailureBlock (tagPrefix watchlist; watchlist_not_on_this_node for an absent route) and txt_watchlist_error_note: This is not a report that nothing is watched — the read did not answer."}
+error:     {tag: watchlist_error, renders: "ReadFailureBlock (tagPrefix watchlist; watchlist_not_on_this_node for an absent route) and, for a read that got no answer, txt_watchlist_error_note: This is not a report that nothing is watched — the read did not answer."}
 ```
 
 **All four exist, plus a fifth.** An empty list, a failed read and a group that
@@ -141,6 +141,15 @@ posture read is `posture_error` / `posture_not_on_this_node`, never
 "unknown". The status and age-assurance reads are served by the node to any
 caller; the card asks about its resolved subject only and offers no key field.
 
+**A press that can't be sent opens nothing.** Enable and Disable open their
+confirm only once a group key and a watchlist id are typed. A press without one
+names the field it lacks in the line under the form (`txt_child_safety_error`,
+`mobile.child_safety_group_required`, `mobile.child_safety_watchlist_id_required`),
+and the line goes when that field is typed into. This device's own key, which
+signs the change, is asked again at the press where the page's own read of it
+failed; if it still can't be read, that is what the line says
+(`mobile.safety_own_key_unread`), never that there is no identity here.
+
 **A write confirms with three facts.** Enable opens a `ConfirmSheet`
 (`sheet_watchlist_enable`): the group, what changes, and who signs (the
 moderate-holder, which this app cannot yet be — see §3). Disable opens one too
@@ -148,14 +157,16 @@ today, in the destructive tone, and says the node records it as a withdrawal —
 never silent; whether it should open one is open (§2.4, the draft). A write the node refuses is typed:
 `watchlist_write_unsigned` for the 401 (the node wants the holder's request
 signature; not a wrong password), `watchlist_write_not_holder` for a 403,
-`watchlist_write_refused` for any other refusal with its `reason_id`.
+`watchlist_write_refused` for any other refusal: the sentence for its reason, else the device's own
+words, else that it gave none; a device without the route says that watchlists aren't available
+there. No status and no error text of the system's is drawn under a change, or under an age statement.
 
 ### 2.1 The one state that is drawn honestly
 
 The posture block does separate its zero: `ChildSafetyScreen.kt:129` shows a
 progress indicator while `statusLoading`, and `AgeBand` null renders
 `mobile.child_safety_posture_unknown` (on a 0.6 node,
-`mobile.child_safety_posture_none_recorded`, §2.5) rather than defaulting to adult. That is
+`mobile.child_safety_posture_nothing_recorded`, §2.5) rather than defaulting to adult. That is
 the ConstitutionalScreen killswitch rule (CSD-003 §2) applied here, and it is why
 the age half of this card needs tags rather than a rewrite.
 
@@ -210,27 +221,29 @@ function of what the node answered and what the person typed or opened.
 `packaging/check_csd5.py` walks every state they allow and checks the thirteen
 laws in each (`FSD/CSD5.md`). Nothing here is observed on a node: every `where:`
 is read from the server source (§3). A 0.6 node differs from a 0.5 node only in
-what it answers: the status and watchlist reads and the age statement are not
-served, so they reach the model as `not_mounted` (an id-less 404) and as a
-refused write, with no other change to the screen (§2.5).
+what it answers, with no other change to the screen (§2.5): the watchlist read and
+write are not served, so they reach the model as `not_mounted` (an id-less 404) and as
+a refused write. The status read is not served either, and the client then asks
+`GET /v1/self/age`; the model has `not_mounted` there only when both failed. The age
+statement is served.
 
 **Tags.** `kotlin:` names `ChildSafetyScreen.kt`, which draws every tag this card
-names. The tags the Kotlin has today are its own and are listed under `was:`
-where they are string literals. The tags of `ReadFailureBlock` and of the
-`ConfirmSheet`s are built from a `tagPrefix`, and the scan cannot name them as
-`was:` (`FSD/CSD5.md` §3); they are in this table instead.
+names. The tags the Kotlin has today are its own and are listed under `was:`. Those
+of `ReadFailureBlock` and of the `ConfirmSheet`s are built from a `tagPrefix`, which
+the scan expands (`FSD/CSD5.md` §6, item 6), so they stand there too; this table has
+them side by side.
 
 | derived (this model) | the Kotlin today |
 |---|---|
-| `state_child_safety_status.<state>` | `spinner_posture`, `posture_error`, `posture_not_on_this_node`, `txt_posture_band` |
-| `state_child_safety_watchlist_read.<state>` | `txt_watchlist_not_asked`, `spinner_watchlist`, `watchlist_error`, `watchlist_not_on_this_node`, `txt_watchlist_none`, `list_watchlist_enables` |
-| `sheet_child_safety_restate` and its slots | `sheet_age_state`, `age_state_fact_1..3`, `btn_age_state_confirm`, `btn_age_state_cancel` |
-| `sheet_child_safety_watchlist_enable` and its slots | `sheet_watchlist_enable`, `watchlist_enable_fact_1..3`, `btn_watchlist_enable_confirm`, `btn_watchlist_enable_cancel` |
+| `state_child_safety_status__<state>` | `spinner_posture`, `posture_error`, `posture_not_on_this_node`, `txt_posture_band` |
+| `state_child_safety_watchlist_read__<state>` | `txt_watchlist_not_asked`, `spinner_watchlist`, `watchlist_error`, `watchlist_not_on_this_node`, `txt_watchlist_none`, `list_watchlist_enables` |
+| `sheet_child_safety_restate_sheet` and its slots | `sheet_age_state`, `age_state_fact_1..3`, `btn_age_state_confirm`, `btn_age_state_cancel` |
+| `sheet_child_safety_enable_sheet` and its slots | `sheet_watchlist_enable`, `watchlist_enable_fact_1..3`, `btn_watchlist_enable_confirm`, `btn_watchlist_enable_cancel` |
 | the disable sheet (draft, below) | `sheet_watchlist_disable` and the same slots |
 | `posture_subject_error`, `posture_subject_not_on_this_node` (the inline failure under an unresolved subject) | built from `tagPrefix = "posture_subject"`; the model draws both as `subject = failed` |
 
 ```yaml csd:inputs
-context: [window]
+context: []
 local:
   group:    {type: text}
   wid:      {type: text}
@@ -243,18 +256,20 @@ local:
   wout:     {type: enum, values: [none, ok, refused, unanswered]}
   # How the last band statement ended.
   aout:     {type: enum, values: [none, ok, refused, unanswered]}
-  # the short line under the form: a press the code answers itself
+  # the short line under the form: a press the code answers itself, by a key of the bundle
   error_line: {type: bool}
   # the success line after a watchlist write
   msg_line: {type: bool}
 reads:
   # Whose posture this is: GET /v1/setup/owned-nodes (`owner`, null when unclaimed;
   # src/auth/bootstrap.rs `OwnedNodesResponse`), then GET /v1/federation/self-key-record
-  # for the node's own key (src/federation_admin.rs). self-key-record always answers
-  # 200 (federation_admin.rs `self_key_record`), so a failure of it, with no owner to
+  # for the node's own key (src/federation_admin.rs `self_key_record`: 200 with the
+  # `key_id`; since 0.6.0 also 404 `federation.self_key_record_not_held` and 503
+  # `federation.self_key_record_unreadable`). A failure of it, with no owner to
   # fall back on, is a failed read of whose posture this is, never "no identity".
   # A failure of the first is `failed`. Both are served on 0.5 and 0.6.
   subject:
+    via: {verb: GET, path: /v1/setup/owned-nodes}
     of: []
     carries:
       who:    {type: enum, values: [owner, node]}
@@ -266,8 +281,11 @@ reads:
   # GET /v1/safety/status/{key_id}: always 200 on 0.5 (src/safety/age.rs `safety_status`,
   # which sends `age_assurance` null when no band is on record and a `honesty` block
   # whose `self_level_unfalsifiable` is always true). Not mounted on 0.6: an id-less
-  # 404, which the client reads as not_mounted. A non-404 failure is `failed`.
+  # 404, and the client then asks GET /v1/self/age and draws the owner's own band
+  # (§2.5): `answered` too. When both fail it is the first failure: a bare 404 is
+  # `not_mounted`, any other is `failed`.
   status:
+    via: {verb: GET, path: "/v1/safety/status/{key_id}"}
     of: []
     carries:
       kind:          {type: enum, values: [answered, not_mounted]}
@@ -280,6 +298,7 @@ reads:
   # GET /v1/safety/watchlist/{group_key_id}: always 200 on 0.5 (src/safety/watchlist.rs
   # `list_enables`: `enables` may be empty). Not mounted on 0.6.
   watchlist:
+    via: {verb: GET, path: "/v1/safety/watchlist/{group_key_id}"}
     of: [group]
     carries:
       kind: {type: enum, values: [answered, not_mounted]}
@@ -287,21 +306,26 @@ reads:
     where:
       - "watchlist.kind = answered or not watchlist.any"
 # Both writes are instantaneous in the model: the screen draws a spinner and disables
-# the buttons while one is in flight, which the model does not follow (gap
-# busy-disables-without-reason says what the code does).
+# the buttons while one is in flight, with the reason beside them, which the model does
+# not follow (csd:acts, `state_adult` and `enable`).
 writes:
   # POST /v1/safety/watchlist, enabled=true. 0.5: the row is `watchlist:{id}` (a scores
   # attestation, promoted to federation tier, src/safety/watchlist.rs `enable_watchlist`).
   # The node wants the moderate-holder's own request signature, which this client does
   # not produce (§3). 0.6: not mounted.
   watchlist_enable:
+    via: {verb: POST, path: /v1/safety/watchlist}
     sends: [group, wid, cls, mode]
     row: {family: "watchlist:{id}", verb: attest, scope: federation}
     confirm: true
-  # POST /v1/self/age {band}: the owner session; the node signs the subject's own row at
-  # federation tier (src/claim_remote.rs `set_age_self`, src/safety/age.rs
-  # `emit_age_assurance_signed`). 0.6: pending (CIRISServer), refused as an id-less 404.
+  # POST /v1/self/age {band}: the owner session; the node signs the subject's own row. Since
+  # 0.6.0 it places it at `self` (src/self_age.rs), where CC's cell asks for no confirm
+  # (CSD-147 `record_age`). The `row:` below is the 0.5 one, at federation tier
+  # (src/claim_remote.rs `set_age_self`), and with it the sheet the screen opens on every
+  # node, until it is settled whether a statement that is never undone has a way back
+  # (gap age-asks-first-for-a-row-kept-at-self).
   restate:
+    via: {verb: POST, path: /v1/self/age}
     sends: [band_ask]
     row: {family: "age_self_declared:band:{band}:{version}", verb: attest, scope: federation}
     confirm: true
@@ -315,8 +339,6 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
 instances:
   - {id: honesty, primitive: CardShell, was: banner_child_safety_honesty}
-  # Compact windows have no back arrow here: the shell's own back leaves.
-  - {id: back_row, primitive: CardShell, present: "window = wide"}
   - id: subject
     primitive: StateBlock
     of: subject
@@ -372,6 +394,7 @@ instances:
       empty:            "watchlist = ok and watchlist.kind = answered and not watchlist.any"
       populated:        "watchlist = ok and watchlist.kind = answered and watchlist.any"
     was: {idle: txt_watchlist_not_asked, loading: spinner_watchlist, error: watchlist_error, not_on_this_node: watchlist_not_on_this_node, empty: txt_watchlist_none, populated: list_watchlist_enables}
+  # Only under a read that got no answer: a device without the route has said what it has (`not_on_this_node`).
   - {id: read_failed_note, primitive: FieldRow, present: "watchlist = failed", was: txt_watchlist_error_note}
   - {id: enable_row, primitive: ItemRow, of: watchlist, per: enable, present: "watchlist = ok and watchlist.kind = answered and watchlist.any", was: "row_watchlist_enable_$i"}
   - {id: audit_missing, primitive: FieldRow, of: watchlist, present: "watchlist = ok and watchlist.kind = answered and watchlist.any", was: txt_watchlist_audit_missing}
@@ -401,33 +424,40 @@ acts:
   # model asks both at once, which draws the same: the posture and the unfalsifiable
   # note are drawn only once the subject has answered.
   - {id: compose, present: "subject = idle", effect: [{ask: subject}, {ask: status}]}
-  - {id: back, present: "window = wide", effect: [{leave: true}], was: btn_child_safety_back}
-  - {id: state_adult, present: owner_known, effect: [{set: {band_ask: adult}}, {open: restate_sheet}], was: btn_age_state_adult}
+  # While a band is being recorded both buttons are off, and the one line under the pair says that a change is being
+  # sent. The model's writes take no time, so it never sees them off.
+  - {id: state_adult, present: owner_known, slots: [reason], reason: mobile.change_being_sent, effect: [{set: {band_ask: adult}}, {open: restate_sheet}], was: {root: btn_age_state_adult, reason: btn_age_state_adult__reason}}
   - {id: state_minor, present: owner_known, effect: [{set: {band_ask: minor}}, {open: restate_sheet}], was: btn_age_state_minor}
   # With a group key the read is asked; with none the code asks nothing and draws
   # the error line.
   - {id: watchlist_refresh, present: "group != blank", effect: [{set: {error_line: false}}, {ask: watchlist}], was: btn_watchlist_refresh}
-  - {id: watchlist_refresh_blank, present: "group = blank", effect: [{set: {error_line: true}}]}
-  # The code issues only with a group, an id and the node's own key; otherwise it draws
-  # the error line. It opens the sheet first and refuses after the confirm (gap
-  # enable-from-blank-form); the model states the correct press.
-  - {id: enable, present: "group != blank and wid != blank and subject = ok and subject.signer", effect: [{open: enable_sheet}], was: btn_watchlist_enable}
-  - {id: enable_refused, present: "group = blank or wid = blank or not (subject = ok and subject.signer)", effect: [{set: {error_line: true}}]}
+  - {id: watchlist_refresh_blank, present: "group = blank", effect: [{set: {error_line: true}}], was: btn_watchlist_refresh}
+  # The sheet opens only with a group, an id and the node's own key; otherwise the press draws the error line, which
+  # names the field, or says that the key could not be read. While a change is out Enable and Disable are off and the
+  # one line under the pair says so (not in the model, whose writes take no time).
+  - {id: enable, present: "group != blank and wid != blank and subject = ok and subject.signer", slots: [reason], reason: mobile.change_being_sent, effect: [{open: enable_sheet}], was: {root: btn_watchlist_enable, reason: btn_watchlist_enable__reason}}
+  - {id: enable_refused, present: "group = blank or wid = blank or not (subject = ok and subject.signer)", effect: [{set: {error_line: true}}], was: btn_watchlist_enable}
 ```
 
 **What the model says.** Enable is `confirm: true`: CC's `transitions.json` cell
 for `watchlist:{id}` attest is `confirm.when: if_widens` and `widens.when:
 by_scope`, and the row lands at federation tier, so it widens and is sent only
 from the sheet's confirm. The age statement is `age_self_declared:band:{band}:{version}`
-attest, the same cell shape, at federation tier, so it is confirmed too. Both
-sheets state what they send under `shows:`.
+attest, the same cell shape. The model reads it at federation tier, where a 0.5 node
+puts it, so it is confirmed too. Since 0.6.0 the row stays at `self`, and by the cell
+alone it would be one press. The cell also says that a withdraw undoes it, which no
+longer holds for a minor band: since 0.6.10 the lowest of a person's own statements is
+what is read, whatever they state or withdraw later. Which of the two decides is open
+(gap `age-asks-first-for-a-row-kept-at-self`). Both sheets state what they send under
+`shows:`, and the sheet for "under 18" says that it stands once stated (`age_state_note`).
 
 **The read of a group is about that group.** Typing a different group key drops
 the list and the empty line (the Field's `on_change`), so what is drawn is
 never an answer about another key (L11).
 
 **A write the node did not answer is not a refusal** (L3, `failed_as_refused`).
-An age statement the node refused (a 4xx answer) reads "not recorded". One it
+An age statement the node refused (a 4xx answer) reads "not recorded", with the
+reason where the node gave one. One it
 answered with a server error (5xx), or did not answer at all, reads "it is not
 known whether it was recorded" (`txt_age_state_unanswered`), and the posture is
 read again, so what is drawn afterwards is what the node holds. A watchlist
@@ -443,9 +473,9 @@ instantaneous and cannot show this; the unit tests in `SafetyCardTest` pin it.
 
 **What the model leaves out.** Its two writes are instantaneous, so the pending
 state is not modelled: the progress line while a band statement is in flight
-(`spinner_age_state`) is drawn by the code and claimed by no instance, and the
-buttons' disabled state while a write is in flight is the gap
-`busy-disables-without-reason`.
+(`spinner_age_state`) is drawn by the code and claimed by no instance, and so are
+the buttons off while a write is out, with "A change is being sent." under them
+(`SafetyPagesDrawnTest`).
 
 **Whose posture is not yet known.** Until the node has answered, the posture
 block draws a progress line (`state_posture_subject_loading`), never a statement about
@@ -453,7 +483,11 @@ identity. The node always answers with a key, so a failed read of the node's own
 key with no owner to fall back on is a failed read of whose posture this is
 (`txt_posture_subject_unresolved`, "the node did not answer"), and is drawn as
 that. After a stated band, a minor sees that protective defaults are active and
-an adult sees only that the age range is set.
+an adult sees only that the age range is set. "18 or older" stated over a minor
+band is recorded and changes nothing, so both the sheet and the line after it
+say that the record stays under 18 (`mobile.child_safety_restate_stays_minor`),
+not that it is set. Neither is said for a 0.5 node, which keeps no such rule
+(`SafetyState.minorStands`).
 
 **The disable write is a draft.** Turning a watchlist off puts down a
 `watchlist:{id}` withdraw. CC's cell for a withdraw is `confirm: false`, so the
@@ -515,40 +549,45 @@ what it serves and 404s the rest.
   `POST /v1/safety/watchlist`. All five are `0.6: pending (CIRISServer)`
   (CIRISServer#123, #665) and this card states no 0.6 shape for any of them.
 * **Served on 0.6, same shape:** `GET /v1/setup/owned-nodes` (loopback only;
-  `owner`, null when unclaimed) and `GET /v1/federation/self-key-record`
-  (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`).
-* **Served from 0.6.4: the owner's own age statement** (the server owner's
-  word, 2026-12-09, from `src/self_age.rs`; measured on an iPhone node
-  reporting 0.6.5 the same day: both answer 401
-  `auth.owner_gate.missing_bearer` without a bearer, and the screen's write was
-  accepted). `POST /v1/self/age`, owner session, `{"band"}` with band one of
-  `minor`, `under_13`, `13_15`, `16_17`, `adult`; and `GET /v1/self/age`, owner
-  session, answering `{band, of, source: "self_declared"}` for the caller's own
-  band only. The read is the store's READING of the statement, not an echo: a
-  stated `adult` raises nothing and reads `unknown`, the coarse `minor` reads
-  `under_13`, an expired statement reads `unknown`.
+  `owner`, null when unclaimed; `src/auth/bootstrap.rs:1846`). **Served in a new
+  shape:** `GET /v1/federation/self-key-record` answers
+  `{key_id, format: "edition2:key:record", statement_hex}`, or 404
+  `federation.self_key_record_not_held` or 503
+  `federation.self_key_record_unreadable` (`src/federation_admin.rs:151`); the
+  client reads its `key_id`, as before.
+* **Served since 0.6.0: the owner's own age statement** (`src/self_age.rs`,
+  read at 0.6.0 and at 0.7.8; measured on an iPhone node reporting 0.6.5,
+  2026-12-09: both answer 401 `auth.owner_gate.missing_bearer` without a
+  bearer, and the screen's write was accepted). `POST /v1/self/age`, owner
+  session, `{"band"}` with band one of `minor`, `under_13`, `13_15`, `16_17`,
+  `adult`; the row is signed by the owner's own key and stays at `self`. And
+  `GET /v1/self/age`, owner session, answering
+  `{band, of, source: "self_declared"}` for the caller's own band only. The
+  read is the node's READING of the statements, not an echo. Since 0.6.10 it is
+  the lowest band among the person's own statements: `adult` for a person who
+  only ever stated adult, and a minor band stays once stated, whatever is stated
+  or withdrawn later. Before 0.6.10 the newest statement counted, and a stated
+  `adult` read `unknown`. On both the coarse `minor` reads `under_13`, and with
+  no statement the read is `unknown`.
 * **What the person sees on a 0.6 node.** The honesty banner, whose posture it
   is, and then the posture block. The status read asks the 0.5 aggregate
   first; when that fails it asks `GET /v1/self/age` and draws that band as
   `txt_posture_band`: any of the node's minor bands as minor, `adult` as adult,
   anything else as no band on record, always at the self-declared level. Only
   when both reads fail is the block `not_on_this_node`, and the failure shown
-  is the first one. So an owner who stated "18 or older" reads no band on 0.6:
-  that is what the node answers, and the screen does not turn it into "adult".
-  It does not say "treated protectively (as a minor)" either (CIRISClient#379):
-  no band from this read is worded `mobile.child_safety_posture_none_recorded`
-  (no age range on record here; stating 18 or older records nothing, so it
-  reads the same as not answering), because the node reads it for a stated
-  adult too and gates nothing on it (next point). No band from the 0.5
+  is the first one. So an owner who stated "18 or older" reads adult since
+  0.6.10. Before it the node answered no band for them, and the screen does not
+  turn that into "adult". It does not say "treated protectively (as a minor)"
+  either (CIRISClient#379): no band from this read is worded
+  `mobile.child_safety_posture_nothing_recorded` on every 0.6 node, because the node
+  gates nothing on it (next point): that no age range is on record, and no more. No band from the 0.5
   aggregate read keeps `mobile.child_safety_posture_unknown`, the protective
   default that node applies (`postureLineKey`; `SelfAgeStatusTest`,
   `SafetyCardTest.anOwnerWhoStatedAdultOnAnEdition2NodeIsNotToldTheyAreTreatedAsAMinor`).
-  The tag is `txt_posture_band` with the value `unknown` on both. **Open,
-  decides: Eric / CIRISServer:** whether the node should answer `adult` for a
-  live self-declared adult row; if it does, the adult line is drawn with no
-  change here, and this sentence is left for nothing stated and for an expired
-  statement. The two age buttons write `POST /v1/self/age`
-  and the posture is read again after a recorded write. There is no verified
+  The tag is `txt_posture_band` with the value `unknown` on both. The two age
+  buttons write `POST /v1/self/age`
+  and the posture is read again after a recorded write: "18 or older" stated
+  after a minor band is recorded and still reads minor. There is no verified
   rung on 0.6 and no read of another person's band. The watchlist read is
   `not_on_this_node` and a write cannot be sent.
 * **What the band gates on 0.6** is not this screen's to claim: the server has
@@ -574,21 +613,14 @@ what it serves and 404s the rest.
   parked module.
 
 ```yaml csd:code_gaps
-- id: enable-from-blank-form
-  card: 'Enable and Disable open the confirm only when the group key and the watchlist id are filled; a press with either blank names the missing field and opens nothing'
-  code: 'both buttons open the confirm whatever the form holds, and setWatchlistEnabled refuses a blank group or id after the confirm with an English error line'
+- id: age-asks-first-for-a-row-kept-at-self
+  card: 'a statement of age is one press on a node that keeps its row at self, as every current one does: CC''s cell confirms it only when it widens (CSD/5 L6; CSD-147 record_age). The model keeps the 0.5 placement and its sheet until the question is answered'
+  code: 'both buttons open the three-fact sheet (sheet_age_state) on every node, and only its confirm sends POST /v1/self/age'
+  issue: 'CIRISClient#728'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_until: 'mobile\.child_safety_group_required'
-- id: lines-not-localized
-  card: 'every line under the form (the error line and the message line) is a key in the bundle, in every locale'
-  code: 'SafetyViewModel writes English literals for "Enter a group key_id first.", "Group and watchlist id are required." and "Watchlist enabled for this group." (and "disabled")'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SafetyViewModel.kt
-  open_while: '"(Enter a group key_id first|Group and watchlist id are required|Watchlist (en|dis)abled for this group)\.'
-- id: busy-disables-without-reason
-  card: 'while a write is in flight, Enable, Disable and the two age buttons stay drawn, disabled, with a line saying a change is being sent (key mobile.child_safety_busy)'
-  code: 'they are enabled = !working or canWrite, and a spinner stands in for the reason (L5)'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChildSafetyScreen.kt
-  open_while: 'val canWrite = !state\.watchlistMutating'
+  open_while: 'tagPrefix = "age_state"'
+  blocked_on: 'CIRISConstitution: the cell of age_self_declared says that a withdraw undoes it, and since rc24 a minor band is never undone by the person''s own word; with no way back the sheet would be owed on every node'
+  decides: 'CIRISConstitution (the cell), the owner (the screen)'
 ```
 
 ## 3. Contracts (who)
@@ -596,9 +628,9 @@ what it serves and 404s the rest.
 0.5 rows read against CIRISServer 0.5.255 (`src/safety/age.rs`,
 `src/safety/watchlist.rs`, `src/claim_remote.rs`); the 0.6 column against the
 0.6 candidate at `eb88049b`, where no route registers any `/v1/safety/*` path
-(the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`); the
-`/v1/self/age` rows are the server owner's word of 2026-12-09 for 0.6.4 and
-later (§2.5). The client picks nothing by edition here: a 0.6 node answers an
+(the `safety` module is parked: `FSD/SERVER_0_6_REV1_PARKED.md`; none is
+registered in 0.7.8 either); the `/v1/self/age` rows against `src/self_age.rs` at
+0.6.0 and 0.7.8 (§2.5). The client picks nothing by edition here: a 0.6 node answers an
 id-less 404 to the aggregate read and the screen then asks `GET /v1/self/age`.
 `pending` rows carry the open question "does it return for 0.6? (decides: Eric /
 CIRISServer)".
@@ -606,12 +638,12 @@ CIRISServer)".
 | value | endpoint | 0.5 | 0.6 |
 |---|---|---|---|
 | protective posture | `GET /v1/safety/status/{key_id}` | **live**: 200 `{key_id, age_assurance: {band, level} \| null, honesty: {self_level_unfalsifiable, misdeclaration_routes_to_adjudication}}` (`age.rs` `safety_status`, router `:552`). The wire level is `"self_declared"` and the client decodes it (`AgeAssuranceWireTest`). Null `age_assurance` is "no band on record" | `0.6: pending (CIRISServer)`. The screen shows `not_on_this_node` |
-| the owner's own stated band | `GET /v1/self/age` (`CIRISApiClient.getAgeSelf`; asked only after the aggregate read fails) | not served | **served from 0.6.4**, owner session: 200 `{band, of, source: "self_declared"}`, the store's reading and not an echo (§2.5). 403 `self.age_read_not_owner`, 503 `self.age_unreadable` |
-| whose posture | `GET /v1/setup/owned-nodes` (`owner`, null when unclaimed; loopback only), then `GET /v1/federation/self-key-record` | live | **served, same shape** (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:927`). The subject is the owner's fed-ID; the node's signer key is the fallback only for an unclaimed node and is the `signer_key_id` of a watchlist write (`SafetyCardTest.thePostureIsTheOwnersNotTheNodes`) |
+| the owner's own stated band | `GET /v1/self/age` (`CIRISApiClient.getAgeSelf`; asked only after the aggregate read fails) | not served | **served since 0.6.0**, owner session: 200 `{band, of, source: "self_declared"}`, the node's reading and not an echo: the lowest own band since 0.6.10 (§2.5). 403 `self.age_read_not_owner`, 503 `self.age_unreadable` |
+| whose posture | `GET /v1/setup/owned-nodes` (`owner`, null when unclaimed; loopback only), then `GET /v1/federation/self-key-record` | live | **served** (`src/auth/bootstrap.rs:1846`, `src/federation_admin.rs:151`; the record in a new shape, §2.5). The subject is the owner's fed-ID; the node's signer key is the fallback only for an unclaimed node and is the `signer_key_id` of a watchlist write (`SafetyCardTest.thePostureIsTheOwnersNotTheNodes`) |
 | a key's recorded age band | `GET /v1/safety/age-assurance/{key_id}` | live, **wired and unreached**: 200 `{key_id, assurance \| null}` (`age.rs` `get_age`); `CIRISApiClient.getAgeAssurance` has no caller | `0.6: pending (CIRISServer)` |
 | a group's enables | `GET /v1/safety/watchlist/{group_key_id}` | **live**: 200 `{group_key_id, enables[], honesty{per_group_never_global, cannot_reach_self_family_private_content, hashes_operator_provisioned, ncmec_report_is_operator_duty}}` (`watchlist.rs` `list_enables`) | `0.6: pending (CIRISServer)` |
 | enable / disable | `POST /v1/safety/watchlist` | live and **unreachable from this client**: the route requires a hybrid request signature from the person holding `moderate` (CSAM also `takedown`), and the client sends a Bearer. Refusals carry `{error}` and **no `reason_id`**: 401 `missing {header}` or `signature: …`, 403 `signer is neither the acting key nor an admitted occurrence of it` or `not authorized to manage a watchlist for this group …`, 503 `no federation directory`, 400 `bad request: …`, 500. Rendered as `watchlist_write_unsigned` (401), `watchlist_write_not_holder` (403) and `watchlist_write_refused` (the rest), behind a three-fact ConfirmSheet. Writes `watchlist:{id}` (attest, promoted to federation tier) or its withdraw. blocked_by: a signing path in the client (the same gap as CSD-037's add/revoke device) | `0.6: pending (CIRISServer)` |
-| state my own age band | `POST /v1/self/age {band}` (`"minor"` or `"adult"`) | live, owner session + the `SetAge` verb: 200 `{subject_key_id, band, attestation_id}`; 401 `missing bearer session token` or `invalid or expired session`; 403 `claim-remote requires the owner (SYSTEM_ADMIN) role`, or 403 `{error: "delegation_denied", denied_by, verb, goal, detail}` from the `SetAge` gate; 400 `bad request: …` or `band must be "minor" or "adult"`; 409 `node has no federation ID yet …`; 503 `store: …`; 500. None carries a `reason_id` (`delegation_denied` is a token in `error`, with no English in en.json) (`claim_remote.rs` `set_age_self`, route `:2044`). The node signs the owner's own `age_self_declared:band:{band}:{version}` row at federation tier. Called by the wizard at claim and by this card (`btn_age_state_adult` / `btn_age_state_minor` → a three-fact confirm → `restateAgeBand`; the posture is re-read after). Offered only when the subject is the owner. **Two doors on one write, by design:** the wizard states the band at claim (CSD-082/083) and this card restates it afterwards, recorded in the route checker's duplicate-mutation baseline as a decision | `0.6: pending (CIRISServer)`: **coming back by the owner's ruling, waiting on the store for its row producer; the shape is not written, and this card states none.** Until it is, no age band can be recorded on a 0.6 node |
+| state my own age band | `POST /v1/self/age {band}` (`"minor"` or `"adult"`) | live, owner session + the `SetAge` verb: 200 `{subject_key_id, band, attestation_id}`; 401 `missing bearer session token` or `invalid or expired session`; 403 `claim-remote requires the owner (SYSTEM_ADMIN) role`, or 403 `{error: "delegation_denied", denied_by, verb, goal, detail}` from the `SetAge` gate; 400 `bad request: …` or `band must be "minor" or "adult"`; 409 `node has no federation ID yet …`; 503 `store: …`; 500. None carries a `reason_id` (`delegation_denied` is a token in `error`, with no English in en.json) (`claim_remote.rs` `set_age_self`, route `:2044`). The node signs the owner's own `age_self_declared:band:{band}:{version}` row at federation tier. Called by the wizard at claim and by this card (`btn_age_state_adult` / `btn_age_state_minor` → a three-fact confirm → `restateAgeBand`; the posture is re-read after). Offered only when the subject is the owner. **Two doors on one write, by design:** the wizard states the band at claim (CSD-082/083) and this card restates it afterwards, recorded in the route checker's duplicate-mutation baseline as a decision | **served since 0.6.0**, owner session: `{band}`, one of `minor`, `under_13`, `13_15`, `16_17`, `adult` (the client sends `minor` or `adult` from here) → 200 `{stated, row, scope: "self"}`; the row stays at `self`. Refusals carry a `reason_id`: 401 and 403 `auth.owner_gate.*`, 400 `self.age_malformed_body` or `self.age_band_unknown`, 409 `self.age_put_refused`, 503 `self.age_sign_failed` |
 | the self-signed age route | `POST /v1/safety/age-assurance` | live; same signature requirement as the watchlist write, so `setAgeAssurance` could not work if it were wired (`age.rs` `set_age`) | `0.6: pending (CIRISServer)` |
 | who enabled it, and when | **missing** — `WatchlistListResponse` carries `enables[]` + `honesty{}` and no attester or timestamp | CIRISServer | blocks `row_watchlist_enablement_audit` |
 | match count for a group | **missing** — no `hard_case:watchlist_match` read | CIRISServer | blocks `txt_watchlist_match_count` |
@@ -622,7 +654,7 @@ CIRISServer)".
 |---|---|---|---|
 | enable | `POST /v1/safety/watchlist` | `watchlist:{id}` attest, `confirm: if_widens`, `widens: by_scope`, roles `moderate`, `takedown` | a `scores` attestation on `watchlist:{id}`, written local then promoted to federation tier (`enable_watchlist`) |
 | disable | the same route, `enabled=false` | `watchlist:{id}` withdraw, `confirm: false`, roles `author`, `subject` | a `withdraws` attestation on `watchlist:{id}` (`disable_watchlist`); the code confirms it anyway (§2.4, the draft) |
-| state age band | `POST /v1/self/age` | `age_self_declared:band:{band}:{version}` attest, `confirm: if_widens`, `widens: by_scope`, role `self` | a `scores` attestation on `age_self_declared:band:{band}:v1`, signed by the subject's own key and landing at federation tier (`emit_age_assurance_signed` via `emit_signed_attestation`) |
+| state age band | `POST /v1/self/age` | `age_self_declared:band:{band}:{version}` attest, `confirm: if_widens`, `widens: by_scope`, role `self` | a `scores` attestation on `age_self_declared:band:{band}:v1`, signed by the subject's own key and landing at federation tier (`emit_age_assurance_signed` via `emit_signed_attestation`); since 0.6.0 the row stays at `self` |
 | read the posture | `GET /v1/safety/status/{key_id}` | `age_self_declared` and `age_assurance` rows are Facts | a read of the subject's `scores` rows on `age_*` dimensions (`read_age_level`: the highest level it holds) |
 
 The two missing rows are one ask: **CC 4.5.7's "never silent" audit has no read
@@ -694,7 +726,7 @@ that confirms would try to turn on a watchlist).
 2. "Nothing is watched" and "we could not ask" are visibly different.
 3. Turning a CSAM list off shows the person the record it left.
 4. A non-holder's 403 is rendered as a refusal, not as an empty list.
-5. On a 0.6 node the posture says the node does not serve it and draws no band; no age statement is drawn as recorded.
+5. On a 0.6 node the posture is the owner's own band as the node reads it, and says the node does not serve it only when that read fails too; an age statement is drawn as recorded only after the node's 200.
 6. Typing a different group key removes the list and the "nothing is watched" line; they come back only from a read of that key.
 7. A write that got no answer is not drawn as a refusal, and the posture or the list is read again afterwards.
 
