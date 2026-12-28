@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.models.OAuthHandoffPoll
 import ai.ciris.mobile.shared.models.SigninState
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.viewmodels.SignInPlatform
 import ai.ciris.mobile.shared.viewmodels.ApplyItem
 import ai.ciris.mobile.shared.viewmodels.ApplyPhase
 import ai.ciris.mobile.shared.viewmodels.ItemOutcome
@@ -319,10 +320,23 @@ class SetupScreensTest {
         }
     }
 
+    /** Linux and Windows offer no sign-in with Apple, also where the node could hold one. */
+    @Test
+    fun another_computer_offers_google_alone() {
+        SetupRig(hasAgent = false, nativeProvider = false, on = SignInPlatform.DESKTOP_OTHER).use { r ->
+            r.node.signin = { SigninState(claimed = false, providers = listOf("google"), webHold = listOf("google", "apple")) }
+            r.scene(h = 1100).use { s ->
+                s.frames(30)
+                assertNotNull(seen[SetupTags.PROVIDER_SIGNIN_WEB], "${seen.keys.sorted()}")
+                assertNull(seen[SetupTags.PROVIDER_SIGNIN_WEB_APPLE])
+            }
+        }
+    }
+
     /** A Mac whose node holds both: two buttons of one height, Apple's first, and the one that is pressed is the one that is opened. */
     @Test
     fun a_mac_offers_apple_and_google_and_opens_the_one_that_is_pressed() {
-        for ((tag, id) in listOf(SetupTags.PROVIDER_SIGNIN_WEB_APPLE to "apple", SetupTags.PROVIDER_SIGNIN_WEB to "google")) SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+        for ((tag, id) in listOf(SetupTags.PROVIDER_SIGNIN_WEB_APPLE to "apple", SetupTags.PROVIDER_SIGNIN_WEB to "google")) SetupRig(hasAgent = false, nativeProvider = false, on = SignInPlatform.MACOS).use { r ->
             r.node.signin = { SigninState(claimed = false, providers = listOf("google"), webHold = listOf("google", "apple")) }
             // Tall enough for both: what the window cuts off is measured shorter.
             r.scene(h = 1100).use { s ->

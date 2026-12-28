@@ -18,6 +18,7 @@ import kotlin.math.pow
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** How bright a colour is, and how far two stand apart, as WCAG 2 counts it. */
@@ -64,8 +65,12 @@ class OverPictureContrastTest {
     }
 
     /** One colour, as a camera pointed at a lamp gives it. */
-    private fun plain(argb: Int) = Bitmap().apply { allocN32Pixels(64, 48); erase(argb) }.asComposeImageBitmap().let { androidx.compose.ui.graphics.painter.BitmapPainter(it) }
+    private fun plain(argb: Int, w: Int, h: Int) = Bitmap().apply { allocN32Pixels(w, h); erase(argb) }.asComposeImageBitmap().let { androidx.compose.ui.graphics.painter.BitmapPainter(it) }
 
+    /**
+     * In a call of two a picture keeps its shape, so it is the page only where it has the page's: any other leaves dark at a side or stands
+     * between the words. The shade goes over the whole page either way, so what reads here reads on a smaller picture.
+     */
     @Test
     fun theTopLineAndTheControlsReadOverAWhitePictureThatFillsThePage() {
         val wrong = mutableListOf<String>()
@@ -74,7 +79,7 @@ class OverPictureContrastTest {
             val phone = name != "window"
             val view = StageView(
                 title = "Sam Rivera", status = StageStatus("txt_call_clock", "12:34", "12:34"), saved = "Not saved",
-                self = StageFace("self", "You"), others = listOf(StageFace("sam", "Sam Rivera", picture = plain(-1), stream = "1")), compact = phone,
+                self = StageFace("self", "You"), others = listOf(StageFace("sam", "Sam Rivera", picture = plain(-1, w, h), stream = "1")), compact = phone,
                 sharing = StageNotice("txt_call_sharing", "You're sharing one window.", "window", StageAct("btn_call_share_stop", "Stop sharing") {}),
             )
             FirstRunKit.registered.clear()
@@ -83,9 +88,13 @@ class OverPictureContrastTest {
                 System.getenv("CIRIS_CALL_PREVIEW")?.let { FirstRunKit.writePng(image, java.io.File(it, "white-${name.replace(' ', '-')}-${(font * 100).toInt()}.png")) }
                 val page = Bitmap.makeFromImage(image)
                 // At the page's side, where no word and no control stands. On a phone on its side the two shades meet.
-                val bright = (0 until h).maxOf { lum(page.getColor(2, it)) }
-                assertTrue(bright > if (h < 400) 0.2 else 0.9, "$name: the picture fills the page, so there is something to read over: $bright")
                 fun box(tag: String) = FirstRunKit.registered.getValue(tag)
+                assertEquals(listOf(0, 0, w, h), box("media_call_video_1").let { listOf(it.x, it.y, it.w, it.h) }, "$name: the picture is the page, so there is something to read over")
+                // Drawn, and not only placed: white between the shades, and where the two lie on each other still what both leave of white.
+                val shade = OverPicture.stage.copy(alpha = OverPicture.SHADE)
+                val least = if (h < 400) lum(shade.compositeOver(shade.compositeOver(Color.White)).toArgb()) * 0.95 else 0.9
+                val bright = (0 until h).maxOf { lum(page.getColor(2, it)) }
+                assertTrue(bright > least, "$name, text at ${(font * 100).toInt()} %: the picture is seen: $bright")
                 // The shade is as dark across the whole page, so its side is the ground of the words in the same row.
                 fun ground(y: Int): Int = page.getColor(2, y)
                 val ink = OverPicture.ink.toArgb()

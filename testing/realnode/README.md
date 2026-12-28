@@ -41,6 +41,7 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `first_message.py`, `big_chat_make.py`, `big_chat_app.py`, `slow_lists.py`, `slow_field.py` | times after a restart, in long chats, and on a slow node |
 | `block_and_flag.py` | nodes alone, server 0.7.9: whose an invitation is and when that is proven, a no and a new invitation, a moderator's flag seen by the others, a block inside a shared group and one before it |
 | `app_blocks.py` | nodes for `BlockOnRealNodesTest`: the app's own page, view models and client block a person in a group, hide what they wrote, offer Unblock and show it again |
+| `sign_in_ways.py` | one node for `WaysToSignInOnARealNodeTest`: the app's own card of the ways to sign in, its view model and client, on two made-up sign-ins: remove, the last way, a password, ending the other sign-ins and everybody's, each looked at from a second session |
 | `member_known.py` | nodes alone: how long until a member of a group is known to the others, with and without names, with a block made before, and by who came first |
 | `first_after_start.py` | nodes alone: the first message to a device that has just started, 1, 3, 6 and 10 s after its start; seconds until it is there |
 | `film_call.py` | two apps on one Mac in a video call, a film as both cameras: pictures a second, delay, the climb to 4K, sound, CPU and memory (CSD-134 §2.9; H.264 by Apple's encoder only with the test's switch) |

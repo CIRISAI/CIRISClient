@@ -61,6 +61,16 @@ class HeldBackTest {
         return s
     }
 
+    /** A stream that had no part says nothing about the line: with a part it begins with that at once, and not after a climb's wait. */
+    @Test fun aPartAfterNoneIsTakenAtOnce() {
+        val line = LineRate()
+        line.now(null, 0)
+        assertEquals(0L, line.now(0, 1_000), "no part, nothing sent")
+        assertEquals(90_000L, line.now(90_000, 1_100))
+        assertEquals(0L, line.now(0, 1_200))
+        assertEquals(150_000L, line.now(2_000_000, 1_300), "and no more than the least there is, however much is named")
+    }
+
     /** As it was in a call of 2026-12-28: no limit, 100 for 5 s, and 150 from then on. */
     @Test fun theCameraIsBackWhereTheSharedScreenIsNotSent() = ways { large, older, say ->
         val s = play(camera = true, share = true, large, older, 240_000) { t -> if (t < 30_000) null else if (t < 35_000) 100_000 else 150_000 }
