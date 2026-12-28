@@ -1,0 +1,19 @@
+# Footage of photographs in a chat, for people who have not seen the app: Sam Rivera wrote "Someone found my slipper."
+# and sent four photographs; Maya Chen opens the chat, looks through them and writes back. It is photos_in_chat's
+# journey (case_overlays/destinations/chat_photos.yaml). One app, so it films on every platform.
+#
+#     gh workflow run harness-five-platform.yml -f spec=marketing_photos_chat -f model=mock:llm \
+#        -f platforms="linux windows android" -f capture=clips -f duration_minutes=30
+#
+# The photographs are CC0: testing/gate/marketing_media.json, docs/filming.md.
+harness_run: 1
+run: marketing_photos_chat
+says: "four photographs in a chat, looked through one by one, and a line back"
+components: {server: pin, client: pin, agent: pin}
+duration_minutes: 30
+pace: {step_s: 1.5, end_s: 4.0}
+devices:
+  app: {destination: photos_in_chat, display_name: "Maya Chen"}
+stills:
+  - {name: photos, device: app, after: CSD-091.room, caption: "the chat, with the photographs in it"}
+  - {name: sent, device: app, caption: "the reply sent, in the chat"}

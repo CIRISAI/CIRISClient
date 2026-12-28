@@ -52,6 +52,11 @@ def _in_scene(cls):
             from testing.gate import two_apps  # noqa: PLC0415
             two_apps.before_press(test_tag)
             return super().click(test_tag)
+
+        def input(self, test_tag: str, *a, **kw):
+            from testing.gate import two_apps  # noqa: PLC0415
+            two_apps.before_press(test_tag)
+            return super().input(test_tag, *a, **kw)
     Screen.__name__ = cls.__name__
     return Screen
 

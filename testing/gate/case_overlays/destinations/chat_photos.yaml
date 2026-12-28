@@ -1,0 +1,64 @@
+# A SCENE FOR A VIEWER: photographs in a chat. The other person wrote a line and sent four photographs; the person opens
+# the chat, sees them, looks through them, and writes back. Filmed by harness_runs/marketing_photos_chat.yaml
+# (docs/filming.md, docs/marketing-clips.md). Members and grammar: this directory's README and chat_with_person.yaml.
+#
+# LOOKING THROUGH THEM IS NOT IN THE PLAN. CSD-091's model holds no photo that is open whole, so the presses on a
+# photograph, on "next" and on "close" are the host's, made before the person types (testing/gate/two_apps.py, Look).
+# They fail the run like any other press. The counts of `ciris-harness plan` leave them out.
+
+needs: owned
+owned_by: {node: new_id, agent: new_id_with_agent}
+
+texts:
+  draft: "Ha! He can keep the slipper."
+
+cards:
+  CSD-110:
+    # As chat_with_person.yaml has it: the list's own reads, and Waiting for you, which the list does not draw yet.
+    poll: [refresh, load_agent]
+    not_drawn: {inbox: chats-waiting-above, devices: chats-waiting-above}
+  CSD-091:
+    auto: [load]
+    poll: [room_poll]
+    not_drawn: {length_counter: counter-past-half-ceiling}
+
+node:
+  CSD-110:
+    rooms: {kind: listed, any: true, pair: true, two: true, self: false, contact: true}
+    notes: {any: false}
+    inbox: {waiting: false}
+    devices: {waiting: false}
+    contacts: {rows: true}
+  CSD-091:
+    # The photographs are rows of their own; the model's `extras` asks for every kind of row at once, so it is left at
+    # no and the photographs are waited for by the host's part.
+    room: {refused: false, phase: open, invite_refused: false, any: true, extras: false, ops: false, attach: false,
+           v62: true, gone: here}
+
+destinations:
+  photos_in_chat:
+    says: "the person opened the chat with the photographs in it, looked through them and wrote back"
+    ends: "populated and draft = blank and not unsent and send_result = none"
+    path:
+      - reach: CommunityChats
+      - card: CSD-110
+        to:
+          - until: "listed and notes = ok and (mode = node or agent = ok)"
+          - through: open_pair
+      - card: CSD-091
+        to:
+          - until: "populated and draft != blank"
+          - through: send
+          - until: "populated and draft = blank"
+            answers: {room: [{ops: true}]}
+    ends_on: {tag: "chat_msg_*", text: "{draft}", says: "the message, in the chat"}
+    seed:
+      - peer_contact:
+          name: "Sam Rivera"
+          message: "Someone found my slipper."
+          photos: [cat_slipper, cat_nap, cat_tabby, cat_scholar]
+    holds:
+      - {read: "GET /v1/chat/{room_id}/messages", auth: owner, pick: "messages[body={draft}].status", is: live,
+         says: "the node lists the person's message in the chat"}
+    unreadable:
+      - "that the other person SAW the message: a node lists rows, and keeps no read receipt"

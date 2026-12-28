@@ -2,8 +2,8 @@
 # found my slipper."; Maya Chen calls him, he shows four photographs from his screen, and after the call she writes
 # back in the chat. It is photos_shown_in_call's journey (case_overlays/destinations/video_call.yaml).
 #
-# IN A CALL, NOT IN THE CHAT. The app draws no picture that was sent: a photo in a chat is a line with its file name on
-# every platform (CSD-007, CIRISClient#475). When a chat draws photographs, this scene should be filmed there.
+# This is the shared screen. Photographs sent in the chat itself are `marketing_photos_chat` (the app draws them since
+# 0.8.2).
 #
 #     python3 -m testing.gate.film_local marketing_photos --node-binary <ciris-server> --jar <the desktop jar>
 #
