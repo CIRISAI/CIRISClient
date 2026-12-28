@@ -45,7 +45,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        scene: [marketing_chat, marketing_photos_chat, marketing_call, group_chat, group_call]
+        scene: [marketing_chat, marketing_photos_chat, marketing_call, group_chat]
     name: ${{ matrix.scene }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -53,9 +53,12 @@ jobs:
       run: {shell: bash}
     env:
       # Never fewer than a viewer needs; a phone's own recorder has its own rate.
-      CIRIS_CLIP_FPS: ${{ matrix.scene == 'group_call' && '10' || '15' }}
-      # A runner has four processors: a call, which codes and draws video, is filmed at the window's own size.
-      CIRIS_FILM_SCALE: ${{ contains(matrix.scene, 'call') && '1' || '2' }}
+      CIRIS_CLIP_FPS: "15"
+      # A runner has four processors: a call, which codes and draws video, is filmed at the window's own size, and on
+      # Windows from one side only. A call of four is too much for one: film_group's `call` is filmed on a desk.
+      # Windows' screen is 1080 high at most: at 1.25 the whole window still fits on it.
+      CIRIS_FILM_SCALE: ${{ contains(matrix.scene, 'call') && '1' || (startsWith(matrix.os, 'windows') && '1.25' || '2') }}
+      CIRIS_FILM_ONE_SIDE: ${{ startsWith(matrix.os, 'windows') && '1' || '' }}
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +78,9 @@ jobs:
           pactl load-module module-null-sink sink_name=film
           pactl set-default-sink film
           pactl set-default-source film.monitor
+      # The same for Windows: a virtual sound cable, on the runner only.
+      - if: runner.os == 'Windows' && contains(matrix.scene, 'call')
+        uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
       # A Windows runner's screen is 1024 x 768, and the app's window is 1200 x 800, filmed at twice that.
       - if: runner.os == 'Windows'
         shell: powershell
@@ -107,7 +113,7 @@ jobs:
           CIRIS_MARKETING_MEDIA: ${{ runner.temp }}/media
         run: |
           case "$SCENE" in
-            group_*) python -m testing.gate.film_group --sides 1 --scene "${SCENE#group_}" --node-binary "$NODE" --jar "$JAR" --out film ;;
+            group_*) python -m testing.gate.film_group --scene "${SCENE#group_}" --node-binary "$NODE" --jar "$JAR" --out film ;;
             *)       python -m testing.gate.film_local "$SCENE" --node-binary "$NODE" --jar "$JAR" --out film ;;
           esac
       - if: always()
