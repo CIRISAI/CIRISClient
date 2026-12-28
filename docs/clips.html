@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CIRIS in short clips</title>
+<meta name="description" content="Short clips of the CIRIS app: a video call with friends, a group chat, photographs, and setting up, on Mac, Linux, Windows and Android.">
+<!-- Kept by hand. What each clip shows and how it was filmed: docs/marketing-clips.md and docs/filming.md. -->
+<style>
+:root{
+  --bg:#f7f6f8; --panel:#ffffff; --ink:#17141b; --muted:#655f6e; --line:#e4e0e8;
+  --accent:#a8206f; --accent-soft:#f6e6ef; --ok:#1d6b4f; --ok-soft:#e5f2ec;
+  --warn:#8a5200; --warn-soft:#fbf0dc; --code:#f1eef4;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#131117; --panel:#1a171f; --ink:#ece9f0; --muted:#a39cad; --line:#2c2733;
+  --accent:#f08cc4; --accent-soft:#33192a; --ok:#7fd1ae; --ok-soft:#14261f;
+  --warn:#f0c074; --warn-soft:#2b2110; --code:#211d27; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#131117; --panel:#1a171f; --ink:#ece9f0; --muted:#a39cad; --line:#2c2733;
+  --accent:#f08cc4; --accent-soft:#33192a; --ok:#7fd1ae; --ok-soft:#14261f;
+  --warn:#f0c074; --warn-soft:#2b2110; --code:#211d27; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif}
+code,pre,.mono{font-family:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:20px}
+
+.top{border-bottom:1px solid var(--line);background:var(--panel);
+  padding-top:env(safe-area-inset-top,0px)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding-block:12px}
+.top .name{font-weight:650;letter-spacing:.01em;margin-right:auto}
+.top .name span{color:var(--muted);font-weight:500}
+.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px}
+.top nav a{color:var(--ink);text-decoration:none}
+.top nav a:hover{color:var(--accent);text-decoration:underline}
+
+.hero{padding-block:56px 40px}
+.eyebrow{font-size:12.5px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--accent);margin:0 0 14px}
+h1{font-size:clamp(34px,6.2vw,60px);line-height:1.04;letter-spacing:-.025em;margin:0 0 20px;
+  max-width:15ch;text-wrap:balance;font-weight:680}
+.lede{font-size:clamp(17px,2vw,20px);line-height:1.5;max-width:60ch;margin:0 0 14px}
+.sub{color:var(--muted);max-width:64ch;margin:0}
+
+
+.hero{padding-block:44px 8px}
+section{padding-block:28px 8px}
+section h2{font-size:26px;letter-spacing:-.015em;line-height:1.2;margin:0 0 6px}
+section>p{max-width:62ch;margin:0 0 18px;color:var(--muted)}
+.clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;align-items:start}
+figure{margin:0;min-width:0}
+video{display:block;width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.tall video{width:auto;max-width:100%;height:min(70vh,560px)}
+figcaption{display:flex;gap:12px;font-size:14px;margin-top:8px}
+figcaption span{color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:36px;padding-block:22px 48px;font-size:14px;color:var(--muted)}
+footer p{max-width:76ch;margin:0 0 10px}
+</style></head>
+<body>
+<header class="top"><div class="wrap">
+  <span class="name">CIRIS <span>in short clips</span></span>
+  <nav aria-label="Site">
+    <a href="index.html">Features</a>
+    <a href="csd5.html">The screen standard</a>
+    <a href="https://github.com/CIRISAI/CIRISClient">GitHub</a>
+  </nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+  <h1>See the app at work</h1>
+  <p class="lede">Every clip is the real app, version 0.8.2, filmed on the system named under it. The clips have no sound.</p>
+</div>
+<section>
+  <h2>A video call with friends</h2>
+  <p>Four friends in one call. One of them shows the photographs of a hike on a shared screen, and everybody stays in view.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="820" poster="clips/1-call-of-four-mac.jpg" aria-label="A video call with friends, on Mac"><source src="clips/1-call-of-four-mac.mp4" type="video/mp4"></video>
+      <figcaption><b>Mac</b> <span>17 seconds</span> <a href="clips/1-call-of-four-mac.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="820" poster="clips/1b-call-of-four-from-the-ring-mac.jpg" aria-label="A video call with friends, on Mac, from the ring"><source src="clips/1b-call-of-four-from-the-ring-mac.mp4" type="video/mp4"></video>
+      <figcaption><b>Mac, from the ring</b> <span>19 seconds</span> <a href="clips/1b-call-of-four-from-the-ring-mac.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+<section>
+  <h2>A group chat</h2>
+  <p>The same friends plan the hike. A photograph of the trail arrives, and Maya answers.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="820" poster="clips/2-group-chat-mac.jpg" aria-label="A group chat, on Mac"><source src="clips/2-group-chat-mac.mp4" type="video/mp4"></video>
+      <figcaption><b>Mac</b> <span>27 seconds</span> <a href="clips/2-group-chat-mac.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="854" poster="clips/2-group-chat-linux.jpg" aria-label="A group chat, on Linux"><source src="clips/2-group-chat-linux.mp4" type="video/mp4"></video>
+      <figcaption><b>Linux</b> <span>28 seconds</span> <a href="clips/2-group-chat-linux.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="828" poster="clips/2-group-chat-windows.jpg" aria-label="A group chat, on Windows"><source src="clips/2-group-chat-windows.mp4" type="video/mp4"></video>
+      <figcaption><b>Windows</b> <span>32 seconds</span> <a href="clips/2-group-chat-windows.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+<section>
+  <h2>Photographs in a chat</h2>
+  <p>Sam sends four pictures of cats. Maya opens them, looks through them and replies.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="820" poster="clips/3-photos-mac.jpg" aria-label="Photographs in a chat, on Mac"><source src="clips/3-photos-mac.mp4" type="video/mp4"></video>
+      <figcaption><b>Mac</b> <span>26 seconds</span> <a href="clips/3-photos-mac.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="854" poster="clips/3-photos-linux.jpg" aria-label="Photographs in a chat, on Linux"><source src="clips/3-photos-linux.mp4" type="video/mp4"></video>
+      <figcaption><b>Linux</b> <span>27 seconds</span> <a href="clips/3-photos-linux.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="828" poster="clips/3-photos-windows.jpg" aria-label="Photographs in a chat, on Windows"><source src="clips/3-photos-windows.mp4" type="video/mp4"></video>
+      <figcaption><b>Windows</b> <span>35 seconds</span> <a href="clips/3-photos-windows.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure class="tall">
+      <video controls muted loop playsinline preload="none" width="540" height="960" poster="clips/3-photos-android.jpg" aria-label="Photographs in a chat, on Android"><source src="clips/3-photos-android.mp4" type="video/mp4"></video>
+      <figcaption><b>Android</b> <span>14 seconds</span> <a href="clips/3-photos-android.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+<section>
+  <h2>Calling one person</h2>
+  <p>From the chat, one press, and the two see each other.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1200" height="800" poster="clips/4-call-linux.jpg" aria-label="Calling one person, on Linux"><source src="clips/4-call-linux.mp4" type="video/mp4"></video>
+      <figcaption><b>Linux</b> <span>15 seconds</span> <a href="clips/4-call-linux.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1184" height="762" poster="clips/4-call-windows.jpg" aria-label="Calling one person, on Windows"><source src="clips/4-call-windows.mp4" type="video/mp4"></video>
+      <figcaption><b>Windows</b> <span>15 seconds</span> <a href="clips/4-call-windows.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+<section>
+  <h2>Setting up</h2>
+  <p>The first minutes with the app. It opens on Chats, with the AI assistant there.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1200" height="800" poster="clips/5-first-run-linux.jpg" aria-label="Setting up, on Linux"><source src="clips/5-first-run-linux.mp4" type="video/mp4"></video>
+      <figcaption><b>Linux</b> <span>13 seconds</span> <a href="clips/5-first-run-linux.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1028" height="750" poster="clips/5-first-run-windows.jpg" aria-label="Setting up, on Windows"><source src="clips/5-first-run-windows.mp4" type="video/mp4"></video>
+      <figcaption><b>Windows</b> <span>14 seconds</span> <a href="clips/5-first-run-windows.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure class="tall">
+      <video controls muted loop playsinline preload="none" width="540" height="960" poster="clips/5-first-run-android.jpg" aria-label="Setting up, on Android"><source src="clips/5-first-run-android.mp4" type="video/mp4"></video>
+      <figcaption><b>Android</b> <span>13 seconds</span> <a href="clips/5-first-run-android.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+<section>
+  <h2>One message</h2>
+  <p>A message comes in and is answered.</p>
+  <div class="clips">
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="854" poster="clips/6-chat-linux.jpg" aria-label="One message, on Linux"><source src="clips/6-chat-linux.mp4" type="video/mp4"></video>
+      <figcaption><b>Linux</b> <span>14 seconds</span> <a href="clips/6-chat-linux.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure>
+      <video controls muted loop playsinline preload="none" width="1280" height="828" poster="clips/6-chat-windows.jpg" aria-label="One message, on Windows"><source src="clips/6-chat-windows.mp4" type="video/mp4"></video>
+      <figcaption><b>Windows</b> <span>14 seconds</span> <a href="clips/6-chat-windows.mp4" download>Download</a></figcaption>
+    </figure>
+    <figure class="tall">
+      <video controls muted loop playsinline preload="none" width="540" height="960" poster="clips/6-chat-android.jpg" aria-label="One message, on Android"><source src="clips/6-chat-android.mp4" type="video/mp4"></video>
+      <figcaption><b>Android</b> <span>9 seconds</span> <a href="clips/6-chat-android.mp4" download>Download</a></figcaption>
+    </figure>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">
+  <p>The friends are played by people from stock footage, and their names are invented. They are not recommending the app. Waits are cut out.</p>
+  <p>Footage of people: <a href="https://mixkit.co">Mixkit</a>. Photographs: Lara Crespo, Dan Gold, Erik-Jan Leusink, Daria Nepriakhina, Chris Leggat, Paul Gilmore and Evan Kirby, on Unsplash, by way of Wikimedia Commons.</p>
+</div></footer>
+</body></html>
