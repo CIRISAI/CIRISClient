@@ -75,7 +75,7 @@
   },
   {
    "id": "call_woman_waving",
-   "for": "an alternate for Maya Chen's camera; no scene uses it",
+   "for": "Ana Torres's camera, in the group's call",
    "license": "Mixkit Stock Video Free License",
    "license_url": "https://mixkit.co/license/modal/videoFree/",
    "source": "mixkit",
@@ -183,6 +183,96 @@
     "to": "jpeg",
     "long_side": 1600
    }
+  },
+  {
+   "id": "call_man_smiling",
+   "for": "Ben Carter's camera, in the group's call",
+   "license": "Mixkit Stock Video Free License",
+   "license_url": "https://mixkit.co/license/modal/videoFree/",
+   "source": "mixkit",
+   "checked": "2026-12-28",
+   "page": "https://mixkit.co/free-stock-video/portrait-of-a-smiling-man-4535/",
+   "url": "https://assets.mixkit.co/videos/4535/4535-720.mp4",
+   "sha256": "ed81c6d07cc0b8ea204a83c2af1ad683eea7644992c2c6d391439562378bdf7f",
+   "creator": null,
+   "convert": {
+    "to": "y4m",
+    "size": [
+     640,
+     360
+    ],
+    "fps": 15,
+    "play": [
+     [
+      0,
+      4.933
+     ],
+     [
+      1.933,
+      4.933
+     ],
+     [
+      1.933,
+      4.933
+     ],
+     [
+      1.933,
+      4.933
+     ]
+    ]
+   },
+   "note": "The clip is 6 s. Its frames at 1.93 s and 4.93 s are nearly the same picture, so it repeats that part."
+  },
+  {
+   "id": "hike_valley",
+   "for": "photo of the weekend hike",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-28",
+   "page": "https://commons.wikimedia.org/wiki/File:Hike_in_the_green_mountains_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/0/02/Hike_in_the_green_mountains_%28Unsplash%29.jpg",
+   "sha256": "0aa4ab4d644b1e52bba3f61093a204f178bd4d6ff6b8e235dcce2ebaf3c309b3",
+   "creator": "Chris Leggat",
+   "original": "https://unsplash.com/photos/XNrfBDsak2k",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "hike_ridge",
+   "for": "photo of the weekend hike",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-28",
+   "page": "https://commons.wikimedia.org/wiki/File:Hike_To_The_Sky_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/2/23/Hike_To_The_Sky_%28Unsplash%29.jpg",
+   "sha256": "c20d7eb622b7ce90000228a40a37921733ae833e67b40f8d942bc2bb7a1ecb5e",
+   "creator": "Paul Gilmore",
+   "original": "https://unsplash.com/photos/rLx97U6WRQc",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
+  },
+  {
+   "id": "hike_fire",
+   "for": "photo of the weekend hike",
+   "license": "CC0 1.0",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "commons",
+   "checked": "2026-12-28",
+   "page": "https://commons.wikimedia.org/wiki/File:Campfire_Cooking_(Unsplash).jpg",
+   "url": "https://upload.wikimedia.org/wikipedia/commons/9/99/Campfire_Cooking_%28Unsplash%29.jpg",
+   "sha256": "2bb31ecad7a709401532a6c8eb52745f065550fdd345f29e8389c71e8a72441b",
+   "creator": "Evan Kirby",
+   "original": "http://unsplash.com/photos/g1DcIUcdX9U",
+   "convert": {
+    "to": "jpeg",
+    "long_side": 1600
+   }
   }
  ],
  "made": [
@@ -204,6 +294,25 @@
      "cat_nap",
      "cat_tabby",
      "cat_gaspard"
+    ],
+    "size": [
+     1280,
+     720
+    ],
+    "fps": 6,
+    "each_s": 4,
+    "fade_s": 0.5
+   }
+  },
+  {
+   "id": "hike_slideshow",
+   "for": "the screen Ben Carter shares in the group's call",
+   "make": {
+    "to": "y4m",
+    "from": [
+     "hike_valley",
+     "hike_ridge",
+     "hike_fire"
     ],
     "size": [
      1280,

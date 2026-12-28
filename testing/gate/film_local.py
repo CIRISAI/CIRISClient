@@ -89,7 +89,7 @@ def film(spec_name: str, binary: Path, jar: Path, out: Path, *, keep: bool = Fal
         raise FilmFailed(f"{free:.1f} GB free at {out}, and a run needs {MIN_FREE_GB:.0f}")
     ffmpeg = marketing_media.ffmpeg_exe()
     env = {**os.environ, "CIRIS_FFMPEG": ffmpeg, "HARNESS_FFMPEG": ffmpeg,
-           "HARNESS_PLATFORM": "macos" if sys.platform == "darwin" else "linux",
+           "HARNESS_PLATFORM": {"darwin": "macos", "win32": "windows"}.get(sys.platform, "linux"),
            "PYTHONPATH": str(ROOT)}
     work = Path(tempfile.mkdtemp(prefix="ciris-film-"))
     held = lock()
@@ -113,7 +113,9 @@ def film(spec_name: str, binary: Path, jar: Path, out: Path, *, keep: bool = Fal
         node.start()
         print(f"film: node {node.spec.key_id} on {node.spec.listen_addr}, dialling nobody", flush=True)
         app.up()
-        engine("first-run", "new_id", "--username", OWNER[0], "--password", OWNER[1])
+        # A Mac's app offers Sign in with Apple on the You step, so the person presses the local sign-in themselves.
+        offered = ["--answers", "signin_read.offered=true,signin=local"] if sys.platform == "darwin" else []
+        engine("first-run", "new_id", *offered, "--username", OWNER[0], "--password", OWNER[1])
         values = work / "leg-values.json"
         values.write_text(json.dumps({"node_url": node.spec.read_url, "test_url": app.test_url,
                                       "work": str(work), "node_binary": str(node.spec.binary), "app_jar": str(jar),

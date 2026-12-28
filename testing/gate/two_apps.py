@@ -178,7 +178,8 @@ class OtherPerson:
     _stop: threading.Event = field(default_factory=threading.Event, repr=False)
     _recorder: object = None
 
-    def sign_in(self, username: str, password: str, room: str, media: dict) -> None:
+    def log_in(self, username: str, password: str, media: dict) -> None:
+        """The app up, signed in, named, and given what its camera, microphone and screen play."""
         from testing.driver import DriverError  # noqa: PLC0415
         from testing.gate import session_fixture  # noqa: PLC0415
         self.drv = self.app.up()
@@ -188,9 +189,16 @@ class OtherPerson:
             if not self.drv.set_display_name(self.name):
                 raise PartFailed(f"the app did not take the name {self.name!r}")
             give_media(self.drv, media)
+        except (DriverError, session_fixture.SessionUnavailable) as e:
+            raise PartFailed(f"{self.name}'s app: {e}") from None
+
+    def sign_in(self, username: str, password: str, room: str, media: dict) -> None:
+        from testing.driver import DriverError  # noqa: PLC0415
+        self.log_in(username, password, media)
+        try:
             self.press(rf"btn_community_chats_open_pair\.{re.escape(room)}")
             self.wait("btn_chat_call")
-        except (DriverError, session_fixture.SessionUnavailable) as e:
+        except DriverError as e:
             raise PartFailed(f"{self.name}'s app: {e}") from None
 
     def seen_in_people(self, key_id: str) -> None:
@@ -297,8 +305,69 @@ class OtherPerson:
             self.app.down()
 
 
-#: The people on stage in this run. The host's screen part asks them before each press of the leg's app.
-ON_STAGE: list[OtherPerson] = []
+@dataclass
+class Look:
+    """The leg's own person looks through the photographs of the chat before they write: the first one whole, and where
+    the app has a button for it (a computer) the next ones, then back to the chat. Presses of the leg's app that no
+    card's plan has: CSD-091's model holds a photo's place and not one that is open whole (`photo`, `picture_whole`)."""
+
+    leg: object
+    photos: int
+    before: str = "input_chat_body"
+    first_s: float = 2.5
+    each_s: float = 2.2
+    log: Callable = print
+    sleep: Callable = time.sleep
+    step_s: float = STEP_S
+    done: bool = False
+
+    def _tags(self) -> list[str]:
+        from testing.driver import DriverError  # noqa: PLC0415
+        try:
+            return sorted(self.leg.tags())
+        except DriverError:                 # between two screens
+            return []
+
+    def _until(self, says: str, ready: Callable) -> list[str]:
+        end, tags = time.monotonic() + self.step_s, []
+        while True:
+            tags = self._tags()
+            if ready(tags):
+                return tags
+            if time.monotonic() >= end:
+                raise PartFailed(f"the leg's app never drew {says}; it had {tags[:40]}")
+            self.sleep(0.3)
+
+    def before_press(self, tag: str) -> None:
+        if self.done or tag != self.before:
+            return
+        self.done = True
+        drawn = r"media_chat_picture\..+"
+        self._until(f"{self.photos} photographs",
+                    lambda t: sum(bool(re.fullmatch(drawn, x)) for x in t) >= self.photos)
+        self.sleep(self.first_s)
+        # In the chat's order: from the first one, "next" goes through them all.
+        first = min((e for e in self.leg.tree() if re.fullmatch(drawn, e.test_tag)), key=lambda e: (e.y, e.x))
+        self.leg.click(first.test_tag)
+        self._until("the photograph whole", lambda t: any(x.startswith("media_chat_picture_whole.") for x in t))
+        self.sleep(self.each_s)
+        for _ in range(self.photos - 1):
+            if "btn_chat_picture_next" not in self._tags():
+                break
+            self.leg.click("btn_chat_picture_next")
+            self.sleep(self.each_s)
+        self.leg.click("btn_chat_picture_close")
+        self._until("the chat again", lambda t: not any(x.startswith("media_chat_picture_whole.") for x in t))
+        self.sleep(1.0)
+        self.log("  [scene] the leg's person looked through the photographs")
+
+    def down(self) -> None:
+        if self in ON_STAGE:
+            ON_STAGE.remove(self)
+
+
+#: Who is on stage in this run. The host's screen part asks them before each press and each typing of the leg's app.
+ON_STAGE: list = []
 
 
 def before_press(tag: str) -> None:

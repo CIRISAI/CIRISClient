@@ -1,0 +1,75 @@
+# Films the RELEASED app on Linux and Windows runners (docs/marketing-clips.md): the app and the node are the ones on
+# PyPI, so nothing is built, and a run is a few minutes. Each scene is a job of its own: its nodes dial nobody but each
+# other, and its apps play the footage of testing/gate/marketing_media.json where a camera would be.
+#
+# Android and the first run with the AI assistant are filmed by harness-five-platform.yml, which has the emulator and
+# the assistant. A push to a `film/` branch films every scene, so a new scene can be looked at before it is merged.
+name: film
+
+on:
+  push:
+    branches: ["film/**"]
+  workflow_dispatch:
+    inputs:
+      client: {description: "ciris-client on PyPI", default: "0.8.2"}
+      server: {description: "ciris-server on PyPI", default: "0.7.10"}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  film:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        scene: [marketing_chat, marketing_photos_chat, marketing_call, group_chat, group_call]
+    name: ${{ matrix.scene }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run: {shell: bash}
+    env:
+      # Never fewer than a viewer needs; a phone's own recorder has its own rate.
+      CIRIS_CLIP_FPS: "15"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/apt
+        with: {packages: "xvfb libgl1 libasound2t64 fonts-inter fonts-noto-color-emoji"}
+      # A Windows runner's screen is 1024 x 768, and the app's window is 1200 x 800.
+      - if: runner.os == 'Windows'
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+      - name: The released app and node
+        run: |
+          python -m pip install --quiet -r testing/requirements.txt \
+            "ciris-client==${{ inputs.client || '0.8.2' }}" "ciris-server==${{ inputs.server || '0.7.10' }}"
+          python -m pip install --quiet --require-hashes --only-binary :all: -r testing/gate/ffmpeg-requirements.txt
+          python - >> "$GITHUB_ENV" <<'P'
+          import pathlib, shutil, ciris_client
+          jar = next((pathlib.Path(ciris_client.__file__).parent / "_artifacts").glob("*.jar"))
+          print(f"JAR={jar.as_posix()}")
+          print(f"NODE={pathlib.Path(shutil.which('ciris-server')).as_posix()}")
+          P
+      - name: Film
+        env: {SCENE: "${{ matrix.scene }}"}
+        run: |
+          case "$SCENE" in
+            group_*) python -m testing.gate.film_group --scene "${SCENE#group_}" --node-binary "$NODE" --jar "$JAR" --out film ;;
+            *)       python -m testing.gate.film_local "$SCENE" --node-binary "$NODE" --jar "$JAR" --out film ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "film-${{ matrix.scene }}-${{ runner.os }}", path: film/, retention-days: 14, if-no-files-found: ignore}

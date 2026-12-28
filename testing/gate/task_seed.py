@@ -14,6 +14,9 @@ the node serves, as the owner of the node that calls them. Nothing is written in
                    answers a call and shows a screen as the scene says (two_apps.py). `app.leg` is what the app the
                    engine drives is given: its camera and microphone, and the owner's name as the other person's
                    app reads it (stated on the leg's node only where that node dials nobody).
+                   With `photos: [ids]`, that person sends those photographs of marketing_media.json into the chat
+                   after the message (`POST /v1/chat/{room}/files`), and the leg's node is read until it makes a
+                   copy of each. The leg's person looks through them before they write (two_apps.Look).
     community      a room the leg's owner founds alone (`POST /v1/communities {name}`, CIRISServer
                    src/communities.rs `create_community`: 201 with `community_id`; nobody else is in it).
 
@@ -116,6 +119,42 @@ def _on_stage(s: Seeded, name: str, app: dict, run: dict, fx, peer_work: Path, w
     person.play()
 
 
+def _photos(s: Seeded, ids: list, fx, test_url: str, wait: float, log: Callable) -> None:
+    """The other person sends `ids` one straight after the other, so the chat draws them as one block (CSD-091 2.6)."""
+    import base64  # noqa: PLC0415
+    from testing.driver import TestAutomationServer  # noqa: PLC0415
+    from testing.gate import marketing_media, two_apps, two_node as tn  # noqa: PLC0415
+    try:
+        ready = marketing_media.prepare(ids)
+    except marketing_media.MediaError as e:
+        raise SeedFailed(f"peer_contact: `photos:`: {e}") from None
+    room, bodies = fx.values.room_id, {i: base64.b64encode(ready[i].read_bytes()).decode("ascii") for i in ids}
+    for i in ids:
+        status, body = tn.http("POST", f"{fx.peer.url}/v1/chat/{room}/files", fx.peer.token,
+                               {"name": f"{i.rpartition('_')[2]}.jpg", "format": "image/jpeg", "data_base64": bodies[i]}, timeout=60.0)
+        if not 200 <= status < 300:
+            raise SeedFailed(f"peer_contact: sending {i} answered {_refusal(status, body)}")
+    started, last = time.monotonic(), ""
+    while True:
+        status, body = tn.http("GET", f"{fx.local.url}/v1/chat/{room}/files", fx.local.token)
+        rows = [r for r in (body.get("files") if isinstance(body, dict) else None) or [] if isinstance(r, dict)]
+        here = 0
+        for r in rows:
+            st, _ = tn.http("GET", f"{fx.local.url}/v1/chat/{room}/files/{r.get('attestation_id')}/rendition?size=info",
+                            fx.local.token)
+            here += 200 <= st < 300
+        last = f"{len(rows)} listed, {here} with a copy (the list answered {_refusal(status, body)[:160]})"
+        if here >= len(ids):
+            break
+        if time.monotonic() - started >= wait:
+            raise SeedFailed(f"peer_contact: {len(ids)} photographs were sent and after {wait:.0f}s the leg's node has {last}")
+        time.sleep(2.0)
+    log(f"  [seed] {len(ids)} photographs are on the leg's node after {time.monotonic() - started:.0f}s")
+    look = two_apps.Look(TestAutomationServer(base_url=test_url or "http://127.0.0.1:9091", timeout=20.0), len(ids), log=log)
+    two_apps.ON_STAGE.append(look)
+    s._down.append(look.down)
+
+
 def peer_contact(s: Seeded, args: dict, *, node_url: str, node_binary: Path, peer_work: Path, username: str,
                  password: str, log: Callable = print, wait: float = 90.0, run: Optional[dict] = None) -> None:
     from testing.gate import two_node as tn  # noqa: PLC0415
@@ -137,6 +176,8 @@ def peer_contact(s: Seeded, args: dict, *, node_url: str, node_binary: Path, pee
         _state_name(peer, name, local, v.peer_key_id, "the peer", wait, log)
         s.values["peer_name"] = name
     s.shown_by.append(("Contacts", f"contacts_row_{v.peer_key_id}", name))
+    if args.get("photos"):
+        _photos(s, list(args["photos"]), fx, str((run or {}).get("test_url") or ""), wait, log)
     if args.get("app"):
         _on_stage(s, name or "the other person", dict(args["app"]), dict(run or {}), fx, Path(peer_work), wait, log)
 
@@ -191,4 +232,10 @@ def check(seeds: Optional[list]) -> list[str]:
         elif name == "peer_contact" and isinstance(item, dict) and "app" in (item[name] or {}):
             from testing.gate import two_apps  # noqa: PLC0415
             out += [f"peer_contact: {p}" for p in two_apps.check(item[name]["app"])]
+        if name == "peer_contact" and isinstance(item, dict) and "photos" in (item[name] or {}):
+            from testing.gate import marketing_media  # noqa: PLC0415
+            photos = item[name]["photos"]
+            known = {i["id"] for i in marketing_media.load()["items"] if i["convert"].get("to") == "jpeg"}
+            if not isinstance(photos, list) or not photos or set(map(str, photos)) - known:
+                out.append(f"peer_contact: `photos:` is a list of {sorted(known)}, not {photos!r}")
     return out
