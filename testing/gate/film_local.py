@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 ROOT = Path(__file__).resolve().parents[2]
-APP_LOCK = Path("/tmp/ciris-local-app.lock")
+APP_LOCK = Path("/tmp" if os.name == "posix" else tempfile.gettempdir()) / "ciris-local-app.lock"
 OWNER = ("qaadmin", "QaAdmin!2345")
 MIN_FREE_GB = 2.0
 
