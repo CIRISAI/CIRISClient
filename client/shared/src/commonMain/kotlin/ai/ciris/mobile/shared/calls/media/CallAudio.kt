@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.calls.CallFrames
 import ai.ciris.mobile.shared.calls.CallSession
 import ai.ciris.mobile.shared.calls.Layer
@@ -36,6 +38,8 @@ interface AudioSource {
     /** Calls [onFrame] with [CallAudioFormat.FRAME_SAMPLES] samples every 20 ms until [stop]. */
     fun start(onFrame: (ShortArray) -> Unit)
     fun stop()
+    /** It gives a piece every 20 ms as long as it works, so two seconds without one mean that it does not ([SilentMicrophone]). */
+    val steady: Boolean get() = false
 }
 
 /** Where other members' sound goes. One stream per publisher; the sink mixes them. */
@@ -78,20 +82,24 @@ expect val opusAvailable: Boolean
  * steady sine, so a receiver can check it heard the frequency it was sent.
  * Pure Kotlin, so every platform runs the same source.
  */
-class ToneSource(
+class ToneSource internal constructor(
     private val scope: CoroutineScope,
-    private val hz: Double = 440.0,
-    private val amplitude: Short = 8_000,
+    private val hz: Double,
+    private val amplitude: Short,
+    private val pace: () -> FramePace,
 ) : AudioSource {
+    constructor(scope: CoroutineScope, hz: Double = 440.0, amplitude: Short = 8_000) : this(scope, hz, amplitude, { FramePace() })
+
     private var job: Job? = null
     private var phase = 0.0
 
     override fun start(onFrame: (ShortArray) -> Unit) {
         if (job != null) return
         job = scope.launch {
+            val pace = pace()
             while (isActive) {
+                pace.next()
                 onFrame(nextFrame())
-                delay(CallAudioFormat.FRAME_MS.toLong())
             }
         }
     }
@@ -121,6 +129,9 @@ class ToneSource(
  * empty at its turn, the decoder conceals (Opus PLC), up to
  * [AudioPlayout.MAX_CONCEALED] in a row. `chunk_seq` only rejects repeats: it
  * counts the stream's video frames too, so it cannot say how much sound is missing.
+ * It starts at 0 again whenever the call's key rolls, which is when somebody comes
+ * into the call for the first time (not when a person who left comes back), so a
+ * repeat is told by epoch and `chunk_seq` together, as Edge orders them.
  * A new stream from the same member resets that member's decoder and buffer.
  *
  * Receive, playout and decode all run on one thread of their own, so a slow
@@ -147,8 +158,15 @@ class CallAudio(
 
     @Volatile var muted: Boolean = false
 
-    private class Inbound(val streamId: ByteArray, val decoder: OpusDecoder, var lastSeq: ULong) {
+    /** Set before the sink is let go: a decoder's answer that comes later must not open the loudspeaker again. */
+    @Volatile private var over = false
+
+    private fun play(publisher: String, pcm: ShortArray) { if (!over) sink.play(publisher, pcm) }
+
+    private class Inbound(val streamId: ByteArray, val decoder: OpusDecoder, var lastEpoch: ULong, var lastSeq: ULong) {
         val playout = AudioPlayout()
+        /** Packets in a row that were taken for repeats. */
+        var refused = 0
     }
 
     fun start() {
@@ -161,7 +179,7 @@ class CallAudio(
         listener = scope.launch(audioThread) {
             session.frames.collect { f ->
                 if (f.codecId != CallFrames.CODEC_OPAQUE) return@collect
-                receive(f.publisher, f.streamId, f.chunkSeq, f.payload)
+                receive(f.publisher, f.streamId, f.chunkSeq, f.payload, f.epoch)
             }
         }
         clock = scope.launch(audioThread) {
@@ -183,14 +201,33 @@ class CallAudio(
         }
     }
 
-    internal fun receive(publisher: String, streamId: ByteArray, seq: ULong, packet: ByteArray) {
+    private var saidNoDecoder = false
+
+    internal fun receive(publisher: String, streamId: ByteArray, seq: ULong, packet: ByteArray, epoch: ULong = 0uL) {
         var from = inbound[publisher]
         if (from == null || !from.streamId.contentEquals(streamId)) {
             from?.decoder?.close()
-            from = Inbound(streamId, newDecoder(), seq)
+            // Without a decoder this member isn't heard; the call goes on, and the log says it once.
+            val decoder = try { newDecoder() } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                inbound -= publisher
+                if (!saidNoDecoder) PlatformLogger.w("CallAudio", "[audio] no decoder: ${errorForLog(e)}")
+                saidNoDecoder = true
+                return
+            }
+            from = Inbound(streamId, decoder, epoch, seq)
             inbound[publisher] = from
         } else {
-            if (seq <= from.lastSeq) return // a repeat, or one from before a replay
+            // A repeat, or one from before a replay. The numbers start again with each epoch: compared without it, everybody
+            // who was in the call fell silent when somebody came in for the first time, for as long as the call had lasted since the last one
+            // (measured 2026-12-27: over nine minutes).
+            if (epoch < from.lastEpoch || (epoch == from.lastEpoch && seq <= from.lastSeq)) {
+                // Repeats are single packets. A second of nothing else is a voice that is being thrown away: take it.
+                if (++from.refused < MAX_REFUSED) return
+                PlatformLogger.w("CallAudio", "[audio] a voice's numbers went back and stayed there (epoch ${from.lastEpoch} to $epoch, number ${from.lastSeq} to $seq); it is played again")
+            }
+            from.refused = 0
+            from.lastEpoch = epoch
             from.lastSeq = seq
         }
         from.playout.offer(packet)
@@ -200,8 +237,8 @@ class CallAudio(
     internal fun tick() {
         for ((publisher, from) in inbound) {
             when (val step = from.playout.next()) {
-                is AudioPlayout.Step.Packet -> from.decoder.decode(step.bytes) { sink.play(publisher, it) }
-                AudioPlayout.Step.Conceal -> from.decoder.decode(null) { sink.play(publisher, it) }
+                is AudioPlayout.Step.Packet -> from.decoder.decode(step.bytes) { play(publisher, it) }
+                AudioPlayout.Step.Conceal -> from.decoder.decode(null) { play(publisher, it) }
                 AudioPlayout.Step.Silence -> Unit
             }
         }
@@ -225,6 +262,7 @@ class CallAudio(
         clock = null
         encoder?.close()
         encoder = null
+        over = true
         // On the audio thread, after any step already running there, and whether or
         // not the call's scope is cancelled next: a decoder is never closed mid-decode.
         scope.launch(audioThread + NonCancellable) {
@@ -238,5 +276,7 @@ class CallAudio(
         /** At most this many 20 ms frames of concealment in a row: 100 ms. */
         const val MAX_CONCEALED = AudioPlayout.MAX_CONCEALED
         private const val MAX_CLOCK_LAG_MS = 200
+        /** One second of 20 ms packets. */
+        internal const val MAX_REFUSED = 50
     }
 }

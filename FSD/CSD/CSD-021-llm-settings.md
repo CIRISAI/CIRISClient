@@ -268,7 +268,8 @@ writes:
   # device, so putting it back is typing the key again: no
   # way back, so it is confirmed, by the same reading CSD-020 gives an adapter's removal. One that the AI assistant
   # makes itself at every start (`ciris_secondary`, `ciris_proxy_fallback`, a replica, an adapter's own) is not in the
-  # saved configuration and is back after its next start; its name alone doesn't tell, so the sheet says both.
+  # saved configuration and is back after its next start; its name alone doesn't tell. The sheet says what is deleted of
+  # one the person added, and nothing of a return (0.8.2; until then it said that one which came with the AI assistant is back).
   # The one that setup made (`<provider>_primary`) isn't in it either: it is built from the .env at every start, and the
   # removal should take the lines it is built from (persistence/llm_providers.py:80-125, :393-401). `local_primary` loses
   # its model, a localhost address and the stand-in for a key, and keeps a key that a person typed; any other loses no
@@ -462,7 +463,7 @@ instances:
   # ── Add Provider (`AddProviderContent`): on this device, a server found on the network, a cloud provider.
   - {id: add_section, primitive: CardShell}
   - {id: local_card, primitive: CardShell, present: open_add}
-  # A capable device: "Device capable", and why starting a model here is closed (mobile.on_device_not_yet).
+  # A capable device: why starting a model here is closed (mobile.on_device_not_yet), and nothing that says it is available.
   - {id: on_device_card, primitive: FieldRow, of: capability, present: "open_add and capability = ok and capability.capable"}
   - {id: server_card, primitive: CardShell, present: open_add}
   - id: discovery_state
@@ -932,7 +933,7 @@ testing. Coming soon. For now, use your own API key with a provider (BYOK)."
 | where | while it is closed |
 |---|---|
 | the old provider picker (`input_llm_provider`, its row `menu_provider_mobile_local`) | **not drawn on this screen**: it is in `ProvidersContent`, which nothing calls (§2.2's draft fence). The view-model guard stands (`onProviderChanged` refuses it, `refusesOnDevicePick`), and the wizard draws the closed row (CSD-083) |
-| Add provider, "Local (On-Device)" on a capable device | the capability line, then the reason (`txt_llm_settings_on_device_card`) |
+| Add provider, "On this device" | the **last** of the three cards, as in setup (CSD-083 §2.3.1; Eric, 2026-12-26). On a capable device only the reason (`txt_llm_settings_on_device_card`), without "available" above it |
 | "Start Local Inference" (`card_start_local_server`, `btn_start_local_server`) | **absent** on a capable device; the reason is drawn in its place (`txt_llm_settings_on_device_start`), so nothing starts a model here |
 | an agent that already runs on it (provider `mobile_local`) | **not switched off.** Its provider stays in the bus's list like any other; the note under the current provider (`txt_llm_on_device_not_yet`) and the "On-Device (Local Gemma 4)" line were drawn by `ProvidersContent`, which nothing calls, so this screen no longer draws them |
 

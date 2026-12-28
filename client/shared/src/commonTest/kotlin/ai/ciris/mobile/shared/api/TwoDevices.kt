@@ -20,7 +20,7 @@ import io.ktor.utils.io.InternalAPI
 import kotlinx.coroutines.CoroutineDispatcher
 
 /** Devices in-process at any address: each signs in with a session of its own, and what every request carried is written down. */
-class TwoDevices(private val on: CoroutineDispatcher, private val redirects: (Url) -> String? = { null }) {
+class TwoDevices(private val on: CoroutineDispatcher, private val redirects: (Url) -> String? = { null }, private val refuses: (Url) -> Boolean = { false }) {
     data class Carried(val url: Url, val session: String?, val body: String)
 
     val carried = mutableListOf<Carried>()
@@ -40,7 +40,7 @@ class TwoDevices(private val on: CoroutineDispatcher, private val redirects: (Ur
             val to = redirects(data.url)
             val body = """{"access_token":"new-of-${data.url.host}","token_type":"bearer","expires_in":60,"user_id":"u","role":"SYSTEM_ADMIN","remember_token":"rem:2"}"""
             return HttpResponseData(
-                if (to == null) HttpStatusCode.OK else HttpStatusCode.TemporaryRedirect, GMTDate(),
+                if (refuses(data.url)) HttpStatusCode.Unauthorized else if (to == null) HttpStatusCode.OK else HttpStatusCode.TemporaryRedirect, GMTDate(),
                 Headers.build { append(HttpHeaders.ContentType, "application/json"); to?.let { append(HttpHeaders.Location, it) } },
                 HttpProtocolVersion.HTTP_1_1, ByteReadChannel(body.encodeToByteArray()), callContext(),
             )

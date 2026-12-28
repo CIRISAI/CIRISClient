@@ -405,6 +405,9 @@ object TestAutomationHandler {
 
     /** The largest file `/inject-file` takes: the paperclip's own per-file ceiling. */
     const val INJECT_MAX_BYTES = 10L * 1024 * 1024
+    /** The largest one armed for Files or Photo: they have no such ceiling, so this is only what a request may hold. */
+    const val INJECT_ARMED_MAX_BYTES = 64L * 1024 * 1024
+    fun injectCeiling(target: String): Long = if (target == InjectFileRequest.TARGET_FILES) INJECT_ARMED_MAX_BYTES else INJECT_MAX_BYTES
 
     /**
      * `POST /inject-file` — hand [request]'s file to the chat paperclip as if
@@ -419,10 +422,10 @@ object TestAutomationHandler {
      * the screen's to say (its chip or its refusal), not this route's.
      */
     suspend fun handleInjectFile(request: InjectFileRequest): ActionResponse {
-        if (request.sizeBytes > INJECT_MAX_BYTES) {
+        if (request.sizeBytes > injectCeiling(request.target)) {
             return ActionResponse(
                 success = false, action = "inject-file",
-                error = "File too large: ${request.sizeBytes} bytes (max ${INJECT_MAX_BYTES / (1024 * 1024)}MB)",
+                error = "File too large: ${request.sizeBytes} bytes (max ${injectCeiling(request.target) / (1024 * 1024)}MB)",
             )
         }
         when (request.target) {
@@ -505,6 +508,10 @@ object TestAutomationHandler {
 
     /** The Files screen's add (CSD-007 `add`): the tag its press is registered under (FilesTags.ADD). */
     const val FILES_ADD_TAG = "btn_files_add"
+    /** Photo in a chat's paperclip (CSD-091 section 2.6): it takes an armed file in place of the system's picker too. */
+    const val CHAT_PHOTO_TAG = "btn_chat_photo"
+    /** The same in Notes to self (CSD-008 section 2.1). */
+    const val NOTES_PHOTO_TAG = "btn_notes_photo"
 
     /**
      * `POST /inject-file` with `target: files`: arm the Files screen's add
@@ -522,11 +529,12 @@ object TestAutomationHandler {
     @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     private fun armFilesAdd(request: InjectFileRequest): ActionResponse {
         val ta = ai.ciris.mobile.shared.platform.TestAutomation
-        if (!ta.hasClickHandler(FILES_ADD_TAG)) {
+        val taker = listOf(FILES_ADD_TAG, CHAT_PHOTO_TAG, NOTES_PHOTO_TAG).firstOrNull { ta.hasClickHandler(it) }
+        if (taker == null) {
             return ActionResponse(
                 success = false, action = "inject-file",
-                error = "the Files screen's add ($FILES_ADD_TAG) is not drawn, so nothing could take " +
-                    "${request.filename}: open Files in a circle that can add. " + onScreenHint(),
+                error = "neither the Files screen's add ($FILES_ADD_TAG) nor Photo in a chat ($CHAT_PHOTO_TAG) or in Notes to self ($NOTES_PHOTO_TAG) is drawn, so nothing could take " +
+                    "${request.filename}: open Files in a circle that can add, or the paperclip. " + onScreenHint(),
             )
         }
         val bytes = try {
@@ -541,8 +549,8 @@ object TestAutomationHandler {
             ai.ciris.mobile.shared.platform.PickedFileStream.ofBytes(request.filename, request.mediaType, bytes),
         )
         return ActionResponse(
-            success = true, action = "inject-file", element = FILES_ADD_TAG,
-            text = "armed: the next press of $FILES_ADD_TAG adds ${request.filename} " +
+            success = true, action = "inject-file", element = taker,
+            text = "armed: the next press of $taker adds ${request.filename} " +
                 "(${request.mediaType}, ${bytes.size} bytes)",
         )
     }

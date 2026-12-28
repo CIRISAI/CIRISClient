@@ -16,6 +16,8 @@ actual fun isMacDesktop(): Boolean = false
 
 actual fun isWindowsDesktop(): Boolean = false
 
+actual fun hostBackgroundModes(): Any? = null
+
 /**
  * Android implementation of platform logging.
  */

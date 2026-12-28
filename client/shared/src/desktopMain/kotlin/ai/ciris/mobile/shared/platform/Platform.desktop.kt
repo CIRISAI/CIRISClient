@@ -9,6 +9,8 @@ actual fun isMacDesktop(): Boolean = System.getProperty("os.name").orEmpty().low
 
 actual fun isWindowsDesktop(): Boolean = System.getProperty("os.name").orEmpty().lowercase().startsWith("windows")
 
+actual fun hostBackgroundModes(): Any? = null
+
 actual fun platformLog(tag: String, message: String) {
     println("[$tag] $message")
 }

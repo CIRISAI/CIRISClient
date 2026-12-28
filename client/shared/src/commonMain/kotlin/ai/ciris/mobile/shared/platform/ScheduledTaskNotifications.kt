@@ -110,5 +110,5 @@ expect object ScheduledTaskNotifications {
      * @param message Notification message
      * @param taskId Optional task ID for deep linking
      */
-    fun showImmediateNotification(title: String, message: String, taskId: String? = null)
+    fun showImmediateNotification(title: String, message: String, taskId: String? = null, opens: NotificationTarget = NotificationTarget.SCHEDULER)
 }

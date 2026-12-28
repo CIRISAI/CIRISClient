@@ -5864,7 +5864,8 @@ val CIRISMaterialIcons.Filled.CIRISArrowBack: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             path(
                 stroke = SolidColor(Color.Black),
@@ -5900,7 +5901,8 @@ val CIRISMaterialIcons.Filled.CIRISArrowForward: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             path(
                 stroke = SolidColor(Color.Black),
@@ -5990,7 +5992,8 @@ val CIRISMaterialIcons.Filled.CIRISArrowRight: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             path(
                 stroke = SolidColor(Color.Black),
@@ -6426,7 +6429,8 @@ val CIRISMaterialIcons.Filled.CIRISSend: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             // Paper plane
             path(
@@ -6524,7 +6528,8 @@ val CIRISMaterialIcons.Filled.CIRISArrowLeft: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             path(
                 stroke = SolidColor(Color.Black),
@@ -6551,7 +6556,8 @@ val CIRISMaterialIcons.Filled.CIRISList: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             // Bullets
             path(fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)) {
@@ -6588,7 +6594,8 @@ val CIRISMaterialIcons.Filled.CIRISExit: ImageVector
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
             viewportWidth = 22f,
-            viewportHeight = 22f
+            viewportHeight = 22f,
+            autoMirror = true
         ).apply {
             // Door frame
             path(

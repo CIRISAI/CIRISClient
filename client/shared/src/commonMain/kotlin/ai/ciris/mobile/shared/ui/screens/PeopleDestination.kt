@@ -51,7 +51,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +80,8 @@ data class PeopleDestination(
     val founding: ai.ciris.mobile.shared.viewmodels.CommunitiesViewModel? = null,
     /** Whether this node founds a room alone and invites the others (CSD-106), as the founding card needs to know. */
     val invitations: ai.ciris.mobile.shared.viewmodels.InvitationsViewModel? = null,
+    /** Who wants to connect stands on the page, in sight: the shell's line has nothing left to say of them. */
+    val onRequestsSeen: () -> Unit = {},
 )
 
 /** What the destination's body needs of the screen that hosts it: the locals and the sheets stay the screen's. */
@@ -108,11 +110,12 @@ internal class PeopleBodyHost(
     val lookedAt: ai.ciris.mobile.shared.viewmodels.LookedAt? = null,
     /** This visit has asked its groups ([visitShows]). */
     val groupsAsked: Boolean = true,
+    val onRequestsSeen: () -> Unit = {},
 )
 
 /**
  * The body of People under the destinations shell, one scrolling list in the card's order: the one outcome line,
- * the Groups section, then the contacts with their own state, the add card and the requests. A groups read that
+ * whoever wants to connect, the Groups section, then the contacts with their own state and the add card. A groups read that
  * failed never hides the contacts, nor the reverse: each section draws from its own read.
  */
 @Composable
@@ -145,11 +148,14 @@ internal fun PeopleDestinationBody(
     // The outcome line is not part of the add card and does not hold it open (CSD-005 `add_card`).
     val showAddCard = addCardShown(host.addExpanded, listState, searching = searchQuery.isNotBlank(), addLineShowing = false)
     val populated = listState == PeopleListState.POPULATED
-    // Whatever comes or goes above a row moves it: what stands over the requests, then they, then the rows before it.
+    // Whatever comes or goes above a row moves it: the outcome line over the requests, then they, the groups, and the rows before it.
     var groupsHeight by remember { mutableStateOf(0) }
     var requestsHeight by remember { mutableStateOf(0) }
     val above = listOf(outcome, groupsHeight, listState, showAddCard, catchingUp?.reachable)
-    val stand = rowsStand(above, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
+    val listScroll = rememberTestableLazyListState(name = "people")
+    val letIn = requests?.let { requestsLetIn(it, listScroll) }
+    val requestsWait = requests != null && requestsWaitHere(requests, letIn)
+    val stand = rowsStand(above, requestsWait, requestsHeight, pendingContacts.size, contacts.map { it.keyId }, pairInvites.keys)
 
     // ── The one outcome line: one place, under the header and above the Groups section. Outside the list, so a
     // result is on screen when its write ends wherever the list is scrolled to. ──
@@ -169,13 +175,12 @@ internal fun PeopleDestinationBody(
     // the whole list down by its height, and on a phone the add card (under the groups and the contacts) went below
     // the fold with the code the person has to fix in it (Android harness, csd_005 federation-ID re-add). An add's
     // result that leaves the card open scrolls the list to the card.
-    val listScroll = rememberTestableLazyListState(name = "people")
     LaunchedEffect(outcome) {
-        if (keepAddCardInView(outcome.result, showAddCard)) listScroll.animateScrollToItem(addCardIndex(listState))
+        if (keepAddCardInView(outcome.result, showAddCard)) listScroll.animateScrollToItem(addCardIndex(listState, requestsWait))
     }
     // "Add contact" is in the header and its card is an item under the groups: on a small phone it opened below the fold.
     LaunchedEffect(host.addExpanded) {
-        if (host.addExpanded && showAddCard) listScroll.animateScrollToItem(addCardIndex(listState))
+        if (host.addExpanded && showAddCard) listScroll.animateScrollToItem(addCardIndex(listState, requestsWait))
     }
     LazyColumn(
         state = listScroll,
@@ -184,6 +189,11 @@ internal fun PeopleDestinationBody(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+
+        // ── Who wants to connect ── the first thing on the page, and no part of it where nobody does (CSD-109).
+        if (requests != null && requestsWait) item(key = "contact_requests_waiting") {
+            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsWaiting(requests, above = outcome, letIn = letIn, onDrawn = host.onRequestsSeen) }
+        }
 
         // ── Groups ──
         item(key = "groups") {
@@ -267,7 +277,7 @@ internal fun PeopleDestinationBody(
             }
         }
         if (requests != null) item(key = "contact_requests") {
-            Box(Modifier.onSizeChanged { requestsHeight = it.height }) { ContactRequestsSection(requests, above = above) }
+            ContactRequestsRest(requests)
         }
         // Rows stand only under an answer that has them: not while the list is asked again, nor under a failed or refused read.
         if (populated) items(pendingContacts, key = { "pending:" + it.code }) { pending ->
@@ -301,6 +311,37 @@ internal fun PeopleDestinationBody(
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
+}
+
+/**
+ * Whose request is drawn now, by id. What the page's first answer brings is there at once. One that comes later would push everything
+ * under it down, so it is drawn only once the person's hands are off the page; until then the count on People says it. Whoever reads
+ * further down keeps their place: it comes above that.
+ */
+@Composable
+private fun requestsLetIn(requests: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel, list: androidx.compose.foundation.lazy.LazyListState): Set<String> {
+    val read by requests.read.collectAsState()
+    val unproven by requests.unproven.collectAsState()
+    val listed = read as? ai.ciris.mobile.shared.viewmodels.ContactRequestsRead.Loaded
+    val waiting = listed?.requests.orEmpty().map { it.grantAttestationId } + unproven.map { it.proposalId }
+    val hands = ai.ciris.mobile.shared.ui.shell.LocalHands.current
+    var letIn by remember(requests) { mutableStateOf<Set<String>?>(null) }
+    val now = letIn ?: waiting.toSet()
+    LaunchedEffect(waiting, read) {
+        // A visit that has asked nothing yet: what it is told first is there at once, whatever the visit before had drawn.
+        if (read == ai.ciris.mobile.shared.viewmodels.ContactRequestsRead.NotAsked) { letIn = null; return@LaunchedEffect }
+        if (letIn == null && listed == null) return@LaunchedEffect
+        val news = letIn == null && waiting.isNotEmpty() || waiting.any { it !in letIn.orEmpty() }
+        if (letIn != null && news) hands.untilOff()
+        // The list keeps the item that was its first where it stood, so whoever stood at the top would have the new one out of sight above.
+        val atTheTop = list.firstVisibleItemIndex <= 1 && list.firstVisibleItemScrollOffset == 0
+        letIn = waiting.toSet()
+        if (news && atTheTop) repeat(2) {
+            androidx.compose.runtime.withFrameNanos {}
+            list.scrollToItem(0)
+        }
+    }
+    return now
 }
 
 @Composable

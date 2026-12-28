@@ -23,7 +23,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -175,6 +175,15 @@ private fun OverCard(
     }
 }
 
+private const val CLOSES = "mobile.data_closes_iphone"
+
+/**
+ * Whether the app goes with the act, said before the press. On an iPhone this device's CIRIS runs in the app and ends its process
+ * after the answer, and nothing opens it again. Android's app opens itself again (`AppRestarter`), a computer's does not close.
+ */
+internal fun closesAfterwards(on: ai.ciris.mobile.shared.platform.Platform = ai.ciris.mobile.shared.platform.getPlatform()): Boolean =
+    on == ai.ciris.mobile.shared.platform.Platform.IOS
+
 /** Start over: whose data, what goes, what stays and what comes next, and the owner's part in it. */
 @Composable
 internal fun StartOverConfirm(
@@ -183,13 +192,14 @@ internal fun StartOverConfirm(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     readHalted: suspend () -> Boolean = { false },
+    closes: Boolean = closesAfterwards(),
 ) {
     val halted by produceState(false) { value = readHalted() }
     ConfirmSheet(
         title = localizedString("mobile.data_start_over_confirm"),
         facts = overFacts(
             who = "mobile.data_start_over_fact_who",
-            changes = listOfNotNull("mobile.data_start_over_desc", said.removed, "mobile.data_other_apps_kept"),
+            changes = listOfNotNull("mobile.data_start_over_desc", said.removed, CLOSES.takeIf { closes }, "mobile.data_other_apps_kept"),
             owner = ownerFact(wipe = false, endsOwnership = endsOwnership),
         ),
         note = noteWithHalt(said.note, halted),
@@ -209,13 +219,14 @@ internal fun EraseEverythingConfirm(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     readHalted: suspend () -> Boolean = { false },
+    closes: Boolean = closesAfterwards(),
 ) {
     val halted by produceState(false) { value = readHalted() }
     ConfirmSheet(
         title = localizedString("mobile.data_erase_all_confirm"),
         facts = overFacts(
             who = "mobile.data_erase_all_fact_who",
-            changes = listOfNotNull("mobile.data_erase_all_desc", said.removed, "mobile.data_erase_all_next", "mobile.data_other_apps_kept"),
+            changes = listOfNotNull("mobile.data_erase_all_desc", said.removed, "mobile.data_erase_all_next", CLOSES.takeIf { closes }, "mobile.data_other_apps_kept"),
             owner = ownerFact(wipe = true, endsOwnership = endsOwnership),
         ),
         note = noteWithHalt(said.note, halted),

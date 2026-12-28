@@ -451,10 +451,10 @@ fun keepAddCardInView(result: PeopleResult, addCardShown: Boolean): Boolean =
     addCardShown && (result == PeopleResult.ADD_REFUSED || result == PeopleResult.ADD_FAILED || result == PeopleResult.DEVICE_CODE)
 
 /**
- * The add card's place in People's list (PeopleDestinationBody): the Groups section, the contacts' title, then the
+ * The add card's place in People's list (PeopleDestinationBody): who wants to connect, where somebody does, the Groups section, the contacts' title, then the
  * contacts' own state block where [state] draws one, then the card.
  */
-fun addCardIndex(state: PeopleListState): Int = when (state) {
+fun addCardIndex(state: PeopleListState, requestsWait: Boolean = false): Int = (if (requestsWait) 1 else 0) + when (state) {
     PeopleListState.IDLE, PeopleListState.POPULATED -> 2
     PeopleListState.ERROR, PeopleListState.REFUSED, PeopleListState.LOADING, PeopleListState.EMPTY -> 3
 }

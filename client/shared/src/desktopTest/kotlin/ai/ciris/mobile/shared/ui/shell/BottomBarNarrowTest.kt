@@ -107,6 +107,26 @@ class BottomBarNarrowTest {
         println("bottom bar: $selectedOnly of ${2 * widths.size * all.size * 2} layouts drew the open label only")
     }
 
+    /** A change of page changes a colour. Measured again for it, a label can be drawn while it has no layout, and that ended the app on an iPhone. */
+    @Test
+    fun aChangeOfPageMeasuresNoLabelAgain() {
+        val labels = labels("en")
+        var laid = 0
+        BarLabelProbe.onLaid = { _, _, _ -> laid++ }
+        val open = androidx.compose.runtime.mutableStateOf(3)
+        ImageComposeScene(width = (600 * density).toInt(), height = (160 * density).toInt(), density = Density(density)) {
+            BarRow(labels.mapIndexed { i, l -> BarEntry(GlyphName.PERSON, l, "bar_$i", on = i == open.value) {} }, Modifier.width(600.dp))
+        }.use { scene ->
+            var t = 0L
+            fun frames() = repeat(4) { scene.render(t).close(); t += 16_000_000L }
+            frames()
+            assertTrue(laid >= 6, "every label was laid out once: $laid")
+            laid = 0
+            for (page in listOf(4, 0, 3, 4)) { open.value = page; frames() }
+            assertEquals(0, laid, "labels measured again though only the open entry changed")
+        }
+    }
+
     @Test
     fun aBarTooNarrowForEveryLabelDrawsTheOpenOneWhole() {
         val labels = labels("en")

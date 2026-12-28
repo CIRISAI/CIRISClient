@@ -7,7 +7,7 @@
  "card": "CSD-008",
  "surface": "notes",
  "registry_draft": 7,
- "distinct_states": 1636,
+ "distinct_states": 3556,
  "context": [],
  "locals": {
   "draft": {
@@ -66,6 +66,14 @@
      "type": "bool",
      "facet": "data"
     },
+    "files": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "files_unread": {
+     "type": "bool",
+     "facet": "data"
+    },
     "ops": {
      "type": "bool",
      "facet": "data"
@@ -73,7 +81,9 @@
    },
    "where": [
     "not notes.refused or not notes.rows",
-    "notes.rows or not notes.ops"
+    "notes.rows or not notes.ops",
+    "notes.rows or (not notes.files and not notes.files_unread)",
+    "not notes.files or not notes.files_unread"
    ],
    "via": {
     "verb": "GET",
@@ -260,6 +270,52 @@
    "present": "has_rows and receipt_open",
    "tags": {
     "root": "receipt_notes_receipt.<note>"
+   }
+  },
+  {
+   "id": "file_row",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": "file",
+   "present": "has_rows and notes.files",
+   "tags": {
+    "root": "card_notes_file_row.<file>"
+   }
+  },
+  {
+   "id": "file_bytes",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": "file",
+   "present": "has_rows and notes.files",
+   "tags": {
+    "root": "txt_notes_file_bytes.<file>"
+   }
+  },
+  {
+   "id": "files_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "notes"
+   },
+   "per": null,
+   "present": "has_rows and notes.files_unread",
+   "tags": {
+    "root": "txt_notes_files_unread"
+   }
+  },
+  {
+   "id": "files",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_notes_files"
    }
   },
   {

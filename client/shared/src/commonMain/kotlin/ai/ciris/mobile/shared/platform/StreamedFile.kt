@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.platform
 
 import androidx.compose.runtime.Composable
 import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
 
 /**
  * A file picked for the drive, as a STREAM, never as bytes in memory.
@@ -40,6 +41,19 @@ class PickedFileStream(
                 ByteReadChannel(bytes)
             }
     }
+}
+
+/** The whole file in memory, for one that is known to be small enough. */
+suspend fun PickedFileStream.whole(): ByteArray {
+    val ch = open()
+    val out = ByteArray(sizeBytes.toInt())
+    var at = 0
+    while (at < out.size) {
+        val n = ch.readAvailable(out, at, out.size - at)
+        if (n < 0) break
+        at += n
+    }
+    return if (at == out.size) out else out.copyOf(at)
 }
 
 /**

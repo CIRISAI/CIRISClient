@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.fromTo
 import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.bundleHas
@@ -45,7 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -197,8 +198,8 @@ fun ManageConsentScreen(
                         )
                     } else if (a != null && b != null) {
                         // Node pair + direction states.
-                        DirectionRow("${a.shownName()}  →  ${b.shownName()}", state.aToB, state.aToBOnly, tag = "row_consent_a_to_b")
-                        DirectionRow("${b.shownName()}  →  ${a.shownName()}", state.bToA, state.bToAOnly, tag = "row_consent_b_to_a")
+                        DirectionRow(fromTo(a.shownName(), b.shownName()), state.aToB, state.aToBOnly, tag = "row_consent_a_to_b")
+                        DirectionRow(fromTo(b.shownName(), a.shownName()), state.bToA, state.bToAOnly, tag = "row_consent_b_to_a")
 
                         val ratifiedText = if (state.isRatified) {
                             localizedString("mobile.manage_consent_ratified")
@@ -304,7 +305,7 @@ fun ManageConsentScreen(
             title = setupLabel,
             facts = listOf(
                 ConfirmFact(localizedString("mobile.consent_withdraw_fact_who"), "$from  ↔  $to"),
-                ConfirmFact(localizedString("mobile.manage_consent_setup_fact_shares"), "$from  →  $to: $sent\n$to  →  $from: $received"),
+                ConfirmFact(localizedString("mobile.manage_consent_setup_fact_shares"), "${fromTo(from, to)}: $sent\n${fromTo(to, from)}: $received"),
                 ConfirmFact(localizedString("network.peer_detail.sas_fact_signs"), localizedString("mobile.manage_consent_setup_signs_value")),
             ),
             confirmLabel = setupLabel,

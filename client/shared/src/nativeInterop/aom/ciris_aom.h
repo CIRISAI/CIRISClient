@@ -15,10 +15,17 @@
 #include "aom/aomcx.h"
 #include "aom/aomdx.h"
 
+// How large a keyframe may be, in percent of one picture's share of the bits. A keyframe is what a slow line chokes on: at
+// 0.6 Mbit/s one of 1.5 kB always got through, one of 4 to 5 did not (2026-12-26). At 100 kbit/s this keeps the hardest picture
+// tried, full detail, grain and a hard cut, at 2.5 kB instead of 6.9, and an ordinary one at 0.9 (at 80: 1.8 and 0.9). The first pictures after it are
+// softer and the picture as a whole is as good (middle 31.6 dB with it, 31.5 without).
+#define CIRIS_AOM_KEYFRAME_PCT 110
+
 typedef struct {
     aom_codec_ctx_t ctx;
     aom_image_t img;
     int w, h;
+    aom_codec_pts_t dur; // how long a picture lasts, in the timebase's microseconds
 } ciris_aom_enc;
 
 typedef struct {
@@ -42,7 +49,6 @@ static inline void *ciris_aom_enc_open(int w, int h, int fps, int kbps, int thre
     cfg.g_threads = (unsigned) threads;
     cfg.kf_mode = AOM_KF_AUTO;
     cfg.kf_max_dist = 9999; // keyframes are asked for by the caller
-    (void) fps;
     ciris_aom_enc *e = (ciris_aom_enc *) calloc(1, sizeof(ciris_aom_enc));
     if (!e) return NULL;
     if (aom_codec_enc_init(&e->ctx, iface, &cfg, 0) != AOM_CODEC_OK) { free(e); return NULL; }
@@ -51,10 +57,17 @@ static inline void *ciris_aom_enc_open(int w, int h, int fps, int kbps, int thre
     aom_codec_control(&e->ctx, AV1E_SET_AQ_MODE, 3);
     aom_codec_control(&e->ctx, AV1E_SET_ENABLE_ORDER_HINT, 0);
     aom_codec_control(&e->ctx, AV1E_SET_DELTAQ_MODE, 0);
+    aom_codec_control(&e->ctx, AOME_SET_MAX_INTRA_BITRATE_PCT, CIRIS_AOM_KEYFRAME_PCT);
     if (!aom_img_alloc(&e->img, AOM_IMG_FMT_I420, (unsigned) w, (unsigned) h, 16)) {
         aom_codec_destroy(&e->ctx); free(e); return NULL;
     }
     e->w = w; e->h = h;
+    // HOW LONG A PICTURE LASTS IS WHAT THE RATE CONTROL SHARES THE BITS OUT BY, and it goes by nothing
+    // else, not by the timestamps. Up to 2026-12-26 it was told "1", a microsecond: every phone sent a
+    // tenth of the bits asked for, at the coarsest quantizer, as smeared blocks. It is the length at the
+    // rate aimed for. A camera that gives fewer pictures then sends less than the target (9 a second of
+    // 15: 61 percent); more than that rate must not come in, and the sources hold it (FrameThrottle).
+    e->dur = 1000000 / (fps > 0 && fps <= 120 ? fps : 15);
     return e;
 }
 
@@ -71,7 +84,7 @@ static inline int ciris_aom_enc_encode(void *handle, const uint8_t *y, const uin
     ciris_aom_copy_plane(e->img.planes[0], e->img.stride[0], y, e->w, e->h);
     ciris_aom_copy_plane(e->img.planes[1], e->img.stride[1], u, e->w / 2, e->h / 2);
     ciris_aom_copy_plane(e->img.planes[2], e->img.stride[2], v, e->w / 2, e->h / 2);
-    if (aom_codec_encode(&e->ctx, &e->img, (aom_codec_pts_t) pts_us, 1, keyframe ? AOM_EFLAG_FORCE_KF : 0) != AOM_CODEC_OK) return -1;
+    if (aom_codec_encode(&e->ctx, &e->img, (aom_codec_pts_t) pts_us, e->dur, keyframe ? AOM_EFLAG_FORCE_KF : 0) != AOM_CODEC_OK) return -1;
     size_t total = 0;
     aom_codec_iter_t it = NULL;
     const aom_codec_cx_pkt_t *p;

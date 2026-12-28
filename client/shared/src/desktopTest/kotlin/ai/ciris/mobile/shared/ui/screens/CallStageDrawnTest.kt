@@ -120,6 +120,51 @@ class CallStageDrawnTest {
         assertEquals("1", value("btn_call_more_notices"))
     }
 
+    private fun inCall(mine: List<String>, vararg others: String) = """{"type":"in_call","me":{"node":"me-node","room_key":"me","other_devices":[${mine.joinToString(",") { "\"$it\"" }}]},""" +
+        """"people":[${others.joinToString(",") { """{"room_key":"$it","person":"$it-fed","nodes":["$it-node"],"connected":true}""" }}]}"""
+    private fun older(node: String, older: Boolean = true) = """{"type":"member_older","member":"x","node":"$node","older":$older,"what":["joins_out_of_turn"]}"""
+
+    /** Whose CIRIS is too old for a call of three: one line, by name, and what the reader can change themselves first (§2.7). */
+    @Test fun whoseCirisIsTooOldIsOneLineWithNames() = on(CallPageRig(title = "Garden club", roomPeople = 6)) {
+        talk("sam")
+        fun says(key: String, vararg names: Pair<String, String>) = assertEquals(en("mobile.call_older_$key", *names), words("txt_call_older_device"))
+        say(inCall(emptyList(), "sam"), older("sam-node"))
+        assertFalse(has("txt_call_older_device"), "two devices")
+        say(PretendNode.joined("ada"), inCall(emptyList(), "sam", "ada"))
+        says("one", "name" to "Sam Rivera")
+        assertEquals("own=false people=1", value("txt_call_older_device"))
+        say(older("ada-node"))
+        says("two", "name" to "Ada Lin", "other" to "Sam Rivera")
+        say(PretendNode.joined("bo"), inCall(listOf("me-2"), "sam", "ada", "bo"), older("bo-node"))
+        says("many")
+        say(older("me-2"))
+        says("own_and_others")
+        for (n in listOf("sam", "ada", "bo")) say(older("$n-node", older = false))
+        says("own")
+        assertFalse(listOf("btn_call_older", "row_call_older").any { b -> these(b).isNotEmpty() }, "there is nothing to press")
+        say(older("me-2", older = false))
+        assertFalse(has("txt_call_older_device"))
+    }
+
+    /** On the smallest phone, with the text twice as large, on its side, and behind a line that comes first: it covers no control and can be read whole. */
+    @Test fun itIsReachedOnASmallPhoneAndCoversNoControl() {
+        for ((window, font) in listOf(CallWindow.SMALL to 1f, CallWindow.SMALL to 2f, CallWindow.FLAT to 1f)) on(CallPageRig(window, title = "Garden club", roomPeople = 6, font = font)) {
+            talk("sam", "ada")
+            say(inCall(listOf("me-2"), "sam", "ada"), older("sam-node"), older("me-2"))
+            assertEquals(emptyList(), overEachOther(), "$window $font")
+            if (!has("txt_call_older_device")) press("btn_call_more")
+            assertEquals(en("mobile.call_older_own_and_others"), words("txt_call_older_device"), "$window $font")
+        }
+        on(CallPageRig(CallWindow.SMALL, title = "Garden club", roomPeople = 6)) {
+            talk("sam", "ada")
+            say(inCall(emptyList(), "sam", "ada"), older("sam-node"), """{"type":"stranded"}""")
+            assertFalse(has("txt_call_older_device"), "what doesn't work comes first")
+            press("btn_call_more_notices")
+            assertEquals(en("mobile.call_older_one", "name" to "Sam Rivera"), words("txt_call_older_device"))
+            assertEquals(emptyList(), overEachOther())
+        }
+    }
+
     @Test fun rejoinUnderTheLineSaysWhatItSendsAndIsOneLeaveAndOneJoin() = on(CallPageRig()) {
         talk("sam", video = true)
         say("""{"type":"stranded"}""")
@@ -257,6 +302,165 @@ class CallStageDrawnTest {
         assertEquals(emptySet(), these("txt_call_bar_sharing", "btn_call_bar_share_stop", "txt_call_bar_share_unconfirmed"))
         press("btn_call_bar_return")
         assertFalse(has("txt_call_sharing"))
+        assertTrue(has("btn_call_share"))
+    }
+
+    /** Why there is no video is one line, always a sentence, and it changes with the node's word while the video stays off. */
+    @Test fun whyThereIsNoVideoIsAlwaysASentenceAndOneLine() = on(CallPageRig(title = "Garden club", roomPeople = 6)) {
+        talk("sam", "ada", video = true)
+        fun says() = words("txt_call_video_limited")
+        say(PretendNode.noVideo(2, "call.video_all_must_update"))
+        assertEquals(en("mobile.call_video_all_must_update"), says())
+        assertFalse(has("btn_call_camera"), "a press would change nothing")
+        say(PretendNode.noVideo(3, "call.video_device_limit"))
+        assertEquals(en("mobile.call_video_up_to", "count" to "3"), says())
+        // One device shows two at most: whose, or that it is old, is not said.
+        say(PretendNode.noVideo(2, "call.video_device_limit"))
+        assertEquals(en("mobile.call_video_device_two"), says())
+        say(PretendNode.noVideo(4))
+        assertEquals(en("mobile.call_video_up_to", "count" to "4"), says())
+        say(PretendNode.noVideo(2))
+        assertEquals(en("call.video_two_people_only"), says())
+        say(PretendNode.noVideo(4, id = "call.of_tomorrow"))
+        assertEquals(en("mobile.call_video_not_taken"), says())
+        assertFalse("of_tomorrow" in page(), page())
+        press("btn_call_camera")
+        assertFalse(has("txt_call_video_limited"), "asked again")
+        say("""{"type":"publish_refused","reason":"x","reason_id":"call.of_tomorrow"}""")
+        assertEquals(en("mobile.call_video_not_taken"), says())
+        // Who has to update is known: their line says it all.
+        say(PretendNode.noVideo(2, "call.video_all_must_update"), inCall(emptyList(), "sam", "ada"), older("ada-node"))
+        assertEquals(emptySet(), these("txt_call_video_limited"))
+        assertEquals(en("mobile.call_older_one", "name" to "Ada Lin") + " " + en("mobile.call_video_off_too"), words("txt_call_older_device"))
+        say(PretendNode.VIDEO_AGAIN)
+        assertEquals(en("mobile.call_older_one", "name" to "Ada Lin"), words("txt_call_older_device"))
+    }
+
+    /** Nobody believes to be sharing still: the mark goes with the node's word, and the page says that the screen isn't shown. */
+    @Test fun aShareTheNodeEndsIsSaidAndItsMarkGoes() = on(CallPageRig(title = "Garden club", roomPeople = 6)) {
+        talk("sam", video = true)
+        fun share() { press("btn_call_share"); press("btn_call_share_pick_screen_1"); assertTrue(has("txt_call_sharing")) }
+        share()
+        say(PretendNode.noVideo(2, "call.video_all_must_update"))
+        assertEquals(emptySet(), these("txt_call_sharing", "btn_call_share_stop"))
+        assertEquals(1, node.stops)
+        assertEquals(en("mobile.call_share_not_taken"), words("txt_call_share_refused").substringBefore(" " + en("mobile.call_more_notices", "count" to "1")))
+        later(8_500)
+        assertFalse(has("txt_call_share_refused"))
+        assertTrue(has("txt_call_video_limited"))
+        say(PretendNode.VIDEO_AGAIN)
+        assertFalse(has("txt_call_sharing"), "it does not come back by itself")
+        share()
+        say(PretendNode.noVideo(3))
+        assertFalse(has("txt_call_share_refused"), "this sentence names screen sharing itself")
+        assertTrue(has("txt_call_video_limited"))
+    }
+
+    @Test fun aRefusedShareWithAReasonOfTomorrowIsASentenceToo() = on(CallPageRig { onShare = { throw CallRefusal("call.of_tomorrow") } }) {
+        talk("sam", video = true)
+        press("btn_call_share"); press("btn_call_share_pick_screen_1")
+        assertEquals(en("mobile.call_share_not_taken"), words("txt_call_share_refused"))
+        assertFalse("of_tomorrow" in page(), page())
+    }
+
+    /** Three others and two shared screens at once, as when two begin together: on the smallest phone and in Arabic too. */
+    @Test fun twoSharedScreensAndThreePeopleHaveTheirPlacesInEveryWindow() {
+        val s1 = "a1".repeat(32); val s2 = "b2".repeat(32)
+        for (window in CallWindow.entries) for (arabic in listOf(false, true)) on(
+            if (arabic) CallPageRig(window, title = "Garden club", roomPeople = 6, rtl = true, language = CallPageRig.language("ar")) else CallPageRig(window, title = "Garden club", roomPeople = 6),
+        ) {
+            val where = "$window, arabic=$arabic"
+            talk("sam", "ada", "bo", video = true)
+            say(PretendNode.shares("sam", s1), PretendNode.shares("ada", s2))
+            assertTrue(has("btn_call_show_share.$s2"), "$where: ${these("btn_call_")}")
+            assertFalse(has("btn_call_show_share.$s1"), "$where: the first is the large one")
+            assertEquals(emptyList(), overEachOther(), where)
+            assertFalse(has("btn_call_share"), "$where: one at a time")
+            press("btn_call_show_share.$s2")
+            assertTrue(has("btn_call_show_share.$s1") && !has("btn_call_show_share.$s2"), "$where: picked")
+            say(PretendNode.stopsSharing("ada", s2))
+            assertEquals(emptySet(), these("btn_call_show_share."), "$where: one is left, and it is large")
+            press("btn_call_more")
+            assertEquals("other", value("txt_call_share_one"), where)
+            if (!arabic) assertEquals(en("mobile.call_share_one_at_a_time", "who" to "Sam Rivera"), words("txt_call_share_one"))
+            assertFalse(has("btn_call_share"), where)
+            say(PretendNode.stopsSharing("sam", s1))
+            assertFalse(has("txt_call_share_one"), where)
+        }
+    }
+
+    /** Shared and nothing of it sent, as on a slow line: the people are seen, and no empty area stands in front of them. */
+    @Test fun aSharedScreenWithoutAPictureGivesItsPlaceBack() {
+        val s1 = "a1".repeat(32); val s2 = "b2".repeat(32)
+        for (window in listOf(CallWindow.PHONE, CallWindow.DESK)) on(CallPageRig(window, title = "Garden club", roomPeople = 6)) {
+            fun placed(who: String) = all().any { it.reads() == en("mobile.call_someones_screen", "who" to who) }
+            talk("sam", "ada", "bo", video = true)
+            say(PretendNode.shares("sam", s1))
+            assertTrue(placed("Sam Rivera"), "$window: it is given the time for its first picture")
+            // The large place comes before the tiles; on a phone the sharer's own tile may be behind "+2".
+            val read = all().map { it.reads() }.filter { it.isNotBlank() }.toList()
+            assertEquals("SR", read.getOrNull(read.indexOf(en("mobile.call_someones_screen", "who" to "Sam Rivera")) - 1), "$window: the initials stand there meanwhile: $read")
+            later(5_500); later(500)
+            assertFalse(placed("Sam Rivera"), "$window: ${these("btn_call_")}")
+            assertEquals(3, these("btn_call_pin.").size, "$window: everyone is seen: ${these("btn_call_pin.")}")
+            // Picked, it stays; the other one goes.
+            say(PretendNode.stopsSharing("sam", s1), PretendNode.shares("sam", "c3".repeat(32)), PretendNode.shares("ada", s2))
+            press("btn_call_show_share.$s2")
+            later(5_500); later(500)
+            assertTrue(placed("Ada Lin") && !placed("Sam Rivera"), "$window: ${these("btn_call_")}")
+        }
+    }
+
+    /** Somebody shares and this person wants to see a face: whom they pick is large, also behind "+2", and the screen a press away. */
+    @Test fun aPersonIsPickedWhileAScreenIsShared() {
+        val s1 = "a1".repeat(32)
+        for (window in CallWindow.entries) on(CallPageRig(window, title = "Garden club", roomPeople = 6)) {
+            fun shareIsATile() = has("btn_call_show_share.$s1")
+            talk("sam", "ada", "bo", video = true)
+            say(PretendNode.shares("sam", s1))
+            assertFalse(shareIsATile(), "$window: it is large where nobody is picked")
+            // By the name in People, which "+2" opens where the strip has no place for everyone.
+            press(if (has("btn_call_people_rest")) "btn_call_people_rest" else "btn_call_people")
+            press("btn_call_pin_person.bo"); press("btn_call_panel_close")
+            assertEquals("bo", call.pinned.value, "$window")
+            assertTrue(has("btn_call_unpin") && "Bo Nakamura" in words("btn_call_unpin"), "$window: ${these("btn_call_")}")
+            assertTrue(shareIsATile(), "$window: ${these("btn_call_")}")
+            assertTrue(en("mobile.call_someones_screen", "who" to "Sam Rivera") in words("btn_call_show_share.$s1"), "$window: with its name")
+            assertEquals(emptyList(), overEachOther(), "$window")
+            press("btn_call_show_share.$s1")
+            assertFalse(shareIsATile() || has("btn_call_unpin"), "$window: large again, and the person is let go")
+            // Somebody is picked first, and then it begins: nothing jumps.
+            say(PretendNode.stopsSharing("sam", s1)); call.pin("ada"); frames()
+            say(PretendNode.shares("sam", s1))
+            assertTrue(shareIsATile() && "Ada Lin" in words("btn_call_unpin"), "$window: ${these("btn_call_")}")
+            say(PretendNode.left("ada"))
+            assertFalse(shareIsATile(), "$window: who was picked has left")
+        }
+    }
+
+    /** Everyone, chosen: four people and the shared screen at once, on a phone too. */
+    @Test fun everyoneShowsTheSharedScreenAndAllThePeople() {
+        val s1 = "a1".repeat(32)
+        for (window in listOf(CallWindow.PHONE, CallWindow.DESK)) on(CallPageRig(window, title = "Garden club", roomPeople = 6)) {
+            talk("sam", "ada", "bo", video = true)
+            if (window.phone) press("btn_call_more")
+            press("opt_call_layout.everyone")
+            if (window.phone) press("btn_call_panel_close")
+            say(PretendNode.shares("sam", s1))
+            assertEquals(3, these("btn_call_pin.").size, "$window: ${these("btn_call_")}")
+            val share = box("btn_call_show_share.$s1")
+            for (who in these("btn_call_pin.")) box(who).let { assertTrue(it.y > share.y || it.y == share.y && it.x > share.x, "$window: $who stands before it") }
+            assertFalse(has("btn_call_people_rest"), "$window")
+            assertEquals(emptyList(), overEachOther(), "$window")
+            press("btn_call_show_share.$s1")
+            assertFalse(has("btn_call_show_share.$s1"), "$window: large")
+        }
+    }
+
+    /** With one other person both may share, as ever. */
+    @Test fun withOneOtherPersonBothMayShare() = on(CallPageRig()) {
+        talk("sam", video = true)
+        say(PretendNode.shares("sam", "a1".repeat(32)))
         assertTrue(has("btn_call_share"))
     }
 
@@ -445,7 +649,7 @@ class CallStageDrawnTest {
     }
 
     @Test fun aMouseThatRestsOnTheLargePictureDoesNotChangeItsColours() {
-        val picture = Bitmap().apply { allocN32Pixels(64, 48); erase(0xFF336699.toInt()) }.asComposeImageBitmap()
+        val picture = Bitmap().apply { allocN32Pixels(64, 48); erase(0xFF336699.toInt()) }.asComposeImageBitmap().let { androidx.compose.ui.graphics.painter.BitmapPainter(it) }
         for (arrangement in listOf(ai.ciris.mobile.shared.calls.stage.Arrangement.AUTO, ai.ciris.mobile.shared.calls.stage.Arrangement.FOCUS)) {
             val alone = arrangement == ai.ciris.mobile.shared.calls.stage.Arrangement.AUTO
             val people = listOf("sam", "ada", "bo").take(if (alone) 1 else 3).map { StageFace(it, CALL_NAMES.getValue(it), picture = picture, stream = it) }
@@ -485,7 +689,7 @@ class CallStageDrawnTest {
             for ((control, panel) in panels) {
                 press(control)
                 assertEquals(setOf(panel), open(), "one at a time")
-                assertEquals(if (window == CallWindow.PHONE || window == CallWindow.SMALL) "below" else "beside", value(panel))
+                assertEquals(if (window in listOf(CallWindow.PHONE, CallWindow.SMALL, CallWindow.SMALLEST)) "below" else "beside", value(panel))
                 assertTrue(has("card_call_tiles") && has("btn_call_leave") && has("btn_call_mute"), "the call stays: $tags")
             }
             // The control of the open one closes it, and so does the panel's own close.

@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.api.WipeSigningKeyResult
 import ai.ciris.mobile.shared.models.capability.Capability
 import ai.ciris.mobile.shared.models.capability.NodeCapabilities
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
+import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
@@ -345,6 +346,25 @@ class StartOverOrEraseRulesTest {
         assertEquals(listOf<String?>(null, null), notes(halted = false, hasAgent = false))
         notes(halted = true, hasAgent = true).forEach { assertTrue(it!!.contains("Skills you imported stay") && it.endsWith(halt), it) }
         notes(halted = false, hasAgent = true).forEach { assertFalse(it!!.contains("halt", ignoreCase = true), it) }
+    }
+
+    /** On an iPhone the app goes with either act and nothing opens it again: said before the press. Elsewhere it isn't. */
+    @Test
+    fun onlyAnIphoneSaysBeforehandThatCirisCloses() {
+        val closes = "CIRIS closes afterwards. Open it again to set it up."
+        fun changes(on: Platform): List<String> = listOf("reset", "wipe_key").map { tag ->
+            FirstRunKit.registered.clear()
+            FirstRunKit.Scene(375, 1400, 1f) {
+                FirstRunKit.Themed {
+                    val said = resetSaid(hasAgent = false, clears = true, windows = false, wipe = tag == "wipe_key")
+                    if (tag == "reset") StartOverConfirm(said, false, {}, {}, closes = closesAfterwards(on))
+                    else EraseEverythingConfirm(said, false, {}, {}, closes = closesAfterwards(on))
+                }
+            }.use { s -> s.frames(120); text("${tag}_fact_2") }
+        }
+        changes(Platform.IOS).forEach { assertTrue(closes in it, it) }
+        for (other in Platform.entries - Platform.IOS) changes(other).forEach { assertFalse("CIRIS closes" in it, "$other: $it") }
+        assertFalse(closesAfterwards(), "a computer")
     }
 
     @Test

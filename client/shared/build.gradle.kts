@@ -1,3 +1,4 @@
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.ZipEntry
@@ -229,6 +230,11 @@ kotlin {
         iosTarget.compilations.getByName("main").cinterops.create("oslog") {
             defFile(project.file("src/nativeInterop/cinterop/oslog.def"))
             includeDirs(project.file("src/nativeInterop/oslog"))
+        }
+        // The call camera's receiver, not a Kotlin object: see camera.def.
+        iosTarget.compilations.getByName("main").cinterops.create("camera") {
+            defFile(project.file("src/nativeInterop/cinterop/camera.def"))
+            includeDirs(project.file("src/nativeInterop/camera"))
         }
     }
 
@@ -755,6 +761,77 @@ val fatReleaseAar by tasks.registering {
         mergedJar.delete()
         logger.lifecycle("[fat-aar] wrote ${dst.name} (${dst.length()} bytes)")
     }
+}
+
+/**
+ * WHAT THE .AAR EXPECTS TO FIND IN THE APP IT IS PUT INTO. It is taken as a bare file, with no POM beside it, so nothing tells an app which
+ * libraries it needs; one that is missing ends the app where it is first used (a NoClassDefFoundError) and not in the build. This
+ * writes them beside it: one `group:name:version` per line, sorted, from what :shared's release build runs with. Left out: what is only for
+ * building, a platform or a module that only points to another one (neither has a file of its own), and what the .aar carries itself
+ * ([aarEmbedded]), which an app must not add a second time.
+ */
+val aarDeps by tasks.registering {
+    description = "Writes the libraries the .aar needs beside it."
+    val root = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }
+    val carried = provider { aarEmbedded.dependencies.map { "${it.group}:${it.name}" }.toSet() }
+    val out = layout.buildDirectory.file("fataar/shared-release-fat.aar.deps.txt")
+    inputs.property("carried", carried)
+    outputs.file(out)
+    outputs.upToDateWhen { false } // cheap, and always of the libraries as they are now
+    doLast {
+        val seen = linkedSetOf<org.gradle.api.artifacts.result.ResolvedComponentResult>()
+        fun walk(c: org.gradle.api.artifacts.result.ResolvedComponentResult) {
+            if (!seen.add(c)) return
+            for (d in c.dependencies) when (d) {
+                is org.gradle.api.artifacts.result.ResolvedDependencyResult -> if (!d.isConstraint) walk(d.selected)
+                else -> error("not resolved: $d")
+            }
+        }
+        walk(root.get())
+        fun hasAFile(c: org.gradle.api.artifacts.result.ResolvedComponentResult) = c.variants.any { v ->
+            val category = v.attributes.keySet().firstOrNull { it.name == "org.gradle.category" }?.let { v.attributes.getAttribute(it).toString() }
+            !v.externalVariant.isPresent && category != "platform" && category != "enforced-platform"
+        }
+        val lines = seen.filter(::hasAFile).mapNotNull { it.id as? org.gradle.api.artifacts.component.ModuleComponentIdentifier }
+            .filter { "${it.group}:${it.module}" !in carried.get() }.map { "${it.group}:${it.module}:${it.version}" }.toSortedSet()
+        if (lines.none { it.startsWith("org.jetbrains.kotlin:kotlin-stdlib:") }) error("the list of libraries isn't one: ${lines.size} line(s), and no kotlin-stdlib")
+        out.get().asFile.apply { parentFile.mkdirs(); writeText(lines.joinToString("\n", postfix = "\n")) }
+        logger.lifecycle("[fat-aar] ${lines.size} libraries expected in the app")
+    }
+}
+fatReleaseAar { dependsOn(aarDeps) }
+
+/** The list as the repository has it, so that a new library, or another version of one, is seen in the change that brings it. `-PwriteAarDeps` writes it. */
+val checkAarDeps by tasks.registering {
+    description = "Fails where the libraries of the .aar aren't those of client/shared/aar.deps.txt."
+    dependsOn(aarDeps)
+    val now = layout.buildDirectory.file("fataar/shared-release-fat.aar.deps.txt")
+    val kept = layout.projectDirectory.file("aar.deps.txt")
+    val write = providers.gradleProperty("writeAarDeps").isPresent
+    doLast {
+        val a = now.get().asFile.readLines().toSet()
+        val file = kept.asFile
+        if (write) { file.writeText(now.get().asFile.readText()); return@doLast }
+        val b = if (file.exists()) file.readLines().toSet() else emptySet()
+        if (a != b) error(
+            "the .aar's libraries changed, and every app that takes it needs to know:\n" +
+                (a - b).joinToString("") { "  + $it\n" } + (b - a).joinToString("") { "  - $it\n" } +
+                "If that is meant: ./gradlew :shared:checkAarDeps -PwriteAarDeps, and commit client/shared/aar.deps.txt",
+        )
+    }
+}
+
+// THE TESTS HAVE A HOME AND A STORE OF THEIR OWN. Without CIRIS_HOME the app's home in a test is `~/ciris`, and
+// SecureStorage() its sign-in and its language: those of the person whose computer runs the tests. A new home for each
+// run (what a test leaves in it is read by none after it), and on the desktop java.util.prefs in memory only, since a
+// home of its own would still leave a node in the person's preferences for every run. TestHomeTest fails without either.
+tasks.withType<Test>().configureEach {
+    val homes = temporaryDir.resolve("homes")
+    doFirst {
+        homes.deleteRecursively()
+        environment("CIRIS_HOME", homes.resolve(UUID.randomUUID().toString()).also { check(it.mkdirs()) { "no home for the tests at $it" } }.path)
+    }
+    if (name == "desktopTest") systemProperty("java.util.prefs.PreferencesFactory", "ai.ciris.mobile.shared.testhome.MemoryPreferencesFactory")
 }
 
 // A test that fails with UncaughtExceptionsBeforeTest is reporting an exception

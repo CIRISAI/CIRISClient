@@ -65,7 +65,11 @@ fun notBack(kind: UnknownActKind, tail: List<String>, desktop: Boolean, remote: 
     }
 
 @Serializable
-private data class PendingCheck(val kind: String, val session: String? = null, val message: String? = null, val places: List<String> = emptyList())
+private data class PendingCheck(
+    val kind: String, val session: String? = null, val message: String? = null, val places: List<String> = emptyList(),
+    /** The device that issued [session]; absent where nobody knew it, and in a record written before it was kept. */
+    val from: String? = null,
+)
 
 /**
  * Where the due check is kept across a restart. [SecureStorage] by default: it holds the session from before.
@@ -101,6 +105,10 @@ class ResetCheck(
     /** How often `claimed: true` is asked again: a node that cannot read its store answers true (it fails closed). */
     private val claimedAttempts: Int = 3,
     private val claimedRetryMs: Long = 2_000,
+    /** The device that issued a session, or null when that isn't known. Kept with the session: after the restart nothing else says it. */
+    private val issuedBy: (session: String) -> String? = { null },
+    /** The session from before is the one of this device: said before it is asked about, since it is sent to no other. */
+    private val knowsAs: (session: String, device: String) -> Unit = { _, _ -> },
     /** Does the node accept [session]? true accepted, false refused, null no answer. `GET /v1/auth/me` by default. */
     private val sessionAccepted: suspend (session: String) -> Boolean?,
 ) {
@@ -108,7 +116,7 @@ class ResetCheck(
 
     /** The act was answered: check it after the restart. [session] is the session from before the act, or null. */
     suspend fun arm(kind: UnknownActKind, session: String?, message: String? = null, places: List<String> = emptyList()) {
-        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session, message?.takeIf { it.isNotBlank() }, places)))
+        store.save(json.encodeToString(PendingCheck.serializer(), PendingCheck(kind.name, session, message?.takeIf { it.isNotBlank() }, places, session?.let(issuedBy))))
     }
 
     suspend fun disarm() = store.save(null)
@@ -158,6 +166,7 @@ class ResetCheck(
             return null
         }
         if (isFirstRun == null) return null
+        if (due.session != null && due.from != null) knowsAs(due.session, due.from)
         val outcome = if (remote) remoteOutcome(due.session) else when {
             !isFirstRun -> ResetCheckOutcome.STILL_SET_UP
             due.session.isNullOrBlank() -> ResetCheckOutcome.DONE
@@ -190,5 +199,16 @@ class ResetCheck(
             }
         }
         return ResetCheckOutcome.NOT_KNOWN
+    }
+
+    companion object {
+        /** The app's own: it asks through [client], which sends a session to the device that issued it and to no other. */
+        fun through(client: ai.ciris.mobile.shared.api.CIRISApiClient, store: ResetCheckStore) = ResetCheck(
+            store,
+            claimed = { client.signinClaimed() },
+            issuedBy = client::sessionDevice,
+            knowsAs = client::knowSession,
+            sessionAccepted = { session -> client.sessionLiveness(session) },
+        )
     }
 }

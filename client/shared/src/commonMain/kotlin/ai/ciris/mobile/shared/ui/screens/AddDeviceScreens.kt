@@ -41,7 +41,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -155,14 +156,17 @@ private fun RefusalBlock(reasonId: String?, detail: String?, fallbackTitle: Stri
 /** The phases that name the person being joined: from the first answer on, until it is over. */
 private val ownerShownPhases = setOf(AddDevicePhase.REQUESTED, AddDevicePhase.APPROVED, AddDevicePhase.APPLIED)
 
-/** The six digits, large enough to compare across a table. */
+/**
+ * The six digits, large enough to compare across a table. Read from the left on every page: on one that reads from the
+ * right, "482 915" would stand there as "915 482", and the other device may show the page the other way.
+ */
 @Composable
 private fun MatchCode(code: String, tag: String) {
     val t = CirisTheme.tokens
     val grouped = if (code.length == 6) code.substring(0, 3) + " " + code.substring(3) else code
     Text(
         grouped,
-        style = CirisTheme.type.signed.copy(fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
+        style = CirisTheme.type.signed.copy(fontSize = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, textDirection = TextDirection.Ltr),
         color = t.ink,
         textAlign = TextAlign.Center,
         modifier = Modifier

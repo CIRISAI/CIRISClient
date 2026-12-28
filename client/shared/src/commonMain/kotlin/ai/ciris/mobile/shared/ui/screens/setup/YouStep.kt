@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.setup
 
+import androidx.compose.foundation.layout.heightIn
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.NativeAppleSignInButton
 import ai.ciris.mobile.shared.platform.testable
@@ -15,6 +16,8 @@ import ai.ciris.mobile.shared.ui.primitives.stepAnswer
 import ai.ciris.mobile.shared.ui.screens.AddThisDeviceSection
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import ai.ciris.mobile.shared.ui.theme.Ground
+import ai.ciris.mobile.shared.ui.theme.LocalGround
 import ai.ciris.mobile.shared.viewmodels.AgeAnswer
 import ai.ciris.mobile.shared.viewmodels.HeldSignInPhase
 import ai.ciris.mobile.shared.viewmodels.IdentityPath
@@ -26,7 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,7 +82,7 @@ internal fun YouStep(s: SetupUiState, env: SetupEnv) {
     LaunchedEffect(surface, s.changes.signIn, refused) {
         if (!refused && surface == SignInSurface.LOCAL && s.changes.signIn == SignInChoice.None) vm.useLocalSignIn()
     }
-    val providerWord = providerName(env.providerSignIn?.provider ?: s.webHoldProvider)
+    val providerWord = providerName(env.providerSignIn?.provider ?: s.webHoldProviders.singleOrNull())
     val local = surface == SignInSurface.LOCAL
     SetupStep(
         s = s, env = env, tag = SetupTags.STEP_YOU,
@@ -228,7 +231,7 @@ private fun ProviderBlock(s: SetupUiState, env: SetupEnv, providerWord: String) 
 }
 
 /**
- * The held browser sign-in (CIRISServer#980): one button opens the browser on the node's sign-in, which verifies
+ * The held browser sign-in (CIRISServer#980): a button for each provider the node can hold one of. It opens the browser on the node's sign-in, which verifies
  * the person and creates nothing; this step waits for the node's answer and keeps it for Apply. While it waits,
  * one sentence says to finish in the browser (and the address, when no browser opened); pressing again starts over.
  */
@@ -241,14 +244,15 @@ private fun WebHoldBlock(s: SetupUiState, env: SetupEnv, providerWord: String) {
     Column(Modifier.fillMaxWidth().stepAnswer(SetupTags.PROVIDER_SIGNIN_WEB), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(localizedString("mobile.setup_you_signin_question"), style = type.title, color = t.ink)
         StepNote(localizedString("mobile.setup_you_signin_help", mapOf("provider" to providerWord)))
-        CirisButton(
-            label = localizedString(if (s.webHoldProvider == "apple") "mobile.login_signin_apple" else "mobile.login_signin_google"),
-            tag = SetupTags.PROVIDER_SIGNIN_WEB,
-            onClick = { env.vm.startHeldSignIn(env.openBrowser) },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        for (provider in s.webHoldProviders) {
+            val start = { env.vm.startHeldSignIn(provider, env.openBrowser) }
+            if (provider == "apple") ai.ciris.mobile.shared.ui.components.AppleButton(
+                SetupTags.PROVIDER_SIGNIN_WEB_APPLE, white = LocalGround.current == Ground.INSTRUMENT, corner = CirisShape.inputRadius, modifier = Modifier.fillMaxWidth(), onClick = start,
+            )
+            else CirisButton(label = localizedString("mobile.login_signin_google"), tag = SetupTags.PROVIDER_SIGNIN_WEB, onClick = start, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
+        }
         if (h.phase == HeldSignInPhase.WAITING) {
-            StepNote(localizedString("auth.browser_signin.waiting"))
+            StepNote(localizedString("auth.browser_signin.waiting", "provider", providerName(h.provider)))
             if (!h.browserOpened && h.url != null) {
                 StepNote(localizedString("auth.browser_signin.no_browser", mapOf("url" to h.url)))
             }

@@ -37,7 +37,7 @@ class LoginWiringTest {
         // The card's way out used to open the account chooser and drop what it brought; on a computer it did nothing.
         for (press in listOf("onGoogleSignIn", "onChooseDifferentAccount")) assertTrue("$press = signInWithProvider," in arm, "$press is a sign-in of its own")
         val it = between(arm, "val signInWithProvider: () -> Unit = {", "\n                }")
-        assertTrue("signInWithNativeProvider(googleSignInCallback)" in it && "signInInTheBrowser()" in it, "one of the two ways to a provider is not reached: $it")
+        assertTrue("signInWithNativeProvider(googleSignInCallback)" in it && "signInInTheBrowser(browserProvider)" in it, "one of the two ways to a provider is not reached: $it")
         assertTrue("onGoogleSignInRequested(forceAccountChooser = true)" in arm, "the phone's sheet signs in as the last account without asking")
     }
 

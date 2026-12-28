@@ -73,6 +73,8 @@ data class GroupInvite(
     /** One of [InviteState]. */
     val state: String = InviteState.PENDING,
     @SerialName("reply_id") val replyId: String? = null,
+    /** They had said yes, and that yes can't be used any more: only a new invitation brings them in. An older server doesn't say it. */
+    @SerialName("accepted_lapsed") val acceptedLapsed: Boolean = false,
     /**
      * 0.6 sends a household's held widening as `{proposal_id, voices}` and
      * nothing else: no invitee, no proposer, no state. Present only then.
@@ -85,6 +87,9 @@ data class GroupInvite(
      */
     fun isHeldChange(edition: ai.ciris.mobile.shared.models.capability.NodeEdition): Boolean =
         edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 && inviteeKeyId.isBlank()
+
+    /** [acceptedLapsed], where it still counts: it goes with a new yes, and whoever is in or has said no since is said to be that. */
+    val yesLapsed: Boolean get() = acceptedLapsed && (state == InviteState.PENDING || state == InviteState.EXPIRED)
 }
 
 /**

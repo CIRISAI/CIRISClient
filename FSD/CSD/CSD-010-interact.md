@@ -690,13 +690,16 @@ another act (§2.3.1).
 ### 2.4 What the assistant warns of
 
 `warnings` of `GET /v1/system/health` carries a `code`, a `message` and a severity. The banner says it in the app's own
-words, by the code (`models/HealthWarningWords.kt`, 29 languages); a code the app doesn't know keeps its `message`. Read in
+words, by the code (`models/HealthWarningWords.kt`, 29 languages). About its AI provider it writes in the person's language already, and those keep their `message`. Any other code the
+app doesn't know is said to be one, with the code for whoever helps ("This device reports something this app has no words for yet"): a
+line written for a log is never shown. Read in
 CIRISAgent at `release/3.1.3` (`routes/system/health.py`):
 
 | code | what it says |
 |---|---|
 | `store_not_writable` (error, 3.1.3) | nothing can be saved on this device, so what the assistant learns or does isn't kept |
 | `disk_almost_full` (error, below 200 MB, 3.1.3), `disk_space_low` (warning, below 1 GB, 3.1.3) | how little is free |
+| `io_stall` | this device's disk is very slow right now, so CIRIS answers late |
 | `adapter_needs_reauth`, `adapters_config_stale`, `adapters_failed_to_load` | an adapter needs a sign-in, is gone, or didn't start |
 | `hardware_trust_degraded` | the hardware's security is reduced |
 | `wakeup_step_rejected` | the assistant declined to start its work; waiting doesn't change that |

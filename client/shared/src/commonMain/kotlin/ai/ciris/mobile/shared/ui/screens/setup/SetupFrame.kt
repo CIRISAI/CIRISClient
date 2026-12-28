@@ -21,7 +21,7 @@ import ai.ciris.mobile.shared.viewmodels.WizardStep
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
@@ -49,6 +49,7 @@ object SetupTags {
     const val PROVIDER_SIGNIN = "btn_setup_you_signin"
     /** The held browser sign-in (CIRISServer#980) where the platform has no native control: "Continue with Google". */
     const val PROVIDER_SIGNIN_WEB = "btn_setup_you_signin_web"
+    const val PROVIDER_SIGNIN_WEB_APPLE = "btn_setup_you_signin_web_apple"
     const val PROVIDER_OTHER = "btn_setup_you_signin_other"
     const val USE_LOCAL = "btn_setup_you_local"
     const val USE_PROVIDER = "btn_setup_you_provider"

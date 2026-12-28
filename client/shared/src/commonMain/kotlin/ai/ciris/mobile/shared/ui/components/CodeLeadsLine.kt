@@ -5,7 +5,7 @@ import ai.ciris.mobile.shared.platform.HOME_ADDRESS_EXAMPLE
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.CodeLeads
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 

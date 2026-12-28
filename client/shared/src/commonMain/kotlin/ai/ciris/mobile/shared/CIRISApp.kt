@@ -147,6 +147,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ExitToApp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -1187,9 +1188,10 @@ private fun CIRISAppSession(
     val telemetryViewModel: TelemetryViewModel = viewModel {
         TelemetryViewModel(apiClient)
     }
-    // The sign-in provider billing rides on. Desktop and Android sign in with
-    // Google; iOS with Apple. Names the credential in the credits sentences.
-    val billingProvider = if (isIOS()) "Apple" else "Google"
+    // The sign-in provider billing rides on: a phone's own, and on a computer the one the person used last. Names the
+    // credential in the credits sentences.
+    val lastSignIn by settingsViewModel.signInMethod.collectAsState()
+    val billingProvider = if (isIOS() || googleSignInCallback == null && lastSignIn == ai.ciris.mobile.shared.models.SignInMethod.APPLE) "Apple" else "Google"
     val billingViewModel: BillingViewModel = viewModel {
         BillingViewModel(apiClient)
     }
@@ -1278,7 +1280,7 @@ private fun CIRISAppSession(
                         }
                     } else {
                         val nonce = newAppNonce()
-                        val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, apiClient.baseUrl)
+                        val signInUrl = apiClient.oauthBrowserLoginUrl(billingProvider.lowercase(), nonce, apiClient.baseUrl)
                         platformLog(TAG, "[INFO][billing] opening browser for a fresh billing token: ${signInUrl.substringBefore('?')}")
                         if (!openUrlInBrowser(signInUrl)) {
                             platformLog(TAG, "[WARN][billing] no browser accepted the sign-in URL; open it by hand: ${signInUrl.substringBefore('?')}")
@@ -1356,8 +1358,12 @@ private fun CIRISAppSession(
             wiseAuthorityViewModel.stopApprovalWatch()
         }
     }
-    // The count of approvals waiting on the person; wave 2 puts it on the Decisions tab.
-    val pendingApprovalCount by wiseAuthorityViewModel.pendingApprovalCount.collectAsState()
+    // What waits for the person's decision: counted on More, and said in the shell's line (CSD-149 section 2.5).
+    val pendingApprovalIds by wiseAuthorityViewModel.pendingApprovalIds.collectAsState()
+    val decisionsPutAway = remember(secureStorage) {
+        ai.ciris.mobile.shared.viewmodels.PutAway(ai.ciris.mobile.shared.approvals.SecureStorageNotifiedApprovalStore(secureStorage, "decisions_put_away"))
+    }
+    LaunchedEffect(decisionsPutAway) { decisionsPutAway.load() }
 
     val servicesViewModel: ServicesViewModel = viewModel {
         ServicesViewModel(apiClient)
@@ -1717,6 +1723,23 @@ private fun CIRISAppSession(
             onCancel = ownIdentityViewModel::cancel,
         )
     }
+    // Who wants to connect, on every page (CSD-109 section 2.2). A test run sends nothing to the system.
+    val waitingRequestsViewModel: ai.ciris.mobile.shared.viewmodels.WaitingRequestsViewModel = viewModel {
+        val of = ai.ciris.mobile.shared.viewmodels.WaitingRequestsViewModel
+        ai.ciris.mobile.shared.viewmodels.WaitingRequestsViewModel(
+            api = ai.ciris.mobile.shared.api.ClientContactRequestsApi(apiClient),
+            nodeUrl = { apiClient.baseUrl },
+            putAway = ai.ciris.mobile.shared.viewmodels.PutAway(ai.ciris.mobile.shared.approvals.SecureStorageNotifiedApprovalStore(secureStorage, of.STORE_PUT_AWAY)),
+            notifier = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) null else ai.ciris.mobile.shared.approvals.ApprovalNotifier(
+                sink = ai.ciris.mobile.shared.approvals.PlatformNotificationSink(ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE),
+                store = ai.ciris.mobile.shared.approvals.SecureStorageNotifiedApprovalStore(secureStorage, of.STORE_ANNOUNCED),
+                // One notification for all of them, whatever their number.
+                burstThreshold = 0, summaryId = of.NOTIFICATION_ID,
+            ),
+            inFront = { ai.ciris.mobile.shared.calls.platformAppInFront() },
+            takeBack = { ai.ciris.mobile.shared.platform.ScheduledTaskNotifications.cancelNotification(of.NOTIFICATION_ID) },
+        )
+    }
     // Contact requests (CSD-109): who added this owner and has not been added
     // back. Node-owned like contacts; an accept is a new contact, so the list re-reads.
     val contactRequestsViewModel: ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel = viewModel {
@@ -1725,6 +1748,7 @@ private fun CIRISAppSession(
             nodeUrl = { apiClient.baseUrl },
             onAccepted = { contactsViewModel.refreshContacts() },
             opens = contactOpens,
+            onListed = waitingRequestsViewModel::observed,
         )
     }
     // B3: one Files view model per cohort — a self, a family and a community
@@ -1763,9 +1787,11 @@ private fun CIRISAppSession(
     LaunchedEffect(currentAccessToken, isHAAddonMode) {
         if (consentSessionAuthenticated(currentAccessToken, isHAAddonMode)) {
             contactsViewModel.sessionStarted()
+            waitingRequestsViewModel.start()
         } else {
             contactsViewModel.clearSessionState()
             contactRequestsViewModel.clearSessionState()
+            waitingRequestsViewModel.stop()
         }
     }
     // Households (CSD-100 / CSD-101): one view model for the hub and the roster,
@@ -1780,7 +1806,7 @@ private fun CIRISAppSession(
         )
     }
     LaunchedEffect(currentAccessToken) {
-        if (currentAccessToken == null) householdsViewModel.clearSessionState()
+        if (currentAccessToken == null) { householdsViewModel.clearSessionState(); notesViewModel.clearSessionState() }
     }
     // Communities and affiliations (CSD-102, CSD-103): one view model per tier,
     // shared by that circle's Rules hub, People and Chats — a change its rule
@@ -1852,6 +1878,7 @@ private fun CIRISAppSession(
     LaunchedEffect(inUse) {
         contactsViewModel.nodeChanged()
         contactRequestsViewModel.nodeChanged()
+        waitingRequestsViewModel.nodeChanged()
     }
     // Blocking a person (CSD-152): one panel for every page a person is met on, and who is blocked on this device.
     val blockPersonViewModel: ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel = viewModel {
@@ -1867,6 +1894,31 @@ private fun CIRISAppSession(
         )
     }
     LaunchedEffect(inUse, currentAccessToken) { blockPersonViewModel.clearSessionState() }
+    // The ways to sign in on this device (CSD-154): read once the owner's session is there, so that one nobody here added is told.
+    val waysViewModel: ai.ciris.mobile.shared.viewmodels.WaysToSignInViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.WaysToSignInViewModel(
+            ai.ciris.mobile.shared.auth.ClientWays(
+                apiClient,
+                offered = {
+                    ai.ciris.mobile.shared.viewmodels.signInProvidersOn(ai.ciris.mobile.shared.ui.screens.setup.currentSignInPlatform())
+                        .let { if (!ai.ciris.mobile.shared.platform.isMacDesktop() || ai.ciris.mobile.shared.platform.appleButtonIsDrawn()) it else it - "apple" }
+                },
+                says = { feature -> capsNow.value.hasFeature(feature) },
+                staysSignedIn = { change ->
+                    staySignedIn.through(
+                        session = { apiClient.sessionToSend() },
+                        adopt = { session -> withContext(Dispatchers.Main) { adoptSessionNow(session); sessionRenewal.onFreshSession() } },
+                        act = change,
+                    )
+                },
+            ),
+            ai.ciris.mobile.shared.auth.StoredSeenWays(secureStorage) { apiClient.getSessionUserId()?.let { "${ai.ciris.mobile.shared.auth.deviceAt(apiClient.baseUrl)} $it" } },
+        )
+    }
+    val signedInHere = currentAccessToken != null && isFirstRun == false
+    // Again once the device has said what it has: before that it offers nothing.
+    val listsWays = capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.AUTH_OWN_SIGN_INS)
+    LaunchedEffect(inUse, signedInHere, listsWays) { if (signedInHere) waysViewModel.sessionStarted() else waysViewModel.clearSessionState() }
     // What is flagged in the chat that is open (CSD-153).
     val flaggedItemsViewModel: ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.FlaggedItemsViewModel(ai.ciris.mobile.shared.viewmodels.ClientFlaggedItems(apiClient) { apiClient.baseUrl })
@@ -2812,15 +2864,17 @@ private fun CIRISAppSession(
     // The first run's band, one for the app: the wizard's steps and the pass after it draw one school, which stays
     // where it is from one to the next (FirstRunBand).
     val firstRunBand = remember { ai.ciris.mobile.shared.ui.primitives.FirstRunBand() }
-    // Provide localization to entire Compose tree
-    CompositionLocalProvider(
-        LocalLocalization provides localizationManager,
+    // The words of the whole tree, and the way it reads: from the right in Arabic, Persian and Urdu, whatever the device is set to.
+    ai.ciris.mobile.shared.ui.primitives.InTheLanguage(
+        localizationManager,
         ai.ciris.mobile.shared.ui.primitives.LocalFirstRunBand provides firstRunBand,
         ai.ciris.mobile.shared.ui.components.LocalBlockPerson provides blockPersonViewModel,
+        ai.ciris.mobile.shared.viewmodels.LocalPictures provides { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, apiClient.baseUrl) },
         ai.ciris.mobile.shared.ui.components.LocalOwnNameHint provides ownNameHint,
     ) {
         CirisTheme(ground = ground, accent = selectedColorTheme) {
             ai.ciris.mobile.shared.ui.components.BlockPersonHost(blockPersonViewModel)
+            ai.ciris.mobile.shared.ui.components.WaysToSignInHost(waysViewModel)
             // The system bars' icons read on the ground the app draws, not on the system's theme: the root says the
             // theme's ground, and a screen with its own (the navy startup screen) says its own above it.
             ai.ciris.mobile.shared.platform.SystemBarIcons(darkGround = ground == Ground.INSTRUMENT)
@@ -2894,8 +2948,8 @@ private fun CIRISAppSession(
 
             // ─── The call this device is in (CSD-134 §2.3, CIRISClient#500) ──
             // Held by the app, not by the call screen: looking at another room keeps the
-            // call, which is then the call bar on every screen. On a phone the background still
-            // leaves it; a desktop window's ON_STOP (minimised) does not: its pictures stop and the
+            // call, which is then the call bar on every screen. The background leaves it
+            // on Android and in an iPhone app that iOS stops there; a desktop window's ON_STOP (minimised) does not: its pictures stop and the
             // sound goes on (ActiveCalls.inSight, CIRISClient#584).
             val activeCalls = remember { ai.ciris.mobile.shared.calls.ActiveCalls<ai.ciris.mobile.shared.viewmodels.CallViewModel>() }
             // Its camera and microphone are not a view model's: a call still on when the session ends is left.
@@ -2931,8 +2985,12 @@ private fun CIRISAppSession(
                 if (activeCalls.needsConfirm(target.room.communityId)) secondCall = target
                 else currentScreen = target
             }
-            fun titleNow(room: Screen.UserChat, contacts: List<ai.ciris.mobile.shared.models.federation.Contact>) =
-                ai.ciris.mobile.shared.models.federation.callTitle(room.contactLabel, room.contactKeyId, room.communityId, contacts)
+            @Composable
+            fun titleNow(room: Screen.UserChat, contacts: List<ai.ciris.mobile.shared.models.federation.Contact>): String {
+                val rooms by chatsViewModel.rooms.collectAsState()
+                val listed = (rooms as? ai.ciris.mobile.shared.viewmodels.ChatsRead.Ok)?.value.orEmpty()
+                return ai.ciris.mobile.shared.models.federation.callTitle(room.contactLabel, room.contactKeyId, room.communityId, contacts, listed)
+            }
             secondCall?.let { target ->
                 val contacts by contactsViewModel.contacts.collectAsState()
                 ai.ciris.mobile.shared.ui.screens.SecondCallConfirm(
@@ -3551,6 +3609,8 @@ private fun CIRISAppSession(
             Screen.Notes -> ai.ciris.mobile.shared.ui.screens.files.NotesScreen(
                 viewModel = notesViewModel,
                 custody = fileCustodyViewModel,
+                files = selfFilesViewModel,
+                pictures = { room -> ai.ciris.mobile.shared.viewmodels.chatPicturesOf(room, apiClient, apiClient.baseUrl) },
             )
 
             is Screen.UserChat -> {
@@ -3663,6 +3723,7 @@ private fun CIRISAppSession(
                             camera = ai.ciris.mobile.shared.ui.screens.settledCameraAccess(scanPlatform.access()),
                             founding = communityViewModel,
                             invitations = invitationsViewModel,
+                            onRequestsSeen = { waitingRequestsViewModel.seen(waitingRequestsViewModel.waiting.value) },
                             onOpenGroup = { room ->
                                 val name = ai.ciris.mobile.shared.viewmodels.groupName(room)
                                 currentScreen = if (room.tier == ai.ciris.mobile.shared.models.federation.CommunityRoom.TIER_AFFILIATIONS) Screen.AffiliationsRoster(room.communityId, name) else Screen.CommunityRoster(room.communityId, name)
@@ -4160,7 +4221,26 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.ME, (currentScreen as Screen.MePage).entry),
                     hasAgent = clientMode?.isAgent ?: false,
                     onOpen = { target -> currentScreen = target },
-                    blockedPeople = { ai.ciris.mobile.shared.ui.components.BlockedPeopleCard() },
+                    blockedPeople = {
+                        ai.ciris.mobile.shared.ui.components.BlockedPeopleCard()
+                        ai.ciris.mobile.shared.ui.components.WaysToSignInCard(
+                            waysViewModel, openBrowser = { openUrlInBrowser(it) },
+                            phoneAdd = googleSignInCallback?.let { cb ->
+                                ai.ciris.mobile.shared.ui.screens.setup.nativeSignInProvider()?.let { provider ->
+                                    provider to {
+                                        cb.onGoogleSignInRequested(forceAccountChooser = true) { result ->
+                                            when (result) {
+                                                is NativeSignInResult.Success -> result.idToken.takeIf { it.isNotBlank() }
+                                                    ?.let { waysViewModel.addWithToken(result.provider, it) } ?: waysViewModel.phoneSaidNo()
+                                                is NativeSignInResult.Error -> waysViewModel.phoneSaidNo()
+                                                NativeSignInResult.Cancelled -> Unit
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    },
                 )
             }
             // Any other screen is another destination's (destinationOf).
@@ -5162,6 +5242,7 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.MORE, (currentScreen as Screen.MorePage).row),
                     hasAgent = clientMode?.isAgent ?: false,
                     edition = nodeCapabilities.edition,
+                    waiting = mapOf(ai.ciris.mobile.shared.ui.nav.NavSurface.WiseAuthority to pendingApprovalIds.size),
                     onOpen = { target -> currentScreen = target },
                     // CSD-150: this device's router, so only while the app is on this device's own node.
                     deviceSetting = {
@@ -5219,6 +5300,10 @@ private fun CIRISAppSession(
                 // a door that opens onto redirect_uri_mismatch. Native Apple sign-in (iOS)
                 // doesn't ride the node's browser-OAuth creds, so it stays live regardless.
                 var googleOAuthAvailable by remember { mutableStateOf(true) }
+                // Apple's own button, or none (CSD-081): asked of the system where it is to be drawn into the page.
+                val appleDrawn by produceState(false) { value = ai.ciris.mobile.shared.platform.isMacDesktop() && ai.ciris.mobile.shared.platform.appleButtonIsDrawn() }
+                // The provider of the last sign-in in the browser: "Use a different account" is that one again.
+                var browserProvider by remember { mutableStateOf("google") }
                 // What a never-seen account would get here, from the node's own
                 // predicate (GET /v1/auth/signin-state, CSD-081, CIRISClient#110).
                 var signinState by remember { mutableStateOf<ai.ciris.mobile.shared.models.SigninState?>(null) }
@@ -5352,10 +5437,11 @@ private fun CIRISAppSession(
                 // browser with it, and poll until the node hands the bearer
                 // over. 204 means NOT YET, which is why the loop keeps
                 // going instead of treating a quiet answer as failure.
-                fun signInInTheBrowser() {
+                fun signInInTheBrowser(provider: String) {
                     if (loginSignIn.progress != null) return
+                    browserProvider = provider
                     val nonce = newAppNonce()
-                    val signInUrl = apiClient.oauthBrowserLoginUrl("google", nonce, apiClient.baseUrl)
+                    val signInUrl = apiClient.oauthBrowserLoginUrl(provider, nonce, apiClient.baseUrl)
                     // Log the URL we hand the browser, without the nonce. A sign-in completed in
                     // some OTHER tab — one opened earlier at the plain
                     // /login URL — carries no app_nonce, parks nothing, and
@@ -5366,7 +5452,7 @@ private fun CIRISAppSession(
                     // Where no browser opens, say so now, with the address, instead of
                     // polling for a browser nobody asked to open (CIRISClient#284). The
                     // poll still runs, so opening the address by hand still works.
-                    val first = if (openUrlInBrowser(signInUrl)) Words("auth.browser_signin.waiting")
+                    val first = if (openUrlInBrowser(signInUrl)) Words("auth.browser_signin.waiting", mapOf("provider" to ai.ciris.mobile.shared.ui.screens.nameOfProvider(provider)))
                     else Words("auth.browser_signin.no_browser", mapOf("url" to signInUrl))
                     platformLog(TAG, "[INFO][onGoogleSignIn] ${first.key}")
                     loginSignIn.start(withPassword = false, first = first) {
@@ -5385,8 +5471,7 @@ private fun CIRISAppSession(
                             notLinked = { role -> isFirstRun != true && providerSessionNotLinked(role) },
                             signedIn = { collected ->
                                 platformLog(TAG, "[INFO][onGoogleSignIn] desktop browser sign-in collected a session")
-                                // The desktop browser hand-off is the Google flow (onGoogleSignIn).
-                                holdSignIn(collected.accessToken, ai.ciris.mobile.shared.models.SignInMethod.GOOGLE)
+                                holdSignIn(collected.accessToken, ai.ciris.mobile.shared.models.SignInMethod.fromProvider(collected.provider) ?: ai.ciris.mobile.shared.models.SignInMethod.fromProvider(provider))
                                 if (isFirstRun == true) {
                                     // Hand the identity to the wizard: it derives the
                                     // federation-ID name from <provider>-<subject>, so
@@ -5435,7 +5520,7 @@ private fun CIRISAppSession(
                 // with an outcome (CSD-081 `with_provider`, `other_account`).
                 val signInWithProvider: () -> Unit = {
                     platformLog(TAG, "[INFO][onGoogleSignIn] pressed, googleSignInCallback=${if (googleSignInCallback != null) "PRESENT" else "NULL"}")
-                    if (googleSignInCallback != null) signInWithNativeProvider(googleSignInCallback) else signInInTheBrowser()
+                    if (googleSignInCallback != null) signInWithNativeProvider(googleSignInCallback) else signInInTheBrowser(browserProvider)
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -5717,6 +5802,15 @@ private fun CIRISAppSession(
                     // Grey the sign-in button when this build has no OAuth creds wired
                     // (probed above from the node's /v1/auth/oauth/providers).
                     googleOAuthAvailable = googleOAuthAvailable,
+                    // On a computer: what its node can complete, the owner's own way first where a stranger would be refused.
+                    browserSignIns = signinState?.browserLogins?.takeIf { googleSignInCallback == null }?.let { listed ->
+                        ai.ciris.mobile.shared.viewmodels.signInsToOffer(
+                            listed, ai.ciris.mobile.shared.viewmodels.signInProvidersOn(ai.ciris.mobile.shared.ui.screens.setup.currentSignInPlatform())
+                                .let { if (appleDrawn) it else it - "apple" },
+                            owner = ownerSaid?.hint?.oauth_provider?.takeIf { signinState?.newIdentity?.isRefused == true },
+                        )
+                    },
+                    onBrowserSignIn = ::signInInTheBrowser,
                     justCompletedSetup = justCompletedSetup,
                     setupNoticeKey = setupNoticeKey,
                     // Another port of this computer is no other device to the app's pages, but one that doesn't answer or lets
@@ -5804,6 +5898,9 @@ private fun CIRISAppSession(
                     return@unplaced
                 }
                 platformLog(TAG, "[DEBUG][Screen.Setup] Rendering setup screen (hasAgent=$setupHasAgent)")
+                LaunchedEffect(setupViewModel) {
+                    if (ai.ciris.mobile.shared.platform.isMacDesktop() && !ai.ciris.mobile.shared.platform.appleButtonIsDrawn()) setupViewModel.leaveOutApple()
+                }
                 SetupScreen(
                     viewModel = setupViewModel,
                     apiClient = apiClient,
@@ -6141,6 +6238,30 @@ private fun CIRISAppSession(
                 if (legacy != null) return@run legacy
                 destinationsBack(currentScreen, hasAgentNow)
             }
+            // What waits for an answer (CSD-149 section 2.5). A page that shows the things themselves has no line about them.
+            val waitingRequests by waitingRequestsViewModel.waiting.collectAsState()
+            val requestsAway by waitingRequestsViewModel.putAway.ids.collectAsState()
+            val requestsToSay = if (currentScreen == Screen.Contacts && contactsPickerSourceScreen == null) emptyList()
+                else requestsAway?.let { away -> waitingRequests.filter { it.id !in away } }.orEmpty()
+            val decisionsAway by decisionsPutAway.ids.collectAsState()
+            val decisionsToSay = if (!hasAgentNow || currentScreen == Screen.WiseAuthority) emptyList() else decisionsAway?.let { away -> pendingApprovalIds.filter { it !in away } }.orEmpty()
+            LaunchedEffect(currentScreen, pendingApprovalIds) {
+                if (currentScreen == Screen.WiseAuthority && pendingApprovalIds.isNotEmpty()) decisionsPutAway.add(pendingApprovalIds)
+            }
+            // A press on a notification (CIRISClient#676), followed once there is a shell to open its page in.
+            ai.ciris.mobile.shared.platform.NotificationTapsHost()
+            val pressedNotice by ai.ciris.mobile.shared.platform.NotificationTaps.pressed.collectAsState()
+            LaunchedEffect(pressedNotice, showSidebar, clientMode) {
+                val to = pressedNotice?.takeIf { showSidebar } ?: return@LaunchedEffect
+                // The other two are the AI assistant's, and whether there is one isn't known yet at a start.
+                if (to != ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE && clientMode == null) return@LaunchedEffect
+                when (to) {
+                    ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE -> { contactsPickerSourceScreen = null; currentScreen = Screen.Contacts }
+                    ai.ciris.mobile.shared.platform.NotificationTarget.DECISIONS -> if (hasAgentNow) currentScreen = Screen.WiseAuthority
+                    ai.ciris.mobile.shared.platform.NotificationTarget.SCHEDULER -> if (hasAgentNow) currentScreen = Screen.Scheduler
+                }
+                ai.ciris.mobile.shared.platform.NotificationTaps.opened(to)
+            }
             // Help opens over the pages without a shell, where there is no More to find it under yet (CSD-042). One door around
             // both, so a start that ends while Help is read doesn't close it.
             ai.ciris.mobile.shared.ui.screens.HelpDoor(nodeVersion, offered = !showSidebar) {
@@ -6169,6 +6290,17 @@ private fun CIRISAppSession(
                             hasAgent = hasAgentNow,
                             read = { apiClient.getAgentConditions() },
                             resume = { agent -> apiClient.resumeOwnerStop(agent) },
+                        )
+                    },
+                    counts = mapOf(ShellDestination.PEOPLE to waitingRequests.size, ShellDestination.MORE to (if (hasAgentNow) pendingApprovalIds.size else 0)),
+                    // CSD-149 section 2.5: a contact request before a decision, each until it is answered, seen or put away.
+                    waiting = {
+                        ai.ciris.mobile.shared.ui.shell.WaitingLine(
+                            requests = requestsToSay, decisions = decisionsToSay.isNotEmpty(),
+                            onOpenRequests = { waitingRequestsViewModel.seen(requestsToSay); contactsPickerSourceScreen = null; currentScreen = Screen.Contacts },
+                            onOpenDecisions = { currentScreen = Screen.WiseAuthority },
+                            onPutAwayRequests = { waitingRequestsViewModel.seen(requestsToSay) },
+                            onPutAwayDecisions = { val of = decisionsToSay; coroutineScope.launch { decisionsPutAway.add(of) } },
                         )
                     },
                 ) {

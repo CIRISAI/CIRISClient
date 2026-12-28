@@ -70,6 +70,27 @@ class GroupPageDrawnTest {
         press("btn_community_add_member_submit")
     }
 
+    /** Whoever's yes can't be used any more is invited again from their own row, behind the same question, and is offered by the picker too. */
+    @Test
+    fun whoeverHadAcceptedIsInvitedAgainFromTheirRow() {
+        fun sent(state: String, lapsed: String) = """{"community_id":"$ID","invites":[{"proposal_id":"p-cy","invitee_key_id":"cy","proposer_key_id":"ada","state":"$state","expires_at":"2030-01-01T00:00:00Z"$lapsed}]}"""
+        for (state in listOf("pending", "expired")) onPage(GroupNode().also { it[GroupNode.INVITES] = Says(body = sent(state, ""","accepted_lapsed":true""")) }) { node ->
+            until("their row") { drawn("btn_invitation_again_p_cy") }
+            press("btn_invitation_again_p_cy"); assertEquals(0, node.asked(GroupNode.INVITE), "asked first")
+            node[GroupNode.INVITES] = Says(body = sent("pending", ""","accepted_lapsed":false"""))
+            press("btn_community_invite_confirm")
+            until("sent") { node.asked(GroupNode.INVITE) == 1 && !drawn("btn_invitation_again_p_cy") }
+            assertTrue("\"cy\"" in node.sent(GroupNode.INVITE).single(), "${node.sent(GroupNode.INVITE)}")
+        }
+        // Accepted, and nothing beside it that says this app couldn't bring them in: the members' part has its own row.
+        onPage(GroupNode().also { it[GroupNode.INVITES] = Says(body = sent("accepted", "")) }) {
+            until("their row") { drawn("row_layer_family_pending.p_cy") }
+            assertTrue(words().any { "Accepted: waiting to be let in" in it }); assertFalse(words().any { "can't start that yet" in it }, "${words()}")
+        }
+        // An older server's answer has no such member: nobody is said to have accepted.
+        onPage(GroupNode().also { it[GroupNode.INVITES] = Says(body = sent("pending", "")) }) { until("their row") { drawn("row_layer_family_pending.p_cy") }; assertFalse(drawn("btn_invitation_again_p_cy")) }
+    }
+
     // ── The page and its one read ────────────────────────────────────────────────────────────────
 
     // csd-case: CSD-103 group=ok

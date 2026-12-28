@@ -125,7 +125,9 @@ RULES: tuple = (
     Rule("client source no iOS target compiles (the walk reads its Kotlin)", DESKTOP | CARDS, (
         "client/shared/src/desktopMain/**", "client/shared/src/desktopTest/**", "client/shared/src/androidMain/**",
         "client/shared/src/androidInstrumentedTest/**", "client/shared/src/wasmJsMain/**",
-        "client/shared/src/wasmJsTest/**", "client/desktopApp/**", "client/androidApp/**")),
+        "client/shared/src/wasmJsTest/**", "client/desktopApp/**", "client/androidApp/**",
+        # The libraries of the .aar, compared by :shared:checkAarDeps in that job.
+        "client/shared/aar.deps.txt")),
     Rule("the CEG registry pin (the walk reads it)", DESKTOP | CARDS, ("client/ceg/**",)),
     # VENDORING.md carries the CIRISServer pin the e2e walk and the wheel's manifest read, and its digest moves with
     # every change under client/, so it cannot be cheaper than the client.

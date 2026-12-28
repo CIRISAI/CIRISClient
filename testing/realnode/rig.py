@@ -212,7 +212,7 @@ class WithAssistant(Dev):
     def setup(self, dest="new_id_with_agent", *a, user=None, timeout=300):
         rec = self.ev / f"{self.name}-setup-{int(time.time())}.json"
         r = subprocess.run([str(HARN), "run", dest, "--mode", "agent", "--test-url", f"http://127.0.0.1:{self.tp}", "--node-url", self.url, "--agent-url", "http://127.0.0.1:8080", "--username", user or self.user, "--password", PASSWORD,
-                            "--text", "model=mock:llm", "--record", str(rec), "--timeout", "120", "--no-display-name", *a], cwd=W, capture_output=True, text=True, timeout=timeout * 2, env={**os.environ, "HARNESS_MODEL": "mock:llm", "PYTHONPATH": str(W)})
+                            "--text", "model=mock:llm", "--text", "api_key=mock", "--text", "base_url=http://127.0.0.1:9/v1", "--record", str(rec), "--timeout", "120", "--no-display-name", *a], cwd=W, capture_output=True, text=True, timeout=timeout * 2, env={**os.environ, "HARNESS_MODEL": "mock:llm", "PYTHONPATH": str(W)})
         (self.ev / (rec.stem + ".txt")).write_text(r.stdout + r.stderr); self.say(f"setup {dest} rc={r.returncode} {(r.stdout + r.stderr).strip().splitlines()[-1:] if r.returncode else ''}")
         self.not_now(); return 0 if until("shell", lambda: self.has("destination_chats"), 90, soft=True) else (r.returncode or 1)
 import socket

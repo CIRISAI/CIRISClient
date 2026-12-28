@@ -28,9 +28,10 @@ class CallNoticesTest {
         ownMediaWithheld = true, mustUpdate = setOf("b"), inOtherCall = setOf("c"), waits = setOf("d"), othersWait = true,
         attendees = mapOf("e" to Attendee("e", videoPaused = "call.shed")), pathRestored = mapOf("f" to PathRestored("f", "direct")),
         departed = mapOf("g" to LeaveReason.LEFT),
+        people = listOf(ai.ciris.mobile.shared.calls.InCallPerson("a", listOf("a-1", "a-2"), connected = true)), older = setOf("a-1"),
     )
     private val allFacts = NoticeFacts(
-        microphoneMissing = true, cameraMissing = true, audioOnly = true, talkingMuted = true, h264Needed = setOf("h"),
+        microphoneMissing = true, cameraMissing = true, audioOnly = true, talkingMuted = true, h264Needed = setOf("h"), nobodyCanShow = true,
         shareRefused = "call.share_unavailable", shareNotKnown = true, shareStopUnconfirmed = true,
     )
 
@@ -40,6 +41,15 @@ class CallNoticesTest {
         assertEquals(NoticeKind.entries.toList(), said.map { it.kind }, "each once, in the enum's order")
         assertEquals(said.map { it.kind.rank }, said.map { it.kind.rank }.sorted(), "to act on, to know, past")
         assertEquals(NoticeKind.STRANDED, said.first().kind)
+    }
+
+    /** CSD-134 §2.9: an older device keeps the shared screen from being sent, and the line is not blamed; the node's own word about the line wins. */
+    @Test
+    fun aShareThatWaitsForAnUpdateSaysThat() {
+        fun said(c: CallState.InCall, f: NoticeFacts) = rank(c, f).single { it.kind == NoticeKind.OWN_WITHHELD }.detail
+        assertEquals(SHARE_NEEDS_UPDATE, said(call, NoticeFacts(heldBack = true, shareNeedsUpdate = true)))
+        assertEquals(null, said(call, NoticeFacts(heldBack = true)))
+        assertEquals(null, said(call.copy(ownMediaWithheld = true), NoticeFacts(heldBack = true, shareNeedsUpdate = true)))
     }
 
     @Test

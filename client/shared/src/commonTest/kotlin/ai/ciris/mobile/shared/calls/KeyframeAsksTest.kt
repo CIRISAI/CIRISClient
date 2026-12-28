@@ -88,15 +88,20 @@ class KeyframeAsksTest {
         val t = FakeTransport()
         val s = CallSession("r", t, backgroundScope)
         val ups = mutableListOf<String>()
+        val back = mutableListOf<String>()
         backgroundScope.launch { s.linkUp.collect { ups += it } }
+        backgroundScope.launch { s.linkBack.collect { back += it } }
         s.join(video = true); runCurrent()
         assertIs<CallState.InCall>(s.state.value)
         fun say(json: String) { t.socket.inbox.trySend(CallSocketMessage.Text(json)); runCurrent() }
+        fun nobody() = s.everyLinkClosed(assertIs<CallState.InCall>(s.state.value))
 
         say("""{"type":"leg_up","member":"rk-ada","node":"node-a","path":"direct","opened_ms":40}""")
         assertEquals(listOf("node-a"), ups, "every leg_up, also for a node already counted as linked")
         say("""{"type":"leg_down","member":"rk-ada","node":"node-a","cause":"link_closed","up_for_ms":10}""")
         assertEquals(listOf("node-a"), ups, "a link going down is not one coming up")
+        assertEquals(emptyList(), back, "the first one was no return")
+        assertEquals(true, nobody(), "the only link closed")
         // A path change can be all that arrives of an up (the node keeps one leg event per node).
         say("""{"type":"leg_path_changed","member":"rk-ada","node":"node-a","from":"forwarded","to":"direct"}""")
         assertEquals(listOf("node-a", "node-a"), ups)
@@ -105,5 +110,10 @@ class KeyframeAsksTest {
         assertEquals(listOf("node-a", "node-a"), ups)
         say("""{"type":"leg_up","member":"rk-sam","node":"node-s","path":"direct","opened_ms":40}""")
         assertEquals(listOf("node-a", "node-a", "node-s"), ups)
+        assertEquals(listOf("node-a"), back, "one had closed and came back, one was new")
+        say("""{"type":"leg_down","member":"rk-sam","node":"node-s","cause":"link_closed","up_for_ms":10}""")
+        assertEquals(false, nobody(), "one of two")
+        say("""{"type":"leg_up","member":"rk-sam","node":"node-s","path":"direct","opened_ms":40}""")
+        assertEquals(listOf("node-a", "node-s"), back)
     }
 }

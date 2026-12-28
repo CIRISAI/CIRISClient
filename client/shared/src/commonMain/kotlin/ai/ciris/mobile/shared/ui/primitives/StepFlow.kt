@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.primitives
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.rememberTestableScrollState
 import ai.ciris.mobile.shared.platform.testable
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -306,11 +307,12 @@ private fun MoreBelow(visible: Boolean, tag: String, onClick: () -> Unit, modifi
     }
 }
 
-/** A small open chevron, drawn: pointing down (or right when [down] is false). */
+/** A small open chevron, drawn: pointing down, or to where one reads on when [down] is false. */
 @Composable
 internal fun Chevron(down: Boolean, modifier: Modifier = Modifier, rotation: Float = 0f) {
     val c = CirisTheme.tokens.dim
-    Canvas(modifier.graphicsLayer { rotationZ = rotation + if (down) 0f else -90f }) {
+    val on = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
+    Canvas(modifier.graphicsLayer { rotationZ = rotation + if (down) 0f else on }) {
         val w = size.width
         val h = size.height
         val stroke = 1.5.dp.toPx()

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.arrowOn
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -165,7 +167,7 @@ fun NetworkOpsScreen(
             onClick = onOpenFederationHub,
             modifier = Modifier.fillMaxWidth().testableClickable("btn_netops_open_hub") { onOpenFederationHub() },
         ) {
-            Text(localizedString("network_ops.open_federation_hub").ifEmpty { "Open federation hub →" })
+            Text(localizedString("network_ops.open_federation_hub").ifEmpty { "Open federation hub ${arrowOn()}" })
         }
 
         // Tier R, this node's own reader policy. Tier S (this node's own

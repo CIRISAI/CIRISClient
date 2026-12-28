@@ -40,6 +40,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -102,6 +104,13 @@ fun LoginScreen(
     // offering a sign-in that can only fail with redirect_uri_mismatch. False only
     // when the node ANSWERED and does not list it: a read that failed is not a no.
     googleOAuthAvailable: Boolean = true,
+    /**
+     * On a computer: the sign-ins its node can complete in the browser, to be drawn from the top down
+     * ([ai.ciris.mobile.shared.viewmodels.signInsToOffer]). Null on a phone, which has its own, and where the node says
+     * nothing of it: the one button then, as [googleOAuthAvailable] has it.
+     */
+    browserSignIns: List<String>? = null,
+    onBrowserSignIn: (provider: String) -> Unit = {},
     // NODE VENDOR DRIFT #25 (restored after the 2.9.28 re-vendor dropped it):
     // true when setup JUST completed and the node restarted — the banner below
     // explaining why a SUCCESSFUL setup lands back on this screen
@@ -157,7 +166,7 @@ fun LoginScreen(
     // Localized strings
     val loginTitle = localizedString("mobile.login_title")
     val loginTagline = localizedString("mobile.login_tagline")
-    val providerName = getOAuthProviderName()
+    val providerName = browserSignIns?.takeIf { it.isNotEmpty() }?.joinToString("/") { nameOfProvider(it) } ?: getOAuthProviderName()
     val signinProvider = localizedString("mobile.login_signin_provider", "provider", providerName)
     val localLoginText = localizedString("mobile.login_local")
     val hostedInfo = localizedString("mobile.login_ciris_hosted_info", "provider", providerName)
@@ -408,6 +417,7 @@ fun LoginScreen(
                     }
 
                     if (elsewhere != null) Unit
+                    else if (browserSignIns != null) BrowserSignIns(browserSignIns, onBrowserSignIn)
                     else if (isIOS() && ai.ciris.mobile.shared.platform.hasNativeAppleSignInButton) {
                         // APPLE'S OWN CONTROL, NOT OURS. App Review rejected
                         // 3.0.2 (399) under Guideline 4: the generic button
@@ -459,7 +469,7 @@ fun LoginScreen(
                     }
 
                     // Explain the greyed button rather than leaving a dead control.
-                    if (!googleOAuthAvailable && elsewhere == null) {
+                    if (!googleOAuthAvailable && elsewhere == null && browserSignIns == null) {
                         Text(
                             // The string is "Sign-in with {provider} isn't available
                             // on this install." — and this call passed no params, so
@@ -485,7 +495,7 @@ fun LoginScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    if (browserSignIns?.isEmpty() != true) Spacer(modifier = Modifier.height(12.dp))
 
                     // Local Login button (outlined)
                     OutlinedButton(
@@ -522,7 +532,7 @@ fun LoginScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Info text - compact for small screens. Of this device's AI assistant and its ways to sign in.
-                    if (elsewhere == null) Text(
+                    if (elsewhere == null && browserSignIns?.isEmpty() != true) Text(
                         text = hostedInfo,
                         color = LoginColors.White.copy(alpha = 0.7f),
                         fontSize = 11.sp,
@@ -1096,6 +1106,31 @@ private fun FederationIdentitySection(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),
         )
+    }
+}
+
+internal fun nameOfProvider(id: String): String = if (id == "apple") "Apple" else "Google"
+
+/**
+ * A button for each sign-in this computer's node can complete, all of one size, each with a tag and an act of its own. The
+ * first is white on the page's colour. Under it Google's is quieter, in outline; Apple's stays white: black or outlined isn't
+ * allowed on a ground of this colour (Human Interface Guidelines).
+ */
+@Composable
+private fun BrowserSignIns(providers: List<String>, onSignIn: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    providers.forEachIndexed { n, provider ->
+        val first = n == 0
+        val shape = RoundedCornerShape(24.dp)
+        if (provider == "apple") ai.ciris.mobile.shared.ui.components.AppleButton("btn_apple_signin", white = true, corner = 24.dp, modifier = Modifier.width(280.dp)) { onSignIn(provider) }
+        else Button(
+            onClick = { onSignIn(provider) }, shape = shape, elevation = null,
+            border = if (first) null else androidx.compose.foundation.BorderStroke(1.dp, LoginColors.White),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (first) LoginColors.White else Color.Transparent,
+                contentColor = if (first) LoginColors.Primary else LoginColors.White,
+            ),
+            modifier = Modifier.width(280.dp).heightIn(min = 48.dp).testableClickable("btn_google_signin") { onSignIn(provider) },
+        ) { Text(localizedString("mobile.login_signin_google"), fontSize = 17.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center) }
     }
 }
 

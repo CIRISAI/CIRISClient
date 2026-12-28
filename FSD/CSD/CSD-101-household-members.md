@@ -645,7 +645,7 @@ the quorum stays on the admitting record, expiry 30 days or less).
   M of N members sign to bring them in") and sends `POST …/invites`.
 * **pending rows** under the members, one per invitation the node reports and
   never counted as members: pending (with "expires {date}" and, on your own,
-  Withdraw), accepted ("waiting to be seated" under founder_only, which the
+  Withdraw), accepted ("waiting to be let in" under founder_only, which the
   founder's own read of the invitations completes; "waiting for the members to
   sign" under a quorum, with **Propose adding**, the existing envelope `add`),
   declined, expired. Contacts already invited are not offered again.

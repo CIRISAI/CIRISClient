@@ -283,7 +283,8 @@ Where the blocks and `ContactsScreen.kt` disagree, the blocks say what the scree
 must do and §6 lists the difference as a code gap.
 
 **One surface, four cards.** `contacts` is shared with CSD-006 (the receipt),
-CSD-092 (the code card in the header) and CSD-109 (the requests above the list).
+CSD-092 (the code card in the header) and CSD-109 (who wants to connect: the first thing on the page, above
+Groups, where somebody does; the ignored ones above the contacts).
 This card takes the reading that they are one screen whose parts are drawn by
 different files: this card models `ContactsScreen.kt`, CSD-092 owns
 `ContactCodeCard.kt` and CSD-109 owns `ContactRequestsSection.kt`, and each adopts

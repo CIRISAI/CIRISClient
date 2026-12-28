@@ -22,7 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -107,11 +107,13 @@ fun CallBar(
                     modifier = Modifier.testableWithHandler("btn_call_bar_mute") { call.setMuted(!muted) },
                 ) { Text(localizedString(if (muted) "mobile.call_unmute" else "mobile.call_mute")) }
                 // As on the call's own page: a camera to turn on or off, in a video call the node carries video for.
-                if (call.videoCall && live.videoAllowed && !videoUnavailable) {
+                if (call.videoCall && (live.videoAllowed || live.videoAskable) && !videoUnavailable) {
+                    val off = cameraOff || live.videoAskable
+                    val press = { if (live.videoAskable) { call.askForVideo(); call.setCameraOff(false) } else call.setCameraOff(!cameraOff) }
                     OutlinedButton(
-                        onClick = { call.setCameraOff(!cameraOff) }, colors = quiet, border = BorderStroke(1.dp, ink),
-                        modifier = Modifier.testableWithHandler("btn_call_bar_camera") { call.setCameraOff(!cameraOff) },
-                    ) { Text(localizedString(if (cameraOff) "mobile.call_video_start" else "mobile.call_video_stop")) }
+                        onClick = press, colors = quiet, border = BorderStroke(1.dp, ink),
+                        modifier = Modifier.testableWithHandler("btn_call_bar_camera") { press() },
+                    ) { Text(localizedString(if (off) "mobile.call_video_start" else "mobile.call_video_stop")) }
                 }
             }
             Button(

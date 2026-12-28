@@ -286,6 +286,11 @@ class CallPageDrawnTest {
         fun title(label: String, with: String?, room: String) = ai.ciris.mobile.shared.models.federation.callTitle(label, with, room, sam("Cleo Adebayo") )
         assertEquals("Choir", title("Choir", null, "another"))
         assertEquals(nobody, title(nobody, "bo-fed", "another"))
+        // Answered from a ring, the label is the caller's name. A room of several is called what the list calls it; a chat of two is not.
+        fun rung(people: Int, name: String) = ai.ciris.mobile.shared.models.federation.callTitle(
+            "Sam Rivera", null, "g", emptyList(), listOf(ai.ciris.mobile.shared.models.federation.CommunityRoom(communityId = "g", name = name, memberCount = people)),
+        )
+        assertEquals(listOf("Choir", "Sam Rivera", "Sam Rivera"), listOf(rung(4, "Choir"), rung(2, "chat"), rung(4, "")))
         // The app's own page and bar are put together as they are here.
         val app = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/CIRISApp.kt").readText()
         for (live in listOf("val title = titleNow(call.room, contacts)", "roomLabel = title,", "roomLabel = titleNow(room, contacts),")) assertTrue(live in app, live)
@@ -401,6 +406,7 @@ class CallPageDrawnTest {
         assertTrue(has("btn_call_rejoin"))
     }
 
+    /** Android, whose rule this is. */
     @Test fun aPhoneLeavesInTheBackgroundAndItsPageSaysSoWhenThePersonIsBack() {
         on(CallPageRig(CallWindow.PHONE) { onLeave = { throw java.io.IOException("asleep") } }) {
             talk("sam")
@@ -417,6 +423,29 @@ class CallPageDrawnTest {
             calls.inSight(false); frames()
             assertEquals(emptyList<LeaveReason>(), node.leaves)
             assertTrue(has("btn_call_mute"))
+        }
+    }
+
+    /** Whatever ends a call lets the microphone and the loudspeaker go: on an iPhone they hold the audio session, and that keeps the app awake. */
+    @Test fun nothingKeepsTheSoundAfterACallHoweverItEnds() {
+        val endings: Map<String, CallPageRig.() -> Unit> = mapOf(
+            "left with the button" to { press("btn_call_leave") },
+            "the other side hung up" to { say(PretendNode.ended("hung_up", "call.end.hung_up")) },
+            "removed" to { say(PretendNode.ended("removed", "call.end.removed")) },
+            "the page was left, then the bar's Leave" to { onCall = false; frames(); calls.leave(); frames() },
+            "ended while the app was away" to { calls.inSight(false); frames(); say(PretendNode.ended("hung_up", "call.end.hung_up")); calls.inSight(true); frames() },
+            "the node changed" to { calls.nodeChanged("other"); frames() },
+        )
+        for ((how, end) in endings) on(CallPageRig(CallWindow.PHONE, endsAway = false)) {
+            talk("sam")
+            assertTrue(devices.hears != null && devices.speakersHeld.get() == 1, "$how: the call has its sound")
+            calls.inSight(false); frames(); calls.inSight(true); frames()
+            assertTrue(devices.hears != null && devices.speakersHeld.get() == 1, "$how: away and back, and the sound went on")
+            end()
+            val until = System.nanoTime() + 5_000_000_000
+            while (devices.speakersHeld.get() > 0 && System.nanoTime() < until) { frames(1); Thread.sleep(5) }
+            assertEquals(0, devices.speakersHeld.get(), "$how: a loudspeaker is still held")
+            assertEquals(null, devices.hears, "$how: the microphone is still held")
         }
     }
 

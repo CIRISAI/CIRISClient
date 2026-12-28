@@ -67,6 +67,21 @@ class CallVideoTest {
         assertEquals(listOf("undecodable sam 4"), rendered)
     }
 
+    /** A decoder whose library isn't there costs its picture and not the call: said like one there is none for, and tried again where it changes. */
+    @Test fun aDecoderThatCantBeMadeIsSaidAndTheCallGoesOn() {
+        val log = mutableListOf<String>(); val rendered = mutableListOf<String>()
+        val v = CallVideo(
+            session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+            source = null, encoder = null, scope = kotlinx.coroutines.GlobalScope,
+            render = { pub, _, _ -> rendered += pub },
+            newDecoder = { c -> if (c == 0x04) throw Error("no such library") else CountingDecoder(c, log) },
+            undecodable = { pub, c -> rendered += "undecodable $pub $c" },
+        )
+        v.receive("sam", ByteArray(32) { 3 }, 0x04, Layer.BASE, KEY)
+        v.receive("ada", ByteArray(32) { 1 }, 0x01, Layer.BASE, AV1_KEY)
+        assertEquals(listOf("undecodable sam 4", "ada"), rendered); assertEquals(listOf("decode 1"), log)
+    }
+
     /** A codec change on the same stream replaces its decoder. */
     @Test fun aCodecChangeReplacesTheDecoder() {
         val log = mutableListOf<String>(); val rendered = mutableListOf<String>()
@@ -306,7 +321,119 @@ class CallVideoTest {
         assertEquals(listOf("key", "inter", "inter"), encoded)
     }
 
-    private object NoTransport : ai.ciris.mobile.shared.calls.CallTransport {
+    /** CSD-134 §2.9: a shared page that stands still, 30 pictures a second from its source for 20 s, then a letter is typed. */
+    @Test fun aSharedPageThatStandsStillCostsNextToNothing() {
+        var deliver: (VideoFrame) -> Unit = {}
+        val source = object : VideoSource {
+            override val kind = VideoKind.SCREEN
+            override fun start(onFrame: (VideoFrame) -> Unit) { deliver = onFrame }
+            override fun stop() {}
+        }
+        val sentAt = mutableListOf<Pair<Long, Boolean>>()
+        var at = 0L
+        val encoder = object : VideoEncoder {
+            override val codecId = CallVideoCodec.TEMPORAL_LAYERED
+            override val codecName = H264
+            override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) { sentAt += at to forceKeyframe }
+            override fun close() {}
+        }
+        val limits = VideoLimits(true, 8 shl 20, null, "relayed", listOf(Shows(H264, 2160)))
+        CallVideo(
+            session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+            source = source, encoder = encoder, scope = kotlinx.coroutines.GlobalScope, render = { _, _, _ -> }, receive = false,
+            sizing = StreamSizing(VideoKind.SCREEN, listOf(H264), limits = { limits }, nowMs = { at }),
+        ).start()
+        fun page(letter: Int) = VideoFrame(64, 32, ByteArray(64 * 32) { if (it == 100) letter.toByte() else 90 }, ByteArray(32 * 16), ByteArray(32 * 16), at * 1_000)
+        for (i in 0 until 600) { at = i * 1_000L / 30; deliver(page(0)) }
+        assertTrue(sentAt.size in 18..32, "${sentAt.size} of 600")
+        assertTrue(sentAt.zipWithNext().all { (a, b) -> b.first - a.first <= 1_100 }, "never long enough for a viewer to take it away: $sentAt")
+        val before = sentAt.size
+        at += 33
+        deliver(page(1))
+        assertEquals(before + 1, sentAt.size, "a letter goes out at once")
+        for (i in 2..31) { at += 33; deliver(page(i)) }
+        assertTrue(sentAt.size - before >= 29, "and moving pages as often as they move: ${sentAt.size - before}")
+    }
+
+    /**
+     * The node's word for the line can come before the call is ready, while the person already sees themselves: the first picture that is sent has its rate.
+     * The pictures have the size the encoder was opened at, as a computer's 640x480 has: any other size opens a new one anyway, at the right rate.
+     */
+    @Test fun aWordFromBeforeTheCallIsReadyIsFollowed() {
+        for (wordFirst in listOf(true, false)) {
+            var deliver: (VideoFrame) -> Unit = {}
+            val source = object : VideoSource {
+                override val kind = VideoKind.CAMERA
+                override fun start(onFrame: (VideoFrame) -> Unit) { deliver = onFrame }
+                override fun stop() {}
+            }
+            val encoded = mutableListOf<Pair<Int, Boolean>>()
+            fun at(rate: Int) = object : VideoEncoder {
+                override val codecId = CallVideoCodec.AV1_SVC
+                override val codecName = "fake"
+                override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) { encoded += rate to forceKeyframe }
+                override fun close() {}
+            }
+            var now = 0L
+            var word: VideoLimits? = null
+            var ready = false
+            val sizing = StreamSizing(VideoKind.CAMERA, emptyList(), limits = { word }, bits = CallBitrate.Bits(70_000, 400_000), nowMs = { now })
+            CallVideo(
+                session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+                source = source, encoder = ResizingVideoEncoder(64, 48, at(sizing.rate)) { w, h -> assertEquals(64 to 48, w to h); at(sizing.rate) }, scope = kotlinx.coroutines.GlobalScope,
+                render = { _, _, _ -> }, receive = false, canSend = { ready }, sizing = sizing,
+            ).start()
+            fun pictures(n: Int) = repeat(n) { now += 66; deliver(VideoFrame(64, 48, ByteArray(64 * 48), ByteArray(32 * 24), ByteArray(32 * 24), now * 1_000)) }
+            pictures(3)
+            if (wordFirst) word = VideoLimits(true, 8 shl 20, null, "local") else ready = true
+            pictures(3)
+            if (wordFirst) { assertEquals(emptyList(), encoded); ready = true } else word = VideoLimits(true, 8 shl 20, null, "local")
+            val before = encoded.size
+            pictures(3)
+            assertEquals(listOf(400_000 to true, 400_000 to false, 400_000 to false), encoded.drop(before), "word first: $wordFirst")
+        }
+    }
+
+    /** The sound goes the same way to the node as the picture: a picture that would only wait there is left out (CSD-134 §2.9). */
+    @Test fun aPictureThatWouldWaitOnTheWayToTheNodeIsLeftOut() {
+        var deliver: (VideoFrame) -> Unit = {}
+        val source = object : VideoSource {
+            override val kind = VideoKind.CAMERA
+            override fun start(onFrame: (VideoFrame) -> Unit) { deliver = onFrame }
+            override fun stop() {}
+        }
+        val encoded = mutableListOf<String>()
+        val encoder = object : VideoEncoder {
+            override val codecId = CallVideoCodec.AV1_SVC
+            override val codecName = "fake"
+            override fun encode(frame: VideoFrame, forceKeyframe: Boolean, onChunk: (EncodedChunk) -> Unit) { encoded += if (forceKeyframe) "key" else "inter" }
+            override fun close() {}
+        }
+        var behind = 0L
+        var out = 0
+        CallVideo(
+            session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+            source = source, encoder = encoder, scope = kotlinx.coroutines.GlobalScope,
+            render = { _, _, _ -> }, receive = false, behindMs = { behind }, leftOut = { out },
+        ).start()
+        var n = 0L
+        fun picture() = deliver(VideoFrame(2, 2, ByteArray(4), ByteArray(1), ByteArray(1), ++n * 33_000))
+        picture(); picture()
+        assertEquals(listOf("key", "inter"), encoded)
+        behind = 150
+        picture(); picture()
+        assertEquals(2, encoded.size, "the frame before it is still on its way")
+        behind = 0
+        picture()
+        assertEquals("inter", encoded.last(), "nothing that was encoded is missing, so nothing has to begin again")
+        out = 1
+        picture()
+        assertEquals("key", encoded.last(), "a frame found no room: what follows needs nothing before it")
+        picture()
+        assertEquals("inter", encoded.last())
+    }
+
+    private object NoTransport :ai.ciris.mobile.shared.calls.CallTransport {
         override suspend fun join(room: String, video: Boolean) = error("not used")
         override suspend fun leave(room: String) = Unit
         override suspend fun openFrames(room: String) = error("not used")

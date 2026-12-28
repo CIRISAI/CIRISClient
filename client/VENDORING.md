@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `v0.7.9` (`991ba05e5a9d52d796f3d5fb67f064f035d2d651`) | `v0.7.9` (tagged 2026-12-25, tag object e52c92dc: edge v47.8.0, persist v63.4.2, verify v26.1.0; for this client, by their features in `features` of `GET /v1/federation/conformance` and never by the version: `peer:block` (`GET /v1/self/blocked` lists whom this device refuses, and a block answers which groups are still shared, `still_together`) and `room:moderation` (a flag by somebody who moderates a room holds the item for everybody; a report by anybody else is refused, `moderation.report_not_served`, and the app offers none). By their members, which an older node leaves out: `is_notes_room` on a row of `GET /v1/communities`, the invitations this device sent to a group on `GET /v1/communities/{id}/invites`, and `inviter_person` on an invitation once who invites is proven. 490 emitted ids. Its package requires ciris-client >=0.6.16,<0.9.) | 2026-12-25 |
+| `CIRISAI/CIRISServer` | `v0.7.10` (`1c4d8b289b006a5f7641fdc74077d0be82f3b5cc`) | `v0.7.10` (tagged 2026-12-27, tag object 6941ba51: edge v47.10.1, persist v63.6.2, verify v27.0.0; for this client, read by feature or by member and never by the version: `auth:own-sign-ins` (`GET /v1/auth/oauth/links`, `POST /v1/auth/oauth/unlink`, `POST /v1/auth/sessions/end`) and `auth:end-all-sessions` (`POST /v1/auth/sessions/end-all`) in `features` of `GET /v1/federation/conformance`; `renditions: true` in `GET /v1/media/policy` and `GET /v1/chat/{id}/files/{id}/rendition` (this device's own copy of a received picture); in a call `video_people` in the join, `video_limits`, `member_older` and `POST /v1/chat/{room}/call/shows`; `announced` on a device of `GET /v1/self/contact-code`; `accepted_lapsed` on a sent invitation; `process_ends` in the answers of the two resets; `web_login` in `GET /v1/auth/signin-state`. 497 emitted ids. Its package requires ciris-client >=0.6.16,<0.9.) | 2026-12-27 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `285464a2282b156acd95cad01d042cca86dbff992ed2bc486ad946f6cbdde384`
+**state digest:** `0c7b8b02913205a132ad53cc99cee2dcade5d813db8af31ffb84ea6b25e836b2`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

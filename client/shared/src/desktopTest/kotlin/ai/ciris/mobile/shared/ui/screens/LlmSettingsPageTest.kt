@@ -198,6 +198,7 @@ class LlmSettingsPageTest {
             val local = said.getValue("local_primary")
             assertTrue("If it has a key, that key stays saved" in local && "comes back only if you set up" in local && "deleted" !in local, local)
             assertTrue("its key are deleted" in said.getValue("groq_byok"), "one that was added is deleted: ${said["groq_byok"]}")
+            assertTrue("comes back" !in said.getValue("groq_byok"), "and nothing is said of a return: ${said["groq_byok"]}")
             assertEquals(emptyList(), agent.writes())
         }
     }

@@ -140,6 +140,21 @@ def test_what_is_attached_is_named_so_and_the_links_are_not(ios):
     assert "always()" in jobs["release-assets"]["if"], "the Android library is not withheld because iOS failed"
 
 
+def test_the_android_library_goes_out_with_the_list_of_its_libraries():
+    """An app takes the .aar as a bare file; what it needs stands beside it, and is the list the repository has."""
+    job = yaml.safe_load(PUBLISH.read_text(encoding="utf-8"))["jobs"]["android"]
+    collect = _named(job, "Collect")["run"]
+    assert 'cp "$src.deps.txt" "mobile/ciris-client-$version.aar.deps.txt"' in collect
+    assert _named(job, "Build")["run"].split()[-1] == ":shared:fatReleaseAar"
+    gradle = (ROOT / "client" / "shared" / "build.gradle.kts").read_text(encoding="utf-8")
+    assert "fatReleaseAar { dependsOn(aarDeps) }" in gradle and '"fataar/shared-release-fat.aar.deps.txt"' in gradle
+    assert ":shared:checkAarDeps" in (ROOT / ".github" / "workflows" / "build.yml").read_text(encoding="utf-8")
+    lines = (ROOT / "client" / "shared" / "aar.deps.txt").read_text(encoding="utf-8").splitlines()
+    assert lines == sorted(set(lines)) and all(line.count(":") == 2 for line in lines), "one group:name:version per line, sorted"
+    assert any(line.startswith("org.jetbrains.compose.components:components-resources") for line in lines), "what draws a chat's pictures"
+    assert not any("concentus" in line for line in lines), "the .aar carries it itself"
+
+
 def test_the_cache_and_the_prebuilt_ask_for_the_same_sources(ios):
     """packaging/xcframework_key.py names a framework a person's Mac built; the cache's key names one of ours."""
     import importlib.util

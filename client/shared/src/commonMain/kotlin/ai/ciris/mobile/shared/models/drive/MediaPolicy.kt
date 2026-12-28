@@ -28,6 +28,8 @@ data class MediaPolicy(
     val wholeReadMaxBytes: Long? = null,
     /** Whether this node makes renditions (CIRISServer#614). `false` means no preview of Tier A media is coming; null where the node did not say. */
     val renditions: Boolean? = null,
+    /** 0.7.10: the sizes a copy is made in (`info`, `thumb`, `chat`, `display`). Empty on a node that doesn't say. */
+    val renditionSizes: List<String> = emptyList(),
     /** `policy_version` off the wire; null for the compiled-in table. */
     val policyVersion: Int? = null,
     /**
@@ -55,6 +57,7 @@ data class MediaPolicy(
         inlineMaxBytes = node.inlineMaxBytes ?: inlineMaxBytes,
         wholeReadMaxBytes = node.wholeReadMaxBytes ?: wholeReadMaxBytes,
         renditions = node.renditions ?: renditions,
+        renditionSizes = node.renditionSizes,
         policyVersion = node.policyVersion,
         // The node's fact about itself, taken as given; this table has none of its own.
         filesCrossDevicesMaxBytes = node.filesCrossDevicesMaxBytes,
@@ -104,6 +107,7 @@ data class MediaPolicy(
                 inlineMaxBytes = body["inline_max_bytes"]?.jsonPrimitive?.longOrNull,
                 wholeReadMaxBytes = body["whole_read_max_bytes"]?.jsonPrimitive?.longOrNull,
                 renditions = body["renditions"]?.jsonPrimitive?.booleanOrNull,
+                renditionSizes = (body["rendition_sizes"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty(),
                 policyVersion = body["policy_version"]?.jsonPrimitive?.longOrNull?.toInt(),
                 // Absent and JSON null both read as null: no limit is known, so nothing is drawn.
                 filesCrossDevicesMaxBytes = (body["files_cross_devices_max_bytes"] as? kotlinx.serialization.json.JsonPrimitive)?.longOrNull,

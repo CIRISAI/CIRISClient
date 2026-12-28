@@ -309,6 +309,8 @@ data class ChatInlineFile(
     val sha256: String? = null,
     /** `bytes_in_row`: true when the bytes travel with the row. Null when the node did not say. */
     @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
+    /** 0.7.10: how large the picture is, once this device has looked at it. */
+    val picture: ai.ciris.mobile.shared.models.drive.PictureInfo? = null,
 )
 
 /** ``POST /v1/chat`` body — open (or re-open) the two-member room with `key_id`. */

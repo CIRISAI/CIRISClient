@@ -27,7 +27,9 @@ enum class NoticeKind(val rank: Int, val line: String? = null) {
     // Good to know.
     AUDIO_ONLY(2),
     VIDEO_LIMITED(2, "video_limited"),
+    NOBODY_CAN_SHOW(2, "nobody_can_show"),
     OWN_WITHHELD(2, "own_withheld"),
+    OLDER_DEVICE(2, "older_device"),
     MUST_UPDATE(2, "must_update"),
     IN_OTHER_CALL(2, "in_other_call"),
     MEMBER_WAITS(2, "member_waits"),
@@ -58,10 +60,21 @@ data class NoticeFacts(
     val talkingMuted: Boolean = false,
     /** Whose H.264 video this device can't show, one notice each. */
     val h264Needed: Set<String> = emptySet(),
+    /** This device's camera is on, and nothing it could send can be shown by everybody here (CSD-134 §2.9): nothing goes out. */
+    val nobodyCanShow: Boolean = false,
+    /** This device's camera or share is on and not sent: the line has too little left for it (CSD-134 §2.9). */
+    val heldBack: Boolean = false,
+    /** Of [heldBack]: it is only the shared screen, and an older device is why. */
+    val shareNeedsUpdate: Boolean = false,
     val shareRefused: String? = null,
+    /** This device was sharing until a moment ago, and the node ended that. */
+    val shareTaken: Boolean = false,
     val shareNotKnown: Boolean = false,
     val shareStopUnconfirmed: Boolean = false,
 )
+
+/** [Notice.detail] of what is not sent because somebody has to update, and not because of the line. */
+const val SHARE_NEEDS_UPDATE = "share_needs_update"
 
 /** Every notice that is true now, first the one to say. The same call gives the same list. */
 fun rank(s: CallState.InCall, facts: NoticeFacts): List<Notice> = buildList {
@@ -71,13 +84,19 @@ fun rank(s: CallState.InCall, facts: NoticeFacts): List<Notice> = buildList {
     if (facts.cameraMissing) add(Notice(NoticeKind.CAMERA))
     if (s.newCallWanted) add(Notice(NoticeKind.NEW_CALL_WANTED))
     if (facts.talkingMuted) add(Notice(NoticeKind.TALKING_MUTED))
-    facts.shareRefused?.let { add(Notice(NoticeKind.SHARE_REFUSED, detail = it)) }
+    if (facts.shareRefused != null || facts.shareTaken) add(Notice(NoticeKind.SHARE_REFUSED, detail = facts.shareRefused))
     if (facts.shareNotKnown) add(Notice(NoticeKind.SHARE_NOT_KNOWN))
     if (facts.shareStopUnconfirmed) add(Notice(NoticeKind.SHARE_STOP_UNCONFIRMED))
     facts.h264Needed.forEach { add(Notice(NoticeKind.H264_NEEDED, it)) }
     if (facts.audioOnly) add(Notice(NoticeKind.AUDIO_ONLY))
-    if (!s.videoAllowed) add(Notice(NoticeKind.VIDEO_LIMITED, detail = s.videoMaxPeople?.toString()))
-    if (s.ownMediaWithheld) add(Notice(NoticeKind.OWN_WITHHELD))
+    // Who has to update is known: that line names them, and says of the video what this one would (CSD-134 §2.7).
+    if (!s.videoAllowed && !s.olderStopsVideo) add(Notice(NoticeKind.VIDEO_LIMITED, detail = s.videoMaxPeople?.toString()))
+    if (facts.nobodyCanShow) add(Notice(NoticeKind.NOBODY_CAN_SHOW))
+    if (s.ownMediaWithheld || facts.heldBack) {
+        // The node's own word is about the line, whatever else is so.
+        add(Notice(NoticeKind.OWN_WITHHELD, detail = SHARE_NEEDS_UPDATE.takeIf { facts.shareNeedsUpdate && !s.ownMediaWithheld }))
+    }
+    if (s.olderSaid != null) add(Notice(NoticeKind.OLDER_DEVICE))
     s.mustUpdate.forEach { add(Notice(NoticeKind.MUST_UPDATE, it)) }
     // Of someone the ring found busy its own line says it, under the name or in People: it is said once (CSD-134 §2.7).
     s.inOtherCall.filter { s.rung[it] != RungState.BUSY }.forEach { add(Notice(NoticeKind.IN_OTHER_CALL, it)) }

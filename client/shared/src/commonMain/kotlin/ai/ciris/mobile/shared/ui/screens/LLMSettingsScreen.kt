@@ -67,6 +67,8 @@ import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.saysChosen
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1842,9 +1844,9 @@ private fun ProviderCard(
 
 /**
  * Combined Add Provider section with 3 cards:
- * 1. Local (On-Device) - For devices capable of local inference
- * 2. Server (Network Discovery) - Find LLM servers on LAN
- * 3. Cloud (API Key) - Add cloud provider with API key
+ * 1. Server (Network Discovery) - Find LLM servers on LAN
+ * 2. Cloud (API Key) - Add cloud provider with API key
+ * 3. Local (On-Device) - the last, as in setup: closed for now (CSD-083 section 2.3.1)
  */
 @Composable
 private fun AddProviderContent(
@@ -1863,10 +1865,7 @@ private fun AddProviderContent(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // Card 1: Local (On-Device)
-        AddProviderCardLocal(localInferenceCapability = localInferenceCapability)
-
-        // Card 2: Server (Network Discovery)
+        // Card 1: Server (Network Discovery)
         AddProviderCardServer(
             llmViewModel = llmViewModel,
             apiClient = apiClient,
@@ -1875,10 +1874,13 @@ private fun AddProviderContent(
             busy = busy
         )
 
-        // Card 3: Cloud (API Key)
+        // Card 2: Cloud (API Key)
         AddProviderCardCloud(form = cloudForm, busy = busy) { add ->
             llmViewModel.addCloudProvider(add.provider, add.key, add.model)
         }
+
+        // Card 3: Local (On-Device)
+        AddProviderCardLocal(localInferenceCapability = localInferenceCapability)
     }
 }
 
@@ -1887,6 +1889,8 @@ private fun AddProviderContent(
  */
 @Composable
 private fun AddProviderCardLocal(localInferenceCapability: LocalInferenceCapability) {
+    // Closed on a device that could: only why, and not "available" above it.
+    val closed = localInferenceCapability.isReady && onDeviceNotYet() != null
     Card(
         modifier = Modifier.fillMaxWidth().testable("card_llm_settings_local_card"),
         colors = CardDefaults.cardColors(
@@ -1898,7 +1902,7 @@ private fun AddProviderCardLocal(localInferenceCapability: LocalInferenceCapabil
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             AddCardTitle(icon = CIRISMaterialIcons.Filled.PhoneAndroid, title = localizedString("mobile.setup_agent_on_device"))
-            Text(
+            if (!closed) Text(
                 text = localizedString(
                     when {
                         localInferenceCapability.isReady -> "mobile.llm_on_device_available"
@@ -1911,7 +1915,7 @@ private fun AddProviderCardLocal(localInferenceCapability: LocalInferenceCapabil
             )
             // On-device server start is handled by LocalLlmServerDiscovery below, and is closed while
             // ON_DEVICE_INFERENCE_ENABLED is false: the reason is drawn here.
-            if (localInferenceCapability.isReady && onDeviceNotYet() != null) {
+            if (closed) {
                 OnDeviceNotYetNote(tag = "txt_llm_settings_on_device_card")
             }
         }

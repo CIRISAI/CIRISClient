@@ -142,6 +142,43 @@ internal fun pixelBufferToI420(pb: CVPixelBufferRef, maxDimension: Int = 0, time
     }
 }
 
+/** A decoder's memory for its pictures, used again a few pictures later: by then the stage has drawn newer ones. */
+internal class PlaneRing {
+    private val ring = arrayOfNulls<Pair<ByteArray, ByteArray>>(6)
+    private var turn = 0
+    fun next(w: Int, h: Int): Pair<ByteArray, ByteArray> {
+        turn = (turn + 1) % ring.size
+        ring[turn]?.let { if (it.first.size == w * h) return it }
+        return (ByteArray(w * h) to ByteArray(w * h / 2)).also { ring[turn] = it }
+    }
+}
+
+/**
+ * An NV12 picture of video range as it is: brightness, and U and V in turns, each line copied whole. Null for any other
+ * form, which [pixelBufferToI420] reads. [ring]: whose memory to use; null for memory of its own.
+ */
+internal fun pixelBufferToPairs(pb: CVPixelBufferRef, ring: PlaneRing? = null, timestampUs: Long = nowUs()): VideoFrame? {
+    if (CVPixelBufferGetPixelFormatType(pb) != PIXEL_NV12_VIDEO) return null
+    if (CVPixelBufferLockBaseAddress(pb, kCVPixelBufferLock_ReadOnly) != 0) return null
+    try {
+        val w = CVPixelBufferGetWidth(pb).toInt() and 1.inv()
+        val h = CVPixelBufferGetHeight(pb).toInt() and 1.inv()
+        if (w < 2 || h < 2) return null
+        val (y, uv) = ring?.next(w, h) ?: (ByteArray(w * h) to ByteArray(w * h / 2))
+        for ((i, to, lines) in listOf(Triple(0uL, y, h), Triple(1uL, uv, h / 2))) {
+            val from = CVPixelBufferGetBaseAddressOfPlane(pb, i)?.reinterpret<ByteVar>() ?: return null
+            val line = CVPixelBufferGetBytesPerRowOfPlane(pb, i).toInt()
+            to.usePinned { p ->
+                if (line == w) platform.posix.memcpy(p.addressOf(0), from, (w * lines).toULong())
+                else for (r in 0 until lines) platform.posix.memcpy(p.addressOf(r * w), from + r * line, w.toULong())
+            }
+        }
+        return VideoFrame.nv12(w, h, y, uv, timestampUs)
+    } finally {
+        CVPixelBufferUnlockBaseAddress(pb, kCVPixelBufferLock_ReadOnly)
+    }
+}
+
 /** An I420 [VideoFrame] to a new IOSurface-backed NV12 (video range) CVPixelBuffer, +1 retained. */
 internal fun i420ToPixelBuffer(frame: VideoFrame): CVPixelBufferRef? {
     val attrs = pixelBufferAttributes(null)
@@ -169,7 +206,10 @@ internal fun i420ToPixelBuffer(frame: VideoFrame): CVPixelBufferRef? {
                 for (r in 0 until h) platform.posix.memcpy(yp + r * ys, src.addressOf(r * w), w.toULong())
             }
             val cw = w / 2
-            for (r in 0 until h / 2) {
+            val both = frame.uv
+            if (both != null) both.usePinned { src ->
+                for (r in 0 until h / 2) platform.posix.memcpy(uvp + r * uvs, src.addressOf(r * w), w.toULong())
+            } else for (r in 0 until h / 2) {
                 val row = r * uvs
                 for (c in 0 until cw) {
                     uvp[row + 2 * c] = frame.u[r * cw + c]

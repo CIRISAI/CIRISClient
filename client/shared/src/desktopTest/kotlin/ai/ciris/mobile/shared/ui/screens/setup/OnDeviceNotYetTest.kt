@@ -98,6 +98,10 @@ class OnDeviceNotYetTest {
                 s.frames(5)
                 assertNotNull(seen["${SetupTags.LLM_PROVIDER}.on_device"], "$phone: the answer stays on screen")
                 assertEquals(ON_DEVICE_NOT_YET, seen[SetupTags.ON_DEVICE_NOT_YET]?.text, "$phone: its reason is drawn beside it")
+                // The last one, under "Another provider", with nothing that praises it (Eric, on a real iPhone, 2026-12-26).
+                val here = seen.getValue("${SetupTags.LLM_PROVIDER}.on_device").y
+                for (other in listOf("openai", "anthropic", "google", "openrouter", "other_provider")) assertTrue(seen.getValue("${SetupTags.LLM_PROVIDER}.$other").y < here, "$phone: $other stands above it")
+                assertNull(seen["${SetupTags.LLM_PROVIDER}__cost.on_device"], "$phone: no word of what it would give")
                 assertFalse(TestAutomation.triggerClick("${SetupTags.LLM_PROVIDER}.on_device"), "$phone: a disabled answer refuses a press")
                 s.frames(3)
                 assertNull(picked, "$phone: nothing was picked")
@@ -127,6 +131,8 @@ class OnDeviceNotYetTest {
         val top = topProviders(Platform.ANDROID)
         val open = providerOptions(top, names, text = { it }, onDeviceEnabled = true).first { it.key == "on_device" }
         assertNull(open.unavailable, "open: no reason, a normal answer")
+        assertEquals("mobile.setup_agent_on_device_cost", open.cost, "and its line is back")
+        assertEquals("on_device", providerOptions(top, names, text = { it }, onDeviceEnabled = true).last().key, "still the last")
         assertEquals(LOCAL_ON_DEVICE_PROVIDER_ID, pickProvider(LlmAnswers(), "on_device", top, onDeviceEnabled = true)?.provider)
         assertNull(onDeviceNotYet(enabled = true))
         assertFalse(refusesOnDevicePick(LOCAL_ON_DEVICE_PROVIDER_ID, running = null, enabled = true))
@@ -146,6 +152,16 @@ class OnDeviceNotYetTest {
         assertNull(rows.first { it.id == "openai" }.reason)
         assertTrue(refusesOnDevicePick(LOCAL_ON_DEVICE_PROVIDER_ID, running = "openai"))
         assertTrue(refusesOnDevicePick(LOCAL_ON_DEVICE_PROVIDER_ID, running = null))
+    }
+
+    /** The model on this device comes last there too: in the list of providers, and among the cards of Add provider. */
+    @Test
+    fun settingsKeepTheSameOrder() {
+        val vm = SettingsViewModel(SecureStorage(), CIRISApiClient("http://127.0.0.1:9", "tok"), EnvFileUpdater()).also { made += it }
+        assertEquals(LOCAL_ON_DEVICE_PROVIDER_ID, vm.availableProviders.last().first)
+        val page = java.io.File("src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/LLMSettingsScreen.kt").readText().substringAfter("private fun AddProviderContent(").substringBefore("\n}\n")
+        val cards = listOf("AddProviderCardServer(", "AddProviderCardCloud(", "AddProviderCardLocal(").map { page.indexOf(it) }
+        assertTrue(cards.all { it >= 0 } && cards == cards.sorted(), "$cards")
     }
 
     @Test

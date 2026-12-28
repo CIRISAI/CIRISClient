@@ -5,6 +5,7 @@ import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.CardShell
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
+import ai.ciris.mobile.shared.ui.primitives.oneAfterTheOther
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.BlockPanel
 import ai.ciris.mobile.shared.viewmodels.BlockPersonViewModel
@@ -20,7 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -211,6 +212,6 @@ private fun Line(key: String, tag: String, color: Color = CirisTheme.tokens.ink)
 
 @Composable
 private fun Together(key: String, groups: List<String>) {
-    val said = localizedString(key, "groups", groups.joinToString(", "))
+    val said = localizedString(key, "groups", oneAfterTheOther(groups))
     Text(said, style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable(BlockTags.TOGETHER, said))
 }

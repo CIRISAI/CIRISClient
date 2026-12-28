@@ -60,6 +60,8 @@ data class V62FileRow(
     @SerialName("bytes_in_row") val bytesInRow: Boolean? = null,
     /** 0.7.7: how the room's moderators stand on this file; absent when nobody flagged it. */
     val moderation: RoomModeration? = null,
+    /** 0.7.10: how large the picture is, once this device has looked at it; null before, and for any other file. */
+    val picture: PictureInfo? = null,
 ) {
     /** Held: the row stays and its content does not, whatever else the node sent beside it. */
     private val held: Boolean get() = isHeld(unopenedReason, moderation)
@@ -88,6 +90,7 @@ data class V62FileRow(
         unopenedReason = unopenedReason,
         bytesInRow = bytesInRow,
         rowDimension = ROW_DIMENSION,
+        picture = picture.takeUnless { held },
     )
 
     /** What a receipt draws of this row (CSD-007 `details`), from `GET /v1/files/{row}/meta`. */

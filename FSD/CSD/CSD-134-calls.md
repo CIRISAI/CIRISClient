@@ -113,15 +113,18 @@ populated: {tag: call_screen, renders: "the stage (§2.8): the people, one line 
 | Late joiner | Joins a call already live and sees every current publisher's tile; earlier frames are not replayed |
 | Member added mid-call | The room seats them (CSD-106; in a room of three or more, a majority of current members must approve), the epoch rolls, and nobody sees a gap |
 | A leaver rejoins | A new stream: a new tile, never the old one resumed |
+| Somebody joins or leaves | A voice that arrives is played, whoever comes or goes. The call's key rolls when somebody comes into the call for the first time (not when a person who left comes back), and Edge then numbers every stream from 0 again, so a repeat is told by epoch and `chunk_seq` together; and a voice whose packets are all refused for a second is taken again, with a line in the log (`CallAudio`) |
 | Service tier changes | Video drops before audio, person by person, and is said as above. The tier itself is not shown: no node since 0.6 says it (§3) |
-| The app goes to the background | The host app calls the node's `ciris_server.enter_background(deadline)` from its lifecycle callback (Android `onStop`; iOS `sceneDidEnterBackground` inside `beginBackgroundTask`), and the call leave runs in that path; the others see `attendee_left` with `left: backgrounded` (agreed by CIRISServer and CIRISEdge, 2026-11-10). Before joining, the screen says a call ends when the app leaves the screen; coming back to the call's page offers Call again, which is a new stream. Nothing keeps a call running in the background in v1. **Not built: neither host app calls `enter_background` today** |
-| A desktop window loses focus or is minimised | Not the background: the call goes on, and nobody is told anything. A desktop app leaves a call only when the person presses Leave or the app quits (a quit with no leave reads as `lost`, as below). The background rule is a phone's, where the OS takes the camera and microphone from an app it has put away (CIRISClient#584: switching windows on Windows logged `[leave] reason=BACKGROUNDED`, and the other side saw the leg go down) |
+| The phone is locked, or another app comes to the front: iPhone, in an app whose `Info.plist` names `audio` under `UIBackgroundModes` (this app's does) | A call this person has started or joined goes on with its sound (that entry beside the call's own audio session). iOS shows its own sign that the microphone is in use, and nothing hides it. A muted microphone stays muted. The camera is let go, as iOS stops it anyway: its picture goes on the other side within 3 seconds and the initials stand in its place, as for a camera turned off, never a frozen face. On coming back it opens again by itself if it was on. The call ends as always, when the person leaves or the other side does; then the microphone, the loudspeaker and the audio session are let go, so the app is not kept awake without a call. Ringing while the app sleeps is not part of this |
+| The app goes to the background: Android, a browser, and an iPhone app without that entry | The client is also built into other apps, and iOS stops one without the entry after some seconds, call and node with it: so there the call is left at once, as on Android, and does not break off without a word. The entry is read from the running app, once (`hostBackgroundModes`); missing, or not a list with `audio` in it, counts as without. The call is left, and the others see `attendee_left` with `left: backgrounded` (agreed by CIRISServer and CIRISEdge, 2026-11-10). Before joining, the screen says so; coming back to the call's page offers Call again, which is a new stream. Android would need a service of its own to go on. **Not built: no host app calls the node's `ciris_server.enter_background(deadline)`; the app's own leave carries the word** |
+| A desktop window loses focus or is minimised | Not the background: the call goes on, and nobody is told anything. A desktop app leaves a call only when the person presses Leave or the app quits (a quit with no leave reads as `lost`, as below). The background rule is Android's, a browser's and an iPhone app's without the entry above (CIRISClient#584: switching windows on Windows logged `[leave] reason=BACKGROUNDED`, and the other side saw the leg go down) |
 | Why someone left | `attendee_left.left` is `left` (chose to), `backgrounded`, `removed` (taken out of the room: the epoch rolls, their tiles stop) or `lost` (links died with no leave seen, about 160–240 ms on real links). `left`, `backgrounded` and `removed` are said in words, with the person's name, in the notice (§2.8), and so is a word this client does not know, which reads as lost. The node's own `lost` is not a departure: the node keeps that person on the call, so their tile stays and reads "Reconnecting…" (§2.4). For the others, their media tile goes when they do: on 0.6 `attendee_left.member` is the person's key while their media came from their node, so the tiles of that person's nodes go with it, and no "connecting" tile stands in for them while `in_call` catches up; an `attendee_joined` from them clears the departure. **Who is who, and who is named (0.6, CIRISServer 2026-12-05):** every call event's `member` is the person's room key, the same string as `in_call.people[].room_key`; node keys ride only in `node`/`nodes`. Tiles, departures and who was rung are keyed by that room key. `person` is their fed-ID, sent only when the node has opened that room key's binding (or the room is public), and is used for the name alone, matched against contacts; absent, the tile reads "someone in this room" and nothing is guessed. A node that sends no `room_key` is keyed as before, by `person`, else `member`. This device's own leave carries the same value as the socket's close reason, so "you were removed" is never shown as "you left" |
 | App killed before its callback | Nobody says anything; the others see `lost` once the links close, and that person's tile reads "Reconnecting…" until the call ends or they leave (§2.4). `backgrounded` is the polite path, `lost` the floor |
 | The link to someone drops | "Reconnecting…" (`txt_call_tile_reconnecting.<member>`), under the name where they are the only other person and on their tile where there are more, while the node is trying again, and stops saying it when the link is back. They are not removed and nobody is told they left (§2.4) |
 | Remote client (the node is elsewhere) | Not backgrounded by its app: its node sees the socket close and reports `left` for a clean close, otherwise `lost` |
 | Remote client (the node is elsewhere) | Works over the same route, on that connection's bandwidth; labelled if it is the limit |
 | No camera or denied | Audio-only, stated; the call is not refused |
+| The screen would turn itself off during a call | Kept on while the call's page is in front and the call goes on, from the join to its end. **Android:** with voice alone too, because a screen that turns off is the background there, and the background ends the call. **iPhone:** only while a picture is there, this person's own camera or somebody's picture or screen; with voice alone the phone may sleep and the sound goes on. In an iPhone app without `audio` under `UIBackgroundModes` a phone that sleeps ends the call, so there voice alone keeps it on too, as on Android. **A computer and a browser:** nothing is kept. Given back at once when the page goes, the call ends, or on an iPhone the last picture does. On another page the call bar keeps nothing on (`keepsScreenOn`). It asks for no permission, and the button that turns the screen off works as ever |
 
 **Where on the screen each of these stands is §2.8.** The paragraphs from here to §2.7 were written for the screen before
 the stage and keep what each line says and when.
@@ -164,9 +167,11 @@ each other member who left is named in a notice (`row_call_departed.<member>`). 
 microphone or speaker once in the call: `txt_call_audio_unavailable`, with Try again ("A
 camera or a microphone that does not start", below). Leaving the screen while joining or
 joined keeps the call,
-which is then the call bar on every other screen (§2.3, CIRISClient#500). On a phone the app
-going to the background leaves the call, from any screen; on a desktop a window losing focus or
-being minimised does not (`ActiveCalls.backgroundLeavesCall`, CIRISClient#584).
+which is then the call bar on every other screen (§2.3, CIRISClient#500). On Android and
+in a browser the app going to the background leaves the call, from any screen; on an iPhone the
+call goes on with its sound and the camera rests where the app's `Info.plist` allows it (§2: `UIBackgroundModes`
+with `audio`) and is left like on Android where it does not; and on a desktop a window losing focus or being
+minimised changes nothing (`ActiveCalls.backgroundLeavesCall`, `cameraRestsAway`, CIRISClient#584).
 
 **Capture and codecs.** Audio is Opus on every platform. Video:
 
@@ -186,6 +191,66 @@ real-time and 8-bit only, built from the signed release by `packaging/aom/build_
 and linked into `libciris_aom.so` (Android: about 2.3 to 3.2 MB per ABI). Every client
 must decode AV1 (CC 5.3.3.2.1), and now every one does. H.264 is still decoded where a
 device can, for clients before 0.5.243.
+
+**A phone's picture gets the bits it is asked for (2026-12-26).** Up to 0.8.0 every phone whose
+AV1 comes from libaom sent about a tenth of its target, at the coarsest quantizer: the shared C
+(`ciris_aom.h`) told the encoder that a picture lasts one microsecond, and it shares the bits
+out by that alone. A camera asked for 400 kbit/s at 480x640 sent 39, and the other person saw
+smeared blocks. An Android phone with a hardware AV1 encoder, desktops and the web do not go
+through it. Now the length is that of the rate aimed for; a camera that gives fewer pictures
+sends less than its target. `AomIosTest` holds it in the `ios-kotlin` job with a picture that
+moves and has noise; on Android the same C is compiled and not run by a check.
+
+**What pictures at today's size are asked for, and when** (0.8.2; `CallBitrate` is the one place).
+
+| In this call | Camera | Shared screen |
+|---|---|---|
+| The node has sent no `video_limits` yet, or its server sends none (0.7.9 and older) | 80 kbit/s from a phone, 70 from a computer, and nothing changes it: the voice comes first | 50 from a phone, 800 from a computer |
+| From the first `video_limits` on | §2.9: at most 400, down in steps by the node's word, and larger pictures with their own start | §2.9: at most 800, the same |
+| `large_frames: false` while somebody is linked: an older device is in the call | as in the first row, until it says `true` | as in the first row |
+
+The first event decides and no version. What has been said stands for as long as the socket does: a rate that is not
+named any more is not a reason to jump. A new socket (a new join, a call that was replaced) begins in the first row again.
+
+The third row is a safety net. A device on 0.7.9 throws away for good sound that comes late, and the node is to see to that by
+itself: while such a device is in the call, `target_bps` stays as low as is safe for it: 130 kbit/s, which are the voice's 50 and a
+phone's 80, on every way there (CIRISServer, 2026-12-26; from 0.7.10). It counts the app's bits. The app then goes by `target_bps`, and it takes the voice off that first (`SendSplit`, §2.9). In this row a stream is
+paused only where less is left for it than it asks for here, and not under §2.9's 150 and 100: those are for the picture of 400.
+With nobody linked (`path: null`) `large_frames` says nothing about anybody: the row stays the one before. `member_older` comes
+about 20 s after the link and is for the notice alone (§2.7).
+
+**The keyframe limit of phones holds at these rates too** (`CIRIS_AOM_KEYFRAME_PCT`, 480x640, 15 pictures a second, 20 s, on a
+Mac, 2026-12-26). At 150, 250 and 400 kbit/s the picture as a whole is as good with it as without (32.5, 33.4 and 34.0 dB for
+an ordinary film). Its largest keyframe is 1.4, 2.3 and 3.7 kB, and without the limit 3.7, 6.3 and 11.0. In the busiest film, at a
+hard cut, it is 3.9, 6.7 and 11.3 kB, and the first picture without it 85 kB at 400. The keyframes themselves are softer (30.5 dB
+for 33.4 at 400), and the pictures after them make up for it. Not measured: a phone's speed at 400, and faces.
+
+**Voice first: where nothing follows the line.** A phone's
+camera is asked for 80 kbit/s, a computer's for 70. On CIRISServer 0.7.9 with both sides sending
+over 0.6 Mbit/s, 60, 100 and 150 from each stayed whole and 200 silenced the call for both, so a
+computer that sent 400 silenced the phone it talked to. There a picture costs 2.4 to 3.6 times
+its size on the line: 100 needs 520 to 540 of the 600 with the voice, 80 about 450, and the
+voice needs that room. The picture is clearly better than what phones sent before (a moving film
+at 480x640: 30.8 dB from a phone, 32.1 from a computer, 28.0 before; 34.1 at 400), and a
+computer's is softer than it was. A large keyframe is what a slow line chokes on. A phone's is
+limited (`CIRIS_AOM_KEYFRAME_PCT`): 0.9 kB in that film, 1.8 at a hard cut in the busiest one
+tried. A computer's (SVT-AV1, `SVT_SMALL_LINE`) is 1.3 kB for the first picture and at most 2.3
+later, 3.2 in the busiest film, where it also sends 138 kbit/s for the 70 asked; up to 0.8.0 its
+first picture was over 20 kB.
+
+**A shared screen.** A computer's is asked for 800 kbit/s: text needs it, and one person chooses
+it. A phone's is asked for 50, which gives what phones sent before, to the eye and by number, no
+better and no worse: a page full of small text cannot go below about 330 kbit/s, a film in a
+window about 240, because the encoder is at its coarsest long before. So a phone's shared screen
+stays coarse where the node says nothing about the line. **Either can silence a call on a line of 0.6 to 1 Mbit/s, a phone's
+too, in 0.8.0 and in 0.8.1**: camera and share together do not stay within the 150 kbit/s that
+line carries beside the voice. An iPhone shares only this app's own pictures (ReplayKit).
+
+**Pictures are dropped, never lined up.** A picture that takes longer than its
+turn is dropped before the encoder: both phones encode on the camera's own thread and take only
+the newest picture, so none line up and the voice is not held up (`SlowEncoderTest`, with an
+encoder that needs 150 ms; the phones' own dropping is by reading). **Not measured yet:** the
+encoder and its heat on a real phone, and a slow line with a real phone.
 
 **The camera is open while the person has it on in a video call (Eric, 2026-11-26).** It
 opens at the join, and the person sees their own picture (`media_call_self`, "You") while
@@ -222,6 +287,10 @@ so the same fault reads there as "couldn't be started"; Android, iOS and the web
 back no reason at all and keep the general line. In test mode the value is still the
 supplied file's refusal (§6). **Try again** (`btn_call_camera_retry`) is under the line
 whichever it says, and asks the device once more; the line goes when the camera opens.
+**A camera that stops during the call is closed, and says the same** (`not_started`, with Try again): the device gave an
+error, or no picture for five seconds (desktop, `FfmpegCaptureSource`). The person's own picture goes with it, since one that stands
+still looks as if the others saw it. A shared screen whose device gives an error is no longer shared; one that only gives no picture
+is, since nothing may move on it. "No picture yet" is neither: macOS says it between any two pictures, and the app reads on.
 Sharing a camera another program holds is not built: a direct V4L2 open cannot, and it
 would need PipeWire's camera portal, which is its own question.
 
@@ -241,15 +310,75 @@ brings.
 real camera held by another program on any desktop, and a real microphone line that
 will not open.
 
-**Video is for two people (Eric, 2026-11-10; CIRISServer `fe0a93ec`; lifted at Edge 45.1).**
-The node carries video and screen share only while the call has at most two people,
-counted per person. The join answer and the `video_allowed` event carry `video_allowed`
-and `video_max_people`; a `publish_refused` with `call.video_two_people_only` says the
-same if the event was lost. Over the limit this device sends audio only, releases its
-camera, says so (`txt_call_video_limited`, in this device's language, with the number),
-and offers no share button and no camera control. When the call is back to two and the camera is still on, it
-sends again without being asked. Eric did not rule on resuming; the server's commit
-describes it and the client follows that.
+**A microphone that is open and gives nothing says so too.** It opens, no error comes, and
+no sound does. Where the platform's microphone gives a piece every 20 ms as long as it
+works (`AudioSource.steady`; iOS today), two seconds without one put the same line up,
+`txt_call_audio_unavailable` with `not_started` and Try again, and the node is told that
+this device sends no sound. The line goes when sound comes. Mute is not that: a muted
+microphone still gives its pieces, and they are not sent. On the other platforms a silent
+microphone is not told yet.
+
+**The sound on an iPhone starts, and starts again when the system stops it.** Microphone and
+loudspeaker are one engine (AVAudioEngine with Apple's voice processing, which takes the echo
+out). On an iPhone 14 with iOS 27.2.1 the system changes the engine's configuration a tenth of a
+second after its start and stops it, and the start itself reports success. The app did not
+listen for that, so a call had no sound either way and nothing said so; this way of starting is
+in every version from the first with calls to 0.8.0. Now the engine has its player and the
+microphone's tap in place before it starts, and it is put together and started again after a
+change of configuration or of route, the end of an interruption, the app coming to the front,
+and a reset of the system's sound: once the system's changes have been still for a tenth of a
+second, and if that does not hold after 0.3, 1 and 2 seconds and then every five, for as long as
+the call lasts (`RestartPace`). It never gives up, since that is a silent call; while it stands
+still the page says so, with Try again (above). A call that ends in the middle of that gives the
+audio session back. Other iPhones and other versions of iOS were not measured. **Run on that
+iPhone:** the engine as it was, six calls, nothing either way, and the page now says so; the
+engine as it is, calls started from either side, muted from the start, after being in another
+app, and two minutes long, all with sound both ways. At opening iOS sends five changes in a
+bunch within a tenth of a second; an engine started again after each one of them needed up to
+five starts, and with one start after the bunch each of eight calls needed one. A video call
+from either side showed pictures on both pages, with sound beside it, and let the camera and the
+microphone go at the end; how good the picture is was not looked at, and this app sends the
+front camera only.
+
+**What the sound really does can be read.** Counting the pieces that arrive says nothing
+about the loudspeaker. `CallMediaDevices.sound()` gives what is behind it (`SoundFacts`:
+whether the engine runs, how many pieces were played and how many the microphone gave,
+restarts, rate and channels, route, volume; in test mode also how loud the mix is). A line
+of it goes to the log when the sound starts, every ten seconds, and when it stops, in the
+released app too: numbers, no sound and no name. In test mode it is also on the tile.
+
+**Video is for two people, and for up to four where every device says so** (Eric, 2026-11-10; CIRISServer `fe0a93ec`; the
+second half settled with CIRISServer 2026-12-26, in its 0.7.10).
+The node says whether a call carries video and shared screens: `video_allowed` and `video_max_people` in the join's answer, the
+`video_allowed` event on each change, and a refusal (`publish_refused`, or of a share) if the event was lost. While it doesn't,
+this device sends audio only, releases its camera, ends its share and says why. When it does again and the camera is still on,
+it sends again without being asked (Eric did not rule on that; the server's commit describes it). A share does not come back by
+itself: the person presses again.
+
+* **What this device says:** `"video_people": N` in every join: it shows the video of a call of that many people, itself counted, and
+  goes by `target_bps` (§2.9). An older node reads past it. The smallest number in the call counts, and a device that says none counts
+  as 2. N stands in one place per platform (`videoPeople`): **4 on an iPhone, on Android and on a computer, 2 in a browser.** Four
+  is what was played: two calls of four people on 2026-12-27, each of ten minutes, with a Mac, an iPhone, an Android phone and a
+  Linux laptop, everybody linked directly (Eric the same day: "We can do up to 4 person video calls"). A call of four in a browser was
+  never tried, so a browser says 2, and a call with one in it carries video for two. Not tried either: a weak or a 32-bit Android
+  phone in a call of four, Windows in a real call, and four people who don't all reach each other directly.
+* **Somebody joins:** the node waits up to 5 s for their number, and the pictures go on. Then it says `allowed: false` once, and
+  `true` again when that device leaves.
+
+| The node says | The page says, always a sentence and never an id (`txt_call_video_limited`) |
+|---|---|
+| `cause: call.video_all_must_update`: a device said no number | "Somebody in this call needs to update CIRIS. Until then, it's voice only." Once `member_older` names who (§2.7), only that line stands, with "Video is off until then, too." after it |
+| `call.video_two_people_only`, with the cause `call.video_device_limit` or none: more people than somebody's device or the node takes | with `max_people` 2 and no cause the sentence there always was, "between two people for now"; with `max_people` 2 and the cause `call.video_device_limit`: "One device in this call can show video and shared screens only between two people, for example because CIRIS runs in a browser there. This call has more, so it's voice only." (`mobile.call_video_device_two`; one such device turns the pictures off for everybody, and no version is blamed for it); over 2 "Video and screen sharing work in this call with up to {count} people. More are here, so it's voice only." |
+| any other `reason_id` | "This call isn't taking video right now, so yours isn't sent." |
+
+* **A refusal with a `reason_id` stops the camera and the share, whatever the reason.** One without is about a single frame (too
+  large, not readable), and sending goes on; `call.not_joined` is about a call that is over.
+* **Nothing is stuck.** Of the first two rows the node takes itself back. Of the third it may never: there the camera's control and Share
+  stay, the camera's reads "Start video", and a press asks once more by sending.
+* **A share the node ends:** the mark and its Stop go at once. Where the sentence names no screen sharing, "This call isn't taking a
+  shared screen right now, so yours isn't shown." stands for 8 s before it. The same sentence stands for a refused start whose reason this app
+  has no words for.
+
 
 **H.264 on desktop comes from Cisco, and is the person's choice.** The desktop app does
 not use the H.264 code inside the bundled FFmpeg. A switch in More
@@ -272,6 +401,10 @@ and the browser use the system's own picker), `txt_call_sharing` and `btn_call_s
 while sharing. CIRISServer 0.5.246 refuses a share by name (`call.share_unavailable`,
 shown at `txt_call_share_refused`) until Edge 45.1. Where this device cannot share:
 `txt_call_share_unavailable_here`.
+**In a call of three people or more one shares at a time:** while somebody else does, Share is not offered, and More says "One person
+shares at a time. You can share when {who} has stopped." (`txt_call_share_one`; of the person's own other device only the first half). The
+node has no such limit, so two can begin at the same moment: the first stands large, and the other is a tile that is
+picked by a press (`btn_call_show_share.<stream>`). Where the strip has too few places one's own picture gives way to it.
 A stop with nothing live is stopped, not an error: 0.6.0 answers 200 `{stopped: null,
 already_stopped: true}` (CIRISServer), and the earlier 0.6 wheel's 409 `call.no_share` is
 read the same way. A 0.6 node ends the share when its frames socket closes, and this device
@@ -348,7 +481,8 @@ rule, in `RingAlerts`, with the platform behind two seams (`RingSound`, `RingNot
   someone is calling after they stopped is untrue, so how it is taken back is stated per
   platform in the table below, and the one place it is not (macOS) is a declared gap.
 * **The banner says which.** The caller's line (`txt_call_incoming_<room>`) carries
-  `sound` or `quiet`: what `RingAlerts` asked of the sound seam.
+  `sound` or `quiet`: what `RingAlerts` asked of the sound seam, for a run that reads the page.
+  It is not drawn, and it does not say that anybody heard it: a phone may be set to silent.
 * **In test mode the sound seam is silent and nothing is given to the system**
   (`QuietRingSound`): a run rings nobody's room. The tag still says `sound`, which is what
   a flow asserts. `RingAlertsTest` holds each stop above through the seam, with the ring
@@ -359,8 +493,20 @@ rule, in `RingAlerts`, with the platform behind two seams (`RingSound`, `RingNot
 | Desktop (Windows, Linux) | The pattern on the default output device, on a thread of its own (`DesktopRingSound`). No device: the banner rings without a sound | When none of the app's windows is the active one: a tray icon of the ring's own, with the caller's line as its tooltip, and the notice shown from it. **Taken back by removing that icon when the ring ends** (`TrayRingNotifier`): the toolkit can show a tray message and has no call to withdraw one, so the notice is tied to an icon that lives only as long as the ring. On Linux the toolkit draws the message itself, closes it after 10 s and disposes it with its icon (JDK 17 `XTrayIconPeer`, `InfoWindow.Balloon`); on Windows the message belongs to the icon it was posted from and goes when the icon is deleted (the system's contract; **not run on Windows**). No tray on this desktop: none |
 | Desktop (macOS) | The same sound | When none of the app's windows is the active one: a Notification Centre notice, posted from the app's menu-bar icon; a ring that is the first notice of a run sets that icon up and is said as soon as it is there, not lost. **Not taken back** (`csd:code_gaps`, `ring-notice-stays-macos`): the banner goes by itself after a few seconds, and its entry stays in Notification Centre until the person clears it, so it can say "{who} is calling" after the ring ended. The toolkit hands the notice to the system and has no call to withdraw it, and removing the icon it came from does not (JDK 17 `CTrayIcon`). Closing it needs the system's own notification interface |
 | Android | The pattern as a ringtone (`USAGE_NOTIFICATION_RINGTONE`): the loudspeaker, at the ring volume, silent when the phone is on silent or vibrate. Before this it went out as a voice call, through the earpiece | A notification on its own silent channel ("Calls"), only where notifications are already allowed: a ring never asks for the permission. Tapping it opens the app |
-| iOS | Through the call speaker, while the app is open | None |
+| iOS | A player of the ring's own, for playing only, while the app is open, silent when the phone is on silent (`IosRingSound`). Up to 0.8.0 it went through the call's engine and was not heard | None |
 | Web | Through the call speaker, while the page is open | None |
+
+**No microphone before this person has accepted (iOS, 2026-12-26).** The call's engine takes
+the microphone for its echo canceller, whether or not anybody reads it. While the ring went
+through it, iOS showed the microphone as in use with nobody having answered (seen on an
+iPhone 14, iOS 27.2.1). So the ring has its own player and a session that only plays. The
+audio session is one for the whole app: the ring is let go before the call's engine opens, a
+ring told to stop after that leaves the call's session alone, and no ring sounds while a call
+has the sound. A second room's ring that is asked for in the moment after hanging up, while the
+call still lets its sound go, waits for that and is heard then (`RingInTurn`; not run on a phone). **The ring follows the phone's silent switch (Eric, 2026-12-26)**, as on
+Android: a phone set to silent does not ring aloud. The sound of a call does not follow it.
+iOS does not tell an app where the switch stands, so nothing on the screen says that the ring
+is heard. Whoever played music before the ring is told that it can go on.
 
 **What a ring does not do, on any platform.** It does not reach a device where the app
 is not running, or a phone where the app has been in the background for more than 30
@@ -379,7 +525,18 @@ client:
 `DesktopRingSoundTest`, a recorder in place of the line). **Not run:** the sound on any
 real speaker, the Android ringtone and notification on a phone, the tray notice on any
 desktop (its giving and taking back are held through the tray seam by
-`TrayRingNotifierTest`, with a recorder in place of the tray), and anything on iOS.
+`TrayRingNotifierTest`, with a recorder in place of the tray). **Run on iOS (iPhone 14, iOS
+27.2.1, 2026-12-26, test mode with the real devices, §6):** rings accepted, declined, given up
+by the caller, and with another app in front for a while; the player plays, iOS shows no
+microphone in use while it rings, and each call after it had sound both ways. Another app's
+music is told that it may go on. A ring from a second room while the phone is in a call: the
+banner alone, `quiet`, and the call's sound goes on. **Heard by a person on that phone (Eric,
+2026-12-26):** the ring stops when the switch goes to silent, and the voice in the call is clear
+with the phone still on silent. By the measure the ring's player went on for its 38 s (iOS mutes
+it, and the app cannot tell), and the call's sound opened with one start again and played its
+first piece after 278 ms. The ring has the media volume, a call has its own. What he was listening
+to in another app came back by itself after a declined ring (iOS's log: told that it may go on,
+and playing again 0.2 s later).
 
 **Open: a ring told to stop while its output line is starting (CIRISClient#633).**
 Measured on a hosted Linux runner (PulseAudio's null sink through ALSA, OpenJDK 17), not
@@ -612,7 +769,8 @@ reads:
     of: []
     via: {verb: GET, path: "/v1/chat/{community_id}/call"}
   # Not the node: whether this app leaves a call when it goes to the background (`ActiveCalls.backgroundLeavesCall`): a
-  # phone and a browser do, a computer does not, however narrow its window is (CIRISClient#584).
+  # phone with Android, a browser and an iPhone app without `audio` under `UIBackgroundModes` do; an iPhone app with it (this
+  # one) and a computer, however narrow its window is, do not (CIRISClient#584).
   host:
     of: []
     via: local
@@ -678,11 +836,14 @@ reads:
       # naming a member, each until that person joins; members_wait = `member_waits {member: null}`.
       # A 0.7.1 node sends none of them.
       # talking_muted: not the node's either. This device's microphone hears speech while Mute is on.
+      # older_device: `member_older` with `joins_out_of_turn` of a device `in_call` lists, with three devices or more in the call
+      # (§2.7; CIRISServer#1136, from 0.7.10).
+      # nobody_can_show: read from `video_limits {shows, silent}` (§2.9): nothing this device could send fits everybody.
       line:      {type: enum, values: [none, connecting, stranded, video_limited, picture, departed, h264_needed,
                                        path_failed, path_restored, relaying_for, paused, reconnecting,
                                        waiting, new_call_wanted, own_withheld, must_update,
                                        in_other_call, member_waits, members_wait,
-                                       talking_muted]}
+                                       talking_muted, nobody_can_show, older_device]}
     where:
       - "call.phase = refused or call.refusal = none"
       - "call.phase != refused or call.refusal != none"
@@ -749,7 +910,7 @@ defs:
   device_fault: "access.device = lacks_audio or (access.device = lacks_video and call.line != video_limited)"
   asks_line:    "call.line in [new_call_wanted, talking_muted]"
   share_notice: "shared in [refused, not_known, stop_unconfirmed]"
-  late_line:    "call.line in [video_limited, own_withheld, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]"
+  late_line:    "call.line in [video_limited, nobody_can_show, own_withheld, older_device, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]"
   device_shown: "not first_line or panel = more"
   asks_shown:   "not device_fault or panel = more"
   share_shown:  "not (first_line or device_fault or asks_line) or panel = more"
@@ -800,7 +961,8 @@ instances:
     present: "before and alerts_open"
     was: [opt_call_alert, "btn_call_alert_${a.wire}"]
   - {id: alert_says, primitive: FieldRow, present: "before and alerts_open"}
-  # Said before joining, in one short line and only where it is true: a phone's call ends when the app leaves the screen.
+  # Said before joining, in one short line and only where it is true: on Android, in a browser and in an iPhone app without `audio` under
+  # `UIBackgroundModes` the call ends when the app leaves the screen.
   # Who may keep what is sent waits for the node (§2.8, "Asked, and not drawn until a node has it").
   - {id: ends_away, primitive: FieldRow, of: host, present: "before and host = ok and host.leaves_away"}
 
@@ -850,8 +1012,11 @@ instances:
   - {id: h264_needed, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = h264_needed and h264_shown", was: txt_call_h264_needed.$member}
   - {id: audio_only, primitive: FieldRow, of: access, present: "in_call and access.device = audio_only and audio_only_shown"}
   - {id: video_limited, primitive: FieldRow, of: call, present: "in_call and call.line = video_limited and late_shown"}
+  - {id: nobody_can_show, primitive: FieldRow, of: call, present: "in_call and call.line = nobody_can_show and late_shown"}
   # What a node with per-device calls says while the call goes on (§2.7). None of these has a control.
   - {id: own_withheld, primitive: FieldRow, of: call, present: "in_call and call.line = own_withheld and late_shown"}
+  # One line for all of them, whoever they are (§2.7).
+  - {id: older_device, primitive: FieldRow, of: call, present: "in_call and call.line = older_device and late_shown"}
   - {id: must_update, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = must_update and late_shown", was: txt_call_must_update.$member}
   - {id: in_other_call, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = in_other_call and late_shown", was: txt_call_in_other_call.$member}
   - {id: member_waits, primitive: FieldRow, of: call, per: member, present: "in_call and call.line = member_waits and late_shown", was: txt_call_member_waits.$member}
@@ -899,6 +1064,11 @@ instances:
   - {id: find, primitive: Field, var: find, present: "in_call and call.crowd and panel = people"}
   # What is an option or a detail and not the state of the call now is in More.
   - {id: share_unavailable_here, primitive: FieldRow, present: "video_ok and access.device = no_share and panel = more"}
+  # While somebody else shares, in a call of three or more (§2, "Sharing"). The model has no word for whose pictures arrive, so `picture`
+  # stands for it, as for the press on the second shared screen; Share itself is modelled as if nobody else shared.
+  - {id: share_one, primitive: FieldRow, present: "video_ok and call.line = picture and panel = more"}
+  # The size this device's camera goes out in, while it is larger than today's (§2.9). The model has no size: it is walked wherever a camera may go out.
+  - {id: sent_size, primitive: FieldRow, present: "has_camera and access.device != lacks_video and panel = more"}
   # The relay switch and, while this device carries the call for somebody, for how many. Not on a CIRIS public server.
   - {id: relay, primitive: ItemRow, of: call, per: node, slots: [act], present: "in_call and panel = more", was: {root: row_call_relay.self, act: row_call_relay__act.self}}
   # Saving waits on CIRISPersist#1067: said, with no control that can't act (L9).
@@ -1024,6 +1194,8 @@ acts:
   # other tiles can still be picked in the app, which moves the pick; the model has no second person to move it to.
   - {id: pin, per: member, present: "in_call and call.tiles and not pinned", effect: [{set: {pinned: true}}], was: btn_call_pin.$member}
   - {id: unpin, present: "in_call and pinned", effect: [{set: {pinned: false}}]}
+  # A shared screen that is not the large one, pressed: it takes the place of the person picked, whom this lets go.
+  - {id: show_share, per: stream, present: "in_call and call.line = picture", effect: [{set: {pinned: false}}], was: btn_call_show_share.$stream}
   - {id: pin_person, per: person, present: "in_call and call.tiles and panel = people", effect: [{toggle: pinned}], was: btn_call_pin_person.$person}
   # Pages go round, so neither button is ever dead.
   - {id: page_next, present: "in_call and call.crowd and layout = everyone and not pinned", effect: []}
@@ -1132,7 +1304,7 @@ acts:
   Following it kept every value of the call twice over: 8,550,108 states, against the gate's
   3,000,000. In the app the bar watches the call and goes when it ends.
 * **A leave the page after a call says itself.** The model's Leave always goes to the chat,
-  where `left_unconfirmed` is. A phone's background rule leaves the call too, and there the
+  where `left_unconfirmed` is. The background rule (Android, a browser, an iPhone app without the entry of §2) leaves the call too, and there the
   call's own page is still open when the person comes back: it says that the call ended
   because CIRIS was in the background and, where the node did not confirm it, the same line
   as in the chat (`txt_call_left_unconfirmed`), with Call again.
@@ -1142,9 +1314,9 @@ acts:
   Voice or Video on the next screen: Call is the press that means joining there. Answering a
   ring leaves the current call without a second question, because the banner already says so
   (`txt_call_incoming_leaves_current`).
-* **The background leaves the call from any screen** on a phone, the app's lifecycle and not a
+* **The background leaves the call from any screen** on Android and in a browser, the app's lifecycle and not a
   press, so it is not an act. It was the call screen's rule; the app holds it now, where it holds
-  the call. A desktop window going to the background leaves nothing (CIRISClient#584).
+  the call. An iPhone's call goes on with the camera at rest where the app's `Info.plist` allows it (§2), and a desktop window going to the background leaves nothing (CIRISClient#584).
 * **The relay switch's press** (`row_call_relay__act.self`, `POST …/call/relay`, no row).
   Its tag is the row's `act` slot, and an ItemRow slot is not an Action the model can
   press. On 0.6 the answer is `relaying` as asked and `relaying_for: 0`
@@ -1200,7 +1372,7 @@ runs on unseen" and drops the stricter reading of it, that the call needs the wh
 | You can go anywhere | Any other room, People, Files: the call goes with you as the call bar. Pressing the bar's room name comes back to the call |
 | The bar is the call | The call bar shows the room, the number of people, and controls with words on them: Mute, Stop video or Start video in a video call, Leave; and what this device shares, with Stop sharing. It is on every screen while in a call and cannot be dismissed without leaving |
 | A second call asks first | Join in another room while in a call says "Leave the call in <room> and join this one?" Nothing is left until the person answers |
-| The background still ends it, on a phone | A phone app going to the background leaves the call, as in §2. The bar is for moving inside the app, not for a call that runs with the app closed. A desktop window that loses focus or is minimised keeps the call; only Leave or quitting ends it (CIRISClient#584) |
+| The background still ends it, on Android and in a browser | The app going to the background leaves the call there, as in §2; on an iPhone the call goes on with its sound where the app's `Info.plist` allows it. The bar is for moving inside the app, not for a call that runs with the app closed. A desktop window that loses focus or is minimised keeps the call; only Leave or quitting ends it (CIRISClient#584) |
 
 **Layout.**
 
@@ -1255,7 +1427,8 @@ fills it with `ChatScreen` (CSD-091) for the call's room.
   call bar it no longer does, and putting them back is a later change.
 * **The title is who it is with, now** (`callTitle`): in a contact's chat the contact's name as this device knows it at
   that moment, from what names their tile, on the call's page, on the bar and in the question before a second call; else
-  what the room was opened as. A name that comes during the call takes the place of "Someone you haven't named yet".
+  what the room was opened as. A room of more than two people has its own name, as the list of chats has it, also where the
+  call was answered from a ring, which knows only who calls. A name that comes during the call takes the place of "Someone you haven't named yet".
 * **The call bar** (`card_call_bar`, `ui/screens/CallBar.kt`) is drawn by the app around every
   screen but the call's own while the call is joining or joined: above the navigation where that
   is at the bottom, across the top where it is the rail, and across the top in a chat
@@ -1691,6 +1864,40 @@ others are `rejoinable`.
 | `attendee_joined {back: true}`, `leg_down {member_linked}` | §2.4 | |
 | `keyframe_wanted {why: leg_up}` | §2.6 | |
 
+**A device whose CIRIS is too old** (`member_older`, CIRISServer#1136, from 0.7.10). A device of server 0.7.9 joins a call out of turn: in a call of three devices or more some may then
+hear nothing, and nobody was told why. The call goes on; one calm line says it, a notice of the second rank (§2.8), with no
+sound, no control and nothing to press.
+
+The node says `{"type": "member_older", "member": …, "node": …, "older": true, "what": ["joins_out_of_turn"]}`, once for
+each such device, about 20 s after it is linked, in calls of two devices as well.
+
+* **What counts.** To say it, only the word `joins_out_of_turn` in `what`: with another word, or no `what`, nothing is said. To
+  take it back no word is needed: `"older": false` always takes it away for that device, whatever `what` holds, or without
+  one. An `older` that is no true or false, or a message without a `node`, changes nothing, and nothing in it ever ends or
+  disturbs the call. No version is asked for or looked at.
+* **When it is drawn.** While three devices or more are in the call, this one with them, and the older one among them. The count is
+  `1 + in_call.me.other_devices + every in_call.people[].nodes`, in one place (`devicesInCall`): devices and not people,
+  since two people with three devices have the fault as well. `other_devices` counts as none where it is not sent; without
+  any `in_call` nothing is counted and nothing drawn.
+* **Who it is** is where `in_call` lists the `node`: among this person's own other devices, or with one of the others. Listed
+  in neither, nothing is drawn until it is. What `member` says is not needed for it.
+* **It goes** when that device leaves, when fewer than three devices are left, and with `older: false`. A device that left and
+  comes back is told of anew by the node. After a reconnect nothing is carried over: the page starts without it, and
+  the node says it again about 20 s later. Each device judges for itself, so it can stand on one and not yet on another.
+
+| Who | The line (`txt_call_older_device`, one for all) |
+|---|---|
+| one person | "{name} needs to update CIRIS. Until then, the sound in this call may not reach everyone." |
+| two people | "{name} and {other} need to update CIRIS. Until then, …", in the order of their names |
+| three people or more | "Several people need to update CIRIS. Until then, …" |
+| the reader's own other device | "CIRIS on your other device needs an update. Until then, …" |
+| that one, and other people's | "CIRIS on your other device needs an update, and not only there. Until then, …": first what the reader can change themselves |
+
+Where the same device is why the call has no video (`call.video_all_must_update`, §2.2), "Video is off until then, too." follows, and the
+line about the video is not there beside it.
+A person with two such devices is named once. They are in the call, so they are named as their tile is, never "someone in this
+room". "May not reach everyone" names neither people nor devices, because it has to hold for two people with three devices.
+
 **"In this call"** is the node's own word, any of: `attendee_joined` or
 `attendee_device_joined` for them, `leg_up` for a device of theirs, or `in_call` listing
 them `connected`. A link that is up is in the list because a node says "in another call"
@@ -1794,16 +2001,20 @@ on whatever device: a phone on its side is one, and so is a window made as small
 |---|---|
 | **Everyone** | A grid. Its columns follow the page's size: a tile is at least about 150 dp wide, wide in shape on a computer and nearly square on a phone. More people than fit are on further pages: swipe, the arrow keys, or the two page buttons, with "Page 2 of 3" |
 | **Focus** | One person large, the others in a strip: at the side on a wide window, at the bottom on a phone. The strip's last tile, "+30", opens People. The large place goes to whoever speaks, or to the person someone picked |
-| **A shared screen** | It takes the large place by itself, fitted whole and never cropped. A pinch or the mouse's wheel brings it closer, and a drag then moves it. The people are in the strip, whoever speaks first. With two shares the newest is large and the other is a tile. When it ends, the arrangement from before comes back |
+| **A shared screen** | It takes the large place by itself where nobody is picked, fitted whole and never cropped. With a person picked it is the first tile instead, and where this person chose Everyone it is the first tile of the grid, whole there too; a press on that tile gives it the large place. One that brings no picture for about 5 s gives the place back, and the people stand as if nothing were shared; with its next picture it has the place again. If this person picked it, it stays, with its owner's initials in place of a black area, as before its first picture. A pinch or the mouse's wheel brings it closer, and a drag then moves it. The people are in the strip, whoever speaks first. With two shares the first is large, and the other is a tile whose press makes it the large one. When it ends, the arrangement from before comes back |
 
 *To begin with:* alone, there is the room's circle, as on the way in, or one's own picture with the camera on. One other
-person fills the stage, with one's own picture small in the lower corner (none in a voice
+person has the stage, with one's own picture small beside, under or on theirs (none in a voice
 call); two to four others are a grid; five or more are Focus. The person's own choice, Everyone or Focus, wins and lasts
-for the call. The two stand over the controls, on a very wide window at the start of their row, and on a phone in More;
+for the call, with a shared screen as without one: in Everyone all are seen at once, the shared screen first, then the
+people, then oneself. The two stand over the controls, on a very wide window at the start of their row, and on a phone in More;
 neither is on until the person chooses.
 
 *Picking.* A tap on a tile, or on a name in People, gives that person the large place and says "Pinned". The same tap
-again lets go, and so does choosing Everyone or Focus. A pick beats whoever speaks, and stays beside a shared screen.
+again lets go, and so does choosing Everyone or Focus. A pick wins: over whoever speaks, and over a shared screen, also over
+one that begins later, so nothing jumps. The shared screen is then the first tile, with its name, and has its place before
+one's own picture does; a press on it lets go of the person and makes it the large one. When the person is let go or
+leaves, the shared screen is large again. Somebody behind "+30" is picked by their name in People.
 
 *Whoever speaks* takes the large place after 1.5 s of speech and keeps it at least 3 s. It is never the person
 themselves. While nobody has spoken yet it is the first in the order, so the place is never empty. This device works it out from the sound it plays: it is not sent and not logged. It is drawn as a frame
@@ -1815,8 +2026,24 @@ Someone who speaks on a further page changes places with whoever on this page ha
 3 s. The node sends its list whole, again at most once a second when it changed; it is compared by key, and a tile that
 is still there is never drawn anew.
 
-*A camera is cropped to its tile, never stretched, with room kept over the head. Without a picture, a tile is a calm
-circle with the initials, and the name.* The circle's colour goes by the name, so a person has the same one on the ring,
+*In a call of two, a picture keeps the way up it was sent.* The tile takes the shape of its picture, from the picture's own
+width and height, and the page makes room for tiles of that shape (`pair`). A wide picture on an upright phone is as wide
+as the page and as high as it needs, and an upright one in a wide window is an upright tile.
+
+- Never stretched, and never cropped across: a wide picture is not made an upright one. On a page that is the other way up
+  all of it is seen. On a page of its own way up at least nine tenths are, trimmed only to fill more of the page, and where
+  that covers the page the picture is the page, with the top line and the controls on it. A phone on its side gives a
+  picture its whole height, behind the two.
+- One's own picture has its own shape too, and is always the smaller one. It stands with the other as one block in the
+  middle of the free room, under it or beside it, and in the other's corner where there is no such room. It stands on no
+  words and no control, and is smaller or away where a notice needs the place.
+- When somebody turns a phone, theirs or one's own, the picture comes in its new shape and the page follows in one step.
+  Nothing glides. Until the first picture the place is the page with the circle; the first picture changes it once. A
+  camera turned off leaves the tile where it was, with the circle in it.
+- Beside a shared screen, in Everyone and where one's own picture is the one picked, a tile has its picture's shape as well.
+
+*With three people and more a camera is cropped to its tile, never stretched, with room kept over the head. Without a
+picture, a tile is a calm circle with the initials, and the name.* The circle's colour goes by the name, so a person has the same one on the ring,
 before the call and in it; for someone nobody here can name it has a question mark. It stands clear of the name, and a tile
 too low for both has the name alone. Every tile has the name on it, except
 where one person fills the page and the top line has it. That somebody's microphone is off is not said: muting stops the frames and the node tells nobody, and
@@ -1865,7 +2092,9 @@ close, and the control that opened it closes it too. Opening one puts the other 
 open when a call starts, so a message could go unseen: the Chat control carries the number of messages that came since
 the call began or the chat was last on screen, beside the call or on its own page. It is the value of `btn_call_chat`, and
 is read out once when it goes from none to one, not for each message. `unread(...)` counts it, with its own test; one's own
-messages are not counted, and none is until the room was read once.
+messages are not counted, and none is until the room was read once. While the chat is closed only the messages are read,
+every 5 s; the room's files are not, since nothing of the call shows them. Opening the chat reads both at once, and from
+then on every 5 s.
 
 **One notice at a time,** over the picture under the top line, in words, with its one act beside it. The others are
 counted ("2 more", which opens More, where they are listed). It leaves a grid or a strip the room of one row; where one
@@ -1879,7 +2108,8 @@ text beside a panel), it waits until there is, and More lists it with the others
    call; you're muted, said when this device hears you speak while Mute is on (Unmute), once until you have been silent;
    sharing was refused, or it is not known whether it started or stopped; H.264 is needed to see {who} (opens the
    switch).
-2. *Good to know:* this is a video call without your camera; video is for so many people; what you send is paused; {who}
+2. *Good to know:* this is a video call without your camera; video is for so many people; not everyone here can show
+   your video (§2.9); what you send is paused; somebody's CIRIS is too old for this call to reach everyone (§2.7); {who}
    must update, is in another call, or waits; {who}'s video is paused.
 3. *Past:* connected to {who} again; {who} left the call.
 
@@ -1923,11 +2153,12 @@ is looked at, it stays in memory for a moment, and nothing of it is kept, sent o
 **What a picture costs.** This device decodes only what it draws: a tile on another page, a stage behind another screen
 and a hidden window decode nothing. A picture that comes back into view waits for the next keyframe, at most 2 s, and
 shows the initials until then. Sound is never cut for it. Decoding less saves work on this device and nothing on the
-network. The app sets no limit to how many pictures it shows at once: today's node carries video between two people, so
-more than the other's picture and what is shared does not come. Before a node carries more, the number is measured and
+network. The app sets no limit to how many pictures it shows at once: a call carries video for four people at most (§2.2), so
+more than three pictures and what is shared do not come. Before a node carries more, the number is measured and
 written here (to begin with, 9 on a computer and 6 on a phone), and the rest show initials.
 
-**What today's node carries, said as it is.** Four people with sound, and video and sharing for two. Over two, the stage
+**What today's node carries, said as it is.** Four people with sound, and video and sharing for as many as the node says:
+two, and up to four where every device in the call says so (§2.2). Over that number the stage
 shows initials and one line with the node's own number. There is no empty grid and no greyed-out button. The stage with
 34 people is looked at with a pretend call, which only test mode has, on a computer (`CIRIS_TEST_PRETEND_CALL=34` beside
 `CIRIS_TEST_MODE`): it stands in place of the app until it is left, with drawn figures, no sound and no socket. The
@@ -1943,9 +2174,11 @@ can do.
 | `txt_call_tile_reconnecting.*` | that line with one other person; that person's tile with more |
 | `media_call_self`, `media_call_video_*`, `row_call_tile.*` (it was `row_call_tile_*`), `card_call_tiles` | the stage: a tile is the picture and the name in one |
 | `txt_call_stranded`, `row_call_path.*`, `txt_call_audio_unavailable`, `txt_call_video_unavailable`, `txt_call_new_call_wanted`, `txt_call_h264_needed.*` (one for each person, it was one line for all), `txt_call_share_refused`, `txt_call_share_not_known`, `txt_call_share_stop_unconfirmed` | the notice, first rank, each with its act |
-| `txt_call_video_limited`, `txt_call_own_withheld`, `txt_call_must_update.*`, `txt_call_in_other_call.*`, `txt_call_member_waits.*`, `txt_call_members_wait`, `txt_call_tile_paused.*` (it was `txt_call_tile_paused_*`), `txt_call_audio_only` (it was `call_audio_only`) | the notice, second rank |
+| `txt_call_video_limited`, `txt_call_own_withheld`, `txt_call_older_device` (new), `txt_call_must_update.*`, `txt_call_in_other_call.*`, `txt_call_member_waits.*`, `txt_call_members_wait`, `txt_call_tile_paused.*` (it was `txt_call_tile_paused_*`), `txt_call_audio_only` (it was `call_audio_only`) | the notice, second rank |
 | `row_call_departed.*` (it was `row_call_departed_*`), `row_call_path_restored.*` | the notice, third rank |
 | `btn_call_mute`, `btn_call_camera`, `btn_call_chat`, `btn_call_leave`, `btn_call_share`, `btn_call_share_stop` | the round controls; while something is shared Share is not among them, and Stop sharing stands beside what is shared, on the top line |
+| `txt_call_share_one` (new) | More |
+| `btn_call_show_share.*` (new) | the tile of a shared screen that is not the large one: a second one, or any while a person is picked or in Everyone |
 | `txt_call_sharing` | the top line, with Stop beside it, for as long as the share lives; also on the call bar |
 | `btn_call_share_pick_*` | the share panel; a phone opens the system's own |
 | `card_call_chat` | the panel; not open to begin with |
@@ -1963,14 +2196,233 @@ can do.
 
 | What | As it is | Whose |
 |---|---|---|
-| More than four people, video for more than two | Two constants of the server, `CALL_MAX_PEOPLE` and `VIDEO_MAX_PEOPLE`, which nothing beyond has been measured for. Edge holds at most 16 attendees in a call, counted in devices and not people (`MAX_ATTENDEES`) | CIRISEdge measures, then CIRISServer raises |
-| A shared screen in a room of three or more | A share counts as video, so it is refused over two people. The first limit to be lifted | CIRISEdge, CIRISServer |
+| More than four people | Two constants of the server, `CALL_MAX_PEOPLE` and `VIDEO_MAX_PEOPLE`, which nothing beyond has been measured for. Edge holds at most 16 attendees in a call, counted in devices and not people (`MAX_ATTENDEES`) | CIRISEdge measures, then CIRISServer raises |
+| A shared screen in a room of three or more | A share counts as video, so it is refused over the call's number (§2.2): two, or up to four from CIRISServer 0.7.10 on | CIRISEdge, CIRISServer |
 | Join and only listen | Every join opens a stream of one's own and counts as a full person. No control says "Listen" until a node names it | CIRISServer |
 | Ask for a smaller picture of someone | `POST …/call/layers` passes a limit on to the sender's side. A frame marked as the base layer passes every limit, and this app's encoders mark their frames so, except that Android's H.264 can mark temporal layers. Asking would save next to nothing, so the app does not ask | CIRISClient: encoders with layers. Then CIRISEdge |
 | No picture from one person | Not possible: `audio_only` still lets the base picture through. So nothing here is called that | CIRISEdge |
 | That somebody's microphone is off | Nothing says it: a mute only stops the frames | CIRISServer, if it should be said |
 | Who may keep what is sent, said before joining | The node answers "not yet" (`call.room_may_keep.not_yet`), so the line is not drawn | CIRISServer |
 | When each person joined | Not in the node's list | CIRISServer, if the order should be the same for everyone |
+
+### 2.9 Large video: up to 4K
+
+**Status:** designed 2026-12-25, **not built**. Until it is, a camera is sent at 640x480 and a share inside 1280 (§2),
+and no line below is drawn. The numbers were measured on one Mac (M4, macOS 26.5) with the tools in `spike/video4k`, a
+moving 4K film, H.264 by Apple's encoder. One test call of two apps on that Mac held 2160 lines for three minutes, at a
+rate far too low by a fault since mended; nothing of this has run on a phone or with a camera.
+
+**What a person gets.** Where the line carries it a call is as sharp as the camera is, up to 3840x2160 at 30 pictures a second, about 20 seconds
+after it began, at home and over the internet alike.
+Through somebody else's device it is at most 1280x720, and with an older device in the call it is as today. Nobody chooses a
+size: it follows what the line and the devices carry. **The sound comes first**: a picture is made smaller before a word is
+late.
+
+**What decides the size.** The node says it on the call's socket, first at joining and again when a value changes:
+
+`{"type":"video_limits","large_frames":false,"frame_budget_bytes":200000,"target_bps":null,"path":"local"}`
+
+| It says | This device |
+|---|---|
+| no such message | Sends as today: this is an older node |
+| `path: local` or `direct` | Climbs up to 2160 lines, at one pace (below). `local` says that nothing is in between, and no more: it can be a home network, and a device dialled directly over the internet (CIRISServer, 2026-12-26) |
+| `path: relayed` or `unknown`, or a word this client does not know | Stays at 720 lines and at most 1.5 Mbit/s for camera and shared screen together, whatever `target_bps` says (below): somebody else's line carries it, or may. A direct way between two networks always reads `direct`; `unknown` is a relay, or one network that has no entry for the way (CIRISServer, 2026-12-27) |
+| `path: null` | Nobody is linked: today's sizes |
+| `large_frames: false` | Today's sizes, at the rate that was asked for before there were limits (`CallBitrate`; nobody linked: as it was). With one side on 0.7.9 a large picture mostly does not arrive (measured by the server's session, 2026-12-25: 4K at 20 Mbit/s 6 of 100 pictures, 1080 at 3 Mbit/s 37 to 68, 720 at 1.5 Mbit/s 95 to 100) |
+| `frame_budget_bytes` | No picture over it is given to the node. One that comes out larger is not sent, the size goes a step down, and the next picture is a keyframe |
+| `target_bps` | All that this device sends together is at most this, divided as below. A stream's encoder is asked for at most its part, and the size is the largest that still looks right at it. `null` is no limit: on a good line it stays so for the whole call, and a number only comes once something has backed up. So without one the picture climbs. A number is the ceiling at once; when it is lifted the climb goes on from there, without a jump |
+
+**Nobody begins at full rate**, whatever `path` says. With 10 Mbit/s up and a picture of 21, 9 of 100 pieces of the sound
+arrived, three seconds late, and in 45 s the node said nothing of it (measured by the server's session, 2026-12-25; the
+queue stood in the operating system, and CIRISEdge is to mend it). So every large stream begins at 720 lines and
+1.5 Mbit/s (CIRISServer: begin at 1 to 2), and what goes out before the node's first word goes into the line unseen.
+
+**The climb** (`LineRate`): half as much again every 3.5 s, where `path` is `local` or `direct`, as long as nothing complains and no number holds
+it back. 3.5 s are longer than the node's warning takes on a slow line (1.1 to 2.8 s, measured 2026-12-25).
+
+| Seconds | 0 | 3.5 | 7 | 10.5 | 14 | 17.5 | 21 | 24.5 |
+|---|---|---|---|---|---|---|---|---|
+| Mbit/s asked for | 1.5 | 2.3 | 2.5 | 5.1 | 7.6 | 11.4 | 17.1 | 20 |
+| Lines | 720 | 720 | 720 | 1080 | 1440 | 1440 | 2160 | 2160 |
+
+Why this pace: it is the one that was run (CIRISServer, 2026-12-26, one call each): whole on a home line, and at 25 Mbit/s with
+1 % loss 98 of 100 pictures came. The one before went from 1.5 to 8, 12 and 20 Mbit/s in steps of 3.5 s where `path` was `local`,
+and of 10 s elsewhere from 2.5; it was never run on a slow line. It may come back for a line once it has been.
+A size is opened once the rate looks good at it (60 % of its whole rate), so there is one new encoder and one keyframe for each
+size, and none for a rate. After a number has come or fallen no size goes up for 10 s, and without a number no rate either.
+**Where somebody else's line may carry the picture** (`relayed`, `unknown`, a word this client does not know) camera and shared
+screen together ask for at most 1.5 Mbit/s (`OTHERS_LINE_BPS`; agreed with CIRISServer, 2026-12-27), the sound beside it, also with `target_bps: null`. A lower number of the node's
+stays the limit. It is taken off the total before that is divided, so the size, the rate and both parts go by the same number.
+A way that gets worse in the middle of a call counts with the next picture. When it becomes direct, the climb goes on from there at its
+usual pace: a limit of our own says nothing bad about the line. A larger rate is not climbed to while
+the size may not grow (on battery, beside a share): what was never sent tells nothing about the line. A camera beside a
+shared screen gets a quarter of what the screen has got to, 150 kbit/s at least, while there is no number.
+
+The two ends of one link may name its `path` differently: so it
+is no proof. A size that has proved itself stays when the word changes, except to one of those three; a
+better word is climbed to and never jumped to. A value this client cannot read counts as the careful one: `large_frames` as false, `path` as nobody linked. The
+`frame_budget_bytes` in `ready` stays what it is for audio and today's sizes, and does not decide here. The same message
+rules a camera and a share.
+
+**One number for everything** (`SendSplit`; CIRISEdge at e395df7f: the measured rate less its own traffic, times 0.92, the
+sound counted in and not taken off). So no margin of ours is taken from it, and it is divided in one place: 50 kbit/s for the
+sound with its wrapping, then the shared screen, then the camera from what is left. The sum is never more than the number.
+
+* *Beside a share the person's small picture stays while it costs little:* with 1 Mbit/s or more after the sound, 150 kbit/s
+  are kept for the camera and the share has the rest; what the share does not ask for is the camera's too. Under 1 Mbit/s
+  the share runs alone and the camera is paused, until there are 1.25 for 5 s. Measured with a page of small text through
+  Apple's encoder, 1080 lines, five pictures a second (2026-12-25): at 850 kbit/s it reads as at 1,000, standing and
+  scrolling. The 150 cost the share a size in two narrow places, 1.2 to 1.35 and 2.0 to 2.15 Mbit/s; the page was read
+  there as well.
+
+* *A smaller picture before none* (0.8.2). By what the node names in all, the voice included, with nothing shared:
+
+  | `target_bps` | The camera |
+  |---|---|
+  | 130 kbit/s and more | the usual picture, asked for at least 80; it comes back from 150 (a computer without the node's word, or beside an older device: 70, from 120 on) |
+  | 100 to 130 | 320x240, a phone upright 240x320, asked for 50 (`VideoBox.SMALL_CAMERA`) |
+  | under 100 | nothing: the voice alone. The others see the initials, as for a camera turned off, and this person reads "Your connection is slow, so some of what you send is paused." (`txt_call_own_withheld`, the sentence for the node's own withholding) |
+
+  Nobody is told of the small picture: it is the same face, softer. A shared screen has no small one: it is not sent under
+  100 of its own, and comes back from 200 while the camera is on, from 100 while it is off. Measured with libaom on a Mac at 50 kbit/s (2026-12-26): 240x320 gives 29.6 dB where
+  480x640 gives 29.1 for an ordinary film, 24.6 for 23.8 in the busiest one, and there it keeps to its 50 where the larger one sends 61.
+* *What is not sent has no part.* A shared screen with too little to be sent leaves the camera all that is left after the
+  sound, by the table above, and one that has given no picture for 5 s does so too. The node's word tells why this has to be:
+  while only the voice goes out it is 150 kbit/s at the most, which means that pictures may come back, and it grows only once
+  they fill it (CIRISServer and CIRISEdge, 2026-12-28). So whatever was held back has to be able to return at 150, and one of the
+  two does: the camera where it is on, else the shared screen, each after the 10 s below. Never both at once: beside a camera
+  that is on, the shared screen waits for 200 of its own, and when it is sent again the camera steps back as before. Having
+  made room for it does not lengthen the camera's next wait. With a node
+  that says its word in this way no one dip leaves a call without a picture, whatever was on (`HeldBackTest`).
+* *A computer's shared screen beside an older device is not sent.* With `large_frames: false` the node's number stays at 130 for the
+  whole call, so a share has 80 and needs 100. It could be asked for 80, and that was tried and not taken: a page of small text at
+  1280x720, five pictures a second, in the AV1 of a computer (2026-12-28), can be read at 80 once it stands, and three seconds after
+  a scroll, but the encoder does not keep to it. Asked for 80 it sent 185 kbit/s standing, 278 while scrolling and 647 in its busiest second
+  (asked for 150: 196, 308 and 833), and on such a line that is the voice's room. A phone's share is asked for 50 and is sent. Such a call
+  is one of two people. The line is not what is slow there, so while only the share is held back the person reads "Somebody in this call
+  needs to update CIRIS. Until then, your screen isn't shown." (`txt_call_own_withheld`, value `share_needs_update`). With the camera
+  held back too, or the node's own word about the line, "Your connection is slow, …" stands.
+* *Off quickly, on slowly.* The word swings: with four people one app got 32 words in 25 s, between 1.1 Mbit/s and 0 (CIRISServer,
+  2026-12-26). So a lower word counts once it has stood for 1.5 s without a break, and a 0 of half a second changes nothing. The picture
+  becomes larger or comes back only after the word, dips and all, has been a fifth over the limit for 10 s (for the usual picture 150 in all is enough); where that did not last
+  30 s, for 20 the next time, and then for 40. Before the first word there is nothing to wait for. An encoder that takes another
+  rate while it runs (H.264 for large pictures) follows each word at once. With that row played twice over, the picture changes
+  its size not once, and no more than the word allows is sent for longer than 1.5 s (`SwingingTargetTest`, which plays every file in `call-target-rows/`).
+  The 1.5 s are tight: in a model of the rule 1.2 s would have changed that row's picture 4.8 times a minute, and 1.3 s not once. The row is
+  rounded to 0.1 Mbit/s; with other values inside the rounding, 300 times, the picture never changed its size, and more than the word
+  was sent for up to 1.7 s. AV1's encoders take a rate only at their opening, with a keyframe, so their rate waits the 1.5 s as well.
+* *Somebody joins:* until their device has said what it shows, the node may say `large_frames: false` or count it as silent. In a call
+  that runs, that counts after 2 s, so nobody's picture shrinks at each joining. As the first word of a call it counts at once.
+* *At today's size in AV1*, which is what goes out with an older device in the call, the encoder takes a rate only when it is
+  opened, and an opening is a keyframe. So from the first `video_limits` on the rate has steps: of 400 kbit/s for a camera 400, 250 and 150; of 800 for a
+  share 800, 500, 300, 200 and 100, and a camera's usual picture never under 80. Down after the 1.5 s, up after 10 s with room for the next.
+* *Three and more people:* whether each direct copy counts by itself is open (CIRISEdge). Here the number means all that
+  this device gives its node.
+
+**What everyone can show** (settled with CIRISServer 2026-12-25; from 0.7.10). Every client shows AV1, but a
+computer shows H.264 only where it has a decoder (§2, "Capture and codecs"), and a slow device must be able to say that
+4K is too much for it. So each device says what it can show, when it joins and again when that changes, the whole list each
+time: `"shows":[{"codec":"h264","max_height":2160},{"codec":"av1","max_height":720}]` in the join, later
+`POST …/call/shows` (204). `max_height` is the shorter side. `video_limits` then carries, of all the OTHER devices
+together, `shows` (per codec the smallest height, or `null` where nobody named one) and `silent`, how many have said nothing:
+
+| The node says | This device sends |
+|---|---|
+| no `shows`, or `null` (nobody else yet) | Today's sizes, in AV1 where it sends AV1 today |
+| `silent` over 0 | The same, never over a height that is named: an older device is there, or one whose word is on its way |
+| `silent: 0` | The best in the list that this device can send, a camera and a share alike, within the frame budget and the rate |
+| `silent: 0` and nothing it can send is in the list | Nothing, and the person is told: "Some devices in this call can't show your video, so it isn't sent." (`txt_call_nobody_can_show`, a notice of the second rank, while the camera is on) |
+
+`sendAs(...)` is that table, with its test. It is a wish and not a promise: a device goes a step down by itself when it is
+asked for a keyframe again and again. A call begins with AV1 and goes up from there, never the other way round. What a
+device says of itself is measured, or read from its system; it is not a table of models in the code.
+
+**The steps** are 2160, 1440, 1080 and 720 lines, then today's size. The rates each asks for are in the code
+(`VideoLadder`) and nowhere else. A picture is never made larger than its source.
+
+* *Down at once* when the node asks for a keyframe twice within 5 s because something did not arrive, when a picture was over
+  the budget, when a frame found no room on the way to the node, and when `large_frames` or `path` allows less. One keyframe
+  asked for is chance: the climb waits, the size stays. One asked for in the first 2 s, or for a link that came up, is no
+  loss; and what was on its way when the size changed does not count a second time. `keyframe_wanted` names the stream and
+  not who asks, so it is counted per stream.
+* *A link that closed* (`leg_down`), when it was the last one: today's size at once, and at the next `leg_up` 720 lines and
+  1.5 Mbit/s, climbing slowly: it may have died of the picture (21 Mbit/s into 5 closed one after 9 s; CIRISServer). **Of
+  several people one:** nothing changes for the others while that person can't be reached, since one picture goes to all and
+  a smaller one would not reach them either. When they are back, everybody's begins at 720 again and climbs as their line
+  allows, about half a minute: else the same picture would close the link again.
+* *`target_bps`* is what the line carries, and it swings (on 10 Mbit/s between 6.5 and 10, every four seconds or so;
+  measured by CIRISEdge). The RATE follows each word at once where the encoder can, and else as above (off quickly, on slowly). The SIZE goes down only when even the best word of 2.5 s is too
+  low for it, and up only when the worst word of 10 s is enough: so it does not pump. It is
+  a ceiling and nothing else. A lower word is obeyed once it has stood for 1.5 s; a higher one, or `null` after a named rate, is approached at
+  the pace of the climb (`LineRate`): where the picture asks for less than the line carries the node's number grows without
+  end, and it can be lifted while the line is still full.
+* *Down after 2 s* in which the encoder, or the way to the node, needed longer than a picture has. A picture that would only
+  wait there is left out: the sound goes the same way, behind it.
+* *Up* one step at a time while nothing complains (the table above). The first complaint ends the quick climb for good. A
+  step that failed is tried again only after 30 s, then 60, then 120: so a call settles, and does not go up and down by
+  turns.
+* *Without a jump.* A new size begins with a keyframe, and the receiver keeps the last picture until it is there. The tile
+  has the picture's shape and not its size, so nothing on the page moves.
+* *On battery, or warm.* A phone or laptop on battery, or one whose system says it is warm, sends at most 1080; one its
+  system calls hot, at most 720. It goes up again by the rule above.
+* *Camera and share together* use one encoder on a Mac (measured: a 4K picture took 70 ms beside another 4K stream, 17
+  alone). The share keeps its size, and the camera goes to at most 720 while something is shared.
+
+**A shared screen** is for reading. Its lines are kept and its pictures get fewer: it goes down in pictures a second, from 30
+to 15 to 5, before it goes down in size, and gets the pictures back before the next size (`SharePace`). A page that stands
+still is sent once a second and not 30 times; not never, because whoever sees it takes a picture away after three seconds
+without one (`StreamPictures`). A share is never smaller than today's.
+
+**A keyframe** comes every 5 s at 1080 lines and more, and whenever the node says `keyframe_wanted` or a link comes up
+(§2.6). So a picture that comes back into view (§2.8) is asked for or waits 5 s, no longer 2.
+
+**What is said, and where.** In More, one line while this device's camera goes out larger than today's size: "You · 1080p"
+or "You · 4K" (`txt_call_sent_size`, its value the size in pixels). It is the size that goes out: 4K is said
+from 2160 lines, only where the camera itself gave them. Most Mac cameras give 1080. Nothing is said on
+the stage, and no notice when a step changes: the person can do nothing about it.
+
+**How it is done on a Mac**, so that it stays so:
+
+* *Encoding* is Apple's (VideoToolbox), called directly and not through the bundled FFmpeg, whose encoder keeps every picture
+  for two frames: 67 ms, against 17. Whether the app may send H.264 so, beside Cisco's library, is **open (the owner:
+  the licence)**. It stands behind one switch, off until that is answered.
+* *Decoding* is by hardware, 7 ms at 4K. *Drawing* takes the picture as it comes, brightness and colour apart, and one
+  shader makes the colours. Today's way builds a bitmap in Kotlin, 27 ms at 4K of the 33 a picture has. Only pictures larger
+  than today's go that way, and only where it works: the window has graphics hardware and the colours come out right,
+  which is asked before the first one; then two seconds of the other person's pictures are counted, and where it fails or fewer
+  of them are drawn than by the bitmap, the bitmap stays (`PictureWay`). At 2160 lines the bitmap draws about half the pictures,
+  half a second late, so a device that ends there says that it shows H.264 up to 1080.
+* *Memory* for pictures is used in turns, and each Skia image, shader and paint is closed by hand. Left to the collector they
+  took 8.6 GB in 30 s; closed, the same run stayed at 1.2 GB.
+
+**On an iPhone** the same way, behind the same switch and the same open question: the system's encoder and decoder, and the
+picture drawn from its two planes by the same shader (`PlaneShaders`). It says that it shows H.264 up to 2160 lines. It SENDS at
+most 1080: 2160 only once seen on a real phone. The front camera changes to 1280x720 or 1920x1080, 30 pictures a second, when
+the call can use them, and back (`VideoSource.wish`): what is not sent is not taken. **Not proven yet, and a simulator
+can't:** the camera, how long a real phone takes for a picture of 2160 lines, and what it does to its warmth and its battery.
+
+**A computer's camera** is asked for 1920x1080 and then 1280x720, 30 pictures a second, before today's 640x480, where the computer can
+send large pictures. It stays open at that size and hands over the size and the pace the call can use (`FfmpegCaptureSource.wish`),
+because opening it again for each size would show a gap. A wide camera then sends a wide picture at every size.
+
+**When a line starves the sound.** A sender sees only its own way to its node. What becomes of it further on, two others know:
+
+* *The nodes* (CIRISEdge, 2026-12-25; from CIRISServer 0.7.10). The receiving node says several times a second what
+  arrived when, and the sender's node reads the queue off it, wherever it stands. From 200 ms on it names a `target_bps`, and
+  the sound passes the picture; over 4 of 100 lost it does not let the picture climb, over 10 it takes it down. To the app
+  that is `target_bps`, which it obeys as above.
+* *The listener* (this client: `SoundLate` measures, `ShowsNow` decides). Each frame carries its sender's time
+  (`source_ts_ms`), so what arrives later than the earliest piece so far is late by that much, whatever the two clocks say. A
+  device whose sound comes 400 ms late or more says that it can show less (`POST …/call/shows`: 1080, then 720,
+  then 480), at most once in 5 s. When it has been well for 30 s it says a step more, up to the whole list.
+
+A word of its own from listener to sender (`hears {of, late_ms, missing_pct}`) stays a wish, until measuring shows that these
+two are not enough. **To be measured, on one Mac with a line made slow by hand:** how long a call needs until the sound is
+on time again after the app obeyed.
+
+**The other platforms.** iPhone: the same encoder and the same steps; it needs a real phone for camera, heat and battery.
+Android: 4K only where the phone's own codec list says it encodes that at 30; by the documents alone, and **untried**. Windows,
+Linux and the web stay at today's sizes for sending.
 
 
 ## 3. Contracts (who)
@@ -1990,12 +2442,14 @@ refused before any screen is drawn. `NodeRoutesTableTest` holds the client to bo
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| a picture in the chat beside the call | `GET /v1/chat/{room}/files/{id}/rendition` | CIRISServer | **no released node serves it** (CIRISServer#1004); CSD-091 §2.5, whose screen this is |
+| a picture in the chat beside the call | `GET /v1/chat/{room}/files/{id}/rendition` | CIRISServer | from 0.7.10 (CIRISServer#1004); CSD-091 §2.5, whose screen this is |
+| the file of a picture in the chat beside the call, to save it | `GET /v1/chat/{room}/files/{id}` | CIRISServer | CSD-091 section 2.6 |
 | join, publish, frames, layer policy, leave | `Edge::join_call` and its PyO3 twins | CIRISEdge | **live** at the v44 candidate; live and unkept only. 2-person calls verified (300/300 frames each way, p50 8–13 ms, direct legs) |
 | is a call live, before joining | `GET /v1/chat/{room}/call` → `{live, attendees[], my_state, frame_budget_bytes, service_tier, save_state, room_may_keep: {allowed, says}, visible_to_watcher: {visible, says}}` | CIRISServer | **agreed for 0.5.246** (CIRISServer#859). `live` = a `chat:call:v1` row seen within 60 s, re-issued while attending. Both facts are present before join; each `says` is a `call.*` id with English, localized like the refusals. 0.6.0 carries no stream list here (CIRISServer): streams come from `stream_added` |
 | which call this node is in, and a call that gives way | `GET /v1/chat/{room}/call` → `joined: null \| {call_id, stream_id, in_call, attendees, legs, …}`; on the call's socket `call_replaced {call_id, why}` (`call_id` is the call that stays; `why`: `both_called`, `rung`, `live_call`), then `call_ended`; `POST …/call` on a node already in a call answers `already_joined: true` with that call, a new `stream_id` and a new `frames_ticket` | CIRISServer | **live on 0.7.1** (`src/call_ring.rs` `give_way`; `call_scenarios.py` `both_press_call`). The end's word is `hung_up` on 0.7.1 and `replaced` (`call.end.replaced`) on a 0.7.2 node (seen 2026-12-17, §2.7). Read by §2.5 |
 | join | `POST /v1/chat/{room}/call {video, relay?, default_layer?}` → `{call_id, stream_id, epoch, frame_budget_bytes, service_tier, attendees[], legs[]}`; refusals `call.not_a_member`, `call.anonymous_mode`, `call.privacy_rung`, `call.room_locked`, `call.keep_refused` (the call goes on unkept), `call.plumbing` | CIRISServer | **agreed for 0.5.246**; the person's signer goes to `join_call_as` |
 | what a node with per-device calls says | on the call's socket: `call_waiting {cause}`, `call_started`, `first_sound {asked_ms, let_in_ms, heard_ms}`, `start_a_new_call {why}`, `member_waits {member \| null, cause}`, `member_must_update {member, node}`, `member_in_other_call {member, node}`, `own_media_withheld {stream}`, `own_media_resumed {withheld_ms}`, `target_bitrate {bps}`, `not_alerted {why}`, `attendee_device_joined \| attendee_device_left {member, node}`, and `call_ended {ended, reason_id}` with `call.end.not_let_in \| removed \| start_a_new_call \| not_started \| backgrounded \| replaced` | CIRISServer · CIRISEdge 47.4.4 | **0.7.1: not sent. 0.7.2** (`next/0.7.2` at ee4717bd, `src/call_routes.rs`), promised by `chat:call:devices` in `features`; untagged when this was written. On 0.7.8 each of these has `person`, the fed-ID, beside a `member` it knows (`src/call_routes.rs`, `name_people`). Read by §2.7. On two real nodes a join was not let in (§2.7): **open (CIRISServer)** |
+| whose device is too old for a call of three | on the call's socket: `member_older {member, node, older, what: ["joins_out_of_turn"]}`; who is in the call by device: `in_call {me: {node, person, other_devices[]}, people: [{person, nodes[], connected}]}`, where `people` leaves this person out | CIRISServer#1136 | from 0.7.10 (`src/call_routes.rs` `look_for_older` at the tag). `me.other_devices` is there since 0.7.9 at the latest (`src/call_routes.rs:2064` at 991ba05e); read by the client from 0.8.2 |
 | leave | `DELETE /v1/chat/{room}/call` | CIRISServer | **agreed for 0.5.246** |
 | the room's chat beside the call | `POST /v1/communities/{community_id}/leave` (CSD-091 `leave`) | CIRISServer | **not offered here**: the chat drawn beside a call is CSD-091's screen with `onLeft = null`, so Leave (leaving the ROOM, not the call) is hidden while the call goes on; it is on the room's own chat |
 | an encoded frame in and out | `WS /v1/chat/{room}/call/frames` v1. One binary message is one frame, integers big-endian. Out: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| payload`. In: `ver u8 (=1) \| codec_id u8 \| spatial u8 \| temporal u8 \| quality u8 \| pub_len u16 \| publisher (UTF-8 key_id) \| stream_id [32] \| epoch u64 \| chunk_seq u64 \| payload`. A payload over `frame_budget_bytes` is refused by event, never cut. Text events, one JSON object each, members as key ids only (never display names): `attendee_joined {member, stream_id}`, `attendee_left {member, stream_id}`, `epoch_rolled {epoch}`, `tier_changed {tier}`, `video_paused {member, reason}`, `keep_refused {reason_id}`, `publish_refused {reason, budget?}` | CIRISServer | **agreed for 0.5.246**. Golden vectors at CIRISServer `tests/vectors/call_frames_v1.json`, pinned on both sides; a `ver` other than 1 is refused by name |
@@ -2003,6 +2457,7 @@ refused before any screen is drawn. `NodeRoutesTableTest` holds the client to bo
 | this device shares a screen or a window | `POST /v1/chat/{room}/call/share` → `{stream_id, frames_ticket, frame_budget_bytes}`; the sharer's frames go on `WS …/call/share/frames` (above) | CIRISServer · CIRISEdge 45.1 | **agreed for 0.5.246**. A node without it answers 404 or 405: not available, by name |
 | this device stops sharing | `DELETE /v1/chat/{room}/call/share` | CIRISServer · CIRISEdge 45.1 | **agreed for 0.5.246**. This device stops sending first; no answer is said as "not confirmed", never as the node having recorded it. With nothing live, 0.6.0 answers 200 `{stopped: null, already_stopped: true}` (an earlier 0.6 wheel: 409 `call.no_share`); both are stopped |
 | call stats, every 5 s while joined | `POST /v1/chat/{room}/call/stats` | CIRISServer | the node's log only; a 404 or 405 stops the posts for that call; any other failure costs a log line |
+| what this device can show, when it changes | `POST /v1/chat/{room}/call/shows {shows}` → 204 (§2.9) | CIRISServer | from 0.7.10; the app goes on without it |
 | the Call action exists at all | capability `chat:call` on the node's served capabilities, once the routes exist | CIRISServer | **agreed for 0.5.246**; the client already gates on it |
 | who is here | the attendee list and its events, above | CIRISServer | **agreed for 0.5.246** |
 | seating a third member | `GET /v1/self/decisions?circle=`, `POST /v1/self/decisions/{id}/answer`, kind `quorum_cosign` first | CIRISServer | **proposed for 0.5.246**. Without it a third invitee accepts and is never seated; the item belongs to CSD-106 and the served queue (CC 4.5.13) · **0.6: not in 0.6.0** (CIRISServer, 2026-12-05): 501 `self.decisions_not_in_0_6` on the next wheel; a room's queue is `GET /v1/chat/{room}/pending` with `POST /v1/chat/{room}/pending/{attestation_id}/voice` (CSD-106 R7, R8) |
@@ -2011,7 +2466,8 @@ refused before any screen is drawn. `NodeRoutesTableTest` holds the client to bo
 | keeping a stream | `CallOptions::keep = Kept` | CIRISEdge · CIRISPersist#1067 | **refused by name** today; #1068, #1069 also wait |
 | the save choice item, and whether this room forbids keeping | the room's policy row | CIRISServer | **missing** |
 | capture, encode, decode, render | platform code in the client (§2, Built) | CIRISClient | **built** on Android, iOS, desktop and web; no call between two real devices has been run |
-| video only for two people | `video_allowed`, `video_max_people` on the join answer and the `video_allowed` event; `publish_refused {reason: call.video_two_people_only}` | CIRISServer | **live** on release/0.5.246 (`fe0a93ec`); lifted at Edge 45.1 |
+| video only for two people | `video_allowed`, `video_max_people` on the join answer and the `video_allowed` event; `publish_refused {reason: call.video_two_people_only}` | CIRISServer | **live** on release/0.5.246 (`fe0a93ec`) |
+| video for up to four | `video_people` in the join; `cause: call.video_all_must_update \| call.video_device_limit` beside `call.video_two_people_only` in `video_allowed`, `publish_refused` and a refused share; `max_people` 2 to 4 | CIRISServer | settled 2026-12-26; from 0.7.10 |
 | why a member can't be reached directly | frames socket text events: `media_path_failed {member, person, cause, reason_id: call.media_path_failed.<cause>, retryable, retry_after_s, relay, relay_reason_id: call.relay_standing.<relay>, diag: {detail, tried: [{kind, outcome, attempts, elapsed_ms, knocks_sent, sockets}], local_nat: NatReport, peer_nat: {report: NatReport, source: self_reported} \| null}}` (45.1.11's top-level diagnostics are still read); `media_path_restored {member, person, via: <path_kind>, direct, through: <node key id> \| null, through_person}`. `cause` ∈ both_nats_random, punch_no_answer, punch_one_way, nat_undetermined, no_facilitator, refused_by_peer_policy, peer_unsupported, budget_refused, not_trusted, no_member_could_relay, anonymous_no_direct, other. `relay` ∈ none_available, refused_by_policy, peer_relay_in_use (reserved). NatReport: RFC 4787 axes plus `legacy_class` ∈ open, full_cone, restricted, port_restricted, symmetric, unknown | CIRISEdge 45.2.0 · CIRISServer 0.5.254 | **frozen for 45.x by edge** (`docs/calls_relay_tokens.md`, release/45.2.0 @60218cf), **not released**; the wire shapes are the server session's (2026-11-23), its vectors in `tests/vectors/call_frames_v1.json` not yet landed |
 | relaying for others | `POST …/call {video?, relay?}` (omitted: the node decides) → the join answer's `relay {relaying, relaying_for, relaying_for_nodes, serve_seat}`; `POST /v1/chat/{room}/call/relay {relay}` → 200 `{room, relaying, relaying_for, relaying_for_nodes, serve_seat}`, 409 `call.not_joined`; event `relay_status {relaying, relaying_for, relaying_for_nodes}` on change, at most every ~250 ms | CIRISEdge 45.2.0 (`Call::set_relay`) · CIRISServer 0.5.254 | **not released**; built to the server's shapes (§2.1) |
 | the link to each node in the call | frames socket text events `leg_up {member?, node, path: direct\|forwarded\|neighbour\|unknown, opened_ms}`, `leg_down {member?, node, cause: link_closed\|replaced\|roster_dropped\|call_ended, up_for_ms, member_linked?}`, `leg_path_changed {member?, node, from, to}`; the join answer's `legs` (the nodes already linked) | CIRISEdge 47.4 · CIRISServer 0.6.15, 0.7.0 (no `member`), 0.7.1 (`member`) | **live**, read from source at v0.7.1; `member_linked`: 0.7.1 pending (CIRISServer), sent by a node that lists the feature `chat:call:devices`. §2.4 |
@@ -2178,7 +2634,11 @@ by unit tests with a scripted socket (`CallReconnectingTest`, `CallReplacedTest`
 
 **Who a tile is.** A frame's `publisher` and an event's `member` are the sender's NODE key; every event also carries `person`, the node's owner, or null until bound (then "someone in this room"). Tiles are keyed by stream, grouped and named by person from contacts.
 
-**Testing without cameras (five-platform runner).** CI runners have no camera and mostly no microphone, so every platform can take a test source in test mode: a 440 Hz tone and a moving test pattern, pure Kotlin and identical everywhere. On a phone a person's call never gets them: an Android or iOS build that is not debuggable does not enter test mode, whatever is on the device (a file, a property, an environment variable) and whatever the host's own code asks, so a release app sends the camera and the microphone whatever a test run left behind (CIRISClient#473, `TestModeGate`). On desktop the environment variable is the local user's own decision. OS virtual devices are used where a runner has them (PulseAudio virtual sources on Linux, the Android emulator's camera). One leg calls the server's echo node (`POST /v1/qa/call/echo`, frames returned byte-identical); two legs in one room call each other across platforms.
+**Testing without cameras (five-platform runner).** CI runners have no camera and mostly no microphone, so every platform can take a test source in test mode: a 440 Hz tone and a moving test pattern, pure Kotlin and identical everywhere. On a phone a person's call never gets them: an Android or iOS build that is not debuggable does not enter test mode, whatever is on the device (a file, a property, an environment variable) and whatever the host's own code asks, so a release app sends the camera and the microphone whatever a test run left behind (CIRISClient#473, `TestModeGate`). On desktop the environment variable is the local user's own decision. OS virtual devices are used where a runner has them (PulseAudio virtual sources on Linux, the Android emulator's camera). One leg calls the server's echo node (`POST /v1/qa/call/echo`, frames returned byte-identical); two legs in one room call each other across platforms. **So a run in test mode says nothing about the microphone or the camera of the device, and a report of one has to say that**: an iPhone with no sound either way passed every such run until 2026-12-26. A run on a real device asks for the real ones with `CIRIS_TEST_REAL_MEDIA=1` (read on iOS today, and in test mode only; the ring is then heard too; `plain` also leaves out the measure of the mix, so the sound is put together exactly as in the released app), and judges the loudspeaker by what was played (`SoundFacts`), never by what arrived.
+
+**A computer's real camera in test mode.** `CIRIS_TEST_REAL_CAMERA=1` beside `CIRIS_TEST_MODE` gives the call this computer's
+camera and speaker, and what was supplied for the microphone, or the tone. The microphone itself is never opened: a computer and a
+phone in one room would hear each other (`RealCameraOnly`). The computer doesn't ring aloud either.
 
 **Supplied media (test mode only, harness H22).** A runner can put its own clip in place of the test pattern for the camera, its own recording in place of the tone for the microphone, and a second clip as a screen to share. The formats are uncompressed so no platform decodes anything: Y4M 4:2:0 for video, looped at the file's own frame rate and scaled down to the size the call sends any picture at: the one rule, `VideoSizing.sentSize` in `calls/media/VideoSize.kt`, with the camera's box (`VideoBox.CAMERA`) or a share's (`VideoBox.SHARE`), exactly as for a real camera or screen, so a portrait clip goes out portrait and the sizes are that file's, not this card's; s16le mono 48 kHz PCM, raw or WAV, looped, for sound. The files are found by name (`camera.y4m`, `microphone.wav` or `microphone.pcm`, `screen.y4m`) in the test-media directory, which is `CIRIS_TEST_MEDIA_DIR` on desktop, `<files dir>/test-media` on Android and `Documents/test-media` on iOS. The automation route `POST /inject-media` (`{kind, path | bytes | clear}`) can also name or write them. The route reads and checks the file before it answers. Only the source changes: frames go through the same encoder, node and decoder as a camera's, and nothing draws into the screen. A supplied file that cannot be read is refused with a named reason, and the call then has no camera or no microphone and says so (`txt_call_video_unavailable` / `txt_call_audio_unavailable`, value = the reason). It never falls back to the pattern or the tone. With a screen clip supplied, the share picker offers it as one more choice (`btn_call_share_pick_supplied_screen`, titled with the file's name), so a runner can share without the OS picker, which no runner can drive. If that clip is refused, `txt_call_share_unavailable_here` carries the reason. None of this is reachable outside test mode: `SuppliedMediaTestModeTest`. No media is committed; the tests make their own.
 

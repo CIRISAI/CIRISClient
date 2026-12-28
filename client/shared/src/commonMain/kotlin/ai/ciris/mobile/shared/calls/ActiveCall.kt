@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.calls
 
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.getPlatform
+import ai.ciris.mobile.shared.platform.hostBackgroundModes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,8 @@ interface HeldCall {
     val leaveUnconfirmed: StateFlow<Boolean>
     /** The app's window is out of sight: no picture is decoded for it. The sound goes on. */
     var windowHidden: Boolean
+    /** The app is away on a device whose system stops the camera then: it is let go, and opened again on coming back if it was on. */
+    var cameraResting: Boolean
     fun leave(reason: LeaveReason = LeaveReason.LEFT)
     fun close()
 }
@@ -23,16 +26,22 @@ interface HeldCall {
  * another room left the call without being asked, and their rejoin opened a new one (Eric's
  * Linux and Windows call, 2026-12-15). Now a call that is joining or joined goes on while the
  * person is elsewhere in the app, as the call bar; one that never started, or has ended, is
- * let go as before. On a phone the app going to the background still leaves it; on a desktop
- * it does not ([leavesOnBackground], CIRISClient#584).
+ * let go as before. On an iPhone it goes on with its sound while the phone is locked or another
+ * app is in front, and the camera rests; on a desktop it goes on as it is (CIRISClient#584);
+ * on Android, in a browser and in an iPhone app that iOS would stop, the background leaves it ([leavesOnBackground]).
  *
  * One call at a time. The app asks before a call in another room ([needsConfirm]); nothing
- * here ends a call the person did not choose to end, except a phone's background rule.
+ * here ends a call the person did not choose to end, except the background rule where there is one.
  */
 class ActiveCalls<C : HeldCall>(
     /** Whether the app going to the background leaves the call: [backgroundLeavesCall] for this platform. */
     private val leavesOnBackground: Boolean = backgroundLeavesCall(),
+    /** Whether the camera rests while the app is out of sight: [cameraRestsAway] for this platform. */
+    private val restsCamera: Boolean = cameraRestsAway(),
 ) {
+    /** The app is out of sight now: a call taken up meanwhile has to know it as well. */
+    private var away = false
+
 
     /** [room] is the room's community id; [nodeUrl] the node the call runs on; [label] the room's name. */
     data class Active<C>(val room: String, val nodeUrl: String, val label: String, val call: C)
@@ -65,6 +74,7 @@ class ActiveCalls<C : HeldCall>(
         if (prev != null && prev.call !== call) end(prev)
         _lastLeft.value = null
         _active.value = Active(room, nodeUrl, label, call)
+        tell(call)
     }
 
     /**
@@ -78,9 +88,9 @@ class ActiveCalls<C : HeldCall>(
     }
 
     /**
-     * The app went to the background: on a phone a call it is in is left, and the others are
-     * told why (CSD-134 §2). On a desktop nothing happens: a window that lost focus or was
-     * minimised is still the app, and its call goes on.
+     * The app went to the background: where that leaves a call ([leavesOnBackground]) the call it
+     * is in is left, and the others are told why (CSD-134 §2). On a desktop, and in an iPhone app that
+     * iOS lets go on, the call goes on.
      */
     fun backgrounded() {
         if (!leavesOnBackground) return
@@ -90,8 +100,14 @@ class ActiveCalls<C : HeldCall>(
 
     /** The app's window went out of sight, or came back: a hidden one shows no picture, so none is decoded (CSD-134 §2.8). */
     fun inSight(visible: Boolean) {
-        _active.value?.call?.windowHidden = !visible
+        away = !visible
+        _active.value?.call?.let(::tell)
         if (!visible) backgrounded()
+    }
+
+    private fun tell(call: C) {
+        call.windowHidden = away
+        call.cameraResting = away && restsCamera
     }
 
     /** Leave, pressed in the call or on its bar: this device leaves at once, and the call or the bar goes. */
@@ -136,12 +152,22 @@ class ActiveCalls<C : HeldCall>(
     companion object {
         /**
          * Whether going to the background leaves a call on [platform] (CSD-134 §2, CIRISClient#584).
-         * A phone's OS takes the camera and microphone from an app in the background, so the call is
+         * iOS lets an app with a running audio session go on only when its `Info.plist` names `audio` under
+         * `UIBackgroundModes` ([hostModes]): a call there goes on with its sound. Ours names it. The client is built
+         * into other apps too, and one that does not is stopped after some seconds, so its call is left. Android takes the microphone from an app in the
+         * background that runs no service of its own, and a browser stops a hidden page, so there the call is
          * left politely (`left: backgrounded`). A desktop window losing focus or being minimised
          * (Compose's `ON_STOP` on a desktop window) is not that: Windows logged
          * `[leave] reason=BACKGROUNDED` on a switch of windows, and the call dropped for the others.
          */
-        fun backgroundLeavesCall(platform: Platform = getPlatform()): Boolean = platform != Platform.DESKTOP
+        fun backgroundLeavesCall(platform: Platform = getPlatform(), hostModes: Any? = hostBackgroundModes()): Boolean = when (platform) {
+            Platform.ANDROID, Platform.WEB -> true
+            Platform.IOS -> (hostModes as? List<*>)?.contains("audio") != true
+            Platform.DESKTOP -> false
+        }
+
+        /** iOS stops the camera of an app that is not in front, so it is let go and the others see no frozen face. */
+        fun cameraRestsAway(platform: Platform = getPlatform()): Boolean = platform == Platform.IOS
 
         /** A call the person is in, or on the way into: it outlives its screen. */
         fun goesOn(state: CallState): Boolean = state is CallState.Joining || state is CallState.InCall

@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,11 +60,14 @@ class ContactRequestsViewModel(
     private val wait: suspend (ms: Long) -> Unit = { delay(it) },
     /** The app's one open per contact: accepting sends or joins the request to chat, as an add does (CIRISClient#646). */
     private val opens: ContactOpens? = null,
+    /** What a read of this page brought: who wants to connect is known on every page ([WaitingRequestsViewModel]). */
+    private val onListed: (List<ContactRequest>, List<ai.ciris.mobile.shared.models.federation.InboxInvite>) -> Unit = { _, _ -> },
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "ContactRequestsVM"
         const val POLL_MS = 15_000L
+        private const val SLOW_MS = 5_000L
 
         /** "That change was not made.": what is said where the node gave no reason of its own. */
         const val NOT_MADE = "mobile.community_act_failed"
@@ -93,13 +97,24 @@ class ContactRequestsViewModel(
     /** The unproven invitation whose yes waits on its own confirm. */
     val askingUnproven: StateFlow<ai.ciris.mobile.shared.models.federation.InboxInvite?> = _askingUnproven.asStateFlow()
 
+    /** What was last answered, by its part: the log says a count when it is new, or when the answer was long in coming. Never who. */
+    private val lastAnswered = mutableMapOf<String, String>()
+
+    private fun answered(counts: String, asked: kotlin.time.TimeMark) {
+        val took = asked.elapsedNow().inWholeMilliseconds
+        val part = counts.substringBefore('=')
+        if (lastAnswered.put(part, counts) != counts || took > SLOW_MS) PlatformLogger.i(TAG, "[load] answered $counts in $took ms")
+    }
+
     private suspend fun readUnproven(mine: () -> Boolean) {
+        val asked = kotlin.time.TimeSource.Monotonic.markNow()
         val listed = try { api.unproven(nodeUrl()) } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
             PlatformLogger.w(TAG, "[unproven] invitations not read: ${(x as? NodeRefusal)?.reasonId ?: x::class.simpleName}")
             return
         }
         if (!mine()) return
+        answered("unproven=${listed.size}", asked)
         _unproven.value = listed
         // The sheet is about an invitation that waits. One that is gone, or has been proven since, closes it.
         if (_askingUnproven.value?.let { a -> listed.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
@@ -196,10 +211,21 @@ class ContactRequestsViewModel(
         fun mine() = v == visit && read == reads
         val before = _read.value
         if (before !is ContactRequestsRead.Loaded) _read.value = ContactRequestsRead.Loading
-        readUnproven(::mine)
-        if (!mine()) return
+        // Both are asked at once: whoever asks to connect does not wait for the invitations' answer.
+        coroutineScope {
+            val invitations = launch { readUnproven(::mine) }
+            val listed = readRequests(before, ::mine)
+            invitations.join()
+            if (listed != null && mine()) onListed(listed.requests, _unproven.value)
+        }
+    }
+
+    /** Reads who asks and draws it. What this answer brought, or null where it brought nothing. */
+    private suspend fun readRequests(before: ContactRequestsRead, mine: () -> Boolean): ContactRequestsRead.Loaded? {
+        val asked = kotlin.time.TimeSource.Monotonic.markNow()
         val next = try {
             val list = api.list(nodeUrl())
+            answered("requests=${list.requests.size} ignored=${list.ignored.size}", asked)
             ContactRequestsRead.Loaded(
                 list.requests.sortedByDescending { it.requestedAt.orEmpty() },
                 list.ignored.sortedByDescending { it.requestedAt.orEmpty() },
@@ -221,11 +247,13 @@ class ContactRequestsViewModel(
                 else -> ContactRequestsRead.Failed(null, null)
             }
         }
-        if (!mine()) return
+        if (!mine()) return null
         _read.value = next
         // The accept sheet stands over a list that holds its request: one that no longer lists it closes the sheet.
-        val asking = _confirming.value?.grantAttestationId ?: return
-        if ((next as? ContactRequestsRead.Loaded)?.requests.orEmpty().none { it.grantAttestationId == asking }) _confirming.value = null
+        _confirming.value?.grantAttestationId?.let { asking ->
+            if ((next as? ContactRequestsRead.Loaded)?.requests.orEmpty().none { it.grantAttestationId == asking }) _confirming.value = null
+        }
+        return (next as? ContactRequestsRead.Loaded)?.takeIf { it !== before }
     }
 
     /** Ask to accept; the confirm names who, what, and what it means. */

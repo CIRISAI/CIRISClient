@@ -11,39 +11,25 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
-import ai.ciris.mobile.shared.viewmodels.ChatPictures
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 
 /** What proves a message, and everything of it that nobody needs to read it (CSD-091 section 2.5). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -124,27 +110,6 @@ private fun Id(label: String, value: String, tag: String) {
         }
         TextButton(onClick = { copyToClipboard(value) }, modifier = Modifier.testableClickable("btn_chat_details_copy_$tag") { copyToClipboard(value) }) {
             Text(localizedString("mobile.common_copy"), color = t.brand)
-        }
-    }
-}
-
-/** A picture's safe copy, whole. Where it doesn't come, the page closes by itself: the message still has its small one. */
-@Composable
-fun ChatWholePicture(pictures: ChatPictures, id: String, name: String, onClose: () -> Unit) {
-    val t = CirisTheme.tokens
-    var image by remember(id) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(id) { image = pictures.whole(id); if (image == null) onClose() }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(t.ground).testable("sheet_chat_picture", name)) {
-            Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(name, fontSize = 14.sp, maxLines = 1, color = t.ink, modifier = Modifier.weight(1f))
-                TextButton(onClick = onClose, modifier = Modifier.testableClickable("btn_chat_picture_close") { onClose() }) { Text(localizedString("common_close"), color = t.brand) }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
-                val here = image
-                if (here == null) Text(localizedString("mobile.state_loading"), color = t.dim)
-                else Image(here, contentDescription = name, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-            }
         }
     }
 }

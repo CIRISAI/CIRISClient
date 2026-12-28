@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.files
 
+import ai.ciris.mobile.shared.ceg.timeHere
 import ai.ciris.mobile.shared.ceg.shortKey
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.models.drive.CopiesLine
@@ -50,7 +51,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -357,7 +358,7 @@ private fun ReportRowV62(device: ReportingDevice, key: String) {
         ReportState.UNKNOWN -> localizedString("mobile.files_custody_v62_state_unknown")
     }
     val reported = device.at?.let {
-        localizedString("mobile.files_custody_reported_at", "at", it.take(16).replace('T', ' '))
+        localizedString("mobile.files_custody_reported_at", "at", timeHere(it))
     }
     ItemRow(
         glyph = GlyphName.DEVICES,
@@ -387,14 +388,14 @@ private fun DeviceRow(device: CustodyDevice, key: String, receiptsSupported: Boo
     val holdsText = when (holds) {
         Holds.Here -> localizedString("mobile.files_custody_holds_here")
         is Holds.Received -> holds.at?.let {
-            localizedString("mobile.files_custody_holds_received_at", "at", it.take(16).replace('T', ' '))
+            localizedString("mobile.files_custody_holds_received_at", "at", timeHere(it))
         } ?: localizedString("mobile.files_custody_holds_received")
         Holds.None -> localizedString("mobile.files_custody_holds_none")
         Holds.Unknown -> localizedString("mobile.files_custody_holds_unknown")
     }
     // A remote device's own report (custody:ack:v1, CC 3.1.3.3), when one has arrived.
     val reported = device.reportedAt?.let {
-        localizedString("mobile.files_custody_reported_at", "at", it.take(16).replace('T', ' '))
+        localizedString("mobile.files_custody_reported_at", "at", timeHere(it))
     }
     val canOpenText = when (device.canOpen) {
         true -> localizedString("mobile.files_custody_can_open_yes")

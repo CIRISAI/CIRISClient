@@ -46,7 +46,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,8 +57,9 @@ import androidx.compose.ui.unit.dp
 
 /** The providers shown as answers; the rest of [SETUP_LLM_PROVIDERS] sit behind "Another provider". */
 internal fun topProviders(platform: Platform = getPlatform()): List<String> = buildList {
-    add(if (onDeviceModelOffered(platform)) LOCAL_ON_DEVICE_PROVIDER_ID else "local")
+    if (!onDeviceModelOffered(platform)) add("local")
     addAll(listOf("openai", "anthropic", "google", "openrouter"))
+    if (onDeviceModelOffered(platform)) add(LOCAL_ON_DEVICE_PROVIDER_ID)
 }
 
 /** The card's name for the model on this device (CSD-083 `provider: on_device`). */
@@ -87,23 +88,28 @@ private val PROVIDER_TEXTS = listOf(
 /**
  * The answers of the provider question (CSD-083 `agent_provider`), [text] resolving a key. The model on this device
  * stays an answer where the device runs one, and while [onDeviceEnabled] is false (the owner's ruling of 2026-12-13,
- * [ON_DEVICE_INFERENCE_ENABLED]) it is drawn disabled with its reason beside it (`txt_setup_agent_on_device_not_yet`).
+ * [ON_DEVICE_INFERENCE_ENABLED]) it is drawn disabled with its reason beside it (`txt_setup_agent_on_device_not_yet`)
+ * and without what it would give and cost: praise under a closed answer reads as an offer. It is always the last one, after
+ * "Another provider" (Eric, 2026-12-26).
  */
 internal fun providerOptions(
     top: List<String>,
     names: Map<String, String>,
     text: (String) -> String,
     onDeviceEnabled: Boolean = ON_DEVICE_INFERENCE_ENABLED,
-): List<ChoiceOption> = top.map { id ->
+): List<ChoiceOption> = top.filter { it != LOCAL_ON_DEVICE_PROVIDER_ID }.map { id ->
     when (id) {
-        LOCAL_ON_DEVICE_PROVIDER_ID -> ChoiceOption(
-            providerMember(id), text("mobile.setup_agent_on_device"), cost = text("mobile.setup_agent_on_device_cost"),
-            unavailable = onDeviceNotYet(onDeviceEnabled)?.let(text), unavailableTag = SetupTags.ON_DEVICE_NOT_YET,
-        )
         "local" -> ChoiceOption(id, text("mobile.setup_agent_ollama"), cost = text("mobile.setup_agent_ollama_cost"))
         else -> ChoiceOption(id, names[id] ?: id)
     }
-} + ChoiceOption(OTHER, text("mobile.setup_agent_other_provider"))
+} + ChoiceOption(OTHER, text("mobile.setup_agent_other_provider")) + listOfNotNull(
+    onDeviceNotYet(onDeviceEnabled).let { closed ->
+        ChoiceOption(
+            ON_DEVICE_MEMBER, text("mobile.setup_agent_on_device"), cost = if (closed == null) text("mobile.setup_agent_on_device_cost") else null,
+            unavailable = closed?.let(text), unavailableTag = SetupTags.ON_DEVICE_NOT_YET,
+        )
+    }.takeIf { LOCAL_ON_DEVICE_PROVIDER_ID in top },
+)
 
 /**
  * "Another provider" picked (CSD-083 `other_provider`): the agent's `other`, unless a provider behind it is already chosen

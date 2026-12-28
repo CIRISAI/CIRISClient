@@ -301,3 +301,9 @@ private fun trimNumber(v: Double): String {
     val s = v.toString()
     return if (s.endsWith(".0")) s.dropLast(2) else s
 }
+
+/** [asserted] (`2026-12-25T10:05:00Z`) as day and time where the person is: `2026-12-25 11:05`. What can't be read as a time stands as it came. */
+fun timeHere(asserted: String, zone: TimeZone = TimeZone.currentSystemDefault()): String = runCatching {
+    val t = Instant.parse(asserted.trim()).toLocalDateTime(zone)
+    "${t.date} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+}.getOrElse { asserted.take(16).replace('T', ' ') }

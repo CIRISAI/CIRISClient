@@ -209,7 +209,9 @@ class SuppliedSharePicker(private val real: SharePicker, private val supplied: S
     override fun pick(choice: ShareChoice?, onSource: (VideoSource?) -> Unit) {
         if (choice?.id != SuppliedMedia.SCREEN_CHOICE_ID) return real.pick(choice, onSource)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        when (val r = supplied.video(SuppliedKind.SCREEN, scope, SuppliedMedia.SCREEN_MAX_W, SuppliedMedia.SCREEN_MAX_H)) {
+        // Where this device can send large pictures the clip comes at its own size, and the call makes it fit.
+        val (w, h) = if (largeVideoCodecs().isEmpty()) SuppliedMedia.SCREEN_MAX_W to SuppliedMedia.SCREEN_MAX_H else VideoStep.P2160.longSide to VideoStep.P2160.longSide
+        when (val r = supplied.video(SuppliedKind.SCREEN, scope, w, h)) {
             is Supply.Ready -> onSource(r.source)
             // Refused (said in refusals, and so on the screen's tag), or gone since the list was drawn.
             else -> onSource(null)

@@ -100,6 +100,21 @@ class HeldSignInTest {
         return until("apply settled") { it.apply.phase != ApplyPhase.RUNNING && it.apply.phase != ApplyPhase.NOT_STARTED }.apply
     }
 
+    /** A Mac that can't draw Apple's own button offers no Apple: there is none of ours in its place. */
+    @Test
+    fun aMacThatCannotDrawApplesButtonLeavesAppleOut() = runBlocking {
+        val (mac, _) = rig(webHold = listOf("google", "apple"), providers = signInProvidersOn(SignInPlatform.MACOS))
+        mac.readSignin()
+        assertEquals(listOf("apple", "google"), mac.state.value.webHoldProviders)
+        mac.leaveOutApple()
+        assertEquals(listOf("google"), mac.state.value.webHoldProviders)
+        mac.startHeldSignIn("apple") { opened += it; true }
+        assertTrue(opened.isEmpty(), "a sign-in that isn't offered opened the browser")
+        val (appleOnly, _) = rig(webHold = listOf("apple"), providers = signInProvidersOn(SignInPlatform.MACOS))
+        appleOnly.readSignin(); appleOnly.leaveOutApple()
+        assertNull(appleOnly.state.value.webHoldProvider, "the local form then")
+    }
+
     // csd-case: CSD-083 signin_read=ok
     @Test
     fun theHeldSignInIsOfferedFromWebHoldAndNothingElse() = runBlocking {

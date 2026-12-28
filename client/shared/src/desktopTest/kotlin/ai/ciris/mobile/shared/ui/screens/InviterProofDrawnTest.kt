@@ -162,12 +162,12 @@ class InviterProofDrawnTest {
     fun whatBecameOfASentInvitationIsSaid() {
         val said = Recorded079.firstOf("sent-declined", "invites", GroupInvite.serializer())
         assertEquals(InviteState.DECLINED to InviteState.JOINED, said.state to Recorded079.firstOf("sent-joined", "invites", GroupInvite.serializer()).state)
-        val sent = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { said.copy(proposalId = it, inviteeKeyId = "k-$it", state = it) }
-        fun pending(edition: NodeEdition): Map<String, String?> {
+        val rows = listOf(InviteState.PENDING, InviteState.DECLINED, InviteState.EXPIRED, InviteState.JOINED).map { said.copy(proposalId = it, inviteeKeyId = "k-$it", state = it) }
+        fun pending(edition: NodeEdition, sent: List<GroupInvite> = rows, joiningOpen: Boolean = false): Map<String, String?> {
             drawn.clear()
             return FirstRunKit.Scene(420, 900, 1f) {
                 FirstRunKit.Themed {
-                    Column { PendingInvites(GroupInvitesRead.Loaded(sent, null), null, quorum = true, busy = false, nameOf = { "Someone" }, edition = edition, onWithdraw = {}, onSeat = null) }
+                    Column { PendingInvites(GroupInvitesRead.Loaded(sent, null), null, quorum = true, busy = false, nameOf = { "Someone" }, edition = edition, onWithdraw = {}, onSeat = null, joiningOpen = joiningOpen, onInviteAgain = {}) }
                 }
             }.use { it.frames(4); drawn.mapValues { b -> b.value.text } }
         }
@@ -175,6 +175,29 @@ class InviterProofDrawnTest {
         for ((id, said) in mapOf("pending" to "Invited: waiting for them to accept", "declined" to "Declined", "expired" to "Expired", "joined" to "Joined")) {
             assertEquals(said, now["txt_layer_family_pending_status.$id"])
         }
+        // Accepted, and not in yet: for their turn or for the members, one true sentence, no date and no "Expired", whatever date came with it.
+        val yes = pending(NodeEdition.EDITION_2, sent = listOf(rows[0].copy(proposalId = "yes", state = InviteState.ACCEPTED, expiresAt = "2020-01-01T00:00:00Z")), joiningOpen = true)
+        assertEquals("Accepted: waiting to be let in", yes["txt_layer_family_pending_status.yes"])
+        assertFalse(yes.keys.any { it.startsWith("invitation_expires_") } || yes.values.any { "xpire" in it.orEmpty() || "can't start" in it.orEmpty() }, "$yes")
+        assertEquals("Accepted: waiting for the members to sign", pending(NodeEdition.EDITION_1, sent = listOf(rows[0].copy(proposalId = "yes", state = InviteState.ACCEPTED)))["txt_layer_family_pending_status.yes"])
+        // A yes that can't be used any more, with "pending" or "expired": said as that, with no date, and a new invitation within reach. By this member alone.
+        val lapsed = listOf(InviteState.PENDING, InviteState.EXPIRED, InviteState.JOINED, InviteState.DECLINED, InviteState.ACCEPTED).map { rows[0].copy(proposalId = "was-$it", inviteeKeyId = "k-$it", state = it, acceptedLapsed = true, expiresAt = "2030-01-01T00:00:00Z") }
+        val back = pending(NodeEdition.EDITION_2, sent = lapsed)
+        for (state in listOf("pending", "expired")) {
+            assertEquals("This person had accepted, but isn't in the group. Invite them again.", back["txt_layer_family_pending_status.was_$state"])
+            assertTrue("btn_invitation_again_was_$state" in back, "${back.keys}")
+        }
+        assertEquals(listOf("Joined", "Declined", "Accepted: waiting to be let in"), listOf("joined", "declined", "accepted").map { back["txt_layer_family_pending_status.was_$it"] })
+        assertEquals(2, back.keys.count { it.startsWith("btn_invitation_again_") }); assertFalse(back.keys.any { it.startsWith("invitation_expires_") }, "$back")
+        assertEquals(back["txt_layer_family_pending_status.was_pending"], pending(NodeEdition.EDITION_2, sent = lapsed, joiningOpen = true)["txt_layer_family_pending_status.was_pending"], "also while another joining is decided")
+        // An older server doesn't say it, and nothing is made of that.
+        assertFalse(now.keys.any { it.startsWith("btn_invitation_again_") })
+        // While somebody else's joining is decided, whoever has accepted after them may not be listed as that yet: nobody is said not to have.
+        val meanwhile = pending(NodeEdition.EDITION_2, joiningOpen = true)
+        assertEquals("Invitation sent. They join only if they accept.", meanwhile["txt_layer_family_pending_status.pending"])
+        assertEquals(now - "txt_layer_family_pending_status.pending", meanwhile - "txt_layer_family_pending_status.pending", "the others are said as ever")
+        assertEquals("No sent invitation is listed here. Someone you invited shows up once they accept.", pending(NodeEdition.EDITION_2, sent = emptyList())["state_layer_family_roster__empty"])
+        assertFalse("state_layer_family_roster__empty" in pending(NodeEdition.EDITION_2, sent = emptyList(), joiningOpen = true))
         assertFalse(now.keys.any { it.startsWith("btn_invitation_withdraw") }, "a sent invitation can't be taken back")
         val before = pending(NodeEdition.EDITION_1)
         assertTrue("row_layer_family_pending.pending" in before)

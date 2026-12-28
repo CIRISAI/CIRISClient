@@ -126,7 +126,8 @@ the code, and no sentence about this device's data uses them.
 3. Each confirm says what goes (the chats, groups and contacts by name, and that
    the people in them aren't told), what stays and what comes next, that nothing
    outside CIRIS is touched ("Your other apps and files are not affected."),
-   and that it can't be undone. Nobody reads "erase this device": on a phone
+   and that it can't be undone. On an iPhone both also say what the app does
+   next: "CIRIS closes afterwards. Open it again to set it up.". Nobody reads "erase this device": on a phone
    that is the phone.
 4. "Everything" is a promise. Whatever stays after Erase everything is said
    right under its name on the page, and in its confirm (`txt_data_erase_all_stays`,
@@ -164,8 +165,9 @@ holds ends in one step at every door (`AppSession.kt`, `forgetEndedSession`):
 * *in memory*, everything: the wizard and the step it had reached, chats,
   contacts and the requests still being sent, calls, trust, approvals, the
   session. The next session of the app begins on the startup screen, once, and
-  the wizard on its first step. On Android the restart of the process does this;
-  on an iPhone and a computer the app does it without closing;
+  the wizard on its first step. On Android the restart of the process does this,
+  on an iPhone the app's next opening (or, from the sign-in screen, the app
+  without closing), and on a computer the app does it without closing;
 * *kept on the device by this app*: the session and remember tokens, how the
   person signed in, whether sign-in is asked every time, their name, the AI
   provider's key and choices, the approvals already announced, the servers
@@ -175,6 +177,21 @@ holds ends in one step at every door (`AppSession.kt`, `forgetEndedSession`):
   back to the same CIRIS ID (CSD-083); after Erase everything, nothing.
   An act on a CIRIS on another machine ends the session with it and leaves the
   rest of what this device keeps.
+
+**Whether the app closes.** The node ends its own process 0.8 seconds after its
+answer to either act (CIRISServer `src/system_data.rs`, `exit_after_response`).
+
+| where | what the app does | what the confirm says |
+|---|---|---|
+| an iPhone, this page | the node runs in the app, so the app closes, and nothing opens it again | "CIRIS closes afterwards. Open it again to set it up." (`mobile.data_closes_iphone`, in the second fact of both confirms, `closesAfterwards`) |
+| Android, this page | the app goes too and opens again by itself: a tenth of a second after the answer it asks the system to start it and ends its process (`AppRestarter`). From the code; not measured on a phone | nothing |
+| a phone, the sign-in screen's Erase everything | the app erases, not the node. An iPhone stays in the app and goes to Startup; Android opens itself again. From the code; not measured on a phone | nothing |
+| a computer | the window stays; the node is started again | nothing |
+
+Since server 0.7.10 both answers carry `data.process_ends`. A node that does not
+send it does the same, and the answer comes after the press, so it does not
+decide the sentence. The sentence goes only for a node that says beforehand, by a
+feature, that its process stays (CIRISServer#1144).
 
 One node runs in one home. A stop this app asked for holds back the supervisor,
 which starts CIRIS again when it has died, until the start that follows has
@@ -475,8 +492,8 @@ an act that is still out, and a Start over or an Erase everything nobody answere
 * What the read of the canonical peer came to. The code draws one of three lines: the peer's trust, that none is named
   yet (the device's answer), or that it couldn't be read. The model draws the three together under the loaded settings and
   carries no peer. On edition 2 no peer is read and none of the three is drawn (`readsCommunityPeer`).
-* **An app that could not go on by itself.** After a Start over or an Erase everything that the device did, a phone's app
-  restarts itself. If that fails, the page says so under `data_error` in the words of a restart that did not come back
+* **An app that could not go on by itself.** After a Start over or an Erase everything that the device did, Android's app
+  restarts itself and an iPhone's closes (section 1.1). If that fails, the page says so under `data_error` in the words of a restart that did not come back
   (`mobile.data_start_over_not_back` or `mobile.data_erase_all_not_back`, and what to do). The model leaves the page on every answered act.
 * **The capture block is modelled as the edition 2 build draws it.** On edition 1 and when the edition is not
   read, the same tags are drawn from the agent's `consent_given`, and the switch writes
@@ -1085,7 +1102,9 @@ never a version.
   - a refusal: nothing was erased (section 1.1);
   - an empty or absent list: the restart, as before.
 * *After the restart* (`ResetCheck`, armed when the act is answered, with the
-  session from before kept in secure storage until the check). Once the node
+  session from before kept in secure storage until the check, and with it the
+  device that issued it: the session is sent to that device only, and where it
+  isn't known the check could not be made). Once the node
   says whether this is a first run, the old session is asked about
   (`GET /v1/auth/me`). Then:
   - a first run and the old session refused: "Starting over is done. This

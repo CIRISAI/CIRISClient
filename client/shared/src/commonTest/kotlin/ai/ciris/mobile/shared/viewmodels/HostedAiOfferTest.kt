@@ -105,4 +105,24 @@ class HostedAiOfferTest {
         google.enableCirisServices()
         assertEquals(listOf("enable"), sent)
     }
+
+    /** The node's order says nothing, a platform's rule narrows it, and the owner's own way stands first. */
+    @Test
+    fun theSignInsThatAreDrawn() {
+        val mac = signInProvidersOn(SignInPlatform.MACOS); val pc = signInProvidersOn(SignInPlatform.DESKTOP_OTHER)
+        assertEquals(listOf("apple", "google"), signInsToOffer(listOf("google", "Apple", "discord"), mac))
+        assertEquals(listOf("google", "apple"), signInsToOffer(listOf("apple", "google"), mac, owner = "Google"))
+        assertEquals(listOf("apple", "google"), signInsToOffer(listOf("apple", "google"), mac, owner = null))
+        assertEquals(listOf("google"), signInsToOffer(listOf("apple", "google"), pc, owner = "apple"))
+        assertEquals(emptyList(), signInsToOffer(null, mac))
+    }
+
+    /** `web_login` is the node's word; an older one says it with `web_hold`; one that says neither is not one that offers none. */
+    @Test
+    fun whatTheNodeCanCompleteIsReadInOnePlace() {
+        assertEquals(listOf("apple"), SigninState(webLogin = listOf("apple"), webHold = listOf("google")).browserLogins)
+        assertEquals(emptyList(), SigninState(webLogin = emptyList(), webHold = listOf("google")).browserLogins)
+        assertEquals(listOf("google"), SigninState(webHold = listOf("google")).browserLogins)
+        assertEquals(null, SigninState().browserLogins)
+    }
 }

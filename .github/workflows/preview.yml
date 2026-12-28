@@ -475,6 +475,8 @@ jobs:
           src=client/shared/build/fataar/shared-release-fat.aar
           test -f "$src" || { echo "::error::no fat AAR at $src"; exit 1; }
           cp "$src" "mobile/ciris-client-$version.aar"
+          # The libraries it expects in the app that takes it, one group:name:version per line (:shared:aarDeps).
+          cp "$src.deps.txt" "mobile/ciris-client-$version.aar.deps.txt"
           python3 packaging/check_aar.py "mobile/ciris-client-$version.aar"
 
       - uses: actions/upload-artifact@v4

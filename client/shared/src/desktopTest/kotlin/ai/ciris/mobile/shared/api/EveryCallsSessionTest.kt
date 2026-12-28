@@ -108,7 +108,7 @@ class EveryCallsSessionTest {
         assertEquals(setOf("127.0.0.1"), remembered.map { it.url.host }.toSet())
 
         // The test sees what it asks about: the calls went out, to both devices, and each was handed its own session.
-        for ((f, n) in sent) if (n == 0 && (f in naming || f !in calls)) silent += f.name
+        for ((f, n) in sent) if (n == 0 && (f in naming || f !in calls) && f.name != "hasChatSize") silent += f.name // hasChatSize only reads what `served` was told
         assertEquals(emptyList(), silent.sorted(), "these name a device and sent nothing here")
         assertTrue(naming.size > 150, "${naming.size} functions name a device")
         for ((session, host) in issuer) devices.carried.count { it.session == session && it.url.host == host }.let { assertTrue(it > 50, "$it to $host") }

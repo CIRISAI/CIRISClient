@@ -7,7 +7,7 @@
  "card": "CSD-134",
  "surface": "call",
  "registry_draft": 7,
- "distinct_states": 2467322,
+ "distinct_states": 2546762,
  "context": [
   "window"
  ],
@@ -229,7 +229,9 @@
       "in_other_call",
       "member_waits",
       "members_wait",
-      "talking_muted"
+      "talking_muted",
+      "nobody_can_show",
+      "older_device"
      ]
     }
    },
@@ -282,7 +284,7 @@
   "device_fault": "access.device = lacks_audio or (access.device = lacks_video and call.line != video_limited)",
   "asks_line": "call.line in [new_call_wanted, talking_muted]",
   "share_notice": "shared in [refused, not_known, stop_unconfirmed]",
-  "late_line": "call.line in [video_limited, own_withheld, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]",
+  "late_line": "call.line in [video_limited, nobody_can_show, own_withheld, older_device, must_update, in_other_call, member_waits, members_wait, paused, path_restored, departed]",
   "device_shown": "not first_line or panel = more",
   "asks_shown": "not device_fault or panel = more",
   "share_shown": "not (first_line or device_fault or asks_line) or panel = more",
@@ -856,6 +858,18 @@
    }
   },
   {
+   "id": "nobody_can_show",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = nobody_can_show and late_shown",
+   "tags": {
+    "root": "txt_call_nobody_can_show"
+   }
+  },
+  {
    "id": "own_withheld",
    "primitive": "FieldRow",
    "bound_to": {
@@ -865,6 +879,18 @@
    "present": "in_call and call.line = own_withheld and late_shown",
    "tags": {
     "root": "txt_call_own_withheld"
+   }
+  },
+  {
+   "id": "older_device",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "call"
+   },
+   "per": null,
+   "present": "in_call and call.line = older_device and late_shown",
+   "tags": {
+    "root": "txt_call_older_device"
    }
   },
   {
@@ -1143,6 +1169,26 @@
    "present": "video_ok and access.device = no_share and panel = more",
    "tags": {
     "root": "txt_call_share_unavailable_here"
+   }
+  },
+  {
+   "id": "share_one",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "video_ok and call.line = picture and panel = more",
+   "tags": {
+    "root": "txt_call_share_one"
+   }
+  },
+  {
+   "id": "sent_size",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "has_camera and access.device != lacks_video and panel = more",
+   "tags": {
+    "root": "txt_call_sent_size"
    }
   },
   {

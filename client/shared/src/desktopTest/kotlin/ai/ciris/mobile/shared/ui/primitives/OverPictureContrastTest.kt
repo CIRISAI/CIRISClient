@@ -64,7 +64,7 @@ class OverPictureContrastTest {
     }
 
     /** One colour, as a camera pointed at a lamp gives it. */
-    private fun plain(argb: Int) = Bitmap().apply { allocN32Pixels(64, 48); erase(argb) }.asComposeImageBitmap()
+    private fun plain(argb: Int) = Bitmap().apply { allocN32Pixels(64, 48); erase(argb) }.asComposeImageBitmap().let { androidx.compose.ui.graphics.painter.BitmapPainter(it) }
 
     @Test
     fun theTopLineAndTheControlsReadOverAWhitePictureThatFillsThePage() {

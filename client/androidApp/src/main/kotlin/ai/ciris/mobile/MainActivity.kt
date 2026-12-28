@@ -259,15 +259,15 @@ class MainActivity : ComponentActivity() {
      * An intent for an Activity that is already on top (CIRISClient#459).
      *
      * The manifest declares this Activity `singleTop`, so an intent that used
-     * to create a second copy arrives here and the screen stays as it is. Every
-     * intent that reaches this Activity today asks for exactly that:
+     * to create a second copy arrives here and the screen stays as it is. What
+     * reaches this Activity today:
      *
      * - the launcher icon (MAIN/LAUNCHER) and the foreground-service
      *   notification (`PythonRuntimeService.createNotification`) carry nothing;
-     * - a task notification (`ScheduledTaskNotifications`) carries
-     *   `navigate_to` and `task_id`, and `OAuthCallbackActivity` carries
-     *   `oauth_code` and `oauth_error`. Nothing in this app reads any of the
-     *   four, here or in `onCreate`, so nothing is lost by not reading them now;
+     * - a notification (`ScheduledTaskNotifications`) carries `navigate_to`, which the library
+     *   hears by itself, here and at the start (`NotificationTapsHost`, CIRISClient#676), and
+     *   `task_id`; `OAuthCallbackActivity` carries `oauth_code` and `oauth_error`. Nothing in
+     *   this app reads those three, here or in `onCreate`;
      * - `AppRestarter` clears the task and kills the process, so its intent
      *   reaches `onCreate` of a new process and never comes here.
      *
@@ -683,8 +683,10 @@ class MainActivity : ComponentActivity() {
         backendSupervisor.onResumed()
     }
 
-    override fun onPause() {
-        super.onPause()
+    // Stopped, not paused: a question of the system over the page pauses it, and the app is not away then. What follows a
+    // pause alone draws nothing over a page that works (CSD-080).
+    override fun onStop() {
+        super.onStop()
         backendSupervisor.onBackgrounded()
     }
 

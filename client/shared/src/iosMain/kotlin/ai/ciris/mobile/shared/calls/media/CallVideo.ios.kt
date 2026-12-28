@@ -2,12 +2,15 @@
 
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.calls.media.camera.ciris_frame_receiver
 import kotlinx.cinterop.*
 // Wildcards on purpose, as in QrScanner.ios.kt: some AVCaptureDevice class
 // methods come from Objective-C categories.
 import platform.AVFoundation.*
 import platform.CoreFoundation.CFRetain
 import platform.CoreMedia.*
+import platform.CoreVideo.CVPixelBufferGetHeight
+import platform.CoreVideo.CVPixelBufferGetWidth
 import platform.CoreVideo.kCVPixelBufferPixelFormatTypeKey
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.NSLock
@@ -60,7 +63,9 @@ internal fun captureOrientationFor(device: UIDeviceOrientation): AVCaptureVideoO
 
 /** Drops frames that come sooner than 1/fps after the last one kept. */
 private class FrameThrottle(fps: Int) {
-    private val intervalUs = 1_000_000L / fps.coerceAtLeast(1)
+    @kotlin.concurrent.Volatile
+    var fps: Int = fps
+    private val intervalUs get() = 1_000_000L / fps.coerceAtLeast(1)
     private var lastUs = Long.MIN_VALUE
 
     fun take(nowUs: Long): Boolean {
@@ -75,9 +80,41 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
     override val kind = VideoKind.CAMERA
     private val lock = NSLock()
     private var session: AVCaptureSession? = null
-    private var delegate: CameraDelegate? = null
+    private var frames: CameraFrames? = null
+
+    /** iOS holds this weakly, so it is kept here; it holds [frames], and [stop] lets both go. */
+    private var receiver: AVCaptureVideoDataOutputSampleBufferDelegateProtocol? = null
+    private var output: AVCaptureVideoDataOutput? = null
     private var turned: Any? = null
     private val queue = dispatch_queue_create("ai.ciris.call.camera", null)
+    private val throttle = FrameThrottle(fps)
+
+    /** 1080 lines and no more until 2160 has been seen on a real phone (CSD-134 §2.9): the front camera of every iPhone here gives them. */
+    override val largest: VideoSize? get() = if (largeVideoCodecs().isEmpty()) null else VideoSize(1920, 1080)
+
+    /** Another size of the same camera, while it runs: what the call can't use is not taken, for the battery's sake. */
+    override fun wish(box: VideoBox) {
+        if (largest == null) return
+        val lines = minOf(box.longSide, box.shortSide)
+        val preset = when {
+            lines >= 1080 -> AVCaptureSessionPreset1920x1080
+            lines >= 720 -> AVCaptureSessionPreset1280x720
+            else -> AVCaptureSessionPreset640x480
+        }
+        lock.lock()
+        val s = session
+        lock.unlock()
+        if (s == null) return
+        // Off the capture queue's own callback, where this is called from.
+        dispatch_async(queue) {
+            if (s.sessionPreset != preset && s.canSetSessionPreset(preset)) {
+                s.beginConfiguration()
+                s.sessionPreset = preset
+                s.commitConfiguration()
+            }
+            throttle.fps = if (lines >= 720) 30 else fps
+        }
+    }
 
     override fun start(onFrame: (VideoFrame) -> Unit) {
         lock.lock()
@@ -99,8 +136,9 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
             val formatKey = CFBridgingRelease(CFRetain(kCVPixelBufferPixelFormatTypeKey))
             output.videoSettings = mapOf(formatKey to NSNumber(unsignedInt = PIXEL_NV12_VIDEO))
             output.alwaysDiscardsLateVideoFrames = true
-            val d = CameraDelegate(FrameThrottle(fps), onFrame)
-            output.setSampleBufferDelegate(d, queue)
+            val f = CameraFrames(throttle, onFrame)
+            val rx = ciris_frame_receiver { f.take(it) }
+            output.setSampleBufferDelegate(rx, queue)
             if (!s.canAddOutput(output)) { s.commitConfiguration(); return }
             s.addOutput(output)
             val connection = output.connectionWithMediaType(AVMediaTypeVideo)
@@ -109,7 +147,9 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
             connection?.videoOrientation = AVCaptureVideoOrientationPortrait
             s.commitConfiguration()
             session = s
-            delegate = d
+            frames = f
+            receiver = rx
+            this.output = output
             // The device is turned mid-call: the capture turns with it, so the picture
             // sent stays upright (it used to stay portrait, sideways in landscape). The
             // frames then change shape, which the call answers with a keyframe.
@@ -140,37 +180,47 @@ private class IosCameraSource(private val fps: Int) : VideoSource {
         try {
             val s = session ?: return
             session = null
-            delegate?.stopped = true
-            delegate = null
+            frames?.stopped = true
+            frames = null
+            val out = output
+            val rx = receiver
+            output = null
+            receiver = null
             turned?.let {
                 NSNotificationCenter.defaultCenter.removeObserver(it)
                 dispatch_async(dispatch_get_main_queue()) { UIDevice.currentDevice.endGeneratingDeviceOrientationNotifications() }
             }
             turned = null
-            dispatch_async(queue) { s.stopRunning() }
+            // On the pictures' own queue, so none is on its way when the receiver is taken off, and it lives until then.
+            dispatch_async(queue) {
+                s.stopRunning()
+                if (rx != null) out?.setSampleBufferDelegate(null, null)
+            }
         } finally {
             lock.unlock()
         }
     }
 }
 
-private class CameraDelegate(
+/** What becomes of each camera picture. iOS never holds or asks this Kotlin object, only what [ciris_frame_receiver] makes: camera.def says why. */
+private class CameraFrames(
     private val throttle: FrameThrottle,
     private val onFrame: (VideoFrame) -> Unit,
-) : NSObject(), AVCaptureVideoDataOutputSampleBufferDelegateProtocol {
+) {
+    @kotlin.concurrent.Volatile
     var stopped = false
 
-    override fun captureOutput(
-        output: AVCaptureOutput,
-        didOutputSampleBuffer: CMSampleBufferRef?,
-        fromConnection: AVCaptureConnection,
-    ) {
+    fun take(sampleBuffer: CMSampleBufferRef?) {
         if (stopped) return
-        val sb = didOutputSampleBuffer ?: return
+        val sb = sampleBuffer ?: return
         val now = nowUs()
         if (!throttle.take(now)) return
         val image = CMSampleBufferGetImageBuffer(sb) ?: return
-        pixelBufferToI420(image, timestampUs = now)?.let(onFrame)
+        // Large pictures go to the encoder in the camera's own form; read pixel by pixel they would take longer than they have.
+        val large = CVPixelBufferGetWidth(image).toInt() * CVPixelBufferGetHeight(image).toInt() > 640 * 480
+        val frame = (if (large) pixelBufferToPairs(image, timestampUs = now) else null) ?: pixelBufferToI420(image, timestampUs = now) ?: return
+        // Asked again: the camera may have been closed while the picture was read.
+        if (!stopped) onFrame(frame)
     }
 }
 

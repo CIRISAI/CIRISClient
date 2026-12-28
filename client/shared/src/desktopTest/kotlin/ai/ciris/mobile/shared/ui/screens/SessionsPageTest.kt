@@ -236,6 +236,8 @@ class SessionsPageTest {
             assertEquals(state, text("txt_sessions_current_state"))
             assertFalse("btn_return_to_work" in on, state)
         }
+        // Some AI assistants send the state in small letters: it is the same word of the bundle.
+        drawn(held("work")) { assertEquals("WORK", text("txt_sessions_current_state")) }
         drawn(held("DREAM")) {
             press("btn_return_to_work")
             press("btn_confirm_session")

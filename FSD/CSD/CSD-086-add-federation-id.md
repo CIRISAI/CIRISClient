@@ -111,7 +111,7 @@ fields:
     use: emit
     type: bool
     example: true
-    renders: "the same first-class announce decision the wizard makes: announcing is what unlocks sending traces and joining communities. The trace opt-in itself is NOT offered here (AnnounceDecisionCard showTraceOptIn=false): it is the Data card's write, and this screen points at it"
+    renders: "the same first-class announce decision the wizard makes. On: everyone in the federation can see that this device belongs to the federation ID, and not the name; whoever knows the ID finds the person through it. Off: the device isn't listed publicly and is reached with the person's code, directly or through a relay. Groups don't need it (private groups of three unlisted people were tried by CIRISServer on 0.7.10, 2026-12-27), and of traces the sentences say nothing, because that was not tried. The trace opt-in itself is NOT offered here (AnnounceDecisionCard showTraceOptIn=false): it is the Data card's write, and this screen points at it"
     tag: toggle_announce_ownership
   - ceg: x_private:traces_elsewhere
     use: display-only
@@ -188,7 +188,7 @@ local:
   # the error line Manage Nodes draws.
   announce_result: {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
 reads:
-  # GET /v1/setup/owned-nodes, at LOCAL_NODE_URL, no session (CIRISServer v0.7.5 src/auth/bootstrap.rs:1753-1771,
+  # GET /v1/setup/owned-nodes, at LOCAL_NODE_URL, with the person's session where that address issued it, else without (CIRISServer v0.7.5 src/auth/bootstrap.rs:1753-1771,
   # routed at :1867 behind auth::loopback::require_loopback, :1884-1888). Read from source.
   #   listed: 200 {owner, nodes} (:1771). `owner` is the key id of the owner binding the node reads, null when it reads
   #     none: an unclaimed node, a node owned the legacy way (a ROOT account and no binding), or an ambiguous reading
@@ -455,8 +455,7 @@ The trace opt-in, `PUT /v1/my-data/accord-settings`, is CIRISAgent-only
 `/v1/my-data/lens-identifier`), so on a run-without-AI install (CSD-083) it has
 no host. This screen therefore neither writes it nor shows its toggle
 (`AnnounceDecisionCard(showTraceOptIn = false)`). What remains is the announce
-decision, which is the node's and which announcing traces depends on. No
-upstream ask on this card.
+decision, which is the node's. No upstream ask on this card.
 
 ## 4. Flow (how)
 

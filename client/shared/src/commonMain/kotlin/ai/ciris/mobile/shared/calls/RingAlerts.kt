@@ -122,6 +122,14 @@ object RingPattern {
         val s = samples(from, count)
         return ByteArray(count * 2) { i -> if (i % 2 == 0) (s[i / 2].toInt() and 0xFF).toByte() else (s[i / 2].toInt() shr 8).toByte() }
     }
+
+    /** The same with a WAV head, made in memory, for a player that takes a file. */
+    fun wav(count: Int): ByteArray {
+        fun le(v: Int, n: Int) = ByteArray(n) { i -> (v shr (8 * i)).toByte() }
+        fun s(t: String) = t.encodeToByteArray()
+        return s("RIFF") + le(36 + count * 2, 4) + s("WAVEfmt ") + le(16, 4) + le(1, 2) + le(1, 2) + le(SAMPLE_RATE, 4) + le(SAMPLE_RATE * 2, 4) + le(2, 2) + le(16, 2) +
+            s("data") + le(count * 2, 4) + bytes(0, count)
+    }
 }
 
 /**

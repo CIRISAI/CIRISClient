@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.arrowOn
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.ceg.messageTime
@@ -63,6 +64,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Send
 import ai.ciris.mobile.shared.ui.icons.*
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1414,7 +1417,7 @@ private fun PendingDeferralsBanner(
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = "→",
+            text = arrowOn(),
             fontSize = 14.sp,
             color = Color(0xFF2563EB)
         )
@@ -1485,7 +1488,7 @@ private fun SystemWarningBanner(
         if (warning.actionUrl != null) {
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = "→",
+                text = arrowOn(),
                 fontSize = 14.sp,
                 color = textColor
             )

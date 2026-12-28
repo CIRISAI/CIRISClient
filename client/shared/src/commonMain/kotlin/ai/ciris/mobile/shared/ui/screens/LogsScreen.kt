@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.LeftToRight
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.LogOrigin
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -235,7 +238,8 @@ fun LogsScreen(
                         )
                     }
                 } else {
-                    LazyColumn(
+                    // A log is laid out as the program wrote it, in every language.
+                    LeftToRight { LazyColumn(
                         state = listState,
                         modifier = Modifier
                             .fillMaxSize()
@@ -252,7 +256,7 @@ fun LogsScreen(
                                 }
                             )
                         }
-                    }
+                    } }
                 }
             }
 

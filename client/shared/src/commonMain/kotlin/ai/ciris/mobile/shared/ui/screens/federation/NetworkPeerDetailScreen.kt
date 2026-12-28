@@ -48,6 +48,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -641,6 +643,7 @@ private fun SasVerifySection(
                     label = localizedString("network.peer_detail.sas_digits_label"),
                     value = sasDigitsGrouped(read.sas.digits),
                     mono = true,
+                    fromTheLeft = true,
                     tag = "text_sas_digits",
                 )
                 FieldRow(

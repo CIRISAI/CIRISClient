@@ -171,6 +171,15 @@ object Capability {
     const val PEER_BLOCK = "peer:block"
 
     /**
+     * The owner's own sign-ins: the list of them, removing one, and ending the others (CSD-154), always together. The one place this
+     * word stands: it was agreed on 2026-12-26, before a server had it.
+     */
+    const val AUTH_OWN_SIGN_INS = "auth:own-sign-ins"
+
+    /** The owner can end everybody's sign-ins to this device (from CIRISServer 0.7.10; CSD-154), and that alone. */
+    const val AUTH_END_ALL_SESSIONS = "auth:end-all-sessions"
+
+    /**
      * A moderator's flag holds a message back for its room, and each member can choose to see it (from CIRISServer 0.7.9;
      * CIRISClient#512, CSD-153). A FEATURE, as [CHAT_CALL]. It covers no report by a member, no appeal and none of `/v1/admin`.
      */

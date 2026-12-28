@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -399,7 +400,8 @@ private fun DrawScope.drawTimeRings(
             text = ring.label,
             style = TextStyle(
                 color = if (isHighlighted) highlightColor else labelColor,
-                fontSize = if (isHighlighted) 9.sp else 8.sp
+                fontSize = if (isHighlighted) 9.sp else 8.sp,
+                textDirection = TextDirection.Content, // a name or a key, in its own order on every page
             )
         )
 
@@ -657,7 +659,8 @@ private fun DrawScope.drawCylinderLabel(
         text = displayLabel,
         style = TextStyle(
             color = textColor,
-            fontSize = fontSize.sp
+            fontSize = fontSize.sp,
+            textDirection = TextDirection.Content, // a name or a key, in its own order on every page
         )
     )
 

@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 43760 distinct states with this model; TLC
+   The Python explorer reaches 46610 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -64,7 +64,7 @@ Answer_inbox ==
     /\ \/ st' = Norm([st EXCEPT !.r_inbox = "failed"])
        \/ \E a \in Answers_inbox : st' = Norm([st EXCEPT !.r_inbox = "ok", !.c_inbox_kind = a.kind, !.c_inbox_place = a.place, !.c_inbox_affil = a.affil, !.c_inbox_expires = a.expires, !.c_inbox_proven = a.proven])
 
-Answers_roster == {a \in [kind : {"listed", "refused", "not_mounted"}, state : {"none", "pending", "accepted", "accepted_quorum", "declined", "expired", "joined"}, withdraw : {"false", "true"}, until : {"false", "true"}] : ((a.kind = "listed") \/ (a.state = "none")) /\ ((a.state = "pending") \/ ((~(a.withdraw = "true")) /\ (~(a.until = "true"))))}
+Answers_roster == {a \in [kind : {"listed", "refused", "not_mounted"}, state : {"none", "pending", "accepted", "accepted_quorum", "lapsed", "declined", "expired", "joined"}, withdraw : {"false", "true"}, until : {"false", "true"}] : ((a.kind = "listed") \/ (a.state = "none")) /\ ((a.state = "pending") \/ ((~(a.withdraw = "true")) /\ (~(a.until = "true"))))}
 
 Answer_roster ==
     /\ st.r_roster = "pending"
@@ -142,6 +142,12 @@ Press_seat_reload ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Ask_seats(st)}}
 
+Press_again ==
+    /\ st.sheet = "none"
+    /\ (((st.x_circle \in {"community", "affiliations"}) /\ ((((st.x_circle \in {"family", "community", "affiliations"}) /\ (st.r_roster = "ok")) /\ (st.c_roster_kind = "listed")) /\ (st.c_roster_state # "none"))) /\ (st.c_roster_state = "lapsed"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_block ==
     /\ st.sheet = "none"
     /\ ((((st.r_inbox = "ok") /\ (st.c_inbox_kind = "listed")) /\ ((((st.x_circle = "family") /\ (st.c_inbox_place = "household")) \/ ((st.x_circle = "community") /\ (st.c_inbox_place \in {"community", "both"}))) \/ ((st.x_circle = "affiliations") /\ (st.c_inbox_place \in {"affiliations", "both"})))) /\ (st.c_inbox_proven = "true"))
@@ -170,6 +176,7 @@ Next ==
     \/ Press_withdraw
     \/ Press_seat
     \/ Press_seat_reload
+    \/ Press_again
     \/ Press_block
     \/ Press_approve
 Spec == Init /\ [][Next]_st

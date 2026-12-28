@@ -47,6 +47,15 @@ ALLOWED: dict[tuple[str, str], str] = {
         ("CylinderCanvas.kt", "delay(16)"),
         ("LiveGraphBackground.kt", "delay(16)"),
         ("CallViewModel.kt", "kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.StreamPictures.PRUNE_EVERY_MS)"),
+        # The look is local. Where its result changed, the same loop tells the person's own node (`POST .../call/shows`), at
+        # most once in 5 s, and waits for the answer before it looks again: nothing overlaps.
+        ("CallViewModel.kt", "kotlinx.coroutines.delay(SHOWS_LOOK_MS)"),
+        ("CallViewModel.kt", "kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.media.SilentMicrophone.EVERY_MS)"),
+        # Reads what has arrived and writes one line into the log.
+        ("CallViewModel.kt", "kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.media.ArrivalGaps.EVERY_MS)"),
+        # A computer's camera: the reader waits for the next picture, and the watcher for one that never comes. Nobody is asked.
+        ("DesktopCapture.kt", "Thread.sleep((silentMs / 4).coerceIn(1, 500))"),
+        ("DesktopCapture.kt", "Thread.sleep(NOT_YET_MS)"),
         ("GraphMemoryViewModel.kt", "delay(SIMULATION_TICK_MS)"),
         ("LocalLlmDiscovery.kt", "delay(5000)"),
         ("LocalDataWipe.desktop.kt", "Thread.sleep(pauseMs)"),
@@ -67,7 +76,6 @@ ALLOWED: dict[tuple[str, str], str] = {
     **dict.fromkeys((
         ("KeyframeAsks.kt", "delay(everyMs)"),
         ("Ringing.kt", "delay(CallAudioFormat.FRAME_MS.toLong())"),
-        ("CallAudio.kt", "delay(CallAudioFormat.FRAME_MS.toLong())"),
         ("CallAudio.kt", "delay(wait)"),
         ("CallVideo.kt", "delay(1000L / fps)"),
         ("SuppliedMediaClips.kt", "delay(due)"),

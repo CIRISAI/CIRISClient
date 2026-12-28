@@ -153,8 +153,8 @@ was, with its sentence, and never a text to guess from.
 none with a session: which sign-ins it offers (`providers`), who owns it (`hint`),
 what an account it has never seen would get (`signin`), and whether an identity
 key is on record (`federation`). The chooser then draws the owner line, the line
-that says what a new account would get, the provider's button (Google on Android
-and a computer, Apple on an iPhone), Local Login, the privacy link, Erase everything
+that says what a new account would get, the provider's button (Google on Android,
+Apple on an iPhone; on a computer one for each sign-in its node can complete), Local Login, the privacy link, Erase everything
 and the line that says where Start over is. Local Login opens the form in the chooser's place, under the owner line;
 Back closes it, and what was typed stays. A sign-in is pending from the press: only its progress is
 drawn, with the language picker, the after-setup sentence and the status badge.
@@ -394,7 +394,7 @@ acts:
         on_refused: [{set: {result: provider_refused}}, {drop: [provider]}]
         on_fail:    [{set: {result: failed}}, {ask: hint}, {drop: [provider]}]
     was: {root: [btn_google_signin, btn_apple_signin], reason: txt_google_unavailable}
-    was_why: "one control, Google's on Android and a computer and Apple's on an iPhone (`LoginScreen.kt:390-438`)"
+    was_why: "Google's on Android, Apple's on an iPhone, and on a computer one of its own for each sign-in the node can complete (`BrowserSignIns`); the act is the same"
   # Local Login: the form, in the chooser's place.
   - {id: local, present: chooser, effect: [{set: {form: true}}], was: btn_local_login}
   # The card's first way out: the provider's sign-in again, with its account chooser open.
@@ -443,7 +443,17 @@ acts:
   (`mobile.signin_held_until_owner`), on the refusal's line.
 * *The platform.* The registry has no context for it (CIRISConstitution#291), so
   the status badge (a computer's only) is drawn everywhere, and the provider's
-  button is one control whichever provider it opens.
+  button is one control whichever provider it opens. **On a computer** there is a button for each
+  sign-in the node can complete in the browser: `signin-state` `web_login` (CIRISServer#981, 0.7.10), from
+  an older node `web_hold`, in one place (`SigninState.browserLogins`), narrowed to what the platform may
+  offer (`signInProvidersOn`: Apple on Apple's own systems only). They are of one size, Apple's first. What is seen of it is Apple's own
+  button, drawn by macOS into a picture (`appleButtonPicture`): its logo, words and proportions are Apple's, and none of
+  its artwork is in this repository, which Apple's licence doesn't allow. Where macOS can't draw it (before 10.15, or with no
+  window server), Apple is left out, here and in the setup. Known limit: its words are in the Mac's language, not in the
+  one chosen in the app. Where a new account would be refused and the owner's hint names a
+  provider, that one stands first and the other under it, so the order leads nobody to an account
+  this device doesn't know. Where the node lists none, none is drawn: no button that could only end in an
+  error. A node that says neither is drawn as before, with the one button `providers` decides.
 * *Refusals told apart.* A write has one refused outcome in the standard, so
   the model cannot draw the recovery card for `auth.oauth.no_local_identity`
   alone: it draws it over every refused provider sign-in. The ruling is the
@@ -497,15 +507,9 @@ are left out.
 
 Each entry says what the card says, what the code does, and where; it closes
 in the commit that makes the code honour the card (`packaging/check_csd_code_gaps.py`).
-Both are §4's.
+It is §4's.
 
 ```yaml csd:code_gaps
-- id: signin-link-settings
-  card: 'once signed in as the owner, Settings lists the sign-ins that reach the owner and adds or removes one (an account may have several, Eric 2026-12-13)'
-  code: 'no Settings control: the server has no route that lists or removes a linked sign-in (CIRISServer#1064); a sign-in is linked only at setup (CSD-147 `run_link`). A client and server gap, host-local, not owed by the model (CIRISConstitution, 2026-12-13)'
-  issue: 'CIRISClient#739'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
-  open_until: 'btn_settings_link_signin'
 - id: desktop-session-not-in-keychain
   card: 'a session a computer opens without asking is kept where other users of the computer cannot read it: the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux)'
   code: 'it is kept in java.util.prefs under the user''s account, offered only when the account''s permissions shut the store to other accounts (sessionStoreIsPrivate); an administrator, or anyone holding a copy of the account''s files, can read it'
@@ -697,6 +701,12 @@ the claim), and the computer does not ask for a sign-in every time.
   `owner_signin.remember`, the 401 reaches the screen as before. The auth routes (`/v1/auth/*`) and
   requests to any other node are never retried. One place: `SessionRetry` on every HttpClient
   `CIRISApiClient` makes, and `SessionGate` (CSD-080 §3 for the renewal it also settles).
+* **Through a change to the ways to sign in** (CSD-154: a password, Remove, the other sign-ins ended) this device stays signed
+  in (`StaySignedIn.through`, one place for all of them). Before the change the kept token is marked as due. Once it is made
+  a new one is asked for with the session that goes on, the new session where the answer brings one, and takes the old
+  one's place; where asking fails, the old one goes and the next session asks. Where the change got no answer the old one
+  stays, still due, and the next session asks. A change that was refused leaves everything as it was. Nothing kept, sign-in
+  required every time, or a token of another address: nothing is done.
 * **Sign-out** forgets it (`POST /v1/auth/remember/forget`) and clears it before the session goes: at the address that
   issued it, also while the app is connected to another.
 * **Only where the person signs in once** (`SignInLockState.signInOnce`), and only to a loopback node:
@@ -708,6 +718,9 @@ the claim), and the computer does not ask for a sign-in every time.
   not stored, and `txt_login_not_linked` says it is not linked to the owner. Nodes with CIRISServer#992
   answer the owner directly once the provider is linked; this is the guard for the ones before.
 
+**Ways to sign in** (Eric 2026-12-13: an account may have several; CIRISServer#1064, 0.7.10): seen, added and removed on
+Me › Privacy, by CSD-154.
+
 **Host-local, outside the model (CIRISConstitution, 2026-12-13).** The remember token, the held
 first-run sign-in and the sign-ins linked to the owner are state on this host that no peer sees and no
 row carries, so CIRISConstitution's model has no state for them and owes none: nothing here is a gap
@@ -716,8 +729,8 @@ sign-in is host state while the node is `unclaimed`, written onto the owner at t
 makes it `claimed`; no new state.
 
 Tests: `StaySignedInTest`, `SessionGateTest`, `SessionRecoveryTest` (fakes only: an in-process node, never a
-real one; the dial step that expires a session on a running app is still owed, CIRISClient#443). The two gaps this section owns are in §2.2
-(`signin-link-settings`, `desktop-session-not-in-keychain`).
+real one; the dial step that expires a session on a running app is still owed, CIRISClient#443). The gap this section owns is in §2.2
+(`desktop-session-not-in-keychain`).
 
 ## 5. QA plan
 

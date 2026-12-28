@@ -17,6 +17,11 @@ actual fun isMacDesktop(): Boolean = false
 
 actual fun isWindowsDesktop(): Boolean = false
 
+/** Read once: an app's `Info.plist` does not change while it runs. */
+private val backgroundModes: Any? by lazy { NSBundle.mainBundle.objectForInfoDictionaryKey("UIBackgroundModes") }
+
+actual fun hostBackgroundModes(): Any? = backgroundModes
+
 /**
  * iOS implementation of platform logging.
  */

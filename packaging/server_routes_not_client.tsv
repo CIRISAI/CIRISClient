@@ -41,7 +41,6 @@ PUT	/v1/files/{}	not-client	answers 501 files.revision_awaits_persist on 0.6.0; 
 GET	/v1/self/device-rows	not-client	this node's own introduction rows for the person, not a list (server, 2026-12-05); My devices reads /v1/setup/owned-nodes
 GET	/v1/self/identity	not-client	no 0.6.0 screen reads it
 GET	/v1/families/{}	not-client	no 0.6.0 screen reads it
-GET	/v1/chat/{}/files/{}	not-client	no 0.6.0 screen reads it
 POST	/v1/chat/{}/call/layers	not-client	no layer choice in the 0.6.0 client
 GET	/v1/self/sessions	not-client	no sessions list in the 0.6.0 client; candidate for CSD-133 after day one
 POST	/v1/self/login	not-client	client method exists with no caller (CIRISApiClient.kt:3656 selfLogin); delete after 0.6.0
@@ -54,6 +53,8 @@ POST	/v1/communities/{}/join	not-client	on 0.6.0 the route only refuses (404 com
 GET	/v1/auth/oauth/{}/callback	not-client	the sign-in provider's redirect target: the browser lands on it, never the app (CIRISServer v0.7.5 src/auth/oauth.rs:2269); the app starts at /v1/auth/oauth/{provider}/login and collects through /v1/auth/oauth/handoff
 GET	/v1/auth/oauth/{}/{}/callback	not-client	the hosted three-segment shape, kept as defence in depth for a request that skips the proxy (v0.7.5 src/auth/oauth.rs:3797-3816); the app uses the two-segment routes
 GET	/v1/auth/oauth/{}/{}/login	not-client	the hosted three-segment shape, kept as defence in depth (v0.7.5 src/auth/oauth.rs:3797-3816); the app opens /v1/auth/oauth/{provider}/login
+POST	/v1/auth/oauth/{}/callback	not-client	Apple's return page sends its form here through the browser, never the app (CIRISServer v0.7.10 src/auth/oauth.rs, CIRISServer#981); the app starts at /v1/auth/oauth/{provider}/login and collects through /v1/auth/oauth/handoff
+POST	/v1/auth/oauth/unlink	scan-blind	Me, Privacy reaches it: WaysToSignInViewModel.kt through WaysApi.remove, auth/WaysToSignIn.kt ClientWays.remove, CIRISApiClient.unlinkSignIn (CSD-154)
 POST	/v1/auth/oauth/exchange	not-client	a WEB page redeems its sign-in code here (v0.7.5 src/auth/oauth.rs:3173); the app collects through the loopback /v1/auth/oauth/handoff
 POST	/v1/auth/oauth/providers	operator	configures a sign-in provider on the node (v0.7.5 src/auth/oauth.rs:3786-3789, configure_provider); the app only reads the list (GET)
 GET	/v1/calls/joined	not-client	for the host process, so it can tell a call before it sleeps (v0.7.5 src/call_routes.rs:2800, ciris_server.calls_joined()); the app knows its own calls from CallSession
@@ -79,7 +80,6 @@ POST	/v1/chat/{}/call/share	scan-blind	CallScreen.kt:908 `call.startShare(source
 POST	/v1/auth/remember	scan-blind	CIRISApp.kt:740-741: StaySignedIn's RememberRoutes is an anonymous object whose `remember` calls apiClient.issueRememberToken
 POST	/v1/auth/remember/session	scan-blind	CIRISApp.kt:742: the same RememberRoutes object's `session` calls apiClient.sessionFromRememberToken
 POST	/v1/auth/remember/forget	scan-blind	CIRISApp.kt:743: the same RememberRoutes object's `forget` calls apiClient.forgetRememberToken
-POST	/v1/auth/oauth/link	scan-blind	SetupApply.kt:698 `node.linkSignIn(...)` -> SetupNode.kt:193 client.linkSignInToOwner (an interface the scan does not follow)
 POST	/v1/auth/owner/password	scan-blind	SetupApply.kt:705 `node.setOwnerPassword(...)` -> SetupNode.kt:196 client.setOwnerPassword (an interface)
 POST	/v1/self/identity/inspect	scan-blind	SetupViewModel.kt:596 `node.inspectKeyset(src)` -> SetupNode.kt:145 client.inspectKeysetFolder (an interface)
 GET	/v1/setup/add-device	scan-blind	SetupAddDevice.kt:71/226/308 `api.status()` -> AddDeviceApi.kt:52 ClientAddDeviceSetup.status -> client.addDeviceStatus (an interface)

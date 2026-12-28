@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1636 distinct states with this model; TLC
+   The Python explorer reaches 3556 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +14,7 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_refused = "-", !.c_notes_rows = "-", !.c_notes_ops = "-"]
+Ask_notes(s) == [s EXCEPT !.r_notes = "pending", !.c_notes_refused = "-", !.c_notes_rows = "-", !.c_notes_files = "-", !.c_notes_files_unread = "-", !.c_notes_ops = "-"]
 Open_edit_sheet(s) == [s EXCEPT !.sheet = "edit_sheet"]
 Set_delete_result_answered(s) == [s EXCEPT !.l_delete_result = "answered"]
 Set_delete_result_failed(s) == [s EXCEPT !.l_delete_result = "failed"]
@@ -53,15 +53,17 @@ Init == st =
          r_notes |-> "idle",
          c_notes_refused |-> "-",
          c_notes_rows |-> "-",
+         c_notes_files |-> "-",
+         c_notes_files_unread |-> "-",
          c_notes_ops |-> "-",
          sheet |-> "none"]
 
-Answers_notes == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, ops : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.ops = "true")))}
+Answers_notes == {a \in [refused : {"false", "true"}, rows : {"false", "true"}, files : {"false", "true"}, files_unread : {"false", "true"}, ops : {"false", "true"}] : ((~(a.refused = "true")) \/ (~(a.rows = "true"))) /\ ((a.rows = "true") \/ (~(a.ops = "true"))) /\ ((a.rows = "true") \/ ((~(a.files = "true")) /\ (~(a.files_unread = "true")))) /\ ((~(a.files = "true")) \/ (~(a.files_unread = "true")))}
 
 Answer_notes ==
     /\ st.r_notes = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_notes = "failed"])
-       \/ \E a \in Answers_notes : st' = Norm([st EXCEPT !.r_notes = "ok", !.c_notes_refused = a.refused, !.c_notes_rows = a.rows, !.c_notes_ops = a.ops])
+       \/ \E a \in Answers_notes : st' = Norm([st EXCEPT !.r_notes = "ok", !.c_notes_refused = a.refused, !.c_notes_rows = a.rows, !.c_notes_files = a.files, !.c_notes_files_unread = a.files_unread, !.c_notes_ops = a.ops])
 
 Confirm_edit_sheet ==
     /\ st.sheet = "edit_sheet"
@@ -104,6 +106,54 @@ Press_save ==
     /\ TRUE
     /\ (st.l_draft # "blank")
     /\ st' \in {Norm(t) : t \in ({Ask_notes(Set_save_result_failed(st))} \cup {Ask_notes(Set_save_result_none(Drop_draft(st)))} \cup {Set_save_result_refused(st)})}
+
+Press_attach ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_photo ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_file ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_files_close ==
+    /\ st.sheet = "none"
+    /\ TRUE
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_notes(st)}}
+
+Press_file_menu ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_file_open ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_file_more ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_file_remove ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_save_dismiss ==
     /\ st.sheet = "none"
@@ -174,6 +224,14 @@ Next ==
     \/ Press_refresh
     \/ Press_list_retry
     \/ Press_save
+    \/ Press_attach
+    \/ Press_photo
+    \/ Press_file
+    \/ Press_files_close
+    \/ Press_file_menu
+    \/ Press_file_open
+    \/ Press_file_more
+    \/ Press_file_remove
     \/ Press_save_dismiss
     \/ Press_receipt
     \/ Press_receipt_close
@@ -216,4 +274,7 @@ Inv_L3_list_honest_zero ==
     /\ ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) => st.r_notes = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) => st.r_notes = "ok")
+    /\ (((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true")) => st.r_notes = "ok")
+    /\ (((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files = "true")) => st.r_notes = "ok")
+    /\ (((((st.r_notes = "ok") /\ (~(st.c_notes_refused = "true"))) /\ (st.c_notes_rows = "true")) /\ (st.c_notes_files_unread = "true")) => st.r_notes = "ok")
 ================================================================

@@ -1,10 +1,10 @@
 # CSD-109 — Contact requests (someone added you; you say yes, or ignore it)
 
 **CSD**: CSD-109 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: membership invitations locked down end to end, contact requests included (CIRISServer `FSD/MEMBERSHIP_INVITES.md` §8; CIRISServer#819, #820)
-**Extends**: CSD-005 (People — the request section sits above the contact list). **No new card** (§2).
+**Extends**: CSD-005 (People — who wants to connect is the first thing on the page). **No new card** (§2).
 **Reads with**: CSD-092 (the contact code that starts a request), CSD-091 (the pair chat a new contact can open), CSD-106 (the group-invitation inbox, which this does not merge into)
 **Flow**: `testing/flows/drafts/csd-109-contact-requests.yaml` (a draft: it does not run on the five platforms, and its floor still reads `unreleased`. The tags shipped in client 0.5.232, tested against ciris-server 0.5.237: `compat/matrix.json`)
-**Built**: `ContactRequestsViewModel`, `ui/screens/ContactRequestsSection.kt` (drawn by `ContactsScreen` and by `PeopleDestination` above the contacts), `ClientContactRequestsApi`; tested by `ContactRequestsViewModelTest` (commonTest) and `ContactRequestsWireTest` (desktopTest)
+**Built**: `ContactRequestsViewModel`, `ui/screens/ContactRequestsSection.kt` (drawn by `ContactsScreen` and, in two parts, by `PeopleDestination`), `WaitingRequestsViewModel` and `ui/shell/WaitingLine.kt` for every other page (§2.2), `ClientContactRequestsApi`; tested by `ContactRequestsViewModelTest` (commonTest) and `ContactRequestsWireTest` (desktopTest)
 
 ```yaml csd:stage
 stage: building
@@ -54,7 +54,7 @@ pending rows). Requests are the mirror of those pending rows: they added you.
 
 | role | where it is | the card it extends |
 |---|---|---|
-| **the requests section** — "Wants to connect" above the contact list: one row per pending request, Accept and Ignore | every circle's People › Contacts (CSD-005 §2) | CSD-005 (`Contacts`) |
+| **the requests section** — "Wants to connect", the first thing on the page, above Groups, and no part of it where nobody asks: one row per pending request, Accept and Ignore | every circle's People › Contacts (CSD-005 §2) | CSD-005 (`Contacts`) |
 | **the ignored section** — "Ignored", collapsed by default, below the list: one row per ignored request, Un-ignore | same screen | CSD-005 |
 
 **Not in the group-invitation inbox (CSD-106).** `GET /v1/self/invites` also
@@ -127,10 +127,21 @@ only on a request whose entry carries the node's own `ignore` member: a 0.5.237
 entry does, and so does every waiting entry from v0.7.7 on. A 0.6 entry up to
 v0.7.6 does not, because that node keeps no ignore (§3).
 
+**At the very top, and seen without scrolling** (Eric, 2026-12-26, after using the app on a real iPhone: "be at the top of
+the contact screen, not the bottom, right now without scrolling there is no way to see an incoming connection
+request"). Whoever wants to connect, proven or not, and what the last answer came to stand before Groups; where nobody
+asks and nothing was answered there is no such part and no gap. The state of the read, why it failed and the Ignored
+section stay above the contacts, and a request this person sent stays on that contact's row. On the smallest phone at
+twice the text size the first request's name and its answers are on the page as it opens. One that comes while the page
+is open moves nothing under a hand: it is drawn once nothing was pressed or scrolled for a second, and until then the
+count on People says it (§2.2). Whoever reads further down keeps their place, and it stands above.
+
 **Polling, because the node has no push for requests (§3).** Requests arrive
 by replication, typically 10–30 s after the other person acts. The section reads
 `GET /v1/contacts/requests` when People draws it, after each answer, and every
-15 s while it is on screen, a failed read included. It stops when the screen
+15 s while it is on screen, a failed read included. Unproven invitations are asked
+for at the same moment, and neither answer waits for the other: who asks to connect
+is drawn, and counted on People, as soon as that is known. It stops when the screen
 leaves. People's own Refresh does not read the requests again (this card used
 to say it does; `ContactRequestsViewModel.load()` has no caller). In the code, a
 quiet read that fails or is refused keeps the rows it has and says nothing new,
@@ -501,7 +512,52 @@ in the commit that closes it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'before is ContactRequestsRead\.Loaded -> before'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: requests-name-not-sent
+  card: 'the row and the line name the person as they named themselves, marked as their claim'
+  code: 'the device sends `requester_label: null` with every request (0.7.10 too), so both say "Someone wants to connect". A sealed name is planned (`requester_label` with `requester_label_claimed: true`); the words for it are in place'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/federation/ContactRequest.kt
+  open_until: 'requester_label_claimed'
+  blocked_on: 'CIRISServer#1139'
+- id: requests-closed-phone
+  card: 'who wants to connect is told wherever the person is'
+  code: 'a phone''s app that is closed or away for more than 30 s asks nothing and gets no push, and phones are not asked for the permission to notify until there is one'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WaitingRequestsViewModel.kt
+  open_until: 'pushToken'
+  blocked_on: 'CIRISClient#675'
 ```
+
+### 2.2 Wherever the person is (Eric, 2026-12-26)
+
+"When someone wants to connect it needs to show up as a notification (we have a notification system for deferrals etc...) in
+the app". Three things, from one read:
+
+* **A count on People**, in the bar on its sign and in the rail beside its name: how many wait, whatever was put away. It is
+  no part of the bar's label, which the bar measures; it is in the entry's accessible name.
+* **A line under the top bar** on every page but People and a call's stage: "Someone wants to connect" (with a name they
+  gave themselves, "{label} (they named themselves) wants to connect", cut to 24 characters), or "Several people want to
+  connect" from two on. A press opens People, at the request. The X puts it away. Put away, pressed, or seen on People it
+  doesn't come back for that request, also after a restart; the count stays until it is answered. It comes only once
+  nothing was pressed or scrolled for a second, and what takes its place takes no press for 0.7 s. It is the shell's line
+  for what waits (CSD-149 §2.5), which a decision (CSD-041) shares, after the requests. **It is no `notice_*`** (CSD-146):
+  the ruling keeps those for standing states and leaves their order and putting away open, and this waits for an answer.
+* **A notification of the system**, while the app is not in front: at most one for each request, also after a restart, and
+  one in place of the last. It is the system the deferrals already had (`ApprovalNotifier`), with a memory of its own. It
+  says "Someone wants to connect" and "Open CIRIS to answer." and **never who**: what a stranger calls themselves is not
+  for a locked screen. A press opens People. When nobody waits any more it is taken back. One that arrives while the app
+  is in front is not told later.
+
+**The read.** For as long as somebody is signed in, `GET /v1/contacts/requests` and `GET /v1/self/invites` every 30 s, like the
+approvals' (`WaitingRequestsViewModel`); no request of the app leaves while it is away (`AppVisibility`, 30 s of grace). What
+the open People page reads comes in too, so the count and the line go with the answer. A read that fails keeps what was known.
+`ignored` is neither counted nor told. The device leaves out whoever is blocked with "refuse", person and device, also for a
+request from before the block (CIRISServer's word, 2026-12-26, and its source at 991ba05e); after an unblock the request is listed again under its own
+id, so what was told is not told again.
+
+**What can't be.** A phone's app that is closed, or away for more than those 30 s, learns of nothing: it asks nothing, and there
+is no push (CIRISClient#675). Phones are not asked for the permission to notify while it would buy only those 30 s (the
+coordinator's yes, 2026-12-26): **open, with #675.** So on Android 13 and later and on an iPhone a notification comes only where
+the permission is there already; the count and the line need none. On a computer Java tells of no press on a notice, so it
+says who waits and leads nowhere. On an iPhone a press that *starts* the app opens its first page, where the line stands.
 
 ## 3. Contracts (who)
 

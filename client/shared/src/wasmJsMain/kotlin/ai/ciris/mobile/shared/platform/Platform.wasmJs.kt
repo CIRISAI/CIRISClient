@@ -8,6 +8,8 @@ actual fun isMacDesktop(): Boolean = false
 
 actual fun isWindowsDesktop(): Boolean = false
 
+actual fun hostBackgroundModes(): Any? = null
+
 actual fun platformLog(tag: String, message: String) {
     println("[$tag] $message")
 }

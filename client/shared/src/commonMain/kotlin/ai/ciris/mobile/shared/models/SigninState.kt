@@ -34,13 +34,25 @@ data class SigninState(
     @SerialName("web_hold")
     val webHold: List<String> = emptyList(),
     /**
+     * The browser sign-ins this caller can complete (CIRISServer#981, 0.7.10), for the sign-in screen: a provider the
+     * node has everything for, and no other. Null on an older node.
+     */
+    @SerialName("web_login")
+    val webLogin: List<String>? = null,
+    /**
      * Which owner sign-in routes this node serves THIS caller (CIRISServer#992, CIRISClient#436): each true for a
      * loopback caller on a node that has it. Null on an older node, which has no `owner_signin` key: the client
      * then calls none of them. The capability gate; a 404 is only the defence behind it.
      */
     @SerialName("owner_signin")
     val ownerSignin: OwnerSigninOffer? = null,
-)
+) {
+    /**
+     * The one place that says which browser sign-ins the sign-in screen may draw: the node's `web_login`, and from an older
+     * node its `web_hold`, which lists what it can complete too. Null: this node says neither.
+     */
+    val browserLogins: List<String>? get() = webLogin ?: webHold.takeIf { it.isNotEmpty() }
+}
 
 /** `owner_signin` of `GET /v1/auth/signin-state` (CIRISServer#992). */
 @Serializable

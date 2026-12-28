@@ -43,6 +43,9 @@ closes only what is under its own folder. Each script's first line gives its arg
 | `app_blocks.py` | nodes for `BlockOnRealNodesTest`: the app's own page, view models and client block a person in a group, hide what they wrote, offer Unblock and show it again |
 | `member_known.py` | nodes alone: how long until a member of a group is known to the others, with and without names, with a block made before, and by who came first |
 | `first_after_start.py` | nodes alone: the first message to a device that has just started, 1, 3, 6 and 10 s after its start; seconds until it is there |
+| `film_call.py` | two apps on one Mac in a video call, a film as both cameras: pictures a second, delay, the climb to 4K, sound, CPU and memory (CSD-134 §2.9; H.264 by Apple's encoder only with the test's switch) |
+| `slow_line.py` | a relay between two nodes that makes their line slow, without administrator rights; `--self-test` |
+| `slow_call.py` | a video call over that line, a new call for each rate: second by second what the node asks for, what is sent, at what size, the sound and how late it is; the sums at the end (CSD-134 §2.9) |
 | `ring_after_restart.py` | nodes alone: a person with two devices, one of them off when the call comes and back while it rings |
 | `call_again.py` | nodes alone: the caller hangs up and calls again 2.0 to 2.9 s later, ten times; a new call each time, both in it, nobody alone in the old one |
 | `phone_look.py` | the desktop app in a window as large as a phone, a picture after every press: a group, a message's menu, block, Blocked people, a flag, a device just added |

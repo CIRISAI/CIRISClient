@@ -93,12 +93,16 @@ internal object SystemFileDialog {
      * file of another type is never returned ([firstAccepted]). Null when the person cancelled.
      */
     fun chooseFile(title: String, extensions: List<String>, acceptAll: Boolean, os: Os = os()): File? =
-        firstAccepted(extensions, acceptAll) { showOnce(title, extensions, acceptAll, os) }
+        firstAccepted(extensions, acceptAll) { showOnce(title, extensions, acceptAll, os, several = false).firstOrNull() }
 
-    private fun showOnce(title: String, extensions: List<String>, acceptAll: Boolean, os: Os): File? {
+    /** Ask for files of these kinds, several at once. One of another kind, which a typed name can bring, is left out. */
+    fun chooseFiles(title: String, extensions: List<String>, os: Os = os()): List<File> =
+        showOnce(title, extensions, acceptAll = false, os, several = true).filter { nameMatches(it.name, extensions) }
+
+    private fun showOnce(title: String, extensions: List<String>, acceptAll: Boolean, os: Os, several: Boolean): List<File> {
         val dialog = FileDialog(owner(), title, FileDialog.LOAD)
         try {
-            dialog.isMultipleMode = false
+            dialog.isMultipleMode = several
             if (!acceptAll && extensions.isNotEmpty()) {
                 if (os == Os.WINDOWS) {
                     dialog.file = windowsPattern(extensions)
@@ -107,7 +111,7 @@ internal object SystemFileDialog {
                 }
             }
             dialog.isVisible = true // modal: returns when the person has answered
-            return dialog.files.firstOrNull()
+            return dialog.files.toList()
         } finally {
             dialog.dispose()
         }

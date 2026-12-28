@@ -36,7 +36,10 @@ private const val CODEC_H264 = 0x61766331u // 'avc1' kCMVideoCodecType_H264
 private const val CODEC_AV1 = 0x61763031u // 'av01' kCMVideoCodecType_AV1
 private const val NO_ERR: Int = 0
 
-private val av1HardwareDecode: Boolean by lazy { macBool(VTIsHardwareDecodeSupported(CODEC_AV1)) }
+/** The same encoder for large pictures (CSD-134 §2.9): High profile, and keyframes only when the call asks for one. */
+internal fun openLargeH264(width: Int, height: Int, fps: Int, bitrate: Int): VideoEncoder? = VtH264Encoder.open(width, height, fps, bitrate, large = true)
+
+internal val av1HardwareDecode: Boolean by lazy { macBool(VTIsHardwareDecodeSupported(CODEC_AV1)) }
 
 /** Copies a CMSampleBuffer's data out as one ByteArray. */
 private fun sampleBytes(sb: CMSampleBufferRef): ByteArray? {
@@ -75,10 +78,37 @@ private fun h264ParameterSets(desc: CMFormatDescriptionRef): Pair<List<ByteArray
  */
 private class VtH264Encoder private constructor(
     private val fps: Int,
-    private val bitrate: Int,
+    private var bitrate: Int,
+    private val large: Boolean,
 ) : VideoEncoder {
     override val codecId = CallVideoCodec.TEMPORAL_LAYERED
     override val codecName = "h264"
+
+    /** Pictures given to the hardware whose bytes are not out yet. */
+    private val waiting = kotlin.concurrent.AtomicInt(0)
+    override val inside: Int get() = waiting.value
+
+    override fun rate(bitsPerSecond: Int) {
+        lock.lock()
+        try {
+            bitrate = bitsPerSecond
+            session?.let { s -> withCfInt(bitsPerSecond) { VTSessionSetProperty(s, kVTCompressionPropertyKey_AverageBitRate, it) } }
+        } finally {
+            lock.unlock()
+        }
+    }
+
+    /** Every picture's bytes come out before this returns, through the callback its own [encode] was given. */
+    override fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) {
+        lock.lock()
+        try {
+            // Held meanwhile, so that nobody closes the session under it. The callbacks take no lock of ours.
+            session?.let { VTCompressionSessionCompleteFrames(it, CMTimeMake(0, 0)) } // no valid time: all of them
+        } finally {
+            lock.unlock()
+        }
+        onDrained()
+    }
 
     private val lock = NSLock()
     private var session: VTCompressionSessionRef? = null
@@ -94,10 +124,10 @@ private class VtH264Encoder private constructor(
             if (status != NO_ERR) null else out.value
         } ?: return false
         VTSessionSetProperty(s, kVTCompressionPropertyKey_RealTime, kCFBooleanTrue)
-        VTSessionSetProperty(s, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_AutoLevel)
+        VTSessionSetProperty(s, kVTCompressionPropertyKey_ProfileLevel, if (large) kVTProfileLevel_H264_High_AutoLevel else kVTProfileLevel_H264_Baseline_AutoLevel)
         VTSessionSetProperty(s, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse)
         withCfInt(bitrate) { VTSessionSetProperty(s, kVTCompressionPropertyKey_AverageBitRate, it) }
-        withCfInt(fps.coerceAtLeast(1) * 2) { VTSessionSetProperty(s, kVTCompressionPropertyKey_MaxKeyFrameInterval, it) }
+        withCfInt(fps.coerceAtLeast(1) * (if (large) 3600 else 2)) { VTSessionSetProperty(s, kVTCompressionPropertyKey_MaxKeyFrameInterval, it) }
         withCfInt(fps) { VTSessionSetProperty(s, kVTCompressionPropertyKey_ExpectedFrameRate, it) }
         VTCompressionSessionPrepareToEncodeFrames(s)
         session = s
@@ -125,7 +155,8 @@ private class VtH264Encoder private constructor(
             val s = session ?: return
             val pb = i420ToPixelBuffer(frame) ?: return
             val props = if (force) cfDictionary(listOf(kVTEncodeFrameOptionKey_ForceKeyFrame to kCFBooleanTrue)) else null
-            VTCompressionSessionEncodeFrameWithOutputHandler(
+            waiting.incrementAndGet()
+            val given = VTCompressionSessionEncodeFrameWithOutputHandler(
                 s,
                 pb,
                 CMTimeMake(frame.timestampUs, 1_000_000),
@@ -133,8 +164,11 @@ private class VtH264Encoder private constructor(
                 props,
                 null,
             ) { status, _, sampleBuffer ->
+                waiting.decrementAndGet()
                 if (status == NO_ERR && sampleBuffer != null) emit(sampleBuffer, onChunk)
             }
+            // Not taken: no callback comes for it.
+            if (given != NO_ERR) waiting.decrementAndGet()
             if (props != null) CFRelease(props)
             CVPixelBufferRelease(pb)
         } finally {
@@ -164,8 +198,8 @@ private class VtH264Encoder private constructor(
     }
 
     companion object {
-        fun open(width: Int, height: Int, fps: Int, bitrate: Int): VtH264Encoder? {
-            val enc = VtH264Encoder(fps, bitrate)
+        fun open(width: Int, height: Int, fps: Int, bitrate: Int, large: Boolean = false): VtH264Encoder? {
+            val enc = VtH264Encoder(fps, bitrate, large)
             // Prove the hardware will open a session at all before promising video.
             val ok = enc.lock.let { it.lock(); try { enc.openSession(width, height) } finally { it.unlock() } }
             if (!ok) return null
@@ -177,6 +211,7 @@ private class VtH264Encoder private constructor(
 /** Where a decoded picture goes: set before each synchronous decode call. */
 private class DecodeTarget {
     var onFrame: ((VideoFrame) -> Unit)? = null
+    val ring = PlaneRing()
 }
 
 private fun decoded(
@@ -190,7 +225,8 @@ private fun decoded(
 ) {
     if (status != NO_ERR || image == null) return
     val target = outputRefCon?.asStableRef<DecodeTarget>()?.get() ?: return
-    val frame = pixelBufferToI420(image) ?: return
+    // The hardware's own form, whole: a picture of 2160 lines read pixel by pixel would take longer than it has.
+    val frame = pixelBufferToPairs(image, target.ring) ?: pixelBufferToI420(image) ?: return
     target.onFrame?.invoke(frame)
 }
 

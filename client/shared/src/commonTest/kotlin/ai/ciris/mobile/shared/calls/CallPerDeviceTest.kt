@@ -348,7 +348,7 @@ class CallPerDeviceTest {
             CallEvent.parse("""{"type":"attendee_device_left","member":"rk-ada","node":"node-a","left":"lost"}"""),
         )
         assertEquals(
-            CallEvent.KeyframeWanted("cc5e"),
+            CallEvent.KeyframeWanted("cc5e", why = "leg_up"),
             CallEvent.parse("""{"type":"keyframe_wanted","stream_id":"cc5e","why":"leg_up"}"""),
         )
         val down = assertIs<CallEvent.LegDown>(

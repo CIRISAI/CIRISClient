@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.models.federation.AddContactResponse
 import ai.ciris.mobile.shared.models.federation.AnnounceOwnershipResponse
 import ai.ciris.mobile.shared.models.federation.CommunityRoom
+import ai.ciris.mobile.shared.models.federation.ContactCodeIncludedNode
 import ai.ciris.mobile.shared.models.federation.ContactCodeNode
 import ai.ciris.mobile.shared.models.federation.ContactCodeResponse
 import ai.ciris.mobile.shared.models.federation.ContactListResponse
@@ -58,6 +59,9 @@ class ShareCodeDrawnTest {
 
     private class Node : ContactsApi {
         var offered = emptyList<String>()
+        /** What the node says of the devices it offers. */
+        var listedPublicly = true
+        var included = emptyList<String>()
         var codeError: Exception? = null
         var codeReads = 0
         var announce: suspend () -> AnnounceOwnershipResponse = { AnnounceOwnershipResponse(announceOwnership = true) }
@@ -72,7 +76,8 @@ class ShareCodeDrawnTest {
         override suspend fun contactCode(nodeUrl: String, nodes: String?): ContactCodeResponse {
             codeReads += 1
             codeError?.let { throw it }
-            return ContactCodeResponse(keyId = "mira", code = "CIRIS-V4-AAAA", qrPayload = "CIRIS-V4-AAAA", availableNodes = offered.map { ContactCodeNode(it, label = it) })
+            return ContactCodeResponse(keyId = "mira", code = "CIRIS-V4-AAAA", qrPayload = "CIRIS-V4-AAAA", availableNodes = offered.map { ContactCodeNode(it, label = it, announced = listedPublicly, thisNode = true) },
+                includedNodes = included.map { ContactCodeIncludedNode(it) })
         }
         override suspend fun announceThisDevice(nodeUrl: String): AnnounceOwnershipResponse { announced += 1; return announce() }
         override suspend fun thisDeviceIsAnnounced(nodeUrl: String): Boolean { listReads += 1; return listed() }
@@ -226,6 +231,33 @@ class ShareCodeDrawnTest {
             assertEquals(MakeReachableState.Idle, vm.makeReachable.value, "the next opening starts afresh")
         }
         assertEquals(1, node.announced)
+    }
+
+    // ── A device that isn't listed ─────────────────────────────────────────
+
+    /** The node offers this device with `announced: false`: its code reaches it, so it is drawn, and the lines say how it stands. */
+    // csd-case: CSD-092 code.kind=ready
+    @Test
+    fun aDeviceThatIsNotListedHasACodeAndTheLinesSayHowItStands() {
+        val node = Node().apply { offered = listOf("phone"); listedPublicly = false; included = listOf("phone") }
+        val vm = contacts(node)
+        card(node, vm) {
+            assertTrue(vm.contactCode.value is ContactCodeState.Ready)
+            assertEquals("populated", tags["state_contacts_share_code"])
+            for (tag in listOf("card_contact_code", "qr_contact_code", "text_contact_code", "btn_contact_code_copy", "row_contact_code_node_phone")) assertTrue(tag in this, "$tag of ${tags.keys.sorted()}")
+            for (tag in listOf("contact_code_unreachable", "btn_contact_code_make_reachable")) assertFalse(tag in this, tag)
+            assertEquals("mobile.contact_code_unlisted_note", tags["text_contact_code_private_note"])
+        }
+        // A code that names no device: the directory doesn't have this one either.
+        card(Node().apply { offered = listOf("phone"); listedPublicly = false }) {
+            assertEquals("mobile.contact_code_included_none_unlisted", tags["text_contact_code_included"])
+        }
+    }
+
+    @Test
+    fun aListedDeviceKeepsItsLines() = card(Node().apply { offered = listOf("phone") }) {
+        assertEquals("mobile.contact_code_private_note", tags["text_contact_code_private_note"])
+        assertEquals("mobile.contact_code_included_none", tags["text_contact_code_included"])
     }
 
     // ── The code read ───────────────────────────────────────────────────────

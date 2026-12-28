@@ -142,6 +142,19 @@ internal class WordScene(width: Int = 390, height: Int = 844, inFull: Boolean = 
         colours.keys.maxOf { (maxOf(light(it), ground) + 0.05) / (minOf(light(it), ground) + 0.05) }
     }
 
+    /**
+     * What is drawn in [place], from its first ink to its last: how much of each column of the picture is ink (of a scene
+     * that is drawn in full). For the ORDER of what stands there: [laid] is made anew for a screen reader without the
+     * page's direction, and says "482 915" of a number that is drawn "915 482".
+     */
+    fun ink(place: Rect): List<Int> = Bitmap().use { picture ->
+        picture.allocN32Pixels(place.width.toInt(), place.height.toInt())
+        check(surface.readPixels(picture, place.left.toInt(), place.top.toInt())) { "$place is not in the picture" }
+        val ground = picture.getColor(0, 0)
+        val columns = (0 until picture.width).map { x -> (0 until picture.height).count { y -> kotlin.math.abs(light(picture.getColor(x, y)) - light(ground)) > 0.3 } }
+        columns.dropWhile { it == 0 }.dropLastWhile { it == 0 }
+    }
+
     private fun light(colour: Int): Double {
         fun part(shift: Int) = ((colour shr shift and 0xFF) / 255.0).let { if (it <= 0.03928) it / 12.92 else ((it + 0.055) / 1.055).pow(2.4) }
         return 0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)

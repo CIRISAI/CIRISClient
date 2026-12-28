@@ -265,6 +265,37 @@ class CallPagePreviewTest {
         say("""{"type":"stranded"}""", noPath, """{"type":"member_must_update","member":"bo","node":"bo-node","person":"bo-fed"}""", PretendNode.left("sam"))
     }
 
+    /** The longest line there is of a device that is too old (§2.7), with names and without, on every width and in the languages that need most room. */
+    @Test fun whoseCirisIsTooOld() {
+        fun inCall(mine: String) = """{"type":"in_call","me":{"node":"me-node","room_key":"me","other_devices":[$mine]},"people":[{"room_key":"sam","person":"sam-fed","nodes":["sam-node"],"connected":true},{"room_key":"ada","person":"ada-fed","nodes":["ada-node"],"connected":true}]}"""
+        fun older(node: String) = """{"type":"member_older","member":"x","node":"$node","older":true,"what":["joins_out_of_turn"]}"""
+        val two: CallPageRig.() -> Unit = { talk("sam", "ada"); say(inCall(""), older("sam-node"), older("ada-node")) }
+        val own: CallPageRig.() -> Unit = { talk("sam", "ada"); say(inCall("\"me-2\""), older("me-2"), older("ada-node")) }
+        desk("older-desk", title = "Garden club", act = two)
+        phone("older-phone", title = "Garden club", act = two)
+        phone("older-phone-own-dark", ground = Ground.INSTRUMENT, title = "Garden club", act = own)
+        for (l in listOf(de, ja, ar)) phone("older-small-${l.code}", l, title = "Garden club", window = CallWindow.SMALL, act = own)
+        phone("older-small-200", font = 2f, title = "Garden club", window = CallWindow.SMALL, act = two)
+        phone("older-flat", title = "Garden club", window = CallWindow.FLAT, act = two)
+        done()
+    }
+
+    /** Three others and two shared screens on the smallest phone, and what is said of the video there. */
+    @Test fun fourPeopleAndTwoSharedScreens() {
+        val two: CallPageRig.() -> Unit = {
+            talk("sam", "ada", "bo", video = true)
+            say(PretendNode.shares("sam", "a1".repeat(32)), PretendNode.shares("ada", "b2".repeat(32)))
+        }
+        for (l in listOf(en, de, ar)) {
+            phone("shares-two-smallest-${l.code}", l, title = "Garden club", window = CallWindow.SMALLEST, act = two)
+            phone("shares-one-more-smallest-${l.code}", l, title = "Garden club", window = CallWindow.SMALLEST) { two(); press("btn_call_more") }
+            phone("video-off-smallest-${l.code}", l, title = "Garden club", window = CallWindow.SMALLEST) { talk("sam", "ada", "bo", video = true); say(PretendNode.noVideo(3)) }
+        }
+        phone("shares-two-smallest-200", font = 2f, title = "Garden club", window = CallWindow.SMALLEST, act = two)
+        desk("shares-two-desk", title = "Garden club", act = two)
+        done()
+    }
+
     @Test fun whatIsInMore() {
         desk("more-desk", title = "Garden club") { manyNotices(); press("btn_call_more") }
         desk("more-desk-quiet", ground = Ground.INSTRUMENT) { talk("sam", video = true); press("btn_call_more") }

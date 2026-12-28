@@ -7,7 +7,7 @@
  "card": "CSD-106",
  "surface": "layer_family",
  "registry_draft": 7,
- "distinct_states": 43760,
+ "distinct_states": 46610,
  "context": [
   "circle"
  ],
@@ -92,6 +92,7 @@
       "pending",
       "accepted",
       "accepted_quorum",
+      "lapsed",
       "declined",
       "expired",
       "joined"

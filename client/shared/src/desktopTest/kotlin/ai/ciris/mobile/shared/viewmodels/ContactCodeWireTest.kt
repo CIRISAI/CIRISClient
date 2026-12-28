@@ -128,6 +128,27 @@ class ContactCodeWireTest {
         |"included_nodes":[{"key_id":"node-a","transport_pubkey_ed25519_base64":"AAAA"}],
         |"nodes_without_transport":[],"reachable_without_directory":true}""".trimMargin()
 
+    /** CIRISServer 0.7.10 offers this device while it isn't announced: with its code, and saying so. */
+    @Test
+    fun aDeviceThatIsNotAnnouncedIsOfferedWithItsCode() {
+        val body = """{"key_id":"alice-abc","code":"CIRIS-V4-AB12-CD34","qr_payload":"CIRIS-V4-AB12CD34","format":"fedcode-e2",
+            |"available_nodes":[{"node_key_id":"node-a","announced":false,"has_transport":true,"this_node":true}],
+            |"included_nodes":[{"key_id":"node-a"}],"nodes_without_transport":[],"reachable_without_directory":true}""".trimMargin()
+        val node = Recorder(mapOf("/v1/self/contact-code" to (200 to body)), 404 to "")
+        try {
+            runBlocking {
+                val vm = vmOver(CIRISApiClient(node.url), node.url)
+                vm.openContactCode()
+                awaitThat("the contact code") { vm.contactCode.value is ContactCodeState.Ready }
+                val offered = assertIs<ContactCodeState.Ready>(vm.contactCode.value).code.availableNodes.single()
+                assertFalse(offered.announced)
+                assertTrue(offered.thisNode)
+            }
+        } finally {
+            node.server.stop(0)
+        }
+    }
+
     @Test
     fun theCodeAndTheAddGoToTheNodeWhileTheAgentSeesNeither() {
         val agent = Recorder(emptyMap(), 404 to """{"detail":"Not Found"}""")

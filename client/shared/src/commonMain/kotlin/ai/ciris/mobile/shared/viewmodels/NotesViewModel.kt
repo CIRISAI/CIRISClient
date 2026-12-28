@@ -2,6 +2,8 @@ package ai.ciris.mobile.shared.viewmodels
 
 import ai.ciris.mobile.shared.api.DriveApi
 import ai.ciris.mobile.shared.api.NodeRefusal
+import ai.ciris.mobile.shared.models.drive.DriveEntry
+import ai.ciris.mobile.shared.models.drive.FileWrite
 import ai.ciris.mobile.shared.models.drive.Note
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -11,11 +13,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
 
 /** Exactly one of these is true of the notes list at a time (CSD-008 §2.1, the `list` StateBlock). */
 sealed interface NotesState {
     data object Loading : NotesState
-    data class Listed(val notes: List<Note>) : NotesState
+
+    /** Notes, and the person's own photos and files among them ([noteRows]). [filesUnread]: those didn't come, the notes did. */
+    data class Listed(
+        val notes: List<Note>, val files: List<DriveEntry> = emptyList(), val filesUnread: Boolean = false,
+    ) : NotesState
     data object Empty : NotesState
 
     /** The node answered no, with a reason id. */
@@ -88,8 +95,8 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
     /** The words the open edit began with. */
     private var editedFrom: String? = null
 
-    /** An open edit has other words than the note. */
-    val hasUnsent: Boolean get() = _editing.value?.let { it.text != editedFrom } == true
+    /** An open edit has other words than the note, or photos were chosen and aren't in the notes yet. */
+    val hasUnsent: Boolean get() = _editing.value?.let { it.text != editedFrom } == true || photosToSend.let { it.photos.value.isNotEmpty() || it.reading.value > 0 }
 
     private val _editResult = MutableStateFlow<NoteEdit>(NoteEdit.None)
     val editResult: StateFlow<NoteEdit> = _editResult.asStateFlow()
@@ -105,12 +112,27 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
      * Read the notes. The previous answer is dropped first: while the read is
      * out the list is loading, never the old list and never "no notes".
      */
-    fun refresh() {
-        _state.value = NotesState.Loading
-        viewModelScope.launch {
-            _state.value = try {
-                val notes = api.readNotes().notes
-                if (notes.isEmpty()) NotesState.Empty else NotesState.Listed(notes)
+    fun refresh() = read(quietly = false)
+
+    /** [quietly]: what is drawn stays until the answer is there, and stays where none comes (a photo was put in). */
+    private fun read(quietly: Boolean) {
+        reading?.cancel()
+        val stays = _state.value.takeIf { quietly && (it is NotesState.Listed || it == NotesState.Empty) }
+        if (stays == null) _state.value = NotesState.Loading
+        reading = viewModelScope.launch {
+            val came = try {
+                val notes = api.readNotes()
+                _room.value = notes.selfRooms.firstOrNull() ?: _room.value
+                val drive = filesOrNull()
+                val files = drive?.entries?.filterNot { it.isNote }
+                if (drive != null) _room.value = _room.value ?: drive.rooms.firstOrNull()?.room ?: files?.firstOrNull()?.roomId
+                when {
+                    notes.notes.isEmpty() && files == null -> NotesState.Failed(null)
+                    notes.notes.isEmpty() && files!!.isEmpty() -> NotesState.Empty
+                    else -> NotesState.Listed(notes.notes, files.orEmpty(), filesUnread = files == null)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: NodeRefusal) {
                 // A reason id makes it a refusal. Without one (a bare 404, a 5xx)
                 // nothing readable arrived: the read failed.
@@ -119,7 +141,51 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
                 PlatformLogger.w("NotesVM", "readNotes failed: ${errorForLog(e)}")
                 NotesState.Failed(e.message)
             }
+            _state.value = if (stays != null && (came is NotesState.Failed || came is NotesState.Refused)) stays else came
         }
+    }
+
+    private var reading: kotlinx.coroutines.Job? = null
+
+    /** The person's own files. Null where they didn't come: the notes are drawn all the same. */
+    private suspend fun filesOrNull(): ai.ciris.mobile.shared.models.drive.DriveListing? = try {
+        api.readDrive(cohort = FilesCohort.SELF.wire)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        PlatformLogger.w("NotesVM", "the files beside the notes were not read: ${errorForLog(e)}")
+        null
+    }
+
+    private val _room = MutableStateFlow<String?>(null)
+    /** The person's own room, once an answer named it. The copies of its photos are asked for by it. */
+    val room: StateFlow<String?> = _room.asStateFlow()
+
+    /**
+     * The photos chosen for the notes (CSD-008 section 2.1, CSD-091 section 2.6): each becomes a file of the person's own room. The page's own,
+     * not one opening's: what is on its way goes on when the person looks at another.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    var photosToSend: PhotosToSend = newPhotos()
+        private set
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    private fun newPhotos() = PhotosToSend(
+        viewModelScope,
+        write = { name, type, bytes -> api.writeFile(FileWrite("self", null, kotlin.io.encoding.Base64.encode(bytes), type, name)) },
+        sent = ::fileChanged,
+    )
+
+    /** A photo or file was put in or removed: the list is read again, and what stands there stays until then. */
+    fun fileChanged() = read(quietly = true)
+
+    /** Signed out: nothing of this person's stays for the next one. */
+    fun clearSessionState() {
+        reading?.cancel()
+        _state.value = NotesState.Loading
+        _room.value = null
+        photosToSend = newPhotos()
+        cancelEdit()
     }
 
     /**
@@ -271,5 +337,40 @@ class NotesViewModel(private val api: DriveApi) : ViewModel() {
     /** Let go of the last Delete line (its Close, or leaving the screen). */
     fun clearDeleteResult() {
         _deleteResult.value = NoteDelete.None
+    }
+}
+
+/** One row of Notes to self: a note, or a file or the photos put in together. */
+sealed interface NoteRow {
+    val key: String
+
+    data class Words(val note: Note) : NoteRow { override val key get() = note.attestationId }
+    /** One file, or two to four photos that are drawn as one block. */
+    data class Files(val files: List<DriveEntry>) : NoteRow { override val key get() = files.first().attestationId }
+}
+
+/**
+ * [notes] in the node's order with [files] among them: each file after the last note that is no younger. An edited note keeps
+ * its place whatever its row's time is now. Photos put in together with nothing between them are one row ([photoBlocks]).
+ */
+fun noteRows(notes: List<Note>, files: List<DriveEntry>, isPicture: (DriveEntry) -> Boolean): List<NoteRow> {
+    fun at(s: String) = runCatching { kotlinx.datetime.Instant.parse(s.trim()) }.getOrNull()
+    val times = notes.map { at(it.assertedAt) }
+    val placed = files.map { f -> val t = at(f.assertedAt); Triple(if (t == null) notes.size else times.indexOfLast { it != null && it <= t } + 1, t, f) }
+        .sortedWith(compareBy({ it.first }, { it.second }))
+    return (0..notes.size).flatMap { gap ->
+        val here = placed.filter { it.first == gap }
+        val zone = kotlinx.datetime.TimeZone.currentSystemDefault()
+        val blocks = ai.ciris.mobile.shared.models.chat.photoBlocks(here.map { (_, t, f) ->
+            if (isPicture(f)) ai.ciris.mobile.shared.models.chat.BlockPhoto(f.authorKeyId, t, t?.toLocalDateTime(zone)?.date) else null
+        })
+        val rows = mutableListOf<NoteRow>()
+        var i = 0
+        while (i < here.size) {
+            val last = blocks.firstOrNull { it.first == i }?.last ?: i
+            rows += NoteRow.Files(here.subList(i, last + 1).map { it.third })
+            i = last + 1
+        }
+        rows + listOfNotNull(notes.getOrNull(gap)?.let { NoteRow.Words(it) })
     }
 }

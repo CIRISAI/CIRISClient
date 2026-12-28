@@ -217,4 +217,16 @@ class RingAlertsTest {
         val s = RingPattern.samples(4_800, 2)
         assertEquals(s[0].toInt(), (b[0].toInt() and 0xFF) or (b[1].toInt() shl 8), "little-endian 16-bit")
     }
+
+    /** iOS plays the ring from this: a wrong length or rate in the head is a ring that is not heard, or at another pitch. */
+    @Test fun theRingAsAFileInMemorySaysWhatItHolds() {
+        val n = 960
+        val w = RingPattern.wav(n)
+        fun le(at: Int, size: Int) = (0 until size).fold(0) { v, i -> v or ((w[at + i].toInt() and 0xFF) shl (8 * i)) }
+        fun s(at: Int) = w.decodeToString(at, at + 4)
+        assertEquals(listOf("RIFF", "WAVE", "fmt ", "data"), listOf(s(0), s(8), s(12), s(36)))
+        assertEquals(listOf(w.size - 8, 16, 1, 1, RingPattern.SAMPLE_RATE, RingPattern.SAMPLE_RATE * 2, 2, 16, n * 2), listOf(le(4, 4), le(16, 4), le(20, 2), le(22, 2), le(24, 4), le(28, 4), le(32, 2), le(34, 2), le(40, 4)))
+        assertEquals(44 + n * 2, w.size)
+        assertEquals(RingPattern.bytes(0, n).toList(), w.drop(44))
+    }
 }

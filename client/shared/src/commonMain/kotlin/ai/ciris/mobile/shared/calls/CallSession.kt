@@ -192,6 +192,9 @@ class CallSession(
         }
     }
 
+    /** The person asks for video again after a refusal nothing here will take back ([CallState.InCall.videoAskable]). The next frame is the question. */
+    fun askForVideo() = updateCall { if (it.videoAskable) it.copy(videoAllowed = true, videoOff = null) else it }
+
     /** The node did not confirm that this device left: say so, and read the call again. */
     private suspend fun unconfirmed() {
         _leaveUnconfirmed.value = true
@@ -285,6 +288,10 @@ class CallSession(
         return true
     }
 
+    /** The call's own way to the node ([CallSocket.behindMs], [CallSocket.leftOut]). */
+    val behindMs: Long get() = socket?.behindMs ?: 0
+    val leftOut: Int get() = socket?.leftOut ?: 0
+
     internal fun onMessage(message: CallSocketMessage) {
         when (message) {
             is CallSocketMessage.Binary -> onFrame(message.bytes)
@@ -338,9 +345,9 @@ class CallSession(
         }
     }
 
-    private val _keyframeWanted = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
-    /** Stream ids (hex) the node asked for a keyframe on: this device's camera, if it is that stream. */
-    val keyframeWanted: kotlinx.coroutines.flow.SharedFlow<String> = _keyframeWanted
+    private val _keyframeWanted = kotlinx.coroutines.flow.MutableSharedFlow<CallEvent.KeyframeWanted>(extraBufferCapacity = 4)
+    /** The streams (hex ids) the node asked for a keyframe on, and why: this device's camera, if it is that stream. */
+    val keyframeWanted: kotlinx.coroutines.flow.SharedFlow<CallEvent.KeyframeWanted> = _keyframeWanted
 
     private val _linkUp = kotlinx.coroutines.flow.MutableSharedFlow<String>(
         extraBufferCapacity = 16,
@@ -354,14 +361,23 @@ class CallSession(
      */
     val linkUp: kotlinx.coroutines.flow.SharedFlow<String> = _linkUp
 
+    /** Those of [linkUp] whose link had closed in this call: what was sent into it may have been too much for it (CSD-134 §2.9). */
+    private val _linkBack = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 8)
+    val linkBack: kotlinx.coroutines.flow.SharedFlow<String> = _linkBack
+
+    /** A link closed in this call and none is up: what this device sends reaches nobody. */
+    fun everyLinkClosed(call: CallState.InCall): Boolean = call.reconnecting.isNotEmpty() && call.legsUp.none { it != myNode }
+
     private fun onEvent(event: CallEvent) {
         if (event is CallEvent.KeyframeWanted) {
-            _keyframeWanted.tryEmit(event.streamId)
+            _keyframeWanted.tryEmit(event)
             return
         }
         (_state.value as? CallState.InCall)?.let { call ->
             if (event is CallEvent.LegUp) _linkUp.tryEmit(event.node)
             if (event is CallEvent.LegPathChanged && event.node !in call.linked) _linkUp.tryEmit(event.node)
+            val up = (event as? CallEvent.LegUp)?.node ?: (event as? CallEvent.LegPathChanged)?.node
+            if (up != null && up in call.reconnecting) _linkBack.tryEmit(up)
         }
         if (event is CallEvent.CallReplaced) {
             PlatformLogger.i(TAG, "[replaced] this call gives way to call_id=${event.callId} why=${event.why ?: "-"}")
@@ -442,6 +458,7 @@ class CallSession(
                         attendees = call.attendees - node,
                         reconnecting = call.reconnecting - node,
                         linked = call.linked - node,
+                        older = call.older - node,
                     )
                 }
                 is CallEvent.CallWaiting -> {
@@ -462,6 +479,10 @@ class CallSession(
                     val who = event.member ?: event.node.orEmpty()
                     call.named(who, event.person).copy(mustUpdate = call.mustUpdate + who)
                 }
+                is CallEvent.DeviceOlder -> {
+                    PlatformLogger.i(TAG, "[member] older=${event.older} node=${event.node}")
+                    call.copy(older = if (event.older) call.older + event.node else call.older - event.node)
+                }
                 is CallEvent.MemberInOtherCall -> {
                     PlatformLogger.i(TAG, "[member] in another call member=${event.member ?: "-"} node=${event.node ?: "-"}")
                     val who = event.member ?: event.node.orEmpty()
@@ -478,6 +499,13 @@ class CallSession(
                 is CallEvent.OwnMediaResumed -> {
                     PlatformLogger.i(TAG, "[media] own media resumed withheld_ms=${event.withheldMs ?: "-"}")
                     call.copy(ownMediaWithheld = false)
+                }
+                is CallEvent.VideoLimitsSaid -> {
+                    val l = event.limits
+                    if (l != call.videoLimits) {
+                        PlatformLogger.i(TAG, "[video] limits large_frames=${l.largeFrames} frame_budget=${l.frameBudgetBytes ?: "-"} target_bps=${l.targetBps ?: "-"} path=${l.path ?: "-"}")
+                    }
+                    call.copy(videoLimits = l)
                 }
                 is CallEvent.TargetBitrate -> call
                 is CallEvent.NotAlerted -> call.also { PlatformLogger.i(TAG, "[ring] not alerted why=${event.why ?: "-"}") }
@@ -514,6 +542,7 @@ class CallSession(
                             node == event.member || node == event.node || node in theirs || (member != null && member == voice)
                         },
                         linked = call.linked - event.member - theirs - listOfNotNull(event.node).toSet(),
+                        older = call.older - theirs - event.member - listOfNotNull(event.node).toSet(),
                     ).let { gone ->
                         // The last other person left: nobody is left to reach, so a `stranded` the
                         // node said is over (CSD-134 §2.4), and does not come back when someone
@@ -580,12 +609,15 @@ class CallSession(
                 is CallEvent.KeepRefused -> call.copy(notice = CallNotice.KeepRefused(event.reasonId))
                 // The refusal says the same as the event, so a missed event is not a camera
                 // that goes on encoding for nobody.
-                is CallEvent.PublishRefused -> if (event.reasonId == VIDEO_TWO_PEOPLE_ONLY) {
-                    call.copy(videoAllowed = false, videoMaxPeople = event.maxPeople ?: call.videoMaxPeople)
+                // With a reason the node means the call, not one frame: nothing more is sent, whatever the reason, known here or not.
+                is CallEvent.PublishRefused -> if (event.reasonId != null && event.reasonId != CALL_OVER) {
+                    PlatformLogger.w(TAG, "[video] refused reason_id=${event.reasonId} cause=${event.cause ?: "-"} max_people=${event.maxPeople ?: "-"}")
+                    call.withoutVideo(event.reasonId, event.cause, event.maxPeople)
                 } else {
                     call.copy(notice = CallNotice.PublishRefused(event.reason, event.budget))
                 }
-                is CallEvent.VideoAllowed -> call.copy(videoAllowed = event.allowed, videoMaxPeople = event.maxPeople ?: call.videoMaxPeople)
+                is CallEvent.VideoAllowed -> if (event.allowed) call.copy(videoAllowed = true, videoOff = null, videoMaxPeople = event.maxPeople ?: call.videoMaxPeople)
+                else call.withoutVideo(event.reasonId, event.cause, event.maxPeople)
                 // Same tile, new stream: what it was sending carries on until the new
                 // stream's frames say otherwise, so the picture never reads as "left".
                 is CallEvent.ShareStarted -> {
@@ -657,6 +689,9 @@ class CallSession(
                     backFromLost(
                         call.copy(
                             people = event.inCall.people,
+                            otherDevices = event.inCall.otherDevices,
+                            // One that was listed and is not any more has left; the node says it anew if it comes back.
+                            older = call.older - (call.devices() - event.inCall.devices()),
                             roomKeyed = call.roomKeyed || event.inCall.roomKeyed,
                             names = call.names + event.inCall.names,
                         ),
@@ -800,6 +835,12 @@ class CallSession(
 
         /** Why video is not sent in a call of more than [CallState.InCall.videoMaxPeople] people (CIRISServer 0.5.246). */
         const val VIDEO_TWO_PEOPLE_ONLY = "call.video_two_people_only"
+        /** The cause where somebody's device takes video for fewer people than are in the call. */
+        const val VIDEO_DEVICE_LIMIT = "call.video_device_limit"
+        /** `cause` beside it (CIRISServer 0.7.10): a device in the call said no number of people, so its CIRIS is an older one. */
+        const val ALL_MUST_UPDATE = "call.video_all_must_update"
+        /** `publish_refused` of a call that is over: about no picture. */
+        private const val CALL_OVER = "call.not_joined"
 
         /** Why one member's video does not reach this device: the route to them carries audio only (CIRISServer 0.5.246). */
         const val RELAY_AUDIO_ONLY = "call.relay_canonical_audio_only"
@@ -815,6 +856,11 @@ class CallSession(
         const val LEG_REPLACED = "replaced"
         const val LEG_ROSTER_DROPPED = "roster_dropped"
         const val LEG_CALL_ENDED = "call_ended"
+
+        /** `member_older.what`: a device that joins a call out of turn, as server 0.7.9 does (CIRISServer#1136). The one word this client acts on. */
+        const val JOINS_OUT_OF_TURN = "joins_out_of_turn"
+        /** From so many devices on, one that joins out of turn can leave others without sound. */
+        const val OUT_OF_TURN_FROM = 3
 
         /** `attendee_left.left` for someone the node stopped hearing from and has not taken off the call. */
         const val LOST_WIRE = "lost"
@@ -855,11 +901,13 @@ class CallSession(
             attendees = tilesOf(answer),
             videoAllowed = answer.videoAllowed,
             videoMaxPeople = answer.videoMaxPeople,
+            videoOff = if (answer.videoAllowed) null else VideoOff.of(null, answer.videoCause),
             relaying = answer.relay?.relaying,
             relayingFor = answer.relay?.relayingFor ?: 0,
             relaySeat = answer.relay?.serveSeat ?: false,
             alert = answer.alert,
             people = answer.inCall?.people,
+            otherDevices = answer.inCall?.otherDevices.orEmpty(),
             roomKeyed = answer.inCall?.roomKeyed ?: false,
             names = answer.inCall?.names.orEmpty(),
             linked = answer.legs,
@@ -1045,6 +1093,10 @@ sealed interface CallState {
         val videoAllowed: Boolean = true,
         /** How many people a call may have and still carry video, when the node says. */
         val videoMaxPeople: Int? = null,
+        /** Why there is no video now; null while there is ([videoAllowed]). */
+        val videoOff: VideoOff? = null,
+        /** The node's `video_limits`, the latest (CSD-134 §2.9). Null from a node that sends none: today's sizes. */
+        val videoLimits: ai.ciris.mobile.shared.calls.media.VideoLimits? = null,
         /**
          * Members this device could not reach directly, and why (CSD-134 §2.1; edge
          * 45.1.11 via CIRISServer 0.5.254). The latest report per member; a restore
@@ -1120,6 +1172,13 @@ sealed interface CallState {
         val inOtherCall: Set<String> = emptySet(),
         /** People waiting to be let into this call (`member_waits`), by their key, until they join. */
         val waits: Set<String> = emptySet(),
+        /** This person's own other devices in the call (`in_call.me.other_devices`), by node. */
+        val otherDevices: List<String> = emptyList(),
+        /**
+         * Nodes the node called too old for a call of three devices (`member_older`), until it takes that back or they leave.
+         * What is said of them, and whether, is [olderSaid].
+         */
+        val older: Set<String> = emptySet(),
         /** Some people are waiting to be let in and the node did not say who (`member_waits {member: null}`), until someone joins. */
         val othersWait: Boolean = false,
         /** The node is holding back some of what this device sends (`own_media_withheld`), until `own_media_resumed`. */
@@ -1156,6 +1215,37 @@ sealed interface CallState {
             if (keys.isEmpty() || keys.all { it in here } && keys.none { it in mustUpdate || it in inOtherCall || it in waits || it in rung } && rung.values.none { it == RungState.RINGING }) this
             else copy(mustUpdate = mustUpdate - keys, inOtherCall = inOtherCall - keys, waits = waits - keys, rung = (rung - keys).filterValues { it != RungState.RINGING }, here = here + keys)
 
+        internal fun withoutVideo(reasonId: String?, cause: String?, maxPeople: Int?): InCall =
+            copy(videoAllowed = false, videoOff = VideoOff.of(reasonId, cause), videoMaxPeople = maxPeople ?: videoMaxPeople)
+
+        /** Whether a press on the camera or on Share asks the node again: it refused for a reason that nothing here will take back. */
+        val videoAskable: Boolean get() = !videoAllowed && videoOff == VideoOff.NOT_TAKEN
+
+        /** Somebody else's shared screen that keeps this device from sharing: in a call of three people or more one shares at a time. */
+        val sharedByOther: Share? get() = shares.values.firstOrNull()?.takeIf { CallSession.tilesFor(this).mapTo(mutableSetOf()) { it.person ?: it.member }.size >= 2 }
+
+        /** Every device in the call but this one, as `in_call` lists them. */
+        internal fun devices(): Set<String> = people.orEmpty().flatMap { it.nodes }.toSet() + otherDevices
+
+        /**
+         * How many devices are in the call, this one with them: THE one place that counts them (CSD-134 §2.7). Devices, not people: two
+         * people with three devices have the fault of a call of three. Zero where the node does not say who is in the call.
+         */
+        val devicesInCall: Int get() = if (people == null) 0 else 1 + devices().size
+
+        /**
+         * Whose CIRIS is too old for this call, or null where there is nothing to say: fewer than three devices, or none of the older
+         * ones is listed in the call (not yet, or not any more).
+         */
+        val olderSaid: OlderDevices? get() {
+            if (older.isEmpty() || devicesInCall < CallSession.OUT_OF_TURN_FROM) return null
+            val whose = people.orEmpty().filter { p -> p.nodes.any { it in older } }.map { it.person }
+            return OlderDevices(own = otherDevices.any { it in older }, people = whose).takeIf { it.own || it.people.isNotEmpty() }
+        }
+
+        /** The older ones are named, and are why there is no video. */
+        val olderStopsVideo: Boolean get() = !videoAllowed && videoOff == VideoOff.MUST_UPDATE && olderSaid != null
+
         /** The key a person is told apart by in this call, from an event's `member` and `person`. */
         fun voiceOf(member: String, person: String?): String = if (roomKeyed) member else person ?: member
 
@@ -1179,6 +1269,30 @@ sealed interface CallState {
         val noAnswer: NoAnswer? = null,
         val endId: String? = null,
     ) : CallState
+}
+
+/** Whose devices are too old for the call: one of this person's [own], and [people] by the key `in_call` lists them with, each once. */
+data class OlderDevices(val own: Boolean, val people: List<String>)
+
+/** Why a call carries no video now. */
+enum class VideoOff {
+    /** Somebody's CIRIS is an older one, which says no number of people it can show. */
+    MUST_UPDATE,
+    /** More people than somebody's device, or the node, takes video for: [CallState.InCall.videoMaxPeople]. */
+    TOO_MANY,
+    /** The same, and the node says that it is somebody's device (`call.video_device_limit`): one in a browser shows two. */
+    DEVICE_LIMIT,
+    /** Another reason of the node's. No event need ever take it back, so a press asks again ([CallState.InCall.videoAskable]). */
+    NOT_TAKEN;
+
+    companion object {
+        fun of(reasonId: String?, cause: String?): VideoOff = when {
+            cause == CallSession.ALL_MUST_UPDATE -> MUST_UPDATE
+            cause == CallSession.VIDEO_DEVICE_LIMIT && (reasonId == null || reasonId == CallSession.VIDEO_TWO_PEOPLE_ONLY) -> DEVICE_LIMIT
+            reasonId == null || reasonId == CallSession.VIDEO_TWO_PEOPLE_ONLY -> TOO_MANY
+            else -> NOT_TAKEN
+        }
+    }
 }
 
 /** A member's share: whose it is, so the tile reads "Ada's screen". */
@@ -1409,6 +1523,11 @@ sealed interface CallEvent {
 
     /** Someone in the room cannot join this call until their app is updated (`member_must_update`). [person] is their fed-ID, where the node knows it. */
     data class MemberMustUpdate(val member: String?, val node: String?, val person: String? = null) : CallEvent
+    /**
+     * A device in the call whose CIRIS is too old for a call of three devices ([older]), or no longer (`member_older`,
+     * CIRISServer#1136). Read only where its one word is there, or where it is taken back; who it is, `in_call` says of [node].
+     */
+    data class DeviceOlder(val node: String, val older: Boolean) : CallEvent
     /** Someone in the room is in another call (`member_in_other_call`). */
     data class MemberInOtherCall(val member: String?, val node: String?, val person: String? = null) : CallEvent
     /**
@@ -1421,6 +1540,9 @@ sealed interface CallEvent {
     data class OwnMediaWithheld(val stream: String?) : CallEvent
     /** And sends it again (`own_media_resumed`). */
     data class OwnMediaResumed(val withheldMs: Long?) : CallEvent
+
+    /** How large this device's pictures may be, a camera's and a share's alike (`video_limits`, CSD-134 §2.9): at joining, and on each change. */
+    data class VideoLimitsSaid(val limits: ai.ciris.mobile.shared.calls.media.VideoLimits) : CallEvent
 
     /** Read so they are not logged as unknown; nothing is drawn for either. */
     data class TargetBitrate(val bps: Long?) : CallEvent
@@ -1459,9 +1581,9 @@ sealed interface CallEvent {
     data class TierChanged(val tier: String) : CallEvent
     data class VideoPaused(val member: String, val reason: String) : CallEvent
     data class KeepRefused(val reasonId: String) : CallEvent
-    data class PublishRefused(val reason: String, val budget: Int?, val reasonId: String? = null, val maxPeople: Int? = null) : CallEvent
+    data class PublishRefused(val reason: String, val budget: Int?, val reasonId: String? = null, val maxPeople: Int? = null, val cause: String? = null) : CallEvent
     /** Whether this call carries video now: the node counts the people in it and says when that changes. */
-    data class VideoAllowed(val allowed: Boolean, val maxPeople: Int?) : CallEvent
+    data class VideoAllowed(val allowed: Boolean, val maxPeople: Int?, val reasonId: String? = null, val cause: String? = null) : CallEvent
     /**
      * A codec change (CC, 2026-11-10): the member's new stream replaces the old one
      * in the same membership, make-before-break. The tile swaps in place; nobody left.
@@ -1497,7 +1619,7 @@ sealed interface CallEvent {
      * from. At most once a second per stream, always on the main call socket, a share's too:
      * the share socket carries frames only (CIRISServer, 2026-11-28).
      */
-    data class KeyframeWanted(val streamId: String) : CallEvent
+    data class KeyframeWanted(val streamId: String, val why: String? = null) : CallEvent
     /** Who is in the call changed (CIRISServer 0.5.255): live legs plus the last minute's attendance. */
     data class InCallChanged(val inCall: InCallPeople) : CallEvent
 
@@ -1579,11 +1701,32 @@ sealed interface CallEvent {
                 "first_sound" -> FirstSound(o.l("asked_ms"), o.l("let_in_ms"), o.l("heard_ms"))
                 "start_a_new_call" -> NewCallWanted(o.s("why"))
                 "member_must_update" -> if (o.s("member") != null || o.s("node") != null) MemberMustUpdate(o.s("member"), o.s("node"), o.s("person")) else null
+                // The word is needed to say it, never to take it back. Any other word is another matter, and says nothing here.
+                "member_older" -> {
+                    val node = o.s("node")
+                    val older = o.b("older")
+                    val known = (o["what"] as? JsonArray).orEmpty().any { (it as? JsonPrimitive)?.takeIf { w -> w.isString }?.content == CallSession.JOINS_OUT_OF_TURN }
+                    if (node == null || older == null || older && !known) null else DeviceOlder(node, older)
+                }
                 "member_in_other_call" -> if (o.s("member") != null || o.s("node") != null) MemberInOtherCall(o.s("member"), o.s("node"), o.s("person")) else null
                 // `member: null` is the node's own way of saying "some people, not named".
                 "member_waits" -> MemberWaits(o.s("member"), o.s("cause"), o.s("person"))
                 "own_media_withheld" -> OwnMediaWithheld(o.s("stream"))
                 "own_media_resumed" -> OwnMediaResumed(o.l("withheld_ms"))
+                // What cannot be read counts as the careful value and never costs the message.
+                "video_limits" -> VideoLimitsSaid(
+                    ai.ciris.mobile.shared.calls.media.VideoLimits(
+                        largeFrames = o.b("large_frames") == true,
+                        frameBudgetBytes = o.l("frame_budget_bytes")?.takeIf { it > 0 }?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt(),
+                        targetBps = o.l("target_bps")?.takeIf { it >= 0 },
+                        path = o.s("path"),
+                        // An entry without a codec is left out; a list that is not one counts as not said.
+                        shows = (o["shows"] as? JsonArray)?.mapNotNull { e ->
+                            (e as? JsonObject)?.let { s -> s.s("codec")?.let { ai.ciris.mobile.shared.calls.media.Shows(it, s.l("max_height")?.takeIf { h -> h in 1..65_536 }?.toInt()) } }
+                        },
+                        silent = (o.l("silent") ?: 0).coerceIn(0, 10_000).toInt(),
+                    ),
+                )
                 "target_bitrate" -> TargetBitrate(o.l("bps"))
                 "not_alerted" -> NotAlerted(o.s("why"))
                 // Legs (CIRISClient#500). `node` is required: a leg is a node's. Everything else is
@@ -1594,10 +1737,10 @@ sealed interface CallEvent {
                 "epoch_rolled" -> (o["epoch"] as? JsonPrimitive)?.longOrNull?.let { EpochRolled(it) }
                 "tier_changed" -> str("tier")?.let { TierChanged(it) }
                 "keep_refused" -> str("reason_id")?.let { KeepRefused(it) }
-                "publish_refused" -> PublishRefused(str("reason") ?: "", int("budget"), str("reason_id"), int("max_people"))
+                "publish_refused" -> PublishRefused(str("reason") ?: "", int("budget"), str("reason_id"), int("max_people"), str("cause"))
                 // `allowed` must be a JSON true or false: anything else is not a ruling either way.
                 "video_allowed" -> (o["allowed"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull()
-                    ?.let { VideoAllowed(it, int("max_people")) }
+                    ?.let { VideoAllowed(it, int("max_people"), str("reason_id"), str("cause")) }
                 // The server's vectors (b08f3eca) name the new stream `new_stream_id`; its
                 // 0.5.246 socket was described as sending `stream_id`. Either is read.
                 "stream_replaced" -> str("member")?.let { StreamReplaced(it, str("old_stream_id"), str("new_stream_id") ?: str("stream_id")) }
@@ -1642,7 +1785,7 @@ sealed interface CallEvent {
                     },
                 )
                 "declined" -> str("member")?.let { Declined(it, str("person"), str("reason") ?: "declined") }
-                "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it) }
+                "keyframe_wanted" -> str("stream_id")?.let { KeyframeWanted(it, o.s("why")) }
                 "in_call" -> InCallChanged(InCallPeople.parse(o))
                 "no_answer" -> NoAnswerEvent(NoAnswer.of(str("why")))
                 else -> null
@@ -1662,6 +1805,7 @@ data class CallJoinAnswer(
     /** False when the call already has more people than the node carries video for. Absent from the node means no limit. */
     val videoAllowed: Boolean = true,
     val videoMaxPeople: Int? = null,
+    val videoCause: String? = null,
     /** Whether the node is relaying others' media as of this join; null from a node before 0.5.254. */
     val relay: RelayAnswer? = null,
     /** Each attendee node's owner (`attendee_people`), so a tile can name the person. */
@@ -1694,6 +1838,7 @@ data class CallJoinAnswer(
                 attendees = attendees,
                 videoAllowed = (o["video_allowed"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toBooleanStrictOrNull() ?: true,
                 videoMaxPeople = str("video_max_people")?.toIntOrNull(),
+                videoCause = str("video_cause") ?: str("cause"),
                 relay = (o["relay"] as? JsonObject)?.let { RelayAnswer.parse(it) },
                 attendeePeople = (o["attendee_people"]?.let { runCatching { it.jsonArray }.getOrNull() } ?: emptyList<JsonElement>())
                     .mapNotNull { e ->
@@ -1714,7 +1859,7 @@ data class CallJoinAnswer(
 }
 
 /** A refusal by id from the call routes. */
-class CallRefusal(val reasonId: String, detail: String? = null, val maxPeople: Int? = null) : Exception(detail ?: reasonId)
+class CallRefusal(val reasonId: String, detail: String? = null, val maxPeople: Int? = null, val why: String? = null) : Exception(detail ?: reasonId)
 
 /** The node side, injected so the session is driven by a fake in tests. */
 interface CallTransport {
@@ -1740,6 +1885,9 @@ interface CallTransport {
 
     /** POST …/call/stats (CIRISServer 0.6): what this device measured. A transport without it says so. */
     suspend fun postStats(room: String, stats: CallStats): StatsAnswer = StatsAnswer.NOT_SERVED
+
+    /** `POST …/call/shows`: what this device can show from now on, the whole list. True once the node took it. */
+    suspend fun sayShows(room: String, shows: List<ai.ciris.mobile.shared.calls.media.Shows>): Boolean = false
 
     /** Leave, saying why: the node passes `backgrounded` on to the others (CSD-134). */
     suspend fun leave(room: String, reason: LeaveReason) = leave(room)
@@ -1768,6 +1916,16 @@ data class CallShareAnswer(val streamId: String, val frameBudgetBytes: Int)
 interface CallSocket {
     val incoming: Flow<CallSocketMessage>
     fun send(bytes: ByteArray)
+
+    /**
+     * How long the frame now being handed to the node has been on its way there; 0 when none is. More than a picture's
+     * time means that the way to the node, or the node, does not keep up. It says nothing of the line beyond the node.
+     */
+    val behindMs: Long get() = 0
+
+    /** Frames that found no room and were left out, since the socket opened. */
+    val leftOut: Int get() = 0
+
     fun close()
 }
 
@@ -1802,7 +1960,7 @@ class CallShare(
         /** The start got no answer (a timeout, a 5xx): not sharing, and whether the node started it is not known. */
         data object NotKnown : State
         data class Sharing(val streamId: String, val budget: Int, val fragmenting: Boolean = false) : State
-        data class Refused(val reasonId: String) : State
+        data class Refused(val reasonId: String, val cause: String? = null, val maxPeople: Int? = null) : State
         data object Stopped : State
     }
 
@@ -1849,7 +2007,7 @@ class CallShare(
     /** Ask the node for a share and open its socket. [wanted] is false once the person stopped it meanwhile. */
     private suspend fun open(wanted: () -> Boolean) {
         val answer = try { transport.startShare(room) } catch (e: CallRefusal) {
-            _state.value = State.Refused(e.reasonId); return
+            _state.value = State.Refused(e.reasonId, e.why, e.maxPeople); return
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             // No answer: the node may or may not have started it. This device is not sharing.
             _state.value = State.NotKnown
@@ -1875,19 +2033,32 @@ class CallShare(
                     if (e is CallEvent.Ready && cur is State.Sharing) {
                         _state.value = cur.copy(budget = e.frameBudgetBytes, fragmenting = e.fragmenting)
                     }
+                    // Refused on its own socket: nothing more is sent, and the node is told that it is over.
+                    if (e is CallEvent.PublishRefused && e.reasonId != null && cur is State.Sharing) {
+                        PlatformLogger.w("CallShare", "[share] refused reason_id=${e.reasonId} cause=${e.cause ?: "-"}")
+                        val s = socket
+                        socket = null
+                        _state.value = State.Refused(e.reasonId, e.cause, e.maxPeople)
+                        s?.close()
+                        runCatching { transport.stopShare(room) }
+                    }
                 }
                 if (m is CallSocketMessage.Closed) {
                     socket = null
                     if (moving()) {
                         PlatformLogger.i("CallShare", "[share] socket closed while the call moves: held")
                         held = true
-                    } else {
+                    } else if (_state.value !is State.Refused) {
                         _state.value = State.Stopped
                     }
                 }
             }
         }
     }
+
+    /** The share's own way to the node ([CallSocket.behindMs], [CallSocket.leftOut]). */
+    val behindMs: Long get() = socket?.behindMs ?: 0
+    val leftOut: Int get() = socket?.leftOut ?: 0
 
     fun publish(frame: OutgoingFrame): Boolean {
         val s = _state.value as? State.Sharing ?: return false
@@ -1996,7 +2167,11 @@ data class InCallPeople(
     val people: List<InCallPerson>,
     /** The node sent `room_key` (0.6 with F7): [InCallPerson.person] is that room key. */
     val roomKeyed: Boolean = false,
+    /** This person's other devices in the call (`me.other_devices`); [people] leaves this person out. None where the node doesn't say. */
+    val otherDevices: List<String> = emptyList(),
 ) {
+    internal fun devices(): Set<String> = people.flatMap { it.nodes }.toSet() + otherDevices
+
     /** Room key -> fed-ID, from the entries that carried both. */
     val names: Map<String, String>
         get() = if (!roomKeyed) emptyMap() else people.mapNotNull { p -> p.name?.let { p.person to it } }.toMap()
@@ -2019,7 +2194,10 @@ data class InCallPeople(
             }
             val keyed = str(me, "room_key") != null ||
                 (o["people"] as? JsonArray).orEmpty().any { (it as? JsonObject)?.get("room_key") != null }
-            return InCallPeople(str(me, "node"), str(me, "room_key") ?: str(me, "person"), people, keyed)
+            return InCallPeople(
+                str(me, "node"), str(me, "room_key") ?: str(me, "person"), people, keyed,
+                otherDevices = (me?.get("other_devices") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.takeIf { n -> n.isString }?.content }.distinct(),
+            )
         }
     }
 }

@@ -164,6 +164,10 @@ class WiseAuthorityViewModel(
     private val _pendingApprovalCount = MutableStateFlow(0)
     val pendingApprovalCount: StateFlow<Int> = _pendingApprovalCount.asStateFlow()
 
+    private val _pendingApprovalIds = MutableStateFlow<List<String>>(emptyList())
+    /** Which they are: the shell's line says each until it was seen or put away (CSD-149 section 2.5). */
+    val pendingApprovalIds: StateFlow<List<String>> = _pendingApprovalIds.asStateFlow()
+
     /**
      * Approval alerts are being SUPPRESSED because the OS denied notification
      * permission.
@@ -306,6 +310,7 @@ class WiseAuthorityViewModel(
         _deferralMeta.value = ai.ciris.mobile.shared.approvals.DeferralListMeta.NONE
         _approvals.value = emptyList()
         _pendingApprovalCount.value = 0
+        _pendingApprovalIds.value = emptyList()
         _budgetCapability.value = BudgetCapability.UNKNOWN
         _selectedBudgetState.value = null
         openApprovalId = null
@@ -456,8 +461,9 @@ class WiseAuthorityViewModel(
     private fun fold() {
         val unified = _deferrals.value.map { it.toPendingApproval() } + proposals
         _approvals.value = unified
-        _pendingApprovalCount.value = unified.count { it.status.equals("pending", ignoreCase = true) ||
-            it.status.equals(BudgetApprovalSeam.PROPOSAL_STATUS, ignoreCase = true) }
+        _pendingApprovalIds.value = unified.filter { it.status.equals("pending", ignoreCase = true) ||
+            it.status.equals(BudgetApprovalSeam.PROPOSAL_STATUS, ignoreCase = true) }.map { it.id }
+        _pendingApprovalCount.value = _pendingApprovalIds.value.size
     }
 
     /** Quiet: the watch runs everywhere, all day, and a device without an AI assistant has none of these routes. */

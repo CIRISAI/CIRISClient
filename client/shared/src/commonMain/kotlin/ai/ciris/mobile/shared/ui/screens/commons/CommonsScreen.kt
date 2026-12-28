@@ -1,11 +1,14 @@
 package ai.ciris.mobile.shared.ui.screens.commons
 
+import ai.ciris.mobile.shared.ui.primitives.fromTo
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -541,7 +544,7 @@ private fun StandingCard(s: CommonsStanding) {
                         localizedString("surfaces.commons.window_open")
                     } else {
                         localizedString("surfaces.commons.window_closed")
-                    }) + " · ${f.windowOpensAt} → ${f.windowClosesAt}",
+                    }) + " · ${fromTo(f.windowOpensAt.toString(), f.windowClosesAt.toString())}",
                 )
                 if (f.countedObjectionIds.isNotEmpty()) {
                     IdList(localizedString("surfaces.commons.counted"), f.countedObjectionIds)

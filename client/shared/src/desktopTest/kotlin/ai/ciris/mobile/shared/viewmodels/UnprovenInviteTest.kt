@@ -327,6 +327,8 @@ class UnprovenInviteTest {
                 "ContactsViewModel.kt", "ContactRequestsViewModel.kt", "ContactRequestsSection.kt", "UnprovenInviter.kt", "StrangersWords.kt",
                 "InvitationsViewModel.kt", "InvitesSupport.kt", "InvitesScreens.kt", "HouseholdsScreen.kt", "CommunitiesScreens.kt", "ChatsScreen.kt",
                 "ContactOpens.kt", "CIRISApp.kt",
+                // how many wait, by id and time alone: whom an unproven one names is not said (WaitingRequestsViewModelTest)
+                "WaitingRequestsViewModel.kt",
             ),
             naming("InboxInvite|InviteInbox|listMyInvites"),
         )

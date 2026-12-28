@@ -247,7 +247,6 @@ class SettingsViewModel(
     // or stub tier — this list exposes it for settings too so a user who
     // sideloads a model on iOS can flip to on-device inference later.
     val availableProviders = listOf(
-        "mobile_local" to "On-Device (Local Gemma 4)",
         "openai" to "OpenAI",
         "anthropic" to "Anthropic",
         "google" to "Google AI",
@@ -263,7 +262,9 @@ class SettingsViewModel(
         "local_inference" to "Local Inference Server",
         "local" to "Local (Ollama)",
         "openai_compatible" to "OpenAI Compatible",
-        "other" to "Other"
+        "other" to "Other",
+        // The last, as in setup (CSD-083 section 2.3.1): it is closed, and no answer to begin with.
+        "mobile_local" to "On-Device (Local Gemma 4)",
     )
 
     // Available models per provider (static fallbacks for cloud providers only)

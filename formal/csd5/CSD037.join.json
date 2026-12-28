@@ -216,7 +216,7 @@
     "read": "roster"
    },
    "per": null,
-   "present": "roster = ok and roster.public",
+   "present": "roster = ok and roster.public and roster.rows",
    "tags": {
     "root": "txt_identity_management_public_note"
    }

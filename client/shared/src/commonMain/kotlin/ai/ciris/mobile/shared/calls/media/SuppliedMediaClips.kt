@@ -399,22 +399,25 @@ class FileVideoSource(
 
 /**
  * An [AudioSource] that plays a [PcmClip] in a loop, one 20 ms frame of
- * [CallAudioFormat.FRAME_SAMPLES] at a time, paced against its start.
+ * [CallAudioFormat.FRAME_SAMPLES] at a time, paced as the tone is ([FramePace]).
  */
-class FileAudioSource(
+class FileAudioSource internal constructor(
     private val scope: CoroutineScope,
     private val clip: PcmClip,
-    private val onFailure: (SuppliedMediaException) -> Unit = {},
+    private val pace: () -> FramePace,
+    private val onFailure: (SuppliedMediaException) -> Unit,
 ) : AudioSource {
+    constructor(scope: CoroutineScope, clip: PcmClip, onFailure: (SuppliedMediaException) -> Unit = {}) : this(scope, clip, { FramePace() }, onFailure)
+
     private var job: Job? = null
     private var position = 0L
-    private var frames = 0L
 
     override fun start(onFrame: (ShortArray) -> Unit) {
         if (job != null) return
         job = scope.launch {
-            val t0 = TimeSource.Monotonic.markNow()
+            val pace = pace()
             while (isActive) {
+                pace.next()
                 val frame = try {
                     nextFrame()
                 } catch (e: SuppliedMediaException) {
@@ -422,8 +425,6 @@ class FileAudioSource(
                     break
                 }
                 onFrame(frame)
-                val due = (frames * CallAudioFormat.FRAME_MS * 1000L).microseconds - t0.elapsedNow()
-                if (due.isPositive()) delay(due)
             }
         }
     }
@@ -431,7 +432,6 @@ class FileAudioSource(
     internal fun nextFrame(): ShortArray {
         val f = clip.samples(position, CallAudioFormat.FRAME_SAMPLES)
         position = (position + CallAudioFormat.FRAME_SAMPLES) % clip.samples
-        frames++
         return f
     }
 

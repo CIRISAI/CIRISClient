@@ -848,7 +848,7 @@ class TestAutomationServer(
                     call.respond(
                         when {
                             r.success -> HttpStatusCode.OK
-                            request.sizeBytes > ai.ciris.mobile.shared.testing.TestAutomationHandler.INJECT_MAX_BYTES -> HttpStatusCode.BadRequest
+                            request.sizeBytes > ai.ciris.mobile.shared.testing.TestAutomationHandler.injectCeiling(request.target) -> HttpStatusCode.BadRequest
                             else -> HttpStatusCode.Conflict
                         },
                         resp,

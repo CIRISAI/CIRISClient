@@ -112,6 +112,8 @@ class RuntimeScreenDrawnTest {
         assertEquals("RUNNING", this["chip_runtime_processor_state"], "the wire's word for it is active")
         assertEquals("WORK" to "0", this["txt_runtime_cognitive_state"] to this["stat_runtime_queue_depth"])
         assertEquals(listOf("btn_runtime_pause"), controls.filter { it in this })
+        draw(RuntimeData(running.copy(cognitiveState = "work")))
+        assertEquals("WORK", this["txt_runtime_cognitive_state"], "the bundle's word, and not what the AI assistant calls it")
         press("btn_runtime_pause")
         draw(RuntimeData(paused))
         assertEquals("PAUSED", this["chip_runtime_processor_state"])

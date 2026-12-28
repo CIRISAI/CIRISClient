@@ -20,11 +20,13 @@ import org.bytedeco.ffmpeg.global.avcodec.avcodec_send_packet
 import org.bytedeco.ffmpeg.global.avdevice.avdevice_free_list_devices
 import org.bytedeco.ffmpeg.global.avdevice.avdevice_list_input_sources
 import org.bytedeco.ffmpeg.global.avdevice.avdevice_register_all
+import org.bytedeco.ffmpeg.avcodec.AVPacket
 import org.bytedeco.ffmpeg.global.avformat.av_find_input_format
 import org.bytedeco.ffmpeg.global.avformat.av_read_frame
 import org.bytedeco.ffmpeg.global.avformat.avformat_close_input
 import org.bytedeco.ffmpeg.global.avformat.avformat_find_stream_info
 import org.bytedeco.ffmpeg.global.avformat.avformat_open_input
+import org.bytedeco.ffmpeg.global.avutil.AVERROR_EAGAIN
 import org.bytedeco.ffmpeg.global.avutil.AVMEDIA_TYPE_VIDEO
 import org.bytedeco.ffmpeg.global.avutil.av_dict_free
 import org.bytedeco.ffmpeg.global.avutil.av_dict_set
@@ -83,9 +85,14 @@ fun desktopShareTargets(): List<ShareTarget> {
     }
 }
 
-/** A source for one share target: ~5 fps, at the size the call sends a share ([VideoBox.SHARE]). */
+/**
+ * A source for one share target: ~5 fps, at the size the call sends a share ([VideoBox.SHARE]). On a computer that can
+ * send large pictures 30, at the screen's own size: the call makes it fit and thins it (CSD-134 §2.9).
+ */
 fun desktopShareSource(target: ShareTarget): VideoSource {
-    val fps = 5
+    val large = largeVideoCodecs().isNotEmpty()
+    val fps = if (large) 30 else 5
+    val box = if (large) VideoBox(VideoStep.P2160.longSide, VideoStep.P2160.longSide) else VideoBox.of(target.kind)
     return when (DesktopOs.current) {
         DesktopOs.LINUX -> {
             val display = System.getenv("DISPLAY") ?: ":0"
@@ -100,7 +107,7 @@ fun desktopShareSource(target: ShareTarget): VideoSource {
         DesktopOs.MAC -> FfmpegCaptureSource(
             target.kind, "avfoundation", target.id,
             listOf(mapOf("framerate" to "$fps", "capture_cursor" to "1"), mapOf("capture_cursor" to "1")),
-            fps,
+            fps, box,
         )
         DesktopOs.OTHER -> error("screen share is not built for this OS")
     }
@@ -146,15 +153,22 @@ internal fun cameraFailureOf(os: DesktopOs, codes: List<List<Int>>): MediaOpenFa
 /** `EBUSY` in Linux's errno.h; FFmpeg's `AVERROR(e)` is `-e` there. */
 internal const val LINUX_EBUSY = 16
 
-/** The opened camera, or null and the reason. */
-internal fun openDesktopCamera(): CameraOpen {
-    if (!Ffmpeg.loaded) return CameraOpen(null, "FFmpeg did not load: ${Ffmpeg.error}")
-    val want = listOf(
+/**
+ * What a camera is asked for, best first, until it opens. A computer that can send large pictures asks for them (CSD-134 §2.9);
+ * any other asks for what it sends, since a larger one would only be made small again.
+ */
+internal fun cameraModes(large: Boolean): List<Map<String, String>> =
+    (if (large) listOf("1920x1080", "1280x720").map { mapOf("video_size" to it, "framerate" to "30") } else emptyList()) + listOf(
         mapOf("video_size" to "640x480", "framerate" to "15"),
         mapOf("video_size" to "640x480", "framerate" to "30"), // avfoundation takes only modes the camera lists
         mapOf("framerate" to "30"),
         emptyMap(),
     )
+
+/** The opened camera, or null and the reason. */
+internal fun openDesktopCamera(): CameraOpen {
+    if (!Ffmpeg.loaded) return CameraOpen(null, "FFmpeg did not load: ${Ffmpeg.error}")
+    val want = cameraModes(large = largeVideoCodecs().isNotEmpty())
     val (format, urls) = when (DesktopOs.current) {
         DesktopOs.LINUX -> "video4linux2" to linuxCameras()
         DesktopOs.WINDOWS -> "dshow" to listDevices("dshow").map { "video=$it" }
@@ -172,6 +186,7 @@ internal fun openDesktopCamera(): CameraOpen {
         val which = if (url.startsWith("video=")) "camera ${i + 1}" else url
         val src = FfmpegCaptureSource(VideoKind.CAMERA, format, url, want, CAMERA_FPS)
         if (src.open()) {
+            src.gives?.let { PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] $which gives $it") }
             if (tried.isNotEmpty()) PlatformLogger.i(CAPTURE_LOG_TAG, "[camera] opened $which after: ${tried.joinToString("; ")}")
             return CameraOpen(src, "")
         }
@@ -302,6 +317,9 @@ internal val CAPTURE_CODECS = setOf(AV_CODEC_ID_RAWVIDEO, AV_CODEC_ID_MJPEG, AV_
  *
  * [attempts] are option sets tried in order until the device opens: a camera
  * that refuses 15 fps may take 30, which is then thinned.
+ *
+ * A camera that gives more than today's size stays open at that size and hands over what the call can use ([wish]): opening it
+ * again for each size would show a gap. [fps] then holds for today's size, and from 720 lines on it is 30.
  */
 internal class FfmpegCaptureSource(
     override val kind: VideoKind,
@@ -310,12 +328,30 @@ internal class FfmpegCaptureSource(
     private val attempts: List<Map<String, String>>,
     private val fps: Int,
     private val box: VideoBox = VideoBox.of(kind),
+    /** A camera that gave no picture for this long has stopped. A screen where nothing moves may give none, so it is not judged by that. */
+    internal val silentMs: Long = if (kind == VideoKind.CAMERA) SILENT_MS else Long.MAX_VALUE,
+    private val read: (AVFormatContext, AVPacket) -> Int = { ctx, pkt -> av_read_frame(ctx, pkt) },
 ) : VideoSource {
     private var input: AVFormatContext? = null
     private var decoder: AVCodecContext? = null
     private var stream = -1
     private var thread: Thread? = null
     @Volatile private var running = false
+    @Volatile private var lastNs = 0L
+    /** The person's side stopped it: what the device says after that is nobody's news. */
+    @Volatile private var stopped = false
+    private var ended: (() -> Unit)? = null
+
+    /** What the open device gives. */
+    @Volatile var gives: VideoSize? = null
+        private set
+    @Volatile private var wished: VideoBox? = null
+
+    override val largest: VideoSize? get() = gives?.takeIf { kind == VideoKind.CAMERA && minOf(it.width, it.height) >= VideoStep.P720.lines }
+
+    override fun wish(box: VideoBox) { if (largest != null) wished = box }
+
+    override fun whenEnded(ended: () -> Unit) { this.ended = ended }
 
     /** Why the last [open] failed: one entry per option set tried, with FFmpeg's error. */
     @Volatile var failure: String? = null
@@ -383,6 +419,7 @@ internal class FfmpegCaptureSource(
             }
             decoder = d
             stream = i
+            gives = if (par.width() > 0 && par.height() > 0) VideoSize(par.width(), par.height()) else null
             return null
         }
         return "no video stream"
@@ -393,7 +430,29 @@ internal class FfmpegCaptureSource(
         if (running) return
         if (!open()) return
         running = true
+        stopped = false
+        lastNs = System.nanoTime()
         thread = Thread({ readLoop(onFrame) }, "call-capture-$format").apply { isDaemon = true; start() }
+        // Apart from the loop: on Linux and Windows a read waits inside the device, and would wait for ever.
+        if (silentMs < Long.MAX_VALUE) Thread({ watch() }, "call-capture-watch").apply { isDaemon = true; start() }
+    }
+
+    private fun watch() {
+        while (running) {
+            Thread.sleep((silentMs / 4).coerceIn(1, 500))
+            if (running && System.nanoTime() - lastNs > silentMs * 1_000_000) return end("no picture for $silentMs ms")
+        }
+    }
+
+    /** By itself, and told once. */
+    private fun end(why: String) {
+        synchronized(this) {
+            if (stopped) return
+            stopped = true
+            running = false
+        }
+        PlatformLogger.w(CAPTURE_LOG_TAG, "[capture] $format ($kind) stopped by itself: $why")
+        ended?.invoke()
     }
 
     private fun readLoop(onFrame: (VideoFrame) -> Unit) {
@@ -402,30 +461,45 @@ internal class FfmpegCaptureSource(
         val pkt = av_packet_alloc()
         val frame = av_frame_alloc()
         val convert = ToI420()
-        val intervalNs = 1_000_000_000L / fps
         var next = 0L
         val t0 = System.nanoTime()
+        var why: String? = null
         try {
-            while (running && av_read_frame(ctx, pkt) >= 0) {
+            while (running) {
+                val r = read(ctx, pkt)
+                // Not an end: the next picture is not there yet. macOS says so between any two; elsewhere the read itself waits.
+                if (r == AVERROR_EAGAIN()) {
+                    Thread.sleep(NOT_YET_MS)
+                    continue
+                }
+                if (r < 0) {
+                    why = ffmpegError(r)
+                    break
+                }
                 if (pkt.stream_index() == stream && avcodec_send_packet(dec, pkt) >= 0) {
                     while (avcodec_receive_frame(dec, frame) == 0) {
                         val now = System.nanoTime()
+                        lastNs = now
+                        val into = wished ?: box
+                        val large = wished != null && minOf(into.longSide, into.shortSide) >= VideoStep.P720.lines
+                        val intervalNs = 1_000_000_000L / (if (large) maxOf(fps, 30) else fps)
                         if (now < next) continue // thinned to fps
                         next = maxOf(next + intervalNs, now - intervalNs)
-                        val size = VideoSizing.sentSize(frame.width(), frame.height(), 0, box)
+                        val size = VideoSizing.sentSize(frame.width(), frame.height(), 0, into)
                         onFrame(convert.convert(frame, size.width, size.height, (now - t0) / 1000))
                     }
                 }
                 av_packet_unref(pkt)
             }
         } catch (t: Throwable) {
-            System.err.println("[call] capture $format ($kind) stopped: ${errorForLog(t)}")
+            why = errorForLog(t)
         } finally {
             convert.close()
             av_frame_free(frame)
             av_packet_free(pkt)
             close()
         }
+        why?.let(::end)
     }
 
     @Synchronized
@@ -440,12 +514,19 @@ internal class FfmpegCaptureSource(
     override fun stop() {
         val t: Thread?
         synchronized(this) {
-            if (!running) { close(); return }
+            stopped = true
             running = false
             t = thread
             thread = null
+            // Never started. Once it was, the read loop closes the device, also where it ended by itself: it may still be reading.
+            if (t == null) { close(); return }
         }
         // The read loop closes the device when it sees running=false (within one frame).
         t?.join(2000)
+    }
+
+    private companion object {
+        const val NOT_YET_MS = 2L
+        const val SILENT_MS = 5_000L
     }
 }
