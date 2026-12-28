@@ -110,6 +110,9 @@ The people in the clips are real, so four rules hold:
 Mixkit's terms also forbid offering a clip by itself, as stock. Use it inside a scene, and credit Mixkit where there is
 room for it.
 
+A photograph's `url` is Commons' own 1920 px rendering (`/thumb/.../1920px-…`): Wikimedia refuses a runner that asks for
+the originals.
+
 To add an item: read its licence, write it down in the manifest with the date, and run `fetch`. A licence that is not
 one of the two there needs a rule in `marketing_media.py` first.
 
