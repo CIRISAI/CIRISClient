@@ -1061,6 +1061,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     <a href="#runs">Runs</a>
     <a href="#languages">Languages</a>
     <a href="#not-shown">What this page does not show</a>
+    <a href="clips.html">Clips</a>
     <a href="csd5.html">The screen standard (CSD/5)</a>
     <a href="atlas.html">Screen atlas</a>
     <a href="circles.html">Circles</a>

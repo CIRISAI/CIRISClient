@@ -1,7 +1,9 @@
 # The marketing clips: what to film, with whom, and where
 
 The plan for the clips of client 0.8.2. How a clip is made is `docs/filming.md`; the people and photographs are named,
-with their licences, in `testing/gate/marketing_media.json`. The clips themselves are never committed.
+with their licences, in `testing/gate/marketing_media.json`. The cut clips are
+on the site, https://cirisai.github.io/CIRISClient/clips.html (`docs/clips.html`, `docs/clips/`, at most 1280 wide); the
+stock footage they are made from is never committed.
 
 ## The story
 
