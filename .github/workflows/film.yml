@@ -36,6 +36,8 @@ jobs:
     env:
       # Never fewer than a viewer needs; a phone's own recorder has its own rate.
       CIRIS_CLIP_FPS: "15"
+      # A runner has four processors: a call, which codes and draws video, is filmed at the window's own size.
+      CIRIS_FILM_SCALE: ${{ contains(matrix.scene, 'call') && '1' || '2' }}
       PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
@@ -47,17 +49,25 @@ jobs:
       - if: runner.os == 'Linux'
         uses: ./.github/actions/apt
         with: {packages: "xvfb libgl1 libasound2t64 fonts-inter fonts-noto-color-emoji"}
-      # A Windows runner's screen is 1024 x 768, and the app's window is 1200 x 800.
+      # A Windows runner's screen is 1024 x 768, and the app's window is 1200 x 800, filmed at twice that.
       - if: runner.os == 'Windows'
         shell: powershell
         continue-on-error: true
-        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+        run: |
+          foreach ($s in @(@(2560, 1600), @(1920, 1200), @(1920, 1080))) {
+            try { Set-DisplayResolution -Width $s[0] -Height $s[1] -Force -ErrorAction Stop } catch { Write-Host "$_" }
+            Add-Type -AssemblyName System.Windows.Forms
+            $b = [System.Windows.Forms.SystemInformation]::PrimaryMonitorSize
+            Write-Host "asked for $($s[0]) x $($s[1]), the screen is $($b.Width) x $($b.Height)"
+            if ($b.Width -ge $s[0]) { break }
+          }
       - name: The released app and node
         run: |
           python -m pip install --quiet -r testing/requirements.txt \
             "ciris-client==${{ inputs.client || '0.8.2' }}" "ciris-server==${{ inputs.server || '0.7.10' }}"
           python -m pip install --quiet --require-hashes --only-binary :all: -r testing/gate/ffmpeg-requirements.txt
-          python - >> "$GITHUB_ENV" <<'P'
+          # -I: `ciris_client` is the package that was installed, and not this repository's own directory of that name.
+          python -I - >> "$GITHUB_ENV" <<'P'
           import pathlib, shutil, ciris_client
           jar = next((pathlib.Path(ciris_client.__file__).parent / "_artifacts").glob("*.jar"))
           print(f"JAR={jar.as_posix()}")
