@@ -221,13 +221,13 @@ def scene_chat(people: list, room: str, out: Path, log: Callable) -> None:
         cut(clips, log)
 
 
-def scene_call(people: list, room: str, out: Path, log: Callable, share_s: float) -> None:
+def scene_call(people: list, room: str, out: Path, log: Callable, share_s: float, sides: int = 2) -> None:
     maya, others = people[0], people[1:]
     for p in people:
         if "btn_chat_call" not in p.drv.tags():
             p.tap(rf"btn_community_chats_open_room\.{re.escape(room)}")
             p.stage.wait("btn_chat_call")
-    clips = [filmed(p, out, "call") for p in people[:2]]
+    clips = [filmed(p, out, "call") for p in people[:sides]]
     failed: list = []
     pictures = re.compile(r"media_call_video_.+")
 
@@ -255,7 +255,7 @@ def scene_call(people: list, room: str, out: Path, log: Callable, share_s: float
         waits = [threading.Thread(target=answers, args=(p, 2.0 + 1.5 * i), daemon=True) for i, p in enumerate(others)]
         for t in waits:
             t.start()
-        for p in people[:2]:
+        for p in people[:sides]:
             until(f"{p.first} sees the three others", lambda: sees(p, 3), WAIT_S, 0.5)
         log("film: all four see each other")
         time.sleep(12.0)
@@ -273,7 +273,7 @@ def scene_call(people: list, room: str, out: Path, log: Callable, share_s: float
         cut(clips, log)
 
 
-def film(binary: Path, jar: Path, out: Path, scenes: Sequence[str], share_s: float, *, keep: bool = False) -> int:
+def film(binary: Path, jar: Path, out: Path, scenes: Sequence[str], share_s: float, *, sides: int = 2, keep: bool = False) -> int:
     from testing.gate import marketing_media  # noqa: PLC0415
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -303,7 +303,7 @@ def film(binary: Path, jar: Path, out: Path, scenes: Sequence[str], share_s: flo
         if "chat" in scenes:
             scene_chat(people, room, out, log)
         if "call" in scenes:
-            scene_call(people, room, out, log, share_s)
+            scene_call(people, room, out, log, share_s, sides)
         log("film: done")
     except (tn.FixtureUnavailable, two_apps.PartFailed, task_seed.SeedFailed) as e:
         raise GroupFailed(str(e)) from None
@@ -330,10 +330,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--scene", choices=("chat", "call"), action="append", help="default: both")
     p.add_argument("--share-s", type=float, default=12.0, help="seconds one of them shows a screen in the call; 0: nobody")
+    p.add_argument("--sides", type=int, choices=(1, 2, 3, 4), default=2, help="how many people's windows the call is filmed on")
     p.add_argument("--keep", action="store_true", help="keep the homes")
     a = p.parse_args(argv)
     try:
-        return film(a.node_binary, a.jar, a.out, a.scene or ("chat", "call"), a.share_s, keep=a.keep)
+        return film(a.node_binary, a.jar, a.out, a.scene or ("chat", "call"), a.share_s, sides=a.sides, keep=a.keep)
     except fl.FilmFailed as e:
         print(f"film: FAILED: {e}", file=sys.stderr)
         return 1

@@ -10,8 +10,7 @@
 # THE PICTURES come from testing/gate/marketing_media.json, by id. In test mode the app plays them where its camera
 # and its screen would be (calls/media/SuppliedMedia.kt); the microphones are silent, so nobody is given words.
 #
-# WHY THE PHOTOGRAPHS ARE IN A CALL AND NOT IN THE CHAT. The app draws no picture that was sent: a photo in a chat is a
-# line with its file name, on every platform (CSD-007, CIRISClient#475). A screen shared in a call is drawn.
+# THE PHOTOGRAPHS HERE ARE ON A SHARED SCREEN. Photographs sent in a chat are chat_photos.yaml's journey.
 
 needs: owned
 owned_by: {node: new_id, agent: new_id_with_agent}

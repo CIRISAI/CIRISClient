@@ -131,10 +131,10 @@ def problems(doc: dict) -> list[str]:
 # ─── the source ──────────────────────────────────────────────────────────────
 
 def _get(url: str) -> bytes:
-    """One request, a second after the one before. A source that says 429 is asked again once, after the wait it names
-    (at most two minutes), and then left alone."""
+    """One request, a second after the one before. A source that says 429 is asked again, after the wait it names
+    (at most two minutes) or a minute, four times at most, and then left alone: a runner shares its address."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    for again in (True, False):
+    for again in (True, True, True, True, False):
         time.sleep(1.0)
         try:
             with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 — https on the hosts `problems` allows

@@ -127,9 +127,12 @@ class DesktopApp:
         return env
 
     def command(self) -> list[str]:
-        cmd = ["java", f"-Duser.home={self.work / 'java-home'}", "-Duser.language=en", "-jar", str(self.jar)]
+        # CIRIS_FILM_SCALE=2: every point is drawn as four pixels, so the window is filmed at 2400 x 1600 (docs/filming.md).
+        scale = os.environ.get("CIRIS_FILM_SCALE", "").strip()
+        cmd = ["java", f"-Duser.home={self.work / 'java-home'}", "-Duser.language=en",
+               *([f"-Dsun.java2d.uiScale={float(scale):g}"] if scale else []), "-jar", str(self.jar)]
         if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("xvfb-run"):
-            cmd = ["xvfb-run", "-a", *cmd]
+            cmd = ["xvfb-run", "-a", "-s", "-screen 0 2560x1700x24", *cmd]      # room for the window at twice its size
         return cmd
 
     def up(self, timeout: float = 150.0):

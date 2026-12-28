@@ -27,6 +27,7 @@ values (`{name: value}`) a journey's `holds:` and `then:` name in braces; the ow
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -110,7 +111,9 @@ def _on_stage(s: Seeded, name: str, app: dict, run: dict, fx, peer_work: Path, w
         s._down.append(person.down)
         person.seen_in_people(v.peer_key_id)
         person.sign_in(*PEER_OWNER, v.room_id, app.get("media") or {})
-        if app.get("film") and run.get("capture_dir") and capture_parts.find_tool("ffmpeg"):
+        # CIRIS_FILM_ONE_SIDE: a machine too small to film two windows and code two videos films the leg's own app only.
+        if (app.get("film") and not os.environ.get("CIRIS_FILM_ONE_SIDE", "").strip()
+                and run.get("capture_dir") and capture_parts.find_tool("ffmpeg")):
             person.film(Path(run["capture_dir"]) / "other_side" / f"{name.split()[0].lower()}.mp4")
         person.notes = s.notes = [*s.notes, *person.notes]
     except (two_apps.PartFailed, marketing_media.MediaError, DriverError) as e:
