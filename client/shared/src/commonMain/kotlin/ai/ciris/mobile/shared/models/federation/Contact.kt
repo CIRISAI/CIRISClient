@@ -473,8 +473,13 @@ fun ringCallerName(person: String?, room: String, contacts: List<Contact>): Stri
  * What a call's room is called NOW: the other person's name where it is a contact's chat ([contactKeyId], or the contact
  * whose chat [room] is), from what names their tile in the call; else [label], which the room was opened with. On a device
  * that was just added the name comes after the chat, and it can come during the call.
+ *
+ * A room of more than two people has its own name, as [rooms] lists it: a call answered from a ring opens with the
+ * caller's name for a label, since the ring says who calls and not where.
  */
-fun callTitle(label: String, contactKeyId: String?, room: String, contacts: List<Contact>): String {
+fun callTitle(label: String, contactKeyId: String?, room: String, contacts: List<Contact>, rooms: List<CommunityRoom> = emptyList()): String {
+    rooms.firstOrNull { room.isNotBlank() && it.communityId == room && !it.isPair && it.peopleCount > 2 }
+        ?.let { listOf(it.servedName, it.name) }?.firstOrNull { !it.isNullOrBlank() && !it.startsWith("urn:") }?.let { return it }
     val other = contacts.firstOrNull { contactKeyId != null && it.keyId == contactKeyId }
         ?: contacts.firstOrNull { room.isNotBlank() && it.chatCommunityId == room }
     return other?.knownName() ?: (contactKeyId ?: other?.keyId)?.let { ai.ciris.mobile.shared.ceg.PersonNames.known(it) } ?: label

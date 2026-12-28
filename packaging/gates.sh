@@ -56,6 +56,8 @@ python3 client/tools/check_poll_overlap.py --self-test
 python3 client/tools/check_poll_overlap.py
 python3 client/tools/check_safe_call_reads.py --self-test
 python3 client/tools/check_safe_call_reads.py
+python3 client/tools/check_reading_direction.py --self-test
+python3 client/tools/check_reading_direction.py
 python3 client/tools/check_disabled_press.py --self-test
 python3 client/tools/check_disabled_press.py
 python3 client/tools/check_string_values.py --self-test

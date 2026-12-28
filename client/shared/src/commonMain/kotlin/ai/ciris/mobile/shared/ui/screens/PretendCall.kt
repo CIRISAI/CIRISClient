@@ -15,6 +15,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.lerp
 
@@ -77,13 +78,13 @@ object PretendCall {
      */
     fun view(n: Int, cameras: Int = 3, compact: Boolean = false, voice: Boolean = false): StageView {
         val others = (0 until n).map { i ->
-            StageFace(id = "pretend-" + i.toString().padStart(3, '0'), name = name(i), picture = if (!voice && i < cameras) figure("pretend-$i") else null)
+            StageFace(id = "pretend-" + i.toString().padStart(3, '0'), name = name(i), picture = if (!voice && i < cameras) BitmapPainter(figure("pretend-$i")) else null)
         }
         return StageView(
             title = if (n == 1) others[0].name else "Garden club",
             status = StageStatus("txt_call_clock", if (n > 1) "${clockText(760)} · ${n + 1} people" else clockText(134)),
             saved = "Not saved",
-            self = StageFace(id = "pretend-self", name = "You", picture = if (voice) null else figure("pretend-self")),
+            self = StageFace(id = "pretend-self", name = "You", picture = if (voice) null else BitmapPainter(figure("pretend-self"))),
             others = others, compact = compact, preview = true, cameraOff = if (voice) null else false,
         )
     }

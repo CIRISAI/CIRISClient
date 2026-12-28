@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.calls.media
 
+import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.calls.CallFrames
 import ai.ciris.mobile.shared.calls.CallSession
 import ai.ciris.mobile.shared.calls.Layer
@@ -38,12 +39,17 @@ object CallVideoCodec {
  * One picture, as planar I420 (Y full size, U and V at half size each way): what
  * encoders take and decoders give. [toArgb] is for the screen.
  */
-class VideoFrame(
+class VideoFrame private constructor(
     val width: Int,
     val height: Int,
     val y: ByteArray,
-    val u: ByteArray,
-    val v: ByteArray,
+    uPlane: ByteArray?,
+    vPlane: ByteArray?,
+    /**
+     * U and V in turns, where the picture came so (a hardware decoder's NV12): it is drawn as it
+     * is, and [u] and [v] are taken apart only if somebody asks for them. Null for I420.
+     */
+    val uv: ByteArray?,
     val timestampUs: Long,
     /**
      * How far clockwise this picture must still be turned to stand upright: 0,
@@ -51,11 +57,25 @@ class VideoFrame(
      * turned the pixels itself says so here; the call turns them before it
      * encodes ([sentWithin]), so nothing sideways is ever sent. Decoders give 0.
      */
-    val rotation: Int = 0,
+    val rotation: Int,
 ) {
+    constructor(width: Int, height: Int, y: ByteArray, u: ByteArray, v: ByteArray, timestampUs: Long, rotation: Int = 0) :
+        this(width, height, y, u, v, null, timestampUs, rotation)
+
     init {
         require(width > 0 && height > 0 && width % 2 == 0 && height % 2 == 0) { "I420 needs even dimensions" }
-        require(y.size == width * height && u.size == width * height / 4 && v.size == u.size) { "plane sizes" }
+        val chroma = width * height / 4
+        require(y.size == width * height && (uv?.size == 2 * chroma || uPlane?.size == chroma && vPlane?.size == chroma)) { "plane sizes" }
+    }
+
+    val u: ByteArray by lazy { uPlane ?: every2nd(0) }
+    val v: ByteArray by lazy { vPlane ?: every2nd(1) }
+
+    private fun every2nd(first: Int): ByteArray = uv!!.let { both -> ByteArray(both.size / 2) { both[2 * it + first] } }
+
+    companion object {
+        /** A picture whose U and V stand in turns (NV12). The arrays are the caller's, who may use them again once a newer picture is shown. */
+        fun nv12(width: Int, height: Int, y: ByteArray, uv: ByteArray, timestampUs: Long) = VideoFrame(width, height, y, null, null, uv, timestampUs, 0)
     }
 
     /** BT.601 limited range to ARGB, for a tile. */
@@ -137,8 +157,20 @@ enum class VideoKind { CAMERA, SCREEN, WINDOW, TEST_PATTERN }
 
 interface VideoSource {
     val kind: VideoKind
+
+    /** The largest picture it can give, where that is more than it gives now ([wish]); null: what it gives is all it has. */
+    val largest: VideoSize? get() = null
+
+    /** The call can use pictures up to [box] from now on: a source with several sizes may change to a better one, or back. Asked again only when it changes. */
+    fun wish(box: VideoBox) {}
+
     fun start(onFrame: (VideoFrame) -> Unit)
     fun stop()
+    /**
+     * [ended] is told, from any thread and once, when a started source stops giving pictures by itself: the device went away, or
+     * gives nothing any more. Not after [stop]. A source that can't tell never calls it.
+     */
+    fun whenEnded(ended: () -> Unit) = Unit
 }
 
 /** One encoded chunk: one layer's data for one frame (CSD-134 §6). */
@@ -165,6 +197,12 @@ interface VideoEncoder {
      * closed before it, the held frames are lost.
      */
     fun finish(onChunk: (EncodedChunk) -> Unit, onDrained: () -> Unit) = onDrained()
+
+    /** Pictures given to it whose bytes are not out yet; 0 for an encoder that answers inside [encode]. */
+    val inside: Int get() = 0
+
+    /** Ask for another rate from the next picture on. An encoder that cannot keeps the one it has. */
+    fun rate(bitsPerSecond: Int) {}
 
     fun close()
 }
@@ -230,11 +268,12 @@ class ResizingVideoEncoder(
             drained(old)
             return
         }
-        if (frame.width == w && frame.height == h) {
+        if (frame.width == w && frame.height == h && !another) {
             // No encoder at this size: the frame is not sent, and the next size change tries again.
             inner?.encode(frame, forceKeyframe, onChunk)
             return
         }
+        another = false
         val last = inner
         waiting = Waiting(frame, onChunk)
         if (last == null) {
@@ -275,6 +314,14 @@ class ResizingVideoEncoder(
         // No encoder at this size: the frame is not sent, and the next size change tries again.
         inner?.encode(next.frame, true, next.onChunk)
     }
+
+    /** The next picture gets a new encoder from [open] even at the same size: the codec changes. */
+    fun startAnother() { another = true }
+    @kotlin.concurrent.Volatile
+    private var another = false
+
+    override val inside: Int get() = inner?.inside ?: 0
+    override fun rate(bitsPerSecond: Int) { inner?.rate(bitsPerSecond) }
 
     override fun close() {
         draining = null
@@ -377,6 +424,11 @@ class CallVideo(
      * for the test that shows what the picture did without it.
      */
     private val keyframeOnCut: Boolean = true,
+    /** What size and codec each picture has now (CSD-134 §2.9); null: today's size, always. */
+    private val sizing: StreamSizing? = null,
+    /** How far the way to the node is behind, and how many frames it left out ([ai.ciris.mobile.shared.calls.CallSocket]). */
+    private val behindMs: () -> Long = { 0 },
+    private val leftOut: () -> Int = { 0 },
 ) {
     private var listener: Job? = null
     private val streams = mutableMapOf<String, Inbound>()
@@ -390,7 +442,19 @@ class CallVideo(
         /** Layers that lost a frame since the last keyframe. */
         val broken = mutableSetOf<Layer>()
     }
+    // Written by an encoder's own thread too, where it answers later.
+    @kotlin.concurrent.Volatile
     private var keyframeDue = true
+    @kotlin.concurrent.Volatile
+    private var tooLarge = false
+    /** A picture was left out after it was encoded: those built on it are too, and the receiver, who sees no gap, never smears. */
+    @kotlin.concurrent.Volatile
+    private var untilKeyframe = false
+    private var leftOutSeen = 0
+    /** When the last picture of a share was let through, and the last one that was sent. */
+    private var thinnedUs = Long.MIN_VALUE / 2
+    private var stillPage: VideoFrame? = null
+    private var wished: VideoBox? = null
     /** Said once in the log, not once a frame. */
     private var encodeFailed = false
     private var lastKeyframeUs = Long.MIN_VALUE
@@ -412,20 +476,59 @@ class CallVideo(
 
     fun requestKeyframe() { keyframeDue = true }
 
+    /** The node asks for a keyframe because pictures of this stream did not arrive: the next is one, and the size takes note. */
+    fun keyframeAfterLoss() { keyframeDue = true; sizing?.lost() }
+
+    /** The link to somebody in the call had closed and is up again ([StreamSizing.linkBack]). */
+    fun linkBack() { sizing?.linkBack() }
+
     fun start() {
         if (encoder != null && source != null) {
             // What a camera or a screen hands over is its own business; what is sent is one
             // rule's (VideoSize.kt): upright, inside the stream's box, even.
-            val box = VideoBox.of(source.kind)
+            val today = VideoBox.of(source.kind)
+            var rate = 0
             source.start { captured ->
                 if (cameraOff) return@start
-                val frame = captured.sentWithin(box)
+                val size = sizing?.now(source.largest ?: VideoSize(captured.width, captured.height))
+                // Said once, so it is taken before anything below leaves this picture out: the node's word can be there before the
+                // call is ready, and the encoder then stayed at the rate from before it.
+                if (size?.codecChanged == true) {
+                    (encoder as? ResizingVideoEncoder)?.startAnother()
+                    keyframeDue = true
+                }
+                if (size != null && size.box != wished) {
+                    wished = size.box
+                    source.wish(size.box)
+                }
+                // A share under a complaint comes less often before it comes smaller. A little early is in time: sources don't tick evenly.
+                size?.perSecond?.let { most ->
+                    val since = captured.timestampUs - thinnedUs
+                    if (since in 0 until 800_000L / most) return@start
+                    thinnedUs = captured.timestampUs
+                }
+                val frame = captured.sentWithin(size?.box ?: today)
                 sendStats.captured(captured, frame)
                 preview?.invoke(frame)
                 // Not sendable yet (the node has not said ready, or the call is over its size
                 // for video): nothing is encoded, and the first frame that is sent is a keyframe.
-                if (!canSend()) {
+                if (!canSend() || (sizing != null && size == null)) {
                     keyframeDue = true
+                    return@start
+                }
+                // A frame found no room on the way to the node. The node counts what it gets, so nobody sees the gap: the
+                // next picture is one that needs nothing before it.
+                val out = leftOut()
+                if (out > leftOutSeen) {
+                    keyframeDue = true
+                    sizing?.lost()
+                }
+                leftOutSeen = out
+                // The encoder is this far behind, or the way to the node: another picture would only wait, and the sound
+                // behind it, which goes the same way. It is left out.
+                val behind = behindMs()
+                if (encoder.inside >= MOST_INSIDE || behind >= LEAVE_OUT_MS) {
+                    sizing?.encoded(keptUp = false)
                     return@start
                 }
                 // Edge has no keyframe request yet, so a late joiner waits for the next
@@ -444,15 +547,45 @@ class CallVideo(
                 }
                 sentWidth = frame.width
                 sentHeight = frame.height
-                val force = keyframeDue || resized || cut || frame.timestampUs - lastKeyframeUs >= KEYFRAME_INTERVAL_US
+                val every = if ((size?.step ?: VideoStep.TODAY) >= VideoStep.P1080) LARGE_KEYFRAME_INTERVAL_US else KEYFRAME_INTERVAL_US
+                val force = keyframeDue || resized || cut || frame.timestampUs - lastKeyframeUs >= every
+                // A page that stands still costs next to nothing: the same picture again goes out once a second, and not 30 times.
+                // Not never: whoever sees it takes a picture away when none has come for three seconds (StreamPictures).
+                if (size?.perSecond != null) {
+                    val before = stillPage
+                    if (!force && before != null && frame.timestampUs - before.timestampUs in 0 until STILL_EVERY_US &&
+                        frame.y.contentEquals(before.y) && frame.u.contentEquals(before.u) && frame.v.contentEquals(before.v)
+                    ) return@start
+                    stillPage = frame
+                }
                 keyframeDue = false
                 if (force) lastKeyframeUs = frame.timestampUs
                 sendStats.encoding(force, changed, cut)
                 // One frame that will not encode costs that frame, never the stream: thrown
                 // here it ended the source's loop, so no frame was sent again.
                 try {
+                    if (size != null && sizing.codec != null && size.rate != rate) {
+                        rate = size.rate
+                        encoder.rate(rate)
+                    }
+                    val began = kotlin.time.TimeSource.Monotonic.markNow()
+                    val budget = size?.frameBudget
                     encoder.encode(frame, force) { chunk ->
-                        publish(OutgoingFrame(encoder.codecId, chunk.layer, chunk.bytes))
+                        // Too large to reach everybody: what builds on it is no use either, so the next is a keyframe.
+                        if (budget != null && chunk.bytes.size > budget) {
+                            tooLarge = true
+                            untilKeyframe = true
+                            keyframeDue = true
+                        } else if (!untilKeyframe || chunk.keyframe) {
+                            untilKeyframe = false
+                            publish(OutgoingFrame(encoder.codecId, chunk.layer, chunk.bytes))
+                        }
+                    }
+                    if (tooLarge) {
+                        tooLarge = false
+                        sizing?.overBudget()
+                    } else {
+                        sizing?.encoded(keptUp = began.elapsedNow().inWholeMilliseconds <= A_PICTURE_MS && encoder.inside <= BEHIND && behind <= A_PICTURE_MS)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -472,6 +605,19 @@ class CallVideo(
                 receive(f.publisher, f.streamId, f.codecId, f.layer, f.payload, f.frameSeq)
             }
         }
+    }
+
+    /** The codecs no decoder could be made for, so that the log says it once and not at every frame. */
+    private val noDecoder = mutableSetOf<Int>()
+
+    /** A decoder, or null: also where the app was packed without its library, or there is no memory for one. It costs the picture, not the call. */
+    private fun decoderFor(codecId: Int): VideoDecoder? = try {
+        newDecoder(codecId)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        if (noDecoder.add(codecId)) PlatformLogger.w("CallVideo", "[video] no decoder for codec $codecId: ${errorForLog(e)}")
+        null
     }
 
     /**
@@ -503,7 +649,7 @@ class CallVideo(
         if (s == null || s.codecId != codecId) {
             s?.decoder?.close()
             streams -= key
-            val dec = newDecoder(codecId)
+            val dec = decoderFor(codecId)
             if (dec == null) {
                 undecodable(publisher, codecId)
                 return
@@ -541,9 +687,21 @@ class CallVideo(
 
     fun stop() {
         source?.stop()
-        listener?.cancel()
+        val listening = listener
         listener = null
         encoder?.close()
+        // The listener may be in the middle of a picture on a thread of its own, and [streams] is only its. It is
+        // told to end, and the decoders go once it has: walked through here beside it, the map threw, and the app
+        // went down as somebody left a call of four; and a stream it added after the walk kept its decoder for good.
+        if (listening == null) {
+            closeStreams()
+        } else {
+            listening.cancel()
+            listening.invokeOnCompletion { closeStreams() }
+        }
+    }
+
+    private fun closeStreams() {
         streams.values.forEach { it.decoder.close() }
         streams.clear()
     }
@@ -551,6 +709,17 @@ class CallVideo(
     companion object {
         /** Two seconds: how long a late joiner waits for a picture at most. */
         const val KEYFRAME_INTERVAL_US = 2_000_000L
+        /** From 1080 lines on, where a keyframe is several hundred KB and the node asks for one when somebody needs it. */
+        const val LARGE_KEYFRAME_INTERVAL_US = 5_000_000L
+        /** How often a shared page that stands still is sent all the same. */
+        private const val STILL_EVERY_US = 950_000L
+        /** The time one picture has at 30 a second. */
+        private const val A_PICTURE_MS = 33L
+        /** Pictures in the encoder: more than [BEHIND] is falling behind, at [MOST_INSIDE] the next is left out. */
+        private const val BEHIND = 2
+        private const val MOST_INSIDE = 4
+        /** Three pictures' time on the way to the node, which is this machine or one beside it. */
+        private const val LEAVE_OUT_MS = 100L
     }
 
     private fun streamKey(id: ByteArray) = id.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
@@ -558,3 +727,33 @@ class CallVideo(
 
 /** A decoded picture as a Compose image, for a tile. */
 expect fun VideoFrame.toImageBitmap(): androidx.compose.ui.graphics.ImageBitmap
+
+/**
+ * A picture as the stage draws it. A desktop draws the planes as they are, and a shader makes
+ * the colours (CSD-134 §2.9); elsewhere it is [toImageBitmap]'s bitmap.
+ */
+expect fun VideoFrame.toPainter(): androidx.compose.ui.graphics.painter.Painter
+
+/** The codecs this device can send larger than today's sizes, best first; empty where none is built or its switch is off. */
+expect fun largeVideoCodecs(): List<String>
+
+/** Whether this device runs on its battery, and how warm its system says it is; cool and plugged in where it doesn't say. */
+expect fun devicePower(): DevicePower
+
+/** What this device says it can show, in the calls it joins; null where it does not say it yet, and counts as an older one. */
+expect fun deviceShows(): List<Shows>?
+
+/** The list as the join and `POST …/call/shows` carry it. */
+fun showsJson(shows: List<Shows>) = kotlinx.serialization.json.JsonArray(
+    shows.map { s ->
+        kotlinx.serialization.json.JsonObject(
+            buildMap {
+                put("codec", kotlinx.serialization.json.JsonPrimitive(s.codec))
+                s.maxHeight?.let { put("max_height", kotlinx.serialization.json.JsonPrimitive(it)) }
+            },
+        )
+    },
+)
+
+/** An encoder for large pictures in [codec], one of [largeVideoCodecs]; null where it does not open. */
+expect fun createLargeVideoEncoder(codec: String, width: Int, height: Int, fps: Int, bitrate: Int): VideoEncoder?

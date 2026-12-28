@@ -7,7 +7,7 @@ import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_INFERENCE_ENABLED
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_NOT_YET
 import ai.ciris.mobile.shared.viewmodels.onDeviceNotYet
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 

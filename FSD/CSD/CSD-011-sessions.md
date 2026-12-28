@@ -63,7 +63,7 @@ fields:
     use: display-only
     type: "enum[WORK,DREAM,PLAY,SOLITUDE,WAKEUP,SHUTDOWN,SETUP,WAKEUP_ERROR]"
     example: "WORK"
-    renders: "the banner at the top: the state the node passed on from the AI assistant, upper-cased, with the colour the state carries. Drawn only for an answer that names a state (section 2.1)"
+    renders: "the banner at the top: the state the node passed on from the AI assistant, in the bundle's word for it (mobile.interact_state_*; one it has no word for as it was sent), with the colour the state carries. Drawn only for an answer that names a state (section 2.1)"
     tag: txt_sessions_current_state
   - ceg: x_private:transition_target
     use: emit

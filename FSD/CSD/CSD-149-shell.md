@@ -126,6 +126,12 @@ While the app is not visible, after a 30-second grace, the client sends nothing 
    about the person) or More (what is about this device and the system). §2.7
    places each row.
 
+**Which way it reads.** Every page and every window over it is laid out the way of the language chosen in the app, from the
+right in Arabic, Persian and Urdu, whatever the device is set to. Back, forward, Send and the sign of a closed part point
+the other way there. A text without a letter of the page's script (a key, an address, a code, a line of a log, a message
+in English) keeps its own order and stands on the page's side; a log and code in lines stay laid out from the left. The rule
+is one place, `ui/primitives/ReadingDirection.kt`, and `client/tools/check_reading_direction.py` holds every page to it.
+
 ### 2.2 The five destinations
 
 | Destination | Holds | Opens on |
@@ -362,6 +368,14 @@ The first four are named in the decision. The last three follow from its rule
 buried.
 The section is absent when nothing waits. A count beside it is drawn only when
 every read it sums was answered (L4).
+
+**Said on every page, and counted at its home** (Eric, 2026-12-26: "it needs to show up as a notification (we have a
+notification system for deferrals etc...) in the app"). For two of these, a contact request (CSD-109 §2.2) and a decision asked
+of the person (CSD-041), the shell draws a line under the notice's place, one at a time, requests first, with a way to put it
+away; and a **count** on the destination that is their home, People and More, in the bar and in the rail, and in More beside
+decisions and the card itself. Each count is one read's own list, never a sum over reads. The count of deferrals was kept
+since the approvals' watch was built and drawn nowhere since the grid went. The line is not the notice of CSD-146, which is for
+standing states. It is not drawn over a call's stage, nor on the page that shows the things themselves.
 
 ### 2.6 What the mission holds fixed
 
@@ -874,7 +888,7 @@ each list reads (the cards in §2.7).
 ```yaml csd:code_gaps
 - id: shell-waiting-for-you
   card: 'what needs the person''s answer is listed at the top of Chats under Waiting for you, and keeps its home'
-  code: 'each thing that waits is drawn only on its own card, and the shell has no such section and draws no count. The old grid''s count of CSD-095 roster changes waiting for this device (the badge on My things'' Devices & keys) went with the grid (CIRISClient#547) and is not drawn until this section is built'
+  code: 'the section at the top of Chats is not built. The shell says contact requests and decisions in one line on every page and counts them on People and More (section 2.5); the other kinds are drawn only on their own cards. The old grid''s count of CSD-095 roster changes waiting for this device (the badge on My things'' Devices & keys) went with the grid (CIRISClient#547) and is not drawn until this section is built'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/nav/*.kt
   open_until: 'waiting_for_you'
   blocked_on: 'CIRISClient#385'

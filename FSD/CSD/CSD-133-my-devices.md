@@ -104,7 +104,7 @@ with `entry`, an act with no button.
 
 ```yaml csd:inputs
 reads:
-  # GET /v1/setup/owned-nodes at the node's own address, no session (src/auth/bootstrap.rs `owned_nodes_of`; loopback
+  # GET /v1/setup/owned-nodes at the node's own address, with the person's session where that address issued it, else without (src/auth/bootstrap.rs `owned_nodes_of`; loopback
   # only: a caller off the device is refused 403 auth.loopback_only). {owner, nodes: [{key_id, is_self, roster_member,
   # announced?, label?, agents?}]}. `rows` is a device when `ownedDevices` keeps it: every node not known to run an agent, so a node that only may run one is here too.
   # The route is served, so an answer with no reason id (a bare 404, a 5xx) is `failed`.
@@ -306,7 +306,7 @@ leaves out that the offer to force is drawn by the code only after `self.release
 ## 3. Contracts (who)
 
 Local node, the address the client always uses for these: `GET /v1/setup/owned-nodes`
-needs no session and is loopback only; the writes need the owner's session. Source: CIRISServer
+is asked for with the person's session where that address issued it, else without, and is loopback only; the writes need the owner's session. Source: CIRISServer
 `e06b8e71`, `src/`, unless a row says otherwise. There is one contract; 0.5 is retired.
 
 | value | endpoint | answer | refusals |

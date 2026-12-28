@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -38,7 +37,8 @@ import androidx.compose.ui.unit.dp
  * what it costs; that line is the `cost` slot.
  *
  * An option the person cannot take here stays on screen with its reason
- * ([ChoiceOption.unavailable], L5): disabled, and saying why.
+ * ([ChoiceOption.unavailable], L5): disabled, and saying why. It lies flat on the page, with no card of its own and no
+ * ring to press: drawn like the others it was taken for an answer (Eric, on a real iPhone, 2026-12-26).
  *
  * Tags, from [tag] (`opt_<surface>_<instance>`): the question `tag` (value: the
  * picked key, or none), each answer `tag.key`, its line `tag__cost.key`, and
@@ -96,6 +96,7 @@ private fun OptionCard(tag: String, option: ChoiceOption, selected: Boolean, mar
     val enabled = option.unavailable == null
     val border = when {
         selected -> t.brand
+        !enabled -> t.hairline
         marked -> t.danger.copy(alpha = 0.55f)
         else -> t.hairlineStrong
     }
@@ -103,19 +104,20 @@ private fun OptionCard(tag: String, option: ChoiceOption, selected: Boolean, mar
         modifier = Modifier
             .fillMaxWidth()
             .clip(CirisShape.card)
-            .background(if (selected) t.sunken else t.raised)
+            .background(if (selected) t.sunken else if (enabled) t.raised else t.ground)
             .border(if (selected) 1.5.dp else CirisShape.hairlineWidth, border, CirisShape.card)
             .testableClickable("$tag.${option.key}", option.label, enabled = enabled) { onSelect(option.key) }
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Dot(selected = selected, enabled = enabled, modifier = Modifier.padding(top = 2.dp))
+        // The same place, empty, so the words of every answer begin on one line.
+        if (enabled || selected) Dot(selected = selected, enabled = enabled, modifier = Modifier.padding(top = 2.dp)) else Spacer(Modifier.size(18.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     option.label,
-                    style = type.body.copy(fontWeight = FontWeight.SemiBold),
+                    style = if (enabled) type.body.copy(fontWeight = FontWeight.SemiBold) else type.body,
                     color = if (enabled) t.ink else t.mute,
                     modifier = Modifier.weight(1f, fill = false),
                 )

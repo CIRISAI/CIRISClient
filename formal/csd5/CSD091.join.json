@@ -411,6 +411,162 @@
    }
   },
   {
+   "id": "photo",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "file",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_photo.<file>"
+   }
+  },
+  {
+   "id": "picture_coming",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_picture_coming.<message>"
+   }
+  },
+  {
+   "id": "picture_whole",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "message",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_picture_whole.<message>"
+   }
+  },
+  {
+   "id": "picture_position",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_picture_position"
+   }
+  },
+  {
+   "id": "photos_chosen",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_photos_chosen"
+   }
+  },
+  {
+   "id": "photo_chosen",
+   "primitive": "CardShell",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "photo",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "card_chat_photo_chosen.<photo>"
+   }
+  },
+  {
+   "id": "photos_say",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photos_say"
+   }
+  },
+  {
+   "id": "photos_reading",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photos_reading"
+   }
+  },
+  {
+   "id": "photos_unread",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photos_unread"
+   }
+  },
+  {
+   "id": "photos_smaller",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photos_smaller"
+   }
+  },
+  {
+   "id": "photo_sending",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "photo",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photo_sending.<photo>"
+   }
+  },
+  {
+   "id": "photo_not_sent",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": "photo",
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_photo_not_sent.<photo>"
+   }
+  },
+  {
+   "id": "picture_saved",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "room"
+   },
+   "per": null,
+   "present": "populated and room.extras",
+   "tags": {
+    "root": "txt_chat_picture_saved"
+   }
+  },
+  {
    "id": "call_note",
    "primitive": "Transcript",
    "bound_to": {

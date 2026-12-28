@@ -45,6 +45,8 @@ object InviteTags {
     fun withdraw(proposalId: String) = "btn_invitation_withdraw_${slug(proposalId)}"
     /** Under a quorum rule: propose seating someone who accepted (the household's existing envelope). */
     fun seat(proposalId: String) = "btn_invitation_seat_${slug(proposalId)}"
+    /** Invite them again: their yes can't be used any more. */
+    fun again(proposalId: String) = "btn_invitation_again_${slug(proposalId)}"
     const val SEAT_READ_FAILED = "txt_invitation_seat_read_failed"
     /** The two roots whose text is the state's name: the inbox, on every hub that draws it, and a roster's invitations. */
     const val INBOX_STATE = "state_layer_family_inbox"

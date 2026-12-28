@@ -165,6 +165,11 @@ internal class PretendNode : CallTransport {
         fun ringing(vararg who: Pair<String, String>) =
             """{"type":"ringing","members":[${who.joinToString(",") { (m, s) -> """{"member":"$m","person":"$m-fed","state":"$s"}""" }}]}"""
         fun declined(who: String) = """{"type":"declined","member":"$who","node":"$who-node","person":"$who-fed","reason":"declined"}"""
+        fun shares(who: String, stream: String) = """{"type":"share_started","member":"$who","node":"$who-node","person":"$who-fed","stream_id":"$stream"}"""
+        fun stopsSharing(who: String, stream: String) = """{"type":"share_stopped","member":"$who","node":"$who-node","stream_id":"$stream","left":"left"}"""
+        fun noVideo(max: Int, cause: String? = null, id: String? = "call.video_two_people_only") =
+            """{"type":"video_allowed","allowed":false,"people":${max + 1},"max_people":$max${id?.let { ""","reason_id":"$it"""" }.orEmpty()}${cause?.let { ""","cause":"$it"""" }.orEmpty()}}"""
+        const val VIDEO_AGAIN = """{"type":"video_allowed","allowed":true,"people":3,"max_people":4}"""
         fun legDown(who: String) = """{"type":"leg_down","node":"$who-node","member":"$who","cause":"link_closed"}"""
         fun legUp(who: String) = """{"type":"leg_up","node":"$who-node","member":"$who","path":"direct"}"""
         fun ended(how: String, reason: String) = """{"type":"call_ended","ended":"$how","reason_id":"$reason"}"""
@@ -181,6 +186,8 @@ internal class PretendDevices : CallMediaDevices {
     var askedMicrophone = 0
     var askedCamera = 0
     var hears: ((ShortArray) -> Unit)? = null
+    /** Loudspeakers handed out and not let go: on an iPhone each holds the audio session. */
+    val speakersHeld = java.util.concurrent.atomic.AtomicInteger()
     var sees: ((VideoFrame) -> Unit)? = null
 
     override val cameraFailure get() = why
@@ -196,9 +203,10 @@ internal class PretendDevices : CallMediaDevices {
         }
     }
     override fun speaker(): AudioSink? = object : AudioSink {
+        private val held = java.util.concurrent.atomic.AtomicBoolean(true).also { speakersHeld.incrementAndGet() }
         override fun play(publisher: String, pcm: ShortArray) = Unit
         override fun remove(publisher: String) = Unit
-        override fun stop() = Unit
+        override fun stop() { if (held.getAndSet(false)) speakersHeld.decrementAndGet() }
     }
     override suspend fun camera(): VideoSource? {
         askedCamera++
@@ -323,7 +331,7 @@ private val TILE_TAGS = listOf("btn_call_pin.", "btn_call_unpin", "row_call_tile
 
 /** The windows the calls are drawn in, in dp: the app's own window to begin with, a phone, a small one, and a phone on its side. */
 internal enum class CallWindow(val width: Int, val height: Int, val phone: Boolean) {
-    DESK(1200, 800, false), PHONE(390, 844, true), SMALL(360, 640, true), FLAT(844, 390, true),
+    DESK(1200, 800, false), PHONE(390, 844, true), SMALL(360, 640, true), FLAT(844, 390, true), SMALLEST(320, 568, true),
 }
 
 /**
@@ -358,6 +366,8 @@ internal class CallPageRig(
     private val room: @Composable () -> Unit = { Box(Modifier.fillMaxSize().testable("the_room")) },
     /** False: a node without the call routes. */
     withCall: Boolean = true,
+    /** For what a call keeps on ([screenKept]). */
+    private val runsOn: ai.ciris.mobile.shared.platform.Platform = ai.ciris.mobile.shared.platform.Platform.DESKTOP,
     /** What the node answers from the start. */
     prepare: PretendNode.() -> Unit = {},
 ) : AutoCloseable {
@@ -392,6 +402,8 @@ internal class CallPageRig(
     private fun titleNow() = ai.ciris.mobile.shared.models.federation.callTitle(route.contactLabel, route.contactKeyId, route.communityId, contacts)
     /** How high a phone's keyboard stands over the page. */
     var keyboard by mutableStateOf(0)
+    /** How often the screen is kept from turning itself off now: once, or not. */
+    var screenKept = 0
     /** How often the page asked for the contacts again. */
     var unnamed = 0
     /** How often the shell's stop was pressed. */
@@ -452,6 +464,7 @@ internal class CallPageRig(
             onBack = { onCall = false }, onLeave = { calls.leave(); onCall = false }, call = vm,
             nameOf = { names[it] }, onUnnamed = { unnamed++ }, messages = messages, chat = chat,
             media = access, endsAway = endsAway, picker = { picker },
+            runsOn = runsOn, screenOn = { DisposableEffect(Unit) { screenKept++; onDispose { screenKept-- } } },
         )
     }
 

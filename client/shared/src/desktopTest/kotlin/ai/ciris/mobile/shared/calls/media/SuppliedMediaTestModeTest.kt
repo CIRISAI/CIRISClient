@@ -190,4 +190,44 @@ class SuppliedMediaTestModeTest {
         override fun start(onFrame: (VideoFrame) -> Unit) {}
         override fun stop() {}
     }
+
+    /** A computer beside the phone it calls: its camera is real, and its microphone, which would hear the phone, is never asked for. */
+    @Test fun aRunWithTheRealCameraNeverOpensTheMicrophone() {
+        val cam = object : VideoSource { override val kind = VideoKind.CAMERA; override fun start(onFrame: (VideoFrame) -> Unit) = Unit; override fun stop() = Unit }
+        var asked = 0
+        val real = object : CallMediaDevices {
+            override suspend fun microphone(): AudioSource? { asked++; return null }
+            override fun speaker(): AudioSink? = null
+            override suspend fun camera(): VideoSource? = cam
+            override val cameraFailure = MediaOpenFailure.NOT_STARTED
+        }
+        for (words in listOf(false, true)) kotlinx.coroutines.runBlocking {
+            if (words) put("microphone.pcm", TestClips.pcmRamp(2000))
+            val d = TestModeDevices(RealCameraOnly(real, media, GlobalScope), GlobalScope, media)
+            kotlin.test.assertTrue(d.camera() === cam)
+            kotlin.test.assertEquals(MediaOpenFailure.NOT_STARTED, d.cameraFailure)
+            val mic = d.microphone()
+            kotlin.test.assertEquals(!words, mic is ToneSource, "supplied=$words: $mic")
+            kotlin.test.assertTrue(mic != null && mic !is DesktopMicrophoneSource)
+        }
+        kotlin.test.assertEquals(0, asked)
+    }
+
+    /** A made-up tone hid that an iPhone's own microphone gave nothing. A run on a real device can ask for the real ones. */
+    @Test fun aRunOnARealDeviceGetsItsRealMicrophoneAndCamera() {
+        val mic = object : AudioSource { override fun start(onFrame: (ShortArray) -> Unit) = Unit; override fun stop() = Unit }
+        val cam = object : VideoSource { override val kind = VideoKind.CAMERA; override fun start(onFrame: (VideoFrame) -> Unit) = Unit; override fun stop() = Unit }
+        for (real in listOf(true, false)) kotlinx.coroutines.runBlocking {
+            val d = TestModeDevices(object : CallMediaDevices {
+                override val realInTest = real
+                override suspend fun microphone(): AudioSource? = mic
+                override fun speaker(): AudioSink? = null
+                override suspend fun camera(): VideoSource? = cam
+                override fun sound() = SoundFacts(true, 1, 1, 5, 7, 0, 48000, 1, "Speaker/MicrophoneBuiltIn", .5f)
+            }, GlobalScope)
+            kotlin.test.assertEquals(real, d.microphone() === mic)
+            kotlin.test.assertEquals(real, d.camera() === cam)
+            kotlin.test.assertEquals("running=true players=1/1 played=5 heard=7 restarts=0 input=48000Hz/1ch route=Speaker/MicrophoneBuiltIn volume=50%", d.sound()?.line())
+        }
+    }
 }

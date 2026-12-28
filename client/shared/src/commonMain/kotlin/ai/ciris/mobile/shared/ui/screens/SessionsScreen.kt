@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -207,8 +208,9 @@ private fun CurrentStateBanner(
     currentState: String,
     modifier: Modifier = Modifier
 ) {
+    val says = cognitiveStateWord(currentState)
     Card(
-        modifier = modifier.fillMaxWidth().testable("txt_sessions_current_state", currentState),
+        modifier = modifier.fillMaxWidth().testable("txt_sessions_current_state", says),
         colors = CardDefaults.cardColors(
             containerColor = getCurrentStateColor(currentState).copy(alpha = 0.2f)
         )
@@ -238,7 +240,7 @@ private fun CurrentStateBanner(
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
                 Text(
-                    text = currentState,
+                    text = says,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = getCurrentStateColor(currentState),

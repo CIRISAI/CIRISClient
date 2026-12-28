@@ -1,12 +1,17 @@
 package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.calls.stage.Arrangement
+import ai.ciris.mobile.shared.calls.stage.Place
+import ai.ciris.mobile.shared.calls.stage.ShapesSeen
 import ai.ciris.mobile.shared.calls.stage.Stage
 import ai.ciris.mobile.shared.calls.stage.StageInput
 import ai.ciris.mobile.shared.calls.stage.StageItem
+import ai.ciris.mobile.shared.calls.stage.StagePage
 import ai.ciris.mobile.shared.calls.stage.StageRule
 import ai.ciris.mobile.shared.calls.stage.StripSide
+import ai.ciris.mobile.shared.calls.stage.besideShare
 import ai.ciris.mobile.shared.calls.stage.pageAfterArrow
+import ai.ciris.mobile.shared.calls.stage.pair
 import ai.ciris.mobile.shared.calls.stage.stage
 import ai.ciris.mobile.shared.calls.stage.turned
 import ai.ciris.mobile.shared.localization.localizedString
@@ -35,6 +40,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement as Lay
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
@@ -59,6 +65,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,7 +74,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.RippleConfiguration
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.CompositionLocalProvider
@@ -88,8 +95,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -130,7 +138,7 @@ import androidx.compose.ui.unit.sp
 data class StageFace(
     val id: String,
     val name: String,
-    val picture: ImageBitmap? = null,
+    val picture: Painter? = null,
     val speaking: Boolean = false,
     /** What the tile says under the name while it is so: "Reconnecting…". Null for nothing. */
     val says: String? = null,
@@ -143,7 +151,7 @@ data class StageFace(
 )
 
 /** A shared screen or window. */
-data class StageShare(val id: String, val owner: String, val picture: ImageBitmap?)
+data class StageShare(val id: String, val owner: String, val picture: Painter?, val unnamed: Boolean = false)
 
 /** One notice as it is drawn; the order and the count are `rank(...)`'s. */
 data class StageNotice(
@@ -285,6 +293,14 @@ fun CallStage(
             width = maxWidth.value - 2 * EDGE, height = (high - above - below).value.coerceAtLeast(80f), page = page,
         )
         val s = stage(input)
+        // A CALL OF TWO KEEPS THE SHAPES OF ITS PICTURES. From three people on a tile has the place's shape.
+        val shapes = remember { ShapesSeen() }
+        val shapeOf: (StageItem) -> Float? = { item ->
+            val face = if (item is StageItem.Self) view.self else view.others.firstOrNull { it.id == item.id }
+            val size = face?.picture?.intrinsicSize?.takeIf { it.isSpecified }
+            if (item is StageItem.Share || face == null || view.others.size > 1) null else shapes.of(face.id, size?.width?.toInt(), size?.height?.toInt())
+        }
+        val lies = shapes.lies(wide.value, high.value)
         LaunchedEffect(s.pages) { if (page >= s.pages) page = s.pages - 1 }
         // One picture is the page: the top line and the controls stand on it.
         val fills = s.main != null && s.strip == StripSide.NONE || s.selfInCorner
@@ -317,7 +333,15 @@ fun CallStage(
             Box(Modifier.fillMaxSize().focusRequester(held).focusable(s.pages > 1).testable("card_call_tiles", view.others.size.toString())) {
                 if (fills) {
                     val main = s.main
-                    if (main != null) Large { Tile(main, view, acts, Modifier.fillMaxSize(), large = true, bare = true, above = above, below = below) }
+                    // In a voice call there is nothing of oneself to see.
+                    val beside = s.selfInCorner && (view.self.picture != null || view.cameraOff != null)
+                    val own = if (beside) shapeOf(StageItem.Self(view.self.id)) ?: if (lies) 16f / 9f else 0.72f else null
+                    val at = pair(main?.let(shapeOf), own, StagePage(wide.value, high.value, line.value, below.value, above.value, lies))
+                    val other = at.other
+                    val isPage = other.width >= wide.value - 0.5f && other.height >= high.value - 0.5f
+                    // How far the top line and the controls stand on the tile.
+                    val over = (above - other.y.dp).coerceAtLeast(0.dp)
+                    val under = (below - (high.value - other.bottom).dp).coerceAtLeast(0.dp)
                     // Without a picture there is nothing to read over: the ground is dark, and a shade would dim the circle.
                     val pictured = when (main) {
                         is StageItem.Self -> view.self.picture != null
@@ -325,31 +349,27 @@ fun CallStage(
                         is StageItem.Share -> true
                         null -> false
                     }
-                    if (pictured) { Shade(top = true, words = line); Shade(top = false, words = below) }
-                    // What a tile says of itself stands on the shade and clear of the bars, since here the page is the tile. Whose
-                    // picture it is, is said where the top line does not say it: one's own, or somebody's in a bigger room.
                     val whose = if (view.others.isEmpty()) view.self.name.takeIf { view.self.picture != null }
                     else view.others.firstOrNull { it.id == main?.id }?.name?.takeIf { it != view.title }
-                    if (whose != null) PlateText(whose, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = below + 7.dp).widthIn(max = wide * 0.55f))
-                    if (main != null && main.id == view.pinned) Pinned(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = above + 7.dp))
-                    // In a voice call there is nothing of oneself to see.
-                    if (s.selfInCorner && (view.self.picture != null || view.cameraOff != null)) {
-                        val upright = high > wide
-                        val shape = if (upright) 0.72f else 16f / 9f
-                        // Smaller where there is less room between the top line, with its notice, and the controls, and gone where there is none.
-                        val tall = minOf((if (upright) 104.dp else (wide * 0.19f).coerceIn(120.dp, 230.dp)) / shape, high - above - below - 14.dp)
-                        val across = tall * shape
-                        if (minOf(across, tall) >= LEAST_SELF.dp) Tile(
-                            StageItem.Self(view.self.id), view, acts,
-                            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = below + 6.dp)
-                                .size(across, tall).shadow(8.dp, RoundedCornerShape(14.dp)),
-                            framed = true, small = across < 90.dp,
+                    if (main != null) Large {
+                        Tile(
+                            main, view, acts, if (isPage) Modifier.fillMaxSize() else Modifier.at(other),
+                            large = true, bare = isPage, alone = true, named = !isPage && whose != null, above = over, below = under,
                         )
+                    }
+                    if (pictured && over > 0.dp) Shade(top = true, words = line)
+                    if (pictured && under > 0.dp) Shade(top = false, words = below)
+                    // What a tile says of itself stands on the shade and clear of the bars, since here the page is the tile. Whose
+                    // picture it is, is said where the top line does not say it: one's own, or somebody's in a bigger room.
+                    if (isPage && whose != null) PlateText(whose, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = below + 7.dp).widthIn(max = wide * 0.55f))
+                    if (isPage && main != null && main.id == view.pinned) Pinned(Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = above + 7.dp))
+                    at.own?.let {
+                        Tile(StageItem.Self(view.self.id), view, acts, Modifier.at(it).shadow(8.dp, RoundedCornerShape(14.dp)), framed = true, small = it.width < 90f)
                     }
                 } else if (seen.isNotEmpty()) {
                     Box(
                         Modifier.fillMaxSize().padding(start = EDGE.dp, end = EDGE.dp, top = above, bottom = below),
-                    ) { if (s.main == null) Grid(s, view, acts, turn) else Focus(s, view, acts) }
+                    ) { if (s.main == null) Grid(s, view, acts, shapeOf, turn) else Focus(s, view, acts, shapeOf) }
                 }
             }
             // The top line, what this device shares and the notice are one block: none stands over another, and a grid or a
@@ -411,8 +431,11 @@ private const val LEAST_FACE = 64f
 private const val LEAST_ROW = 128f
 /** What a notice needs for its words and its act in most languages, where a picture lies under it and not beside it. */
 private const val WHOLE_NOTICE = 220f
-/** One's own picture is not drawn with a side shorter than this. */
-private const val LEAST_SELF = 60f
+
+private fun Modifier.at(place: Place): Modifier = offset(place.x.dp, place.y.dp).size(place.width.dp, place.height.dp)
+
+/** As large as goes in this place in the picture's own shape, in the middle of it. */
+private fun Modifier.shaped(shape: Float?): Modifier = if (shape == null) this else wrapContentSize().aspectRatio(shape)
 
 private fun underControls(short: Boolean): Dp = if (short) 6.dp else 12.dp
 
@@ -438,7 +461,7 @@ private fun Pinned(modifier: Modifier = Modifier) = PlateText(localizedString("m
 
 /** Everyone the same size, in rows that fill the room there is. */
 @Composable
-private fun Grid(s: Stage, view: StageView, acts: StageActs, turn: (Int) -> Unit) {
+private fun Grid(s: Stage, view: StageView, acts: StageActs, shapeOf: (StageItem) -> Float?, turn: (Int) -> Unit) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val turnNow by rememberUpdatedState(turn)
     val swipe = if (s.pages < 2) Modifier else Modifier.pointerInput(s.pages, rtl) {
@@ -455,7 +478,7 @@ private fun Grid(s: Stage, view: StageView, acts: StageActs, turn: (Int) -> Unit
                 // A row that is not full keeps the others' width, and stands in the middle.
                 val missing = s.columns - row.size
                 if (missing > 0) Spacer(Modifier.weight(missing / 2f))
-                for (item in row) key(item.id) { Tile(item, view, acts, Modifier.weight(1f).fillMaxHeight()) }
+                for (item in row) key(item.id) { Tile(item, view, acts, Modifier.weight(1f).fillMaxHeight().shaped(shapeOf(item))) }
                 if (missing > 0) Spacer(Modifier.weight(missing / 2f))
             }
         }
@@ -464,23 +487,28 @@ private fun Grid(s: Stage, view: StageView, acts: StageActs, turn: (Int) -> Unit
 
 /** One large, the rest in a strip beside it or under it. */
 @Composable
-private fun Focus(s: Stage, view: StageView, acts: StageActs) {
-    val main = s.main ?: return
+private fun Focus(s: Stage, view: StageView, acts: StageActs, shapeOf: (StageItem) -> Float?) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val along = if (s.strip == StripSide.SIDE) maxHeight.value else maxWidth.value
+    val main = s.main ?: return@BoxWithConstraints
     @Composable
     fun strip(tile: Modifier, small: Boolean = false) {
-        for (item in s.tiles) key(item.id) { Tile(item, view, acts, tile, small = small) }
+        for (item in s.tiles) key(item.id) {
+            val size = shapeOf(item)?.let { besideShare(it, s.strip, along, s.tiles.size) }
+            Tile(item, view, acts, if (size == null) tile else Modifier.size(size.first.dp, size.second.dp), small = small)
+        }
         if (s.more > 0) MoreTile(s.more, acts, tile)
     }
     if (s.strip == StripSide.SIDE) {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Lay.spacedBy(StageRule.GAP.dp)) {
-            Large { Tile(main, view, acts, Modifier.weight(1f).fillMaxHeight(), large = true) }
+            Large { Tile(main, view, acts, Modifier.weight(1f).fillMaxHeight().shaped(shapeOf(main)), large = true) }
             Column(Modifier.width(StageRule.STRIP_WIDTH.dp).fillMaxHeight(), verticalArrangement = Lay.spacedBy(StageRule.GAP.dp)) {
-                strip(Modifier.fillMaxWidth().height(StageRule.STRIP_TILE_HEIGHT.dp))
+                // Lower ones where the stage is low, so that each stands whole.
+                strip(Modifier.fillMaxWidth().weight(1f, fill = false).height(StageRule.STRIP_TILE_HEIGHT.dp))
             }
         }
     } else {
         Column(Modifier.fillMaxSize(), verticalArrangement = Lay.spacedBy(StageRule.GAP.dp)) {
-            Large { Tile(main, view, acts, Modifier.weight(1f).fillMaxWidth(), large = true) }
+            Large { Tile(main, view, acts, Modifier.weight(1f).fillMaxWidth().shaped(shapeOf(main)), large = true) }
             Row(Modifier.fillMaxWidth().height(StageRule.STRIP_TILE_HEIGHT.dp), horizontalArrangement = Lay.spacedBy(StageRule.GAP.dp)) {
                 strip(Modifier.width(StageRule.STRIP_TILE_WIDTH.dp).fillMaxHeight(), small = true)
             }
@@ -513,7 +541,10 @@ private fun Tile(
     framed: Boolean = false,
     /** Too narrow for words of the usual size. */
     small: Boolean = false,
-    /** What stands on a [bare] tile at its top and at its foot: the circle keeps clear of it. */
+    /** The large picture of a call of two: no frame while they speak, and a name only where the top line has another. */
+    alone: Boolean = false,
+    named: Boolean = !bare,
+    /** What stands on the tile at its top and at its foot: the circle keeps clear of it. */
     above: Dp = 0.dp,
     below: Dp = 0.dp,
 ) {
@@ -528,7 +559,7 @@ private fun Tile(
     var m = modifier
     if (!bare) m = m.clip(TILE)
     m = m.background(OverPicture.tile)
-    if (!bare && face?.speaking == true) m = m.border(3.dp, OverPicture.speaking, TILE)
+    if (!alone && face?.speaking == true) m = m.border(3.dp, OverPicture.speaking, TILE)
     else if (framed) m = m.border(1.5.dp, OverPicture.ink.copy(alpha = 0.35f), TILE)
     if (face != null && !mine) {
         val member = item.id
@@ -537,6 +568,10 @@ private fun Tile(
         // Who speaks is read out for the person in the large place only: for everyone it would never be quiet.
         val talks = if (large && face.speaking) localizedString("mobile.call_tile_audio") else null
         m = m.semantics { selected = picked; if (talks != null) stateDescription = talks }
+    }
+    if (share != null && !large) {
+        val stream = share.id
+        m = m.testableClickable("btn_call_show_share.$stream") { acts.pin(stream) }.semantics { role = Role.Button }
     }
     val edge = if (small) 4.dp else 7.dp
     Box(m, contentAlignment = Alignment.Center) {
@@ -548,7 +583,7 @@ private fun Tile(
             if (picture != null) {
                 // Cropped to the tile, never stretched; what is cut is taken from the bottom first, so heads stay.
                 Image(
-                    bitmap = picture,
+                    painter = picture,
                     contentDescription = face.name,
                     contentScale = ContentScale.Crop,
                     alignment = BiasAlignment(0f, -0.35f),
@@ -569,18 +604,18 @@ private fun Tile(
                     else {
                         // The name takes the tile's foot and what is said of the person its head. The circle stands in the
                         // middle where it is clear of both, else between them, and there is none where that is too low.
-                        val foot = plateHeight(small) + edge
-                        val head = if (face.says != null) plateHeight(small, lines = 2) + edge else if (picked) plateHeight(small = false) + edge else 0.dp
+                        val foot = below + if (named) plateHeight(small) + edge else 0.dp
+                        val head = above + if (face.says != null) plateHeight(small, lines = 2) + edge else if (picked) plateHeight(small = false) + edge else 0.dp
                         val clear = (maxHeight - circle) / 2 >= maxOf(foot, head)
                         val fits = if (clear) circle else minOf(circle, maxHeight - foot - head - 4.dp)
                         if (fits >= LEAST_CIRCLE.dp) InitialsCircle(face.circle, face.letters, fits, if (clear) Modifier else Modifier.offset(y = (head - foot) / 2))
                     }
                 }
             }
-            if (!bare) PlateText(face.name, Modifier.align(Alignment.BottomStart).padding(edge), small = small)
+            if (named) PlateText(face.name, Modifier.align(Alignment.BottomStart).padding(edge).padding(bottom = below), small = small)
             val member = face.id
             if (!mine) Box(Modifier.testable("row_call_tile.$member", face.value))
-            Column(Modifier.align(Alignment.TopStart).padding(edge), verticalArrangement = Lay.spacedBy(5.dp)) {
+            Column(Modifier.align(Alignment.TopStart).padding(edge).padding(top = if (bare) 0.dp else above), verticalArrangement = Lay.spacedBy(5.dp)) {
                 if (picked && !bare) Pinned()
                 face.says?.let { PlateText(it, Modifier.testable("txt_call_tile_reconnecting.$member", "link_closed"), maxLines = 2, small = small) }
             }
@@ -623,17 +658,22 @@ private fun BoxScope.SharedPicture(share: StageShare, large: Boolean, small: Boo
             }
         }
     }
-    Box(Modifier.fillMaxSize().clipToBounds().background(OverPicture.stage).then(touch), contentAlignment = Alignment.Center) {
+    // As a tile it is seen before its first picture is there, too.
+    Box(Modifier.fillMaxSize().clipToBounds().background(if (large) OverPicture.stage else OverPicture.tile).then(touch), contentAlignment = Alignment.Center) {
         val stream = share.id
         share.picture?.let { picture ->
             Image(
-                bitmap = picture,
+                painter = picture,
                 contentDescription = says,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = at.x; translationY = at.y }
                     .testable("media_call_video_$stream", share.owner),
             )
+        } ?: BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // No picture of it yet, or none any more: whose it is, as for a camera that is off.
+            val fits = minOf(circleIn(minOf(maxWidth, maxHeight)), maxHeight - (plateHeight(small) + 8.dp) * 2)
+            if (fits >= LEAST_CIRCLE.dp) InitialsCircle(if (share.unnamed) share.id else share.owner, share.owner.takeIf { !share.unnamed }, fits)
         }
     }
     PlateText(says, Modifier.align(Alignment.BottomStart).padding(if (small) 4.dp else 7.dp), small = small)
@@ -643,7 +683,6 @@ private fun BoxScope.SharedPicture(share: StageShare, large: Boolean, small: Boo
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Unit) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Lay.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Lay.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             val back = localizedString("common_back")
@@ -654,7 +693,7 @@ private fun TopLine(view: StageView, acts: StageActs, stop: @Composable () -> Un
             ) {
                 Glyph(
                     GlyphName.ARROW_FORWARD, tint = OverPicture.ink, size = 22.dp,
-                    modifier = Modifier.graphicsLayer { scaleX = if (rtl) 1f else -1f },
+                    modifier = Modifier.graphicsLayer { scaleX = -1f },
                 )
             }
             Column(Modifier.weight(1f)) {
@@ -841,9 +880,8 @@ private fun Arrange(view: StageView, acts: StageActs, modifier: Modifier = Modif
 
 @Composable
 private fun PageButton(tag: String, says: String, forward: Boolean, onClick: () -> Unit) {
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier.size(48.dp).clip(CircleShape).testableClickable(tag) { onClick() }.semantics { role = Role.Button; contentDescription = says },
-    ) { Glyph(GlyphName.ARROW_FORWARD, tint = OverPicture.ink, size = 18.dp, modifier = Modifier.graphicsLayer { scaleX = if (forward != rtl) 1f else -1f }) }
+    ) { Glyph(GlyphName.ARROW_FORWARD, tint = OverPicture.ink, size = 18.dp, modifier = Modifier.graphicsLayer { scaleX = if (forward) 1f else -1f }) }
 }

@@ -44,6 +44,10 @@ private class FakeRequests(
 ) : ContactRequestsApi {
     val calls = mutableListOf<String>()
     var reads = 0
+    var unproven: List<ai.ciris.mobile.shared.models.federation.InboxInvite> = emptyList()
+    /** When set, the invitations are out until this completes. */
+    var invitationsGate: CompletableDeferred<Unit>? = null
+    override suspend fun unproven(nodeUrl: String): List<ai.ciris.mobile.shared.models.federation.InboxInvite> { invitationsGate?.await(); return unproven }
     /** When set, a read is out until this completes, and answers what was listed when it was asked. */
     var readGate: CompletableDeferred<Unit>? = null
     /** When set, an Ignore is out until this completes. */
@@ -103,6 +107,34 @@ class ContactRequestsViewModelTest {
         val api = FakeRequests(listOf(req("old", at = "2026-10-20T00:00:00Z"), req("new", at = "2026-10-25T00:00:00Z")))
         val read = assertIs<ContactRequestsRead.Loaded>(loaded(api).read.value)
         assertEquals(listOf("new", "old"), read.requests.map { it.grantAttestationId })
+    }
+
+    @Test
+    fun whoAsksToConnectDoesNotWaitForTheInvitations() {
+        val out = CompletableDeferred<Unit>()
+        val api = FakeRequests().apply {
+            invitationsGate = out
+            unproven = listOf(ai.ciris.mobile.shared.models.federation.InboxInvite(proposalId = "p1", isPairRoom = true))
+        }
+        val told = mutableListOf<Pair<Int, Int>>()
+        val vm = ContactRequestsViewModel(api, nodeUrl = { node }, wait = { ticks.receive() }, onListed = { r, i -> told += r.size to i.size }).also { made += it }
+        vm.startPolling()
+        assertEquals(1, assertIs<ContactRequestsRead.Loaded>(vm.read.value).requests.size)
+        assertTrue(told.isEmpty(), "what is not known yet is not told as none: $told")
+        out.complete(Unit)
+        assertEquals(1, vm.unproven.value.size)
+        assertEquals(listOf(1 to 1), told)
+    }
+
+    /** The request came to the device after the page had asked: the next read brings it, with nobody pressing anything. */
+    @Test
+    fun aFirstAnswerWithNobodyInItIsAskedAgain() {
+        val api = FakeRequests(requests = emptyList())
+        val vm = vm(api).also { it.startPolling() }
+        assertEquals(emptyList(), assertIs<ContactRequestsRead.Loaded>(vm.read.value).requests)
+        api.requests = listOf(req("g1"))
+        ticks.trySend(Unit)
+        assertEquals(listOf("g1"), assertIs<ContactRequestsRead.Loaded>(vm.read.value).requests.map { it.grantAttestationId })
     }
 
     @Test

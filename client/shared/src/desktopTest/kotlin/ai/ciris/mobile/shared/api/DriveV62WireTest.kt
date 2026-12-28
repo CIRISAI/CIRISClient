@@ -75,4 +75,61 @@ class DriveV62WireTest {
             assertTrue(body.contains(java.util.Base64.getEncoder().encodeToString(big)), "the whole file is in the one write")
         } finally { node.server.stop(0) }
     }
+
+    /**
+     * A node as 0.7.9 answers for the person's own files: `/v1/files` reads no body over 2 MB, and an empty file founds the
+     * room before it is refused (played on 0.7.9 and on 4c31c1a2, 2026-12-25). [founds] false: one that makes no room.
+     */
+    private class OwnFiles(var room: Boolean, val founds: Boolean = true) {
+        val seen: MutableList<String> = CopyOnWriteArrayList()
+        val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val body = ex.requestBody.readBytes().decodeToString()
+                val line = "${ex.requestMethod} ${ex.requestURI.rawPath}"
+                val empty = body.contains("\"data_base64\":\"\"")
+                seen += line + if (empty) " empty" else ""
+                val (status, out) = when {
+                    line == "GET /v1/drive" -> 200 to """{"self_rooms":[${if (room) "\"own\"" else ""}],"files":[],"total":0}"""
+                    line == "POST /v1/files" && body.length > 2_097_152 -> 413 to "Failed to buffer the request body: length limit exceeded"
+                    line == "POST /v1/files" && empty -> { room = room || founds; 400 to """{"error":"A file can't be empty.","reason_id":"files.empty"}""" }
+                    else -> 201 to """{"attestation_id":"ab","community_id":"own","size":5,"inline":false}"""
+                }
+                val b = out.toByteArray()
+                ex.responseHeaders.add("Content-Type", if (status == 413) "text/plain" else "application/json")
+                ex.sendResponseHeaders(status, b.size.toLong()); ex.responseBody.use { it.write(b) }
+            }
+            start()
+        }
+        val url get() = "http://127.0.0.1:${server.address.port}"
+        fun put(bytes: Int) = runBlocking {
+            ClientDrive(CIRISApiClient(url), { NodeEdition.EDITION_2 }) { url }
+                .writeFile(ai.ciris.mobile.shared.models.drive.FileWrite("self", null, java.util.Base64.getEncoder().encodeToString(ByteArray(bytes)), "image/jpeg", "a.jpg"))
+        }
+    }
+
+    /** **A large file of one's own goes in, also as the first thing ever, and a small one asks nothing more than before.** */
+    @Test
+    fun aLargeFileOfOnesOwnGoesByTheRoomsOwnRoute() {
+        for ((room, bytes, want) in listOf(
+            Triple(true, 900_000, listOf("POST /v1/files")),
+            Triple(true, 3_000_000, listOf("GET /v1/drive", "POST /v1/chat/own/files")),
+            Triple(false, 3_000_000, listOf("GET /v1/drive", "POST /v1/files empty", "GET /v1/drive", "POST /v1/chat/own/files")),
+        )) {
+            val node = OwnFiles(room)
+            try {
+                assertEquals("own", node.put(bytes).room)
+                assertEquals(want, node.seen.toList(), "room=$room bytes=$bytes")
+            } finally { node.server.stop(0) }
+        }
+    }
+
+    /** Where the node makes no room, what comes back is an id with a sentence, never a bare number. */
+    @Test
+    fun aBodyTheNodeDoesntReadIsSaidInWords() {
+        val node = OwnFiles(room = false, founds = false)
+        try {
+            val e = kotlin.test.assertFailsWith<NodeRefusal> { node.put(3_000_000) }
+            assertEquals("files_chunked_not_served", e.reasonId)
+        } finally { node.server.stop(0) }
+    }
 }

@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.testing
 
 import ai.ciris.mobile.shared.platform.TestAutomation
 import ai.ciris.mobile.shared.ui.screens.files.FilesTags
+import ai.ciris.mobile.shared.ui.screens.files.NotesTags
 import io.ktor.utils.io.toByteArray
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -78,6 +79,23 @@ class InjectFileToFilesTest {
         assertEquals(1, uploaded.size)
     }
 
+    /** Photo in a chat and in Notes to self takes the armed file too, in place of the system's picker. */
+    @Test
+    fun a_photo_can_be_armed_wherever_photo_is_drawn() = runBlocking<Unit> {
+        assertEquals(NotesTags.PHOTO, TestAutomationHandler.NOTES_PHOTO_TAG)
+        for (tag in listOf(TestAutomationHandler.CHAT_PHOTO_TAG, NotesTags.PHOTO)) {
+            TestAutomation.registerClickHandler(tag) { TestAutomationState.takeArmedDriveFile()?.let { uploaded += Triple(it.name, it.sizeBytes, ByteArray(0)) } }
+            try {
+                val r = TestAutomationHandler.handleInjectFile(file("photo.jpg"))
+                assertTrue(r.success, r.error); assertEquals(tag, r.element)
+                assertTrue(TestAutomation.triggerClick(tag))
+            } finally {
+                TestAutomation.unregisterClickHandler(tag)
+            }
+        }
+        assertEquals(2, uploaded.size)
+    }
+
     @Test
     fun with_no_add_drawn_it_says_so_and_arms_nothing() = runBlocking<Unit> {
         val r = TestAutomationHandler.handleInjectFile(file("notes.txt"))
@@ -107,9 +125,17 @@ class InjectFileToFilesTest {
     @Test
     fun over_the_ceiling_is_refused_before_anything_is_armed() = runBlocking<Unit> {
         aFilesScreenWithItsAdd()
-        val r = TestAutomationHandler.handleInjectFile(file("big.bin", size = TestAutomationHandler.INJECT_MAX_BYTES + 1))
+        val r = TestAutomationHandler.handleInjectFile(file("big.bin", size = TestAutomationHandler.INJECT_ARMED_MAX_BYTES + 1))
         assertFalse(r.success)
         assertNull(TestAutomationState.armedDriveFile.value)
+    }
+
+    /** Files and Photo take what the paperclip of the AI assistant's chat doesn't. */
+    @Test
+    fun a_photo_of_twenty_megabytes_can_be_armed() = runBlocking<Unit> {
+        aFilesScreenWithItsAdd()
+        assertTrue(TestAutomationHandler.handleInjectFile(file("big.jpg", size = 24_000_000)).success)
+        assertFalse(TestAutomationHandler.handleInjectFile(file("big.jpg", size = 24_000_000, target = InjectFileRequest.TARGET_CHAT)).success)
     }
 
     @Test

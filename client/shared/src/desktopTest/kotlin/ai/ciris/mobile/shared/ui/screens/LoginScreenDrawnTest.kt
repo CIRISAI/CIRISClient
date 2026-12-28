@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.toPixelMap
 import ai.ciris.mobile.shared.auth.HELD_UNTIL_OWNER
 import ai.ciris.mobile.shared.auth.LOGIN_NO_ANSWER
 import ai.ciris.mobile.shared.auth.LoginOutcome
@@ -61,6 +63,8 @@ class LoginScreenDrawnTest {
         notice: String? = null,
         elsewhere: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere? = null,
         onGoogleSignIn: () -> Unit = {},
+        browser: List<String>? = null,
+        onBrowserSignIn: (String) -> Unit = {},
         onChooseDifferentAccount: () -> Unit = {},
         onPrivacyPolicy: () -> Unit = {},
         onResetSetup: () -> Unit = {},
@@ -73,7 +77,7 @@ class LoginScreenDrawnTest {
                     onGoogleSignIn = onGoogleSignIn, onLocalLogin = {}, onPrivacyPolicy = onPrivacyPolicy,
                     onChooseDifferentAccount = onChooseDifferentAccount, onResetSetup = onResetSetup,
                     progress = progress, outcome = outcome, ownerSaid = owner, showLocalLoginForm = form, isFirstRun = false,
-                    googleOAuthAvailable = offered, newIdentityOutcome = newAccount,
+                    googleOAuthAvailable = offered, browserSignIns = browser, onBrowserSignIn = onBrowserSignIn, newIdentityOutcome = newAccount,
                     federationProbed = identityRead, federationIdentityKeyId = identity,
                     justCompletedSetup = afterSetup, setupNoticeKey = notice, elsewhere = elsewhere,
                 )
@@ -302,6 +306,45 @@ class LoginScreenDrawnTest {
             assertTrue(TestAutomation.triggerClick("btn_google_signin"))
             assertEquals(1, pressed)
         }
+    }
+
+    /** On a computer: a button for each sign-in its node can complete, one size, each its own act; and none that could only end in an error. */
+    @Test
+    fun aComputerDrawsEachSignInItsNodeCanCompleteAndNoOther() {
+        val pressed = mutableListOf<String>()
+        draw(browser = listOf("apple", "google"), offered = false, onBrowserSignIn = { pressed += it }) {
+            val (apple, google) = listOf("btn_apple_signin", "btn_google_signin").map { FirstRunKit.registered.getValue(it) }
+            assertEquals(apple.w to apple.h, google.w to google.h, "one is larger than the other")
+            assertTrue(apple.y + apple.h <= google.y, "Apple's stands first")
+            assertFalse(drawn("txt_google_unavailable"))
+            assertTrue(TestAutomation.triggerClick("btn_apple_signin") && TestAutomation.triggerClick("btn_google_signin"))
+            assertEquals(listOf("apple", "google"), pressed)
+        }
+        draw(browser = listOf("google", "apple")) { assertTrue(FirstRunKit.registered.getValue("btn_google_signin").y < FirstRunKit.registered.getValue("btn_apple_signin").y, "the owner's own way isn't first") }
+        draw(browser = listOf("google")) { assertTrue(drawn("btn_google_signin")); assertFalse(drawn("btn_apple_signin")) }
+        draw(browser = emptyList()) {
+            assertFalse(drawn("btn_google_signin") || drawn("btn_apple_signin") || drawn("txt_google_unavailable"))
+            assertTrue(drawn("btn_local_login"))
+        }
+    }
+
+    /**
+     * Apple's own words stand on its button, on the page itself: macOS draws them a moment after the page is there. The pages with
+     * two, one and no provider are written where CIRIS_CHAT_PREVIEW names a folder.
+     */
+    @Test
+    fun applesButtonHasItsWordsOnThePage() {
+        val drawsApple = ai.ciris.mobile.shared.platform.isMacDesktop() && kotlinx.coroutines.runBlocking { ai.ciris.mobile.shared.platform.appleButtonIsDrawn() }
+        for ((name, list) in listOf("two" to listOf("apple", "google"), "owner-google" to listOf("google", "apple"), "one" to listOf("google"), "none" to emptyList()))
+            draw(browser = list, owner = OwnerSaid(OwnerHint(first_name = "Ada", oauth_provider = "google")), newAccount = NewIdentityOutcome("refused")) { s ->
+                if (drawsApple && "apple" in list) {
+                    val at = FirstRunKit.registered.getValue("btn_apple_signin")
+                    fun written() = s.frames(2).toComposeImageBitmap().toPixelMap().let { seen -> (at.x + at.w / 5 until at.x + at.w * 4 / 5).any { seen[it, at.y + at.h / 2].red < 0.5f } }
+                    var n = 0
+                    while (!written()) { check(n++ < 300) { "$name: Apple's button stays empty" }; Thread.sleep(10) }
+                }
+                System.getenv("CIRIS_CHAT_PREVIEW")?.let { FirstRunKit.writePng(s.frames(1), java.io.File(it, "login-$name.png")) }
+            }
     }
 
     // csd-case: CSD-081 signin=ok

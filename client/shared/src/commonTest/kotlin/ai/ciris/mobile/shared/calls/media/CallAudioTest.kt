@@ -37,6 +37,46 @@ class CallAudioTest {
 
     private val packet = byteArrayOf(0x78)
 
+    /** A decoder may answer after the call (AudioToolbox, WebCodecs). On an iPhone that would take the audio session again and keep the app awake. */
+    @Test fun soundThatComesAfterTheCallOpensNothing() {
+        val sink = Recording()
+        val late = mutableListOf<() -> Unit>()
+        val slow = object : OpusDecoder {
+            override fun decode(packet: ByteArray?, onPcm: (ShortArray) -> Unit) { late += { onPcm(ShortArray(CallAudioFormat.FRAME_SAMPLES)) } }
+            override fun close() = Unit
+        }
+        val a = CallAudio(
+            session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+            source = object : AudioSource { override fun start(onFrame: (ShortArray) -> Unit) = Unit; override fun stop() = Unit },
+            sink = sink, scope = kotlinx.coroutines.GlobalScope, newEncoder = { error("not used") }, newDecoder = { slow },
+        )
+        a.receive("ada", s1, 1u, packet); a.receive("ada", s1, 2u, packet)
+        a.tick(); a.tick()
+        assertEquals(2, late.size)
+        late[0]()
+        assertEquals(1, sink.played.size, "in the call it is played")
+        a.stop()
+        late[1]()
+        assertEquals(1, sink.played.size, "after it, not")
+    }
+
+    /** No decoder for a member's sound: they aren't heard, and the call goes on. */
+    @Test fun withoutADecoderTheCallGoesOn() {
+        val sink = Recording()
+        var gone = true
+        val a = CallAudio(
+            session = ai.ciris.mobile.shared.calls.CallSession("r", NoTransport, kotlinx.coroutines.GlobalScope),
+            source = object : AudioSource { override fun start(onFrame: (ShortArray) -> Unit) = Unit; override fun stop() = Unit },
+            sink = sink, scope = kotlinx.coroutines.GlobalScope, newEncoder = { error("not used") },
+            newDecoder = { if (gone) throw Error("no such library") else MarkingDecoder(mutableListOf(), 0) },
+        )
+        a.receive("ada", s1, 1u, packet); a.receive("ada", s1, 2u, packet); a.tick()
+        assertTrue(sink.played.isEmpty())
+        gone = false
+        a.receive("ada", s1, 3u, packet); a.receive("ada", s1, 4u, packet); a.tick()
+        assertEquals(listOf("ada" to false), sink.played)
+    }
+
     /** Sound starts once the playout buffer has its target, not on the first packet. */
     @Test fun nothingPlaysUntilTheBufferHasFilled() {
         val sink = Recording()
@@ -108,6 +148,45 @@ class CallAudioTest {
         a.receive("ada", s1, 3u, packet)
         repeat(4) { a.tick() }
         assertEquals(2, sink.played.count { !it.second })
+    }
+
+    /** Somebody joins: the call's key rolls, and every stream that was there counts from 0 again (CSD-134). */
+    @Test fun aVoiceIsPlayedOnWhenSomebodyJoins() {
+        val sink = Recording()
+        val closed = mutableListOf<Int>()
+        val a = audio(sink, closed)
+        for (seq in 1000..1003) { a.receive("ada", s1, seq.toULong(), packet, epoch = 2uL); a.tick() }
+        a.receive("sam", s2, 0u, packet, epoch = 3uL)
+        for (seq in 0..3) { a.receive("ada", s1, seq.toULong(), packet, epoch = 3uL); a.tick() }
+        a.tick()
+        assertEquals(8, sink.played.count { it.first == "ada" && !it.second }, "every packet of hers, from before and after")
+        assertTrue(closed.isEmpty(), "the same stream keeps its decoder")
+        a.receive("ada", s1, 1004u, packet, epoch = 2uL)
+        val before = sink.played.count { !it.second }
+        a.tick()
+        assertEquals(before, sink.played.count { !it.second }, "a late one from before the join is not played")
+    }
+
+    /** Up to a second of late packets from before the join: none is played, and the new ones are not held up by them. */
+    @Test fun lateOnesFromBeforeTheJoinStayRefused() {
+        val sink = Recording()
+        val a = audio(sink)
+        a.receive("ada", s1, 1000u, packet, epoch = 2uL)
+        for (i in 0 until 40) {
+            a.receive("ada", s1, i.toULong(), packet, epoch = 3uL)
+            a.receive("ada", s1, (1001 + i).toULong(), packet, epoch = 2uL)
+            a.tick()
+        }
+        assertEquals(40, sink.played.count { !it.second }, "one a step: the old ones added nothing")
+    }
+
+    /** Whatever the reason: a voice that keeps arriving is not thrown away for longer than a second. */
+    @Test fun aVoiceWhoseNumbersStayBehindIsPlayedAgainAfterASecond() {
+        val sink = Recording()
+        val a = audio(sink)
+        a.receive("ada", s1, 90_000u, packet)
+        for (seq in 0 until CallAudio.MAX_REFUSED + 10) { a.receive("ada", s1, seq.toULong(), packet); a.tick() }
+        assertTrue(sink.played.count { !it.second } >= 9, "played ${sink.played.size}")
     }
 
     /** A rejoin or a replaced stream is a fresh decoder and a fresh buffer. */

@@ -61,6 +61,21 @@ class CallShareTest {
         assertEquals(CallShare.State.Stopped, share.state.value)
     }
 
+    /** Refused on its own socket, for whatever reason: nothing more goes out, and the socket's end does not say "stopped" over it. */
+    @Test fun aShareRefusedWhileItGoesSendsNothingMore() = runTest {
+        val t = Sharing()
+        val share = CallShare("r", t, backgroundScope)
+        share.start(); runCurrent()
+        t.sock.inbox.send(CallSocketMessage.Text("""{"type":"publish_refused","reason":"call_error"}""")); runCurrent()
+        assertIs<CallShare.State.Sharing>(share.state.value, "without a reason_id it is about one frame")
+        t.sock.inbox.send(CallSocketMessage.Text("""{"type":"publish_refused","reason":"x","reason_id":"call.of_tomorrow","cause":"call.video_device_limit","max_people":3}"""))
+        t.sock.inbox.send(CallSocketMessage.Closed(null)); runCurrent()
+        assertEquals(CallShare.State.Refused("call.of_tomorrow", "call.video_device_limit", 3), share.state.value)
+        assertFalse(share.publish(OutgoingFrame(0x04, Layer.BASE, ByteArray(100))))
+        assertEquals(1, t.stopped)
+        assertTrue(t.sock.sent.isEmpty())
+    }
+
     /** Receivers learn of a share on the main socket: a second tile, keyed by its stream. */
     @Test fun aMembersShareIsItsOwnTile() {
         val e = CallEvent.parse("""{"type":"share_started","member":"node-ada","stream_id":"${"cd".repeat(32)}","person":"ada"}""")

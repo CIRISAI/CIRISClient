@@ -46,7 +46,7 @@ class CallStagePreviewTest {
         add(Shot("phone-1-voice", tall.first, tall.second, PretendCall.view(1, compact = true, voice = true)))
         add(Shot("desk-34-everyone", desk.first, desk.second, PretendCall.view(34, cameras = 9).copy(arrangement = Arrangement.EVERYONE)))
         add(Shot("phone-34-everyone", tall.first, tall.second, PretendCall.view(34, compact = true).copy(arrangement = Arrangement.EVERYONE)))
-        val slide = listOf(StageShare("s1", "Sam Rivera", PretendCall.slide()))
+        val slide = listOf(StageShare("s1", "Sam Rivera", androidx.compose.ui.graphics.painter.BitmapPainter(PretendCall.slide())))
         add(Shot("desk-34-share", desk.first, desk.second, PretendCall.view(34).copy(shares = slide)))
         add(Shot("phone-34-share", tall.first, tall.second, PretendCall.view(34, compact = true).copy(shares = slide)))
         add(Shot("desk-1-share", desk.first, desk.second, PretendCall.view(1).copy(shares = slide)))
@@ -65,6 +65,22 @@ class CallStagePreviewTest {
         add(Shot("phone-1-notice", tall.first, tall.second, PretendCall.view(1, compact = true).copy(notices = listOf(said, past))))
         add(Shot("phone-1-notice-text200", tall.first, tall.second, PretendCall.view(1, compact = true).copy(notices = listOf(said, past)), font = 2f))
         add(Shot("flat-1-notice", flat.first, flat.second, PretendCall.view(1, compact = true).copy(notices = listOf(said, past))))
+        // A call of two, each picture the way up it was sent: a phone's 3:4, a computer's 16:9.
+        fun two(theirs: Pair<Int, Int>?, own: Pair<Int, Int>?, compact: Boolean) = PretendCall.view(1, compact = compact).let { v ->
+            face(v, 0) { it.copy(picture = theirs?.let { (w, h) -> androidx.compose.ui.graphics.painter.BitmapPainter(PretendCall.figure("sam", w, h)) }) }
+                .let { it.copy(self = it.self.copy(picture = own?.let { (w, h) -> androidx.compose.ui.graphics.painter.BitmapPainter(PretendCall.figure("me", w, h)) }), cameraOff = own == null) }
+        }
+        val up = 480 to 640; val lying = 640 to 480; val wide = 640 to 360
+        for ((page, size) in listOf("phone" to tall, "small" to (320 to 568), "flat" to flat, "desk" to desk, "half" to (422 to 390))) for ((name, theirs) in listOf("up" to up, "lying" to lying, "wide" to wide)) {
+            val v = two(theirs, if (size.first < size.second) up else if (page == "desk") wide else lying, page != "desk")
+            add(Shot("two-$page-$name", size.first, size.second, v))
+            add(Shot("two-$page-$name-notice", size.first, size.second, v.copy(notices = listOf(said, past))))
+            if (page != "half") add(Shot("two-$page-$name-text200", size.first, size.second, v, font = 2f))
+            if (page == "phone" || page == "desk") add(Shot("two-$page-$name-share", size.first, size.second, v.copy(shares = slide)))
+            if (page == "phone" || page == "desk") add(Shot("two-$page-$name-everyone", size.first, size.second, v.copy(arrangement = Arrangement.EVERYONE)))
+        }
+        add(Shot("two-phone-room", tall.first, tall.second, two(wide, up, true).copy(title = "Garden club"), rtl = true))
+        add(Shot("two-flat-room", flat.first, flat.second, two(up, lying, true).copy(title = "Garden club", pinned = "pretend-000")))
         // One person of a bigger room, and nobody yet with one's own camera on.
         add(Shot("desk-1-room", desk.first, desk.second, PretendCall.view(1).copy(title = "Garden club")))
         add(Shot("phone-1-room", tall.first, tall.second, PretendCall.view(1, compact = true).copy(title = "Garden club")))

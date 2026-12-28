@@ -56,7 +56,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1356,6 +1356,8 @@ fun CommunityRosterScreen(
                     seatLimit = s("invites_community_seat_limit"),
                     seatStatusOf = { inv -> ai.ciris.mobile.shared.viewmodels.seatStatus(inv, roomDecisions) },
                     onApprove = { d, inv -> approving = Triple(room, inv, d) },
+                    joiningOpen = (roomPendingRead[room.communityId] as? ai.ciris.mobile.shared.viewmodels.RoomPendingRead.Loaded)?.widenings.orEmpty().isNotEmpty(),
+                    onInviteAgain = { inv -> viewModel.clearOutcome(); inviting = room to inv.inviteeKeyId },
                 )
                 }
                 // Edition 2: the held seats are the room's own pending widenings, one row each.
@@ -1392,7 +1394,7 @@ fun CommunityRosterScreen(
                     // key under it. Typing a full key is the fallback beneath it, for someone who is not a
                     // contact yet (CSD-102 section 3). A contacts read that failed says so, with a retry.
                     val asked = (roomInvites as? GroupInvitesRead.Loaded)?.invites.orEmpty()
-                        .filter { it.state == InviteState.PENDING || it.state == InviteState.ACCEPTED }
+                        .filter { (it.state == InviteState.PENDING && !it.yesLapsed) || it.state == InviteState.ACCEPTED }
                         .map { it.inviteeKeyId }.toSet()
                     val candidates = contacts.filter { c -> room.members.none { it.keyId == c.keyId || it.contactKey == c.keyId } && c.keyId !in asked }
                     when (contactsRead) {

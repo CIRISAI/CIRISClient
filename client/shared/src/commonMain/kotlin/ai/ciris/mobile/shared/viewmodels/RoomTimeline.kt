@@ -20,8 +20,8 @@ sealed interface RoomRow {
     }
 
     /**
-     * [entry] was added to the room. [mine] is true only when one of this
-     * person's own messages in the same transcript names the same author key;
+     * [entry] was added to the room. [mine] is true only when the room's own row, or one of this
+     * person's own messages in the same transcript, says that its author's key is theirs;
      * otherwise the row names the key.
      */
     data class FileAdded(val entry: DriveEntry, val mine: Boolean) : RoomRow {
@@ -44,9 +44,11 @@ fun roomTimeline(
     roomId: String,
     messages: List<CegChatMessage>,
     files: List<DriveEntry>,
+    /** This person's own keys in the room, as the room's row names them: somebody who only sent photos has no message to tell by. */
+    own: Set<String> = emptySet(),
 ): List<RoomRow> {
     val carried = messages.mapNotNull { it.attachment }.toSet()
-    val myKeys = messages.filter { it.mine }.map { it.speakerKeyId }.filter { it.isNotBlank() }.toSet()
+    val myKeys = messages.filter { it.mine }.map { it.speakerKeyId }.filter { it.isNotBlank() }.toSet() + own
     val added = files
         .asSequence()
         .filter { it.roomId == roomId && !it.isNote && it.attestationId !in carried }

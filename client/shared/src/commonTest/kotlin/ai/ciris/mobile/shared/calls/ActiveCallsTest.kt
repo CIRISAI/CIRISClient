@@ -23,6 +23,7 @@ class ActiveCallsTest {
         var closed = false
         override val leaveUnconfirmed = MutableStateFlow(false)
         override var windowHidden = false
+        override var cameraResting = false
         override fun leave(reason: LeaveReason) {
             left += reason
             flow.value = CallState.Left(reason)
@@ -66,7 +67,7 @@ class ActiveCallsTest {
     }
 
     @Test fun theBackgroundLeavesTheCallFromAnyScreen() {
-        // A phone's rule (CIRISClient#584): a desktop window going to the background keeps the call.
+        // Android's rule, a browser's and an iPhone app's that iOS stops: others keep the call.
         val calls = ActiveCalls<Fake>(leavesOnBackground = true)
         val call = Fake(inCall)
         calls.hold("room-a", "http://node", "Ada", call)
@@ -87,10 +88,53 @@ class ActiveCallsTest {
         assertTrue(call.left.isEmpty())
     }
 
-    @Test fun onlyAPhoneLeavesACallForTheBackground() {
+    @Test fun whereTheBackgroundLeavesACallAndWhereTheCameraRests() {
         assertTrue(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.ANDROID))
-        assertTrue(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.IOS))
+        assertTrue(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.WEB))
+        assertFalse(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.IOS, listOf("audio")))
         assertFalse(ActiveCalls.backgroundLeavesCall(ai.ciris.mobile.shared.platform.Platform.DESKTOP))
+        assertEquals(listOf(ai.ciris.mobile.shared.platform.Platform.IOS), ai.ciris.mobile.shared.platform.Platform.entries.filter { ActiveCalls.cameraRestsAway(it) })
+    }
+
+    /** The client is built into other apps: whether an iPhone's call goes on is what that app's `Info.plist` says (CSD-134 §2). */
+    @Test fun onAnIPhoneTheAppAroundTheClientDecides() {
+        val ios = ai.ciris.mobile.shared.platform.Platform.IOS
+        assertFalse(ActiveCalls.backgroundLeavesCall(ios, listOf("fetch", "audio")))
+        assertTrue(ActiveCalls.backgroundLeavesCall(ios, listOf("fetch", "remote-notification")), "other modes do not keep a call")
+        assertTrue(ActiveCalls.backgroundLeavesCall(ios, null), "no such entry")
+        assertTrue(ActiveCalls.backgroundLeavesCall(ios, emptyList<String>()))
+        for (wrong in listOf<Any>("audio", true, 1, mapOf("audio" to true), listOf(1, listOf("audio")))) assertTrue(ActiveCalls.backgroundLeavesCall(ios, wrong), "$wrong is no list that names audio")
+        for (other in ai.ciris.mobile.shared.platform.Platform.entries - ios) assertEquals(ActiveCalls.backgroundLeavesCall(other, null), ActiveCalls.backgroundLeavesCall(other, listOf("audio")), "$other does not ask")
+    }
+
+    @Test fun anIPhoneAppThatIosStopsLeavesTheCallAndTheCameraStaysOff() {
+        val calls = ActiveCalls<Fake>(leavesOnBackground = true, restsCamera = true)
+        val call = Fake(inCall)
+        calls.hold("room-a", "http://node", "Ada", call)
+        calls.inSight(false)
+        assertTrue(call.cameraResting)
+        assertEquals(listOf(LeaveReason.BACKGROUNDED), call.left, "the others are told it was the background")
+    }
+
+    @Test fun onAnIPhoneTheCallGoesOnAndOnlyTheCameraRests() {
+        val calls = ActiveCalls<Fake>(leavesOnBackground = false, restsCamera = true)
+        val call = Fake(inCall)
+        calls.hold("room-a", "http://node", "Ada", call)
+        calls.inSight(false)
+        assertTrue(call.left.isEmpty() && !call.closed, "the screen was locked and the call ended")
+        assertTrue(call.cameraResting && call.windowHidden)
+        assertEquals("room-a", calls.inCallRoom())
+        calls.inSight(true)
+        assertFalse(call.cameraResting || call.windowHidden, "back in the app, and the camera went on resting")
+        // Taken up while the app is away: it has to know that too.
+        calls.inSight(false)
+        val next = Fake(CallState.Joining)
+        calls.hold("room-b", "http://node", "Bea", next)
+        assertTrue(next.cameraResting && next.windowHidden)
+        // A desktop's camera goes on in a minimised window.
+        val desk = ActiveCalls<Fake>(leavesOnBackground = false, restsCamera = false)
+        desk.hold("room-a", "http://node", "Ada", call.also { it.cameraResting = false }); desk.inSight(false)
+        assertFalse(call.cameraResting)
     }
 
     @Test fun aCallInAnotherRoomAsksFirstAndLeavesNothingUntilAnswered() {

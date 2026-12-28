@@ -399,7 +399,7 @@ class RingingTest {
         val t = FakeCall()
         val s = CallSession("r", t, backgroundScope)
         val asked = mutableListOf<String>()
-        backgroundScope.launch { s.keyframeWanted.collect { asked += it } }
+        backgroundScope.launch { s.keyframeWanted.collect { asked += it.streamId } }
         s.join(video = true); runCurrent()
         t.socket.inbox.send(CallSocketMessage.Text("""{"type":"keyframe_wanted","stream_id":"${"ab".repeat(32)}"}"""))
         runCurrent()

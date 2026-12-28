@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.screens.NOT_READ
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier

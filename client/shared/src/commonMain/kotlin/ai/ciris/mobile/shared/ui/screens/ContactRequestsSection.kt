@@ -33,7 +33,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -137,14 +137,34 @@ fun ContactRequestsVisit(viewModel: ContactRequestsViewModel) {
     }
 }
 
-/**
- * The requests above People's contact list (CSD-109). Draws nothing on a node without
- * the route, and nothing when there are none: the list below speaks. What reads them,
- * and the sheets its presses open, are [ContactRequestsVisit]'s. [above] is what the
- * page draws over it: when that changes, these rows have moved ([rowsStand]).
- */
+/** Is there anything for [ContactRequestsWaiting] to draw: someone who waits, or what the last answer came to? */
+@Composable
+internal fun requestsWaitHere(viewModel: ContactRequestsViewModel, letIn: Set<String>? = null): Boolean {
+    val read by viewModel.read.collectAsState()
+    val unproven by viewModel.unproven.collectAsState()
+    val notice by viewModel.notice.collectAsState()
+    val refusal by viewModel.refusal.collectAsState()
+    val notKnown by viewModel.notKnown.collectAsState()
+    return (read as? ContactRequestsRead.Loaded)?.requests.orEmpty().any { letIn == null || it.grantAttestationId in letIn } || unproven.any { letIn == null || it.proposalId in letIn } || notice != null || refusal != null || notKnown
+}
+
+/** The two parts as one, where the page has them in one place (a picker's grid). */
 @Composable
 fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = null) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        if (requestsWaitHere(viewModel)) ContactRequestsWaiting(viewModel, above)
+        ContactRequestsRest(viewModel)
+    }
+}
+
+/**
+ * Who waits to be answered, at the very top of People (CSD-109; Eric, 2026-12-26: "at the top of the contact screen, not the bottom"),
+ * with what the last answer came to. The page draws it only where [requestsWaitHere]. What reads them, and the sheets its presses
+ * open, are [ContactRequestsVisit]'s. [above] is what the page draws over it: when that changes, these rows have moved
+ * ([rowsStand]). [letIn]: the ids drawn now, all where null. [onDrawn]: these stand before the person's eyes.
+ */
+@Composable
+internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: Any? = null, letIn: Set<String>? = null, onDrawn: () -> Unit = {}) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val read by viewModel.read.collectAsState()
@@ -152,12 +172,13 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = nu
     val notice by viewModel.notice.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
     val notKnown by viewModel.notKnown.collectAsState()
-    val unproven by viewModel.unproven.collectAsState()
-    // Saveable: this section is one row of the page's lazy list, and a row that is scrolled out of sight forgets the rest.
-    var showIgnored by rememberSaveable { mutableStateOf(false) }
+    val allUnproven by viewModel.unproven.collectAsState()
+    val unproven = allUnproven.filter { letIn == null || it.proposalId in letIn }
+    val requests = (read as? ContactRequestsRead.Loaded)?.requests.orEmpty().filter { letIn == null || it.grantAttestationId in letIn }
+    LaunchedEffect(requests.map { it.grantAttestationId }, unproven.map { it.proposalId }) { onDrawn() }
 
     Column(
-        modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.STATE, contactRequestsState(read)).padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         notice?.let { n ->
@@ -185,7 +206,30 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = nu
 
         val stand = rowsStand(above, notice, notKnown, refusal, unproven.map { it.proposalId })
         unproven.forEach { inv -> UnprovenRow(inv, busy, stand, viewModel) }
+        if (requests.isNotEmpty()) Column(
+            modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.LIST),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val heading = localizedString("mobile.contact_requests_heading")
+            Text(heading, style = type.label, color = t.tone(Tone.DIM))
+            requests.forEach { req -> RequestRow(req, busy, viewModel) }
+        }
+    }
+}
 
+/** What stays above the contacts: the state of the read, why it failed, and whom the person ignored. Draws nothing on a node without the route. */
+@Composable
+internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    val read by viewModel.read.collectAsState()
+    val busy by viewModel.busy.collectAsState()
+    // Saveable: this section is one row of the page's lazy list, and a row that is scrolled out of sight forgets the rest.
+    var showIgnored by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.STATE, contactRequestsState(read)),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         when (val r = read) {
             ContactRequestsRead.NotAsked, ContactRequestsRead.Loading ->
                 Box(Modifier.height(0.dp).testable(ContactRequestTags.LOADING))
@@ -198,15 +242,6 @@ fun ContactRequestsSection(viewModel: ContactRequestsViewModel, above: Any? = nu
             is ContactRequestsRead.Loaded -> {
                 if (r.requests.isEmpty()) {
                     Box(Modifier.height(0.dp).testable(ContactRequestTags.EMPTY))
-                } else {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.LIST),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        val heading = localizedString("mobile.contact_requests_heading")
-                        Text(heading, style = type.label, color = t.tone(Tone.DIM))
-                        r.requests.forEach { req -> RequestRow(req, busy, viewModel) }
-                    }
                 }
                 if (r.ignored.isNotEmpty()) {
                     CirisTextButton(
@@ -265,6 +300,7 @@ private fun UnprovenRow(inv: InboxInvite, busy: Boolean, declines: Boolean, view
     ItemRow(
         glyph = GlyphName.INVITE,
         title = unprovenTitle(inv),
+        titleLines = 2,
         secondary = localizedString("mobile.contacts_chat_invited"),
         flags = listOf(
             RowFlag(unprovenWarning(inv)),
@@ -322,6 +358,8 @@ private fun RequestRow(req: ContactRequest, busy: Boolean, viewModel: ContactReq
     ItemRow(
         glyph = GlyphName.INVITE,
         title = requestTitle(req),
+        // A sentence: at large text on a phone one line ended before it said what they want.
+        titleLines = 2,
         meta = shortKey(req.requesterKeyId, head = 8, tail = 0),
         secondary = asked?.let { localizedString("mobile.contact_requests_asked", "date", it) } ?: "",
         controls = {

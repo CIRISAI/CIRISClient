@@ -1,4 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
+import ai.ciris.mobile.shared.ui.primitives.closedSign
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Refresh
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -1393,7 +1395,7 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (diskAgentMismatchExpanded) "▼" else "▶",
+                    text = if (diskAgentMismatchExpanded) "▼" else closedSign(),
                     fontSize = 10.sp,
                     color = Color(0xFFDC2626)
                 )
@@ -1431,7 +1433,7 @@ private fun L4ContentUnified(status: VerifyStatusResponse, summary: Map<String, 
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (registryMismatchExpanded) "▼" else "▶",
+                    text = if (registryMismatchExpanded) "▼" else closedSign(),
                     fontSize = 10.sp,
                     color = Color(0xFFDC2626)
                 )
@@ -1530,7 +1532,7 @@ private fun CollapsibleFileSection(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = if (expanded) "▼" else "▶",
+            text = if (expanded) "▼" else closedSign(),
             fontSize = 10.sp,
             color = titleColor
         )
@@ -1742,7 +1744,7 @@ private fun ExplanationDropdown(level: Int) {
                 )
             }
             Text(
-                text = if (expanded) "▼" else "▶",
+                text = if (expanded) "▼" else closedSign(),
                 fontSize = 10.sp,
                 color = Color(0xFF0369A1)
             )

@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens
 
+import ai.ciris.mobile.shared.ui.primitives.typedStyle
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.platform.getPlatform
@@ -44,7 +45,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,11 +56,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -69,7 +71,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -79,13 +80,13 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,13 +128,21 @@ data class MessageLook(
     val failed: Boolean = false,
     val file: FileLook? = null,
     val picture: PictureLook? = null,
+    /** Two to four photos sent together, in place of [picture]. */
+    val block: List<BlockLook> = emptyList(),
 )
+
+/** One photo of a block: its own picture, its own menu, and a press that opens it. */
+class BlockLook(val id: String, val picture: PictureLook, val acts: List<MessageAct>, val onOpen: () -> Unit)
 
 /** A file on a message: what it is, its name and size, and Open. */
 data class FileLook(val name: String, val size: String, val glyph: GlyphName, val open: String?)
 
-/** A picture's place: [ratio] is known before the picture is, so nothing moves when it comes. */
-data class PictureLook(val name: String, val ratio: Float, val image: ImageBitmap?, val waiting: String? = null)
+/**
+ * A picture's place: [ratio] is known before the picture is, so nothing moves when it comes. Until then [soft], what its
+ * thumbhash looks like, and [waiting] in words; [part] of it is there, where the device says how much.
+ */
+data class PictureLook(val name: String, val ratio: Float, val image: ImageBitmap?, val waiting: String? = null, val soft: ImageBitmap? = null, val part: Float? = null)
 
 private val CIRCLE = 28.dp
 
@@ -241,7 +250,7 @@ fun MessageBubble(
 }
 
 @Composable
-private fun MessageMenu(open: Boolean, close: () -> Unit, acts: List<MessageAct>) {
+internal fun MessageMenu(open: Boolean, close: () -> Unit, acts: List<MessageAct>) {
     val t = CirisTheme.tokens
     DropdownMenu(expanded = open, onDismissRequest = close) {
         acts.forEach { a ->
@@ -287,7 +296,9 @@ private fun Bubble(
 ) {
     val t = CirisTheme.tokens
     // The corner on the speaker's side is drawn in where the run goes on, so a run reads as one.
-    val shape = if (m.own) RoundedCornerShape(topStart = ROUND, bottomStart = ROUND, topEnd = if (m.first) ROUND else TIGHT, bottomEnd = if (m.last) ROUND else TIGHT)
+    // A picture alone is round on every side: a corner drawn in would cut it.
+    val bare = (m.picture != null || m.block.isNotEmpty()) && m.words == null && m.answers == null && m.alarm == null && m.instead == null && m.file == null
+    val shape = if (bare) RoundedCornerShape(ROUND) else if (m.own) RoundedCornerShape(topStart = ROUND, bottomStart = ROUND, topEnd = if (m.first) ROUND else TIGHT, bottomEnd = if (m.last) ROUND else TIGHT)
     else RoundedCornerShape(topEnd = ROUND, bottomEnd = ROUND, topStart = if (m.first) ROUND else TIGHT, bottomStart = if (m.last) ROUND else TIGHT)
     val fill = when {
         m.alarm != null || m.failed -> t.warningGround()
@@ -305,6 +316,7 @@ private fun Bubble(
         .opensMenu(onMenu)
     Column(Modifier.widthIn(max = most).clip(shape).background(fill).then(if (edge == null) Modifier else Modifier.border(1.dp, edge, shape)).then(menu)) {
         m.picture?.let { p -> Picture(p, "media_chat_picture.${m.id}", most, onOpenPicture) }
+        if (m.block.isNotEmpty()) PhotoBlock(m.block, menuSays, minOf(most, 340.dp))
         if (m.alarm != null || m.answers != null || m.words != null || m.instead != null || m.file != null) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 m.alarm?.let {
@@ -352,7 +364,7 @@ private fun SelectedWords(words: String, onDone: () -> Unit) {
     val focus = remember { FocusRequester() }
     var had by remember { mutableStateOf(false) }
     BasicTextField(
-        value, { value = it }, readOnly = true, textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink),
+        value, { value = it }, readOnly = true, textStyle = typedStyle(words, TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink), KeyboardType.Text),
         modifier = Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused) had = true else if (had) onDone() },
     )
     LaunchedEffect(words) { focus.requestFocus() }
@@ -428,66 +440,152 @@ internal fun nameOnTwoLines(name: String, fits: (String) -> Boolean): String {
     return name.take(head) + "\n…" + name.substring(tail)
 }
 
-/** The room it takes is the picture's from the first moment; until it is there, a calm ground and one word. */
+/** Two beside each other, three as a large one and two small, four in a square: its size is the block's own, so nothing moves. */
 @Composable
-private fun Picture(p: PictureLook, tag: String, most: Dp, onOpen: () -> Unit) {
-    val t = CirisTheme.tokens
-    val ratio = p.ratio.coerceIn(0.6f, 2.2f)
-    val wide = minOf(most, 340.dp, 380.dp * ratio)
-    Box(Modifier.width(wide).aspectRatio(ratio).background(t.sunken).testableClickable(tag, p.name) { onOpen() }, contentAlignment = Alignment.Center) {
-        if (p.image != null) Image(p.image, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.width(wide).aspectRatio(ratio))
-        else p.waiting?.let { Text(it, fontSize = 13.sp, lineHeight = 17.sp, color = t.dim) }
+private fun PhotoBlock(all: List<BlockLook>, menuSays: String, wide: Dp) {
+    val gap = 3.dp
+    val high = when (all.size) { 2 -> wide * 0.62f; 3 -> wide * 0.75f; else -> wide }
+    val half = (high - gap) / 2
+    Row(Modifier.width(wide).height(high), horizontalArrangement = Arrangement.spacedBy(gap)) {
+        val columns = when (all.size) { 2 -> listOf(all.take(1), all.drop(1)); 3 -> listOf(all.take(1), all.drop(1)); else -> listOf(listOf(all[0], all[2]), listOf(all[1], all[3])) }
+        columns.forEachIndexed { n, column ->
+            Column(Modifier.weight(if (all.size == 3 && n == 0) 1.6f else 1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                column.forEach { p -> BlockCell(p, menuSays, Modifier.fillMaxWidth().height(if (column.size == 1) high else half)) }
+            }
+        }
     }
 }
 
+/** The photos of one row that is no message: one in its own shape, up to four as a block, each with its menu. */
+@Composable
+internal fun PhotosHere(all: List<BlockLook>, menuSays: String) = BoxWithConstraints {
+    val wide = minOf(maxWidth, 340.dp)
+    val one = all.singleOrNull()
+    Box(Modifier.clip(RoundedCornerShape(12.dp))) {
+        if (one == null) PhotoBlock(all, menuSays, wide)
+        else one.picture.ratio.coerceIn(0.6f, 2.2f).let { r -> BlockCell(one, menuSays, Modifier.width(minOf(wide, 380.dp * r)).aspectRatio(r)) }
+    }
+}
+
+@Composable
+private fun BlockCell(p: BlockLook, menuSays: String, size: Modifier) {
+    var open by remember(p.id) { mutableStateOf(false) }
+    val menu = if (p.acts.isEmpty()) Modifier else Modifier
+        .testableWithHandler("card_menu_${p.id}") { open = true }
+        .semantics { customActions = listOf(CustomAccessibilityAction(menuSays) { open = true; true }) }
+        .opensMenu { open = true }
+    Box(size.testable("media_chat_photo.${p.id}", p.picture.name).then(menu)) {
+        PictureIn(p.picture, "media_chat_picture.${p.id}", Modifier.fillMaxWidth().fillMaxHeight(), small = true, onOpen = p.onOpen)
+        MessageMenu(open, { open = false }, p.acts)
+    }
+}
+
+/** The room it takes is the picture's from the first moment; until it is there, a calm ground and a word or two. */
+@Composable
+private fun Picture(p: PictureLook, tag: String, most: Dp, onOpen: () -> Unit) {
+    val ratio = p.ratio.coerceIn(0.6f, 2.2f)
+    val wide = minOf(most, 340.dp, 380.dp * ratio)
+    PictureIn(p, tag, Modifier.width(wide).aspectRatio(ratio), small = false, onOpen = onOpen)
+}
+
+/** A picture in [size], cut to it. [small]: in a cell of a block, where only the line that fills says how much is there. */
+@Composable
+private fun PictureIn(p: PictureLook, tag: String, size: Modifier, small: Boolean, onOpen: () -> Unit) {
+    val t = CirisTheme.tokens
+    Box(size.clipToBounds().background(t.sunken).testableClickable(tag, p.name, enabled = p.image != null) { onOpen() }, contentAlignment = Alignment.Center) {
+        if (p.image != null) Image(p.image, contentDescription = p.name, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize(), filterQuality = FilterQuality.Medium)
+        else {
+            p.soft?.let { Image(it, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.matchParentSize()) }
+            // On a ground of its own: whatever colours stand behind it, the words can be read.
+            p.waiting?.let {
+                Column(Modifier.padding(if (small) 6.dp else 12.dp).clip(RoundedCornerShape(8.dp)).background(t.raised).padding(horizontal = if (small) 6.dp else 10.dp, vertical = if (small) 4.dp else 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(it, fontSize = if (small) 11.sp else 13.sp, lineHeight = if (small) 14.sp else 17.sp, textAlign = TextAlign.Center, color = t.dim, modifier = Modifier.testable("txt_$tag", it))
+                    p.part?.let { part ->
+                        Box(Modifier.padding(top = if (small) 4.dp else 6.dp).width(if (small) 56.dp else 120.dp).height(if (small) 3.dp else 4.dp).clip(RoundedCornerShape(2.dp)).background(t.hairline)) {
+                            Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).fillMaxHeight().background(t.brand))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** What a field and its controls are called: the chat's, and those of Notes to self. */
+class FieldTags(
+    val input: String, val send: String, val attach: String, val photo: String, val file: String,
+    /** Why Send is off; of a text that replaces another, [replaceReason]. */
+    val sendReason: String, val replaceReason: String,
+)
+
+val CHAT_FIELD = FieldTags("input_chat_body", "btn_chat_send", "btn_chat_attach", "btn_chat_photo", "btn_chat_attach_file", "txt_chat_send_reason", "txt_chat_save_replace_reason")
+
 /**
- * The field and Send. An empty field says in itself what is missing ([hint]), so nothing else has to; any other reason
+ * The field and Send, of the chat and of Notes to self. An empty field says in itself what is missing ([hint]), so nothing else has to; any other reason
  * Send is off ([off]) stands under it.
  */
 @Composable
 fun ChatField(
     draft: String, hint: String, canSend: Boolean, off: String?, onDraft: (String) -> Unit, onSend: () -> Unit, sendSays: String,
     attachSays: String?, onAttach: () -> Unit = {}, enabled: Boolean = true, replacing: Boolean = false,
+    /** Where photos can be sent, the sign opens two: this, and [onAttach] as File. Null: it goes to the files at once. */
+    onPhoto: (() -> Unit)? = null,
+    /** False while photos wait over the field for the choice how to send them: two ways to send at once would leave open which does what. */
+    sends: Boolean = true,
+    tags: FieldTags = CHAT_FIELD,
 ) {
     val t = CirisTheme.tokens
-    rememberTextInputDriver("input_chat_body", draft, enabled = enabled, onValueChange = onDraft)
+    rememberTextInputDriver(tags.input, draft, enabled = enabled, onValueChange = onDraft)
+    var choosing by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.Bottom) {
             if (attachSays != null) {
                 Box(
-                    Modifier.size(grown(48.dp)).clip(CircleShape).testableClickable("btn_chat_attach", attachSays, enabled = enabled) { onAttach() }, contentAlignment = Alignment.Center,
-                ) { Glyph(GlyphName.PAPERCLIP, size = grown(22.dp), tint = t.dim, contentDescription = attachSays) }
+                    Modifier.size(grown(48.dp)).clip(CircleShape).testableClickable(tags.attach, attachSays, enabled = enabled) { if (onPhoto == null) onAttach() else choosing = true }, contentAlignment = Alignment.Center,
+                ) {
+                    Glyph(GlyphName.PAPERCLIP, size = grown(22.dp), tint = t.dim, contentDescription = attachSays)
+                    if (onPhoto != null) MessageMenu(choosing, { choosing = false }, listOf(
+                        MessageAct(tags.photo, localizedString("mobile.chat_photo"), act = onPhoto),
+                        MessageAct(tags.file, localizedString("mobile.chat_attach_file"), act = onAttach),
+                    ))
+                }
             }
             BasicTextField(
-                draft, onDraft, enabled = enabled, textStyle = TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink), cursorBrush = SolidColor(t.brand), maxLines = 6,
-                modifier = Modifier.weight(1f).semantics { contentDescription = hint }.testable("input_chat_body", draft),
+                draft, onDraft, enabled = enabled, textStyle = typedStyle(draft, TextStyle(fontSize = 15.sp, lineHeight = 21.sp, color = t.ink), KeyboardType.Text), cursorBrush = SolidColor(t.brand), maxLines = 6,
+                modifier = Modifier.weight(1f).semantics { contentDescription = hint }.testable(tags.input, draft),
                 // The reason Send is off stands in the empty field, where nothing else is wrong.
-                decorationBox = { field -> FieldFrame(hint.takeIf { draft.isEmpty() }, isTheReason = off == null, replacing, field) },
+                decorationBox = { field -> FieldFrame(hint.takeIf { draft.isEmpty() }, isTheReason = off == null, if (replacing) tags.replaceReason else tags.sendReason, field) },
             )
-            Spacer(Modifier.width(8.dp))
-            Box(
+            if (sends) Spacer(Modifier.width(8.dp))
+            if (sends) Box(
                 Modifier.size(grown(48.dp)).clip(CircleShape).background(if (canSend) t.ownMessageGround(MaterialTheme.colorScheme.primary) else t.sunken)
                     .semantics { stateDescription = if (canSend) "" else off ?: hint }
-                    .testableClickable("btn_chat_send", sendSays, enabled = canSend) { onSend() },
+                    .testableClickable(tags.send, sendSays, enabled = canSend) { onSend() },
                 contentAlignment = Alignment.Center,
-            ) { Glyph(GlyphName.SEND, Modifier.scale(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, 1f), size = grown(22.dp), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
+            ) { Glyph(GlyphName.SEND, size = grown(22.dp), tint = if (canSend) t.ink else t.mute, contentDescription = sendSays) }
         }
-        if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).whySendIsOff(off, replacing))
+        if (off != null) Text(off, fontSize = 12.sp, lineHeight = 16.sp, color = t.dim, modifier = Modifier.padding(start = 16.dp, top = 4.dp).testable(if (replacing) tags.replaceReason else tags.sendReason, off))
     }
 }
 
-private fun Modifier.whySendIsOff(says: String, replacing: Boolean): Modifier =
-    testable(if (replacing) "txt_chat_save_replace_reason" else "txt_chat_send_reason", says)
-
 @Composable
-private fun FieldFrame(hint: String?, isTheReason: Boolean, replacing: Boolean, field: @Composable () -> Unit) {
+private fun FieldFrame(hint: String?, isTheReason: Boolean, reasonTag: String, field: @Composable () -> Unit) {
     val t = CirisTheme.tokens
     val round = RoundedCornerShape(24.dp)
     Box(Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).clip(round).background(t.raised).border(1.dp, t.hairlineStrong, round).padding(horizontal = 16.dp, vertical = 13.dp)) {
-        if (hint != null) Text(hint, fontSize = 15.sp, lineHeight = 21.sp, color = t.mute, modifier = if (isTheReason) Modifier.whySendIsOff(hint, replacing) else Modifier)
+        if (hint != null) Text(hint, fontSize = 15.sp, lineHeight = 21.sp, color = t.mute, modifier = if (isTheReason) Modifier.testable(reasonTag, hint) else Modifier)
         field()
     }
 }
+
+/**
+ * A step on where the text is cut, up to [last]. The same function as long as neither changes: Compose throws a text's measured
+ * layout away whenever it is handed another one, and a text drawn before it is measured again ends the app (the bottom bar's
+ * labels, an iPhone, 2026-12-25). The lines come as a new list at every redrawing.
+ */
+@Composable
+internal fun rememberNextWhenCut(step: androidx.compose.runtime.MutableState<Int>, last: Int): (androidx.compose.ui.text.TextLayoutResult) -> Unit =
+    remember(step, last) { { r -> if (r.hasVisualOverflow && step.value < last) step.value++ } }
 
 /**
  * Who is in the room, on one line that is never cut: the first of [lines] that fits it, the last one on two where none does.
@@ -497,12 +595,13 @@ private fun FieldFrame(hint: String?, isTheReason: Boolean, replacing: Boolean, 
 fun WhoLine(lines: List<String>, tag: String) {
     // Not measured beforehand: the bar it stands in asks for its intrinsic width.
     var room by remember { mutableStateOf(0) }
-    var at by remember(lines, room) { mutableStateOf(0) }
+    val step = remember(lines, room) { mutableStateOf(0) }
+    val at = step.value
     val line = lines[at]
     Box(Modifier.fillMaxWidth().onSizeChanged { room = it.width }) {
         Text(
             line, fontSize = 12.sp, lineHeight = 16.sp, color = CirisTheme.tokens.dim, maxLines = if (at == lines.lastIndex) 2 else 1, overflow = TextOverflow.Ellipsis,
-            onTextLayout = { if (it.hasVisualOverflow && at < lines.lastIndex) at++ },
+            onTextLayout = rememberNextWhenCut(step, lines.lastIndex),
             modifier = Modifier.testable(tag, line),
         )
     }

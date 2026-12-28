@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -36,6 +36,8 @@ fun FieldRow(
     modifier: Modifier = Modifier,
     value: String? = null,
     mono: Boolean = false,
+    /** A number that is compared with the one on another device: read from the left on every page, also where the page reads from the right. */
+    fromTheLeft: Boolean = false,
     tone: Tone = Tone.INK,
     protocol: String? = null,
     gloss: String? = null,
@@ -59,7 +61,8 @@ fun FieldRow(
             if (input != null) {
                 input()
             } else if (value != null) {
-                Text(value, style = if (mono) type.signed else type.body, color = t.tone(tone))
+                val style = if (mono) type.signed else type.body
+                Text(value, style = if (fromTheLeft) style.copy(textDirection = TextDirection.Ltr) else style, color = t.tone(tone))
             }
             if (gloss != null) Text(gloss, style = type.body, color = t.dim)
         }

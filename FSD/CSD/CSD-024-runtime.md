@@ -73,7 +73,7 @@ fields:
     use: display-only
     type: "enum[WAKEUP,WORK,PLAY,SOLITUDE,DREAM,SHUTDOWN]"
     example: "WORK"
-    renders: "WORK, under Cognitive State (system.system_cognitive_state) — the state the read sent, drawn only from an answer. CIRISAgent v3.0.13 sends the string None here in place of a state (section 3), which is drawn as a dash"
+    renders: "WORK, under Cognitive State (system.system_cognitive_state) — the state the read sent, in the bundle's word for it (mobile.interact_state_*), drawn only from an answer. CIRISAgent v3.0.13 sends the string None here in place of a state (section 3), which is drawn as a dash"
     tag: txt_runtime_cognitive_state
   - ceg: x_private:queue_depth
     use: display-only

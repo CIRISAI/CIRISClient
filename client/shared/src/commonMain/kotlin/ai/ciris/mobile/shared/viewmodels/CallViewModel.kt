@@ -15,7 +15,7 @@ import ai.ciris.mobile.shared.calls.media.CallVideoCodec
 import ai.ciris.mobile.shared.calls.media.H264Download
 import ai.ciris.mobile.shared.calls.media.MeasuringSink
 import ai.ciris.mobile.shared.calls.media.opusAvailable
-import ai.ciris.mobile.shared.calls.media.toImageBitmap
+import ai.ciris.mobile.shared.calls.media.toPainter
 import ai.ciris.mobile.shared.calls.personKeyOf
 import ai.ciris.mobile.shared.platform.errorForLog
 import ai.ciris.mobile.shared.platform.PlatformLogger
@@ -62,6 +62,8 @@ class CallViewModel(
     /** The platform's video encoder, for the camera and for a share; a test passes its own. */
     private val newEncoder: (width: Int, height: Int, fps: Int, bitrate: Int) -> ai.ciris.mobile.shared.calls.media.VideoEncoder? =
         { w, h, fps, bitrate -> ai.ciris.mobile.shared.calls.media.createVideoEncoder(w, h, fps, bitrate) },
+    /** What this device can send larger than today's sizes; a test passes its own. */
+    private val largeCodecs: List<String> = ai.ciris.mobile.shared.calls.media.largeVideoCodecs(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Default),
     /** The node this call runs on: whose relay choice it is, and whether this phone's network counts. */
     val relayNode: RelayNode = RelayNode(key = "here", onThisDevice = true, ownPhone = false),
@@ -222,6 +224,16 @@ class CallViewModel(
     @kotlin.concurrent.Volatile
     override var windowHidden: Boolean = false
 
+    /** Let go while the app is away, and opened again on coming back if the person had it on; [cameraOff] stays theirs. */
+    @kotlin.concurrent.Volatile
+    override var cameraResting: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            if (value) camera?.cameraOff = true // no picture after this one; letting the camera go follows
+            scope.launch { videoLock.withLock { if (state.value is CallState.InCall) syncCamera() }; if (statsJob != null) postStats() }
+        }
+
     private val _seen = MutableStateFlow<Set<String>?>(null)
     /**
      * The room's messages that were on screen: those there when the call began, and every one the chat has shown
@@ -267,8 +279,8 @@ class CallViewModel(
     private var camera: ai.ciris.mobile.shared.calls.media.CallVideo? = null
     /** The codec this device's camera is being sent in, or null when it is not sending. */
     private var videoCodec: Int? = null
-    /** The camera's codec token (`av1`, `h264`, …) while it sends, for the call's stats. */
-    private var videoCodecName: String? = null
+    /** The camera's codec token (`av1`, `h264`, …) while it sends, for the call's stats: asked each time, since it can change. */
+    private var videoCodecName: (() -> String)? = null
     /** The last try found no camera or no encoder. It is not tried again until something changes. */
     private var cameraFailed = false
     private val videoLock = Mutex()
@@ -291,7 +303,7 @@ class CallViewModel(
     }
 
     /** The latest picture per stream (hex id), with whose it is: one tile each, camera or share. */
-    data class Picture(val publisher: String, val image: androidx.compose.ui.graphics.ImageBitmap)
+    data class Picture(val publisher: String, val image: androidx.compose.ui.graphics.painter.Painter)
 
     /** A picture goes when its stream ends or its frames stop (CSD-134): never a frozen last frame. */
     private val _pictures = ai.ciris.mobile.shared.calls.StreamPictures<Picture> { clock() }
@@ -304,9 +316,13 @@ class CallViewModel(
     /** This device stopped sharing; the node did not answer the stop. */
     val shareStopUnconfirmed: StateFlow<Boolean> = _shareStopUnconfirmed.asStateFlow()
 
-    private val _selfPicture = MutableStateFlow<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    private val _selfPicture = MutableStateFlow<androidx.compose.ui.graphics.painter.Painter?>(null)
     /** This device's own camera, as the person sees themselves; null while it is not open. */
-    val selfPicture: StateFlow<androidx.compose.ui.graphics.ImageBitmap?> = _selfPicture.asStateFlow()
+    val selfPicture: StateFlow<androidx.compose.ui.graphics.painter.Painter?> = _selfPicture.asStateFlow()
+
+    private val _sentSize = MutableStateFlow<ai.ciris.mobile.shared.calls.media.VideoSize?>(null)
+    /** The size this device's camera goes out in now, as encoded; null while none goes out. More says it (CSD-134 §2.9). */
+    val sentSize: StateFlow<ai.ciris.mobile.shared.calls.media.VideoSize?> = _sentSize.asStateFlow()
 
     private val _cameraOff = MutableStateFlow(false)
     val cameraOff: StateFlow<Boolean> = _cameraOff.asStateFlow()
@@ -362,13 +378,16 @@ class CallViewModel(
     init {
         // The node asks for a keyframe on this device's camera stream when its video resumes
         // after edge held some (edge 45.3): the next frame is one, so nobody waits seconds for a picture.
-        session.keyframeWanted.onEach { stream ->
+        session.keyframeWanted.onEach { asked ->
+            val stream = asked.streamId
+            // A link that came up needs a picture to start from and has lost nothing.
+            fun ask(v: ai.ciris.mobile.shared.calls.media.CallVideo?) = if (asked.why == "leg_up") v?.requestKeyframe() else v?.keyframeAfterLoss()
             // Matched by stream id against this device's own streams: the camera, and a share.
             val mine = (session.state.value as? ai.ciris.mobile.shared.calls.CallState.InCall)?.myStreamId
             val sharing = (share?.state?.value as? ai.ciris.mobile.shared.calls.CallShare.State.Sharing)?.streamId
             when (stream) {
-                mine -> camera?.requestKeyframe()
-                sharing -> shareVideo?.requestKeyframe()
+                mine -> ask(camera)
+                sharing -> ask(shareVideo)
             }
         }.launchIn(scope)
         // A link came up: whoever is behind it has no picture of this device to start from. A
@@ -377,6 +396,7 @@ class CallViewModel(
         // `keyframe_wanted` gets the same one: a keyframe asked for twice before the next
         // frame is one keyframe.
         session.linkUp.onEach { keyframes.want() }.launchIn(scope)
+        session.linkBack.onEach { camera?.linkBack(); shareVideo?.linkBack() }.launchIn(scope)
         // The call gave way to another call of the room and this device followed it there (CSD-134
         // §2.5): what the person had on goes on. Audio and camera send on the session's socket and
         // need nothing but a keyframe for the people there; a share is its own stream and is
@@ -403,6 +423,8 @@ class CallViewModel(
                 audioLock.withLock { startAudio() }
                 videoLock.withLock { startReceiving() }
                 startStats()
+                startShows()
+                startGaps()
             }
             if (s is CallState.InCall) {
                 direct()
@@ -410,12 +432,12 @@ class CallViewModel(
                 if (_startedMs.value == null && s.ready && ai.ciris.mobile.shared.calls.CallSession.tilesFor(s).isNotEmpty()) _startedMs.value = nowMs()
                 _pictures.end(s.endedStreams)
                 if (pruneJob == null) pruneJob = scope.launch {
-                    while (true) { kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.StreamPictures.PRUNE_EVERY_MS); _pictures.prune(); unseen.prune() }
+                    while (true) { kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.StreamPictures.PRUNE_EVERY_MS); _pictures.prune(); unseen.prune(); lookHeldBack() }
                 }
                 s.departed.keys.forEach { audio?.forget(it) }
                 // More people than the node carries video for: the camera is released and a
                 // share ends. Back under it, the camera sends again if the person left it on.
-                if (!s.videoAllowed && share != null) stopShare()
+                if (!s.videoAllowed && share != null) { stopShare(); shareTaken(s) }
                 videoLock.withLock { syncCamera() }
             }
             if (s is CallState.Left || s is CallState.Refused || s is CallState.NotConnected) {
@@ -424,6 +446,8 @@ class CallViewModel(
                 if (_endedMs.value == null) _endedMs.value = nowMs()
                 _pictures.clear(); unseen.clear()
                 statsJob?.cancel(); statsJob = null
+                showsJob?.cancel(); showsJob = null
+                gapsJob?.cancel(); gapsJob = null
                 stopAudio()
                 videoLock.withLock { stopCamera(); cameraFailed = false }
             }
@@ -490,10 +514,11 @@ class CallViewModel(
             encoder = null,
             scope = scope,
             render = { publisher, streamId, frame ->
+                picturesSeen++
                 // They send something this device shows after all: the codec they changed to.
                 unseen.end(listOf(publisher))
                 stats.decodedFrame(frame.width, frame.height)
-                val image = frame.toImageBitmapSafe() ?: return@CallVideo
+                val image = frame.toPainterSafe() ?: return@CallVideo
                 _pictures.put(hex(streamId), Picture(publisher, image))
             },
             undecodable = { publisher, codecId ->
@@ -530,9 +555,10 @@ class CallViewModel(
             return
         }
         // Opened at the size asked for, and reopened at the size the camera really sends.
+        val sizing = sizingOf(ai.ciris.mobile.shared.calls.media.VideoKind.CAMERA).also { cameraSizing = it }
         val encoder = source?.let {
-            newEncoder(640, 480, 15, 400_000)?.let { first ->
-                ai.ciris.mobile.shared.calls.media.ResizingVideoEncoder(640, 480, first) { w, h -> newEncoder(w, h, 15, 400_000) }
+            newEncoder(640, 480, 15, sizing.rate)?.let { first ->
+                ai.ciris.mobile.shared.calls.media.ResizingVideoEncoder(640, 480, first) { w, h -> encoderFor(sizing, w, h, 15) }
             }
         }
         if (source == null || encoder == null) {
@@ -552,9 +578,11 @@ class CallViewModel(
         _videoUnavailable.value = false
         _cameraFailure.value = null
         videoCodec = encoder.codecId
-        videoCodecName = encoder.codecName
+        videoCodecName = { encoder.codecName }
         PlatformLogger.i(CALL_LOG_TAG, "[camera] opened; encoder ${encoder.codecName} opened at 640x480")
         var firstSent = false
+        cameraSource = source
+        source.whenEnded { scope.launch { cameraEnded(source) } }
         camera = ai.ciris.mobile.shared.calls.media.CallVideo(
             session = session, source = source, encoder = encoder, scope = scope,
             render = { _, _, _ -> }, receive = false,
@@ -562,6 +590,8 @@ class CallViewModel(
                 session.publish(f).also { sent ->
                     if (sent) {
                         stats.sent(f.payload.size)
+                        cameraBytes += f.payload.size
+                        camera?.sendStats?.let { _sentSize.value = ai.ciris.mobile.shared.calls.media.VideoSize(it.sentWidth, it.sentHeight) }
                         if (!firstSent) {
                             firstSent = true
                             PlatformLogger.i(CALL_LOG_TAG, "[camera] first video frame sent (${f.payload.size} bytes)")
@@ -571,31 +601,94 @@ class CallViewModel(
             },
             preview = { frame ->
                 stats.captured(frame.width, frame.height)
-                frame.toImageBitmapSafe()?.let { _selfPicture.value = it }
+                frame.toPainterSafe()?.let { _selfPicture.value = it }
             },
             canSend = ::canSendVideo,
+            sizing = sizing,
+            behindMs = { session.behindMs }, leftOut = { session.leftOut },
         ).also { it.start() }
     }
 
     /**
-     * The camera is held while the person has it on in a video call the node carries
+     * The camera is held while the person has it on, the app is not away ([cameraResting]), in a video call the node carries
      * video for: from the moment the call is joined, so they see themselves while it
      * connects (Eric, 2026-11-26: "I do not see my video preview"). Frames go out only
      * once the node says ready ([canSendVideo]).
      */
     private fun cameraWanted(): Boolean {
         val call = state.value as? CallState.InCall ?: return false
-        return call.videoAllowed && wantsVideo && !_cameraOff.value
+        return call.videoAllowed && wantsVideo && !_cameraOff.value && !cameraResting
+    }
+
+    /** Whether [call]'s others can show nothing this device could send: the camera's picture then goes to nobody, and the page says so. */
+    fun nobodyCanShow(call: CallState.InCall): Boolean =
+        ai.ciris.mobile.shared.calls.media.sendAs(ai.ciris.mobile.shared.calls.media.limitsInTest(call.videoLimits), largeCodecs) == ai.ciris.mobile.shared.calls.media.SendAs.NothingFits
+
+    /** What size and codec a stream of [kind] has while the call goes on (CSD-134 §2.9). */
+    private fun sizingOf(kind: ai.ciris.mobile.shared.calls.media.VideoKind) = ai.ciris.mobile.shared.calls.media.StreamSizing(
+        kind, largeCodecs,
+        limits = {
+            val call = state.value as? CallState.InCall
+            // The last link closed: nobody is linked, whether or not the node has said its limits again by now.
+            val alone = call != null && session.everyLinkClosed(call)
+            ai.ciris.mobile.shared.calls.media.limitsInTest(call?.videoLimits)?.let { said ->
+                split.part(if (alone) said.copy(path = null) else said, kind, shareSizing?.asks)
+            }
+        },
+        power = ai.ciris.mobile.shared.calls.media.PowerNow({ clock() }) { ai.ciris.mobile.shared.calls.media.devicePower() }::get,
+        // One encoder does both, and what is shared is to be read: the camera gives way.
+        // One that is not sent takes nothing.
+        besideShare = { kind == ai.ciris.mobile.shared.calls.media.VideoKind.CAMERA && shareSizing?.asks != null },
+        besideCamera = { camera != null && cameraSizing?.gives == true },
+        bits = ai.ciris.mobile.shared.calls.media.CallBitrate.of(kind, ai.ciris.mobile.shared.platform.getPlatform()),
+        nowMs = { clock() },
+    )
+
+    /** The encoder for the next pictures: a large one where [sizing] says so, else the one every version sends with. */
+    private fun encoderFor(sizing: ai.ciris.mobile.shared.calls.media.StreamSizing, w: Int, h: Int, fps: Int): ai.ciris.mobile.shared.calls.media.VideoEncoder? {
+        val codec = sizing.codec ?: return newEncoder(w, h, fps, sizing.rate)
+        val rate = sizing.rate
+        return ai.ciris.mobile.shared.calls.media.createLargeVideoEncoder(codec, w, h, 30, rate).also {
+            PlatformLogger.i(CALL_LOG_TAG, "[video] ${w}x$h in $codec at $rate bit/s: ${if (it == null) "no encoder" else "opened"}")
+        }
+    }
+
+    private fun lookHeldBack() {
+        val camera = camera != null && cameraSizing?.paused == true
+        if (camera) _sentSize.value = null // More names the size that goes out, and none does
+        val share = shareVideo != null && shareSizing?.paused == true
+        _heldBack.value = camera || share
+        _shareNeedsUpdate.value = share && !camera && shareSizing?.needsUpdate == true
     }
 
     private fun canSendVideo(): Boolean = (state.value as? CallState.InCall)?.let { it.ready && it.videoAllowed } ?: false
+
+    private var cameraSource: ai.ciris.mobile.shared.calls.media.VideoSource? = null
+
+    /**
+     * The camera stopped by itself. The person's own picture would stand still and look as if they were seen, so it goes, and the page
+     * says what it says of a camera that did not start, with Try again (CSD-134 §2).
+     */
+    private suspend fun cameraEnded(source: ai.ciris.mobile.shared.calls.media.VideoSource) {
+        videoLock.withLock {
+            if (cameraSource !== source) return
+            PlatformLogger.w(CALL_LOG_TAG, "[camera] stopped giving pictures: closed, and the page says so")
+            stopCamera()
+            cameraFailed = true
+            _cameraFailure.value = ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED
+            _videoUnavailable.value = true
+        }
+        postStats()
+    }
 
     /** With [videoLock] held. */
     private fun stopCamera() {
         camera?.stop()
         camera = null
+        cameraSource = null
         videoCodec = null
         videoCodecName = null
+        _sentSize.value = null
         _selfPicture.value = null
     }
 
@@ -606,6 +699,8 @@ class CallViewModel(
      */
     fun startShare(source: ai.ciris.mobile.shared.calls.media.VideoSource, width: Int = 1280, height: Int = 720) {
         if (share != null) return
+        _shareTaken.value = false
+        askForVideo()
         val sh = ai.ciris.mobile.shared.calls.CallShare(
             room, transportRef, scope,
             // The call is read again (what reach reads) after a share write with no answer.
@@ -618,27 +713,31 @@ class CallViewModel(
             },
         )
         share = sh
+        // A screen that gives nothing any more is no longer shared: the others would go on looking at a picture that stands still.
+        source.whenEnded { scope.launch { if (share === sh) stopShare() } }
         _shareKind.value = source.kind
         sh.stopUnconfirmed.onEach { _shareStopUnconfirmed.value = it }.launchIn(scope)
         sh.state.onEach { st ->
             _shareState.value = st
             if (st is ai.ciris.mobile.shared.calls.CallShare.State.Sharing && shareVideo == null) {
-                val enc = newEncoder(width, height, 5, 800_000)?.let { first ->
+                val sizing = sizingOf(source.kind).also { shareSizing = it }
+                val enc = newEncoder(width, height, 5, sizing.rate)?.let { first ->
                     // A window's size is its own, and changes when it is resized.
-                    ai.ciris.mobile.shared.calls.media.ResizingVideoEncoder(width, height, first) { w, h -> newEncoder(w, h, 5, 800_000) }
+                    ai.ciris.mobile.shared.calls.media.ResizingVideoEncoder(width, height, first) { w, h -> encoderFor(sizing, w, h, 5) }
                 }
-                if (enc == null) { sh.stop(); return@onEach }
+                if (enc == null) { shareSizing = null; sh.stop(); return@onEach }
                 shareCodec = enc.codecId
                 shareVideo = ai.ciris.mobile.shared.calls.media.CallVideo(
                     session = session, source = source, encoder = enc, scope = scope,
-                    render = { _, _, _ -> }, publish = sh::publish, receive = false,
+                    render = { _, _, _ -> }, publish = sh::publish, receive = false, sizing = sizing,
+                    behindMs = { sh.behindMs }, leftOut = { sh.leftOut },
                 ).also { it.start() }
             }
             if (st is ai.ciris.mobile.shared.calls.CallShare.State.Stopped ||
                 st is ai.ciris.mobile.shared.calls.CallShare.State.Refused ||
                 st is ai.ciris.mobile.shared.calls.CallShare.State.NotKnown
             ) {
-                shareVideo?.stop(); shareVideo = null; shareCodec = null
+                shareVideo?.stop(); shareVideo = null; shareCodec = null; shareSizing = null
                 // Refused too: kept, it made every later press of Share do nothing.
                 if (share === sh) share = null
             }
@@ -646,8 +745,22 @@ class CallViewModel(
         sh.start()
     }
 
+    private val _shareTaken = MutableStateFlow(false)
+    /** The node took this device's share away a moment ago, and the line about the video says nothing of a screen. */
+    val shareTaken: StateFlow<Boolean> = _shareTaken.asStateFlow()
+
+    private fun shareTaken(s: CallState.InCall) {
+        // The line about too many people names screen sharing itself.
+        if (s.videoOff == ai.ciris.mobile.shared.calls.VideoOff.TOO_MANY || s.videoOff == ai.ciris.mobile.shared.calls.VideoOff.DEVICE_LIMIT) return
+        _shareTaken.value = true
+        scope.launch { kotlinx.coroutines.delay(SHARE_TAKEN_MS); _shareTaken.value = false }
+    }
+
+    /** Pressed where the node refused video for a reason nothing here will take back: asked once more, by sending. */
+    fun askForVideo() = session.askForVideo()
+
     fun stopShare() {
-        shareVideo?.stop(); shareVideo = null; shareCodec = null
+        shareVideo?.stop(); shareVideo = null; shareCodec = null; shareSizing = null
         share?.stop(); share = null
     }
 
@@ -669,12 +782,94 @@ class CallViewModel(
         }
     }
 
+    /**
+     * Says what this device can show, when that changes in the middle of the call: less while the others' sound comes late, or
+     * where large pictures turn out to be too much for this computer; and more again (CSD-134 §2.9). A device that said
+     * nothing at the join counts as an older one and says nothing here.
+     */
+    private fun startShows() {
+        if (showsJob != null || ai.ciris.mobile.shared.calls.media.deviceShows() == null) return
+        val late = ai.ciris.mobile.shared.calls.media.SoundLate()
+        val shows = ai.ciris.mobile.shared.calls.media.ShowsNow { ai.ciris.mobile.shared.calls.media.deviceShows().orEmpty() }
+        val lock = Mutex()
+        var pieces = 0
+        showsJob = scope.launch {
+            launch {
+                session.frames.collect { f ->
+                    if (f.codecId == ai.ciris.mobile.shared.calls.CallFrames.CODEC_OPAQUE && f.sourceTsMs > 0uL) lock.withLock { pieces++; late.arrived(f.publisher, f.sourceTsMs.toLong(), nowMs()) }
+                }
+            }
+            var looks = 0
+            while (true) {
+                kotlinx.coroutines.delay(SHOWS_LOOK_MS)
+                val ms = lock.withLock { late.nowMs(nowMs()) }
+                // For a round that measures a slow line: once a second, in test mode only.
+                if (++looks % 2 == 0 && ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) {
+                    val heard = lock.withLock { pieces.also { pieces = 0 } }
+                    val size = _sentSize.value
+                    PlatformLogger.i(
+                        CALL_LOG_TAG,
+                        "[line] target=${(state.value as? CallState.InCall)?.videoLimits?.targetBps ?: "-"} asked=${cameraSizing?.rate ?: "-"} sent=${cameraBytes * 8} " +
+                            "size=${size?.let { "${it.width}x${it.height}" } ?: "-"} sound=$heard late=$ms seen=$picturesSeen",
+                    )
+                    cameraBytes = 0
+                    picturesSeen = 0
+                }
+                val said = shows.look(ms, nowMs()) ?: continue
+                PlatformLogger.i(CALL_LOG_TAG, "[shows] sound $ms ms late: ${said.joinToString(" ") { "${it.codec} ${it.maxHeight ?: "-"}" }}")
+                transportRef.sayShows(room, said)
+            }
+        }
+    }
+    private var showsJob: kotlinx.coroutines.Job? = null
+    private var gapsJob: kotlinx.coroutines.Job? = null
+
+    /** The longest silence of each sender's voice and pictures, every five seconds, for the log only ([ai.ciris.mobile.shared.calls.media.ArrivalGaps]). */
+    private fun startGaps() {
+        if (gapsJob != null) return
+        val gaps = ai.ciris.mobile.shared.calls.media.ArrivalGaps()
+        val lock = Mutex()
+        gapsJob = scope.launch {
+            launch {
+                session.frames.collect { f ->
+                    val what = when {
+                        f.codecId == ai.ciris.mobile.shared.calls.CallFrames.CODEC_OPAQUE -> ai.ciris.mobile.shared.calls.media.ArrivalGaps.What.VOICE
+                        hex(f.streamId) in (state.value as? CallState.InCall)?.shares.orEmpty() -> ai.ciris.mobile.shared.calls.media.ArrivalGaps.What.SCREEN
+                        else -> ai.ciris.mobile.shared.calls.media.ArrivalGaps.What.PICTURES
+                    }
+                    lock.withLock { gaps.arrived(f.publisher, what, nowMs()) }
+                }
+            }
+            while (true) {
+                kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.media.ArrivalGaps.EVERY_MS)
+                lock.withLock { gaps.line(nowMs()) }?.let { PlatformLogger.i(CALL_LOG_TAG, "[gaps] longest silence in ms, $it") }
+            }
+        }
+    }
+    /** What the camera's stream was asked for and what it sent since the last look: for a round's log only. */
+    private var cameraSizing: ai.ciris.mobile.shared.calls.media.StreamSizing? = null
+    /** The shared screen's stream: what it asks for is not there for the camera ([ai.ciris.mobile.shared.calls.media.SendSplit]). */
+    @kotlin.concurrent.Volatile
+    private var shareSizing: ai.ciris.mobile.shared.calls.media.StreamSizing? = null
+    private val split = ai.ciris.mobile.shared.calls.media.SendSplit()
+    private val _heldBack = MutableStateFlow(false)
+    /** This device's camera or shared screen is on and not sent, because the line has too little left for it (CSD-134 §2.9). */
+    val heldBack: StateFlow<Boolean> = _heldBack.asStateFlow()
+    private val _shareNeedsUpdate = MutableStateFlow(false)
+    /** Of [heldBack]: only the shared screen, and because somebody's device is older. The line is not slow. */
+    val shareNeedsUpdate: StateFlow<Boolean> = _shareNeedsUpdate.asStateFlow()
+    @kotlin.concurrent.Volatile
+    private var cameraBytes = 0L
+    /** The others' pictures decoded since the last look; for the same log. */
+    @kotlin.concurrent.Volatile
+    private var picturesSeen = 0
+
     /** One stats post; false once the node says it has no such route. */
     private suspend fun postStats(): Boolean {
         if (statsNotServed || state.value !is CallState.InCall) return !statsNotServed
         val sending = camera != null && !_cameraOff.value
         val reading = stats.take(
-            codec = if (sending) videoCodecName else if (audio != null) "opus" else null,
+            codec = if (sending) videoCodecName?.invoke() else if (audio != null) "opus" else null,
             cameraOn = sending,
             micOn = audio != null && !_microphoneFailed.value && !_muted.value,
             sending = sending,
@@ -718,9 +913,10 @@ class CallViewModel(
         // heard, and the screen says the microphone could not be started. No platform's error
         // says another program has the microphone, so that is never said.
         val guarded = object : AudioSource {
+            override val steady get() = mic.steady
             override fun start(onFrame: (ShortArray) -> Unit) {
                 try {
-                    mic.start(onFrame)
+                    mic.start { micPieces++; onFrame(it) }
                 } catch (e: Exception) {
                     started = false
                     PlatformLogger.w(CALL_LOG_TAG, "[audio] the microphone did not start: ${errorForLog(e)}")
@@ -734,7 +930,43 @@ class CallViewModel(
             _microphoneFailed.value = true
             _audioUnavailable.value = true
         }
+        watchSound(mic.steady && started, speaker != null)
     }
+
+    @kotlin.concurrent.Volatile
+    private var micPieces = 0L
+    private var soundJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * A microphone that is open and gives nothing is told to the person and, with the next stats, to the node: "mic_on" was true
+     * through a whole call in which an iPhone sent no sound (2026-12-26). It is taken back when it gives again. And what the
+     * sound really does goes into the log, a line every ten seconds: numbers, no sound and no name.
+     */
+    private fun watchSound(steady: Boolean, speaker: Boolean) {
+        soundJob?.cancel()
+        val silent = ai.ciris.mobile.shared.calls.media.SilentMicrophone()
+        soundJob = scope.launch {
+            var looks = 0
+            var said = false
+            while (audio != null) {
+                kotlinx.coroutines.delay(ai.ciris.mobile.shared.calls.media.SilentMicrophone.EVERY_MS)
+                if (steady) {
+                    val nothing = silent.look(micPieces)
+                    if (nothing != said) {
+                        said = nothing
+                        PlatformLogger.w(CALL_LOG_TAG, if (nothing) "[audio] the microphone is open and gives nothing" else "[audio] the microphone gives sound again")
+                        _microphoneFailed.value = nothing
+                        _audioUnavailable.value = nothing || !speaker
+                        postStats()
+                    }
+                }
+                if (++looks % SOUND_LINE_EVERY == 0) devices.sound()?.let { PlatformLogger.i(CALL_LOG_TAG, "[sound] ${it.line()}") }
+            }
+        }
+    }
+
+    /** What the sound does behind the counting of what arrives ([ai.ciris.mobile.shared.calls.media.SoundFacts]). */
+    fun sound(): ai.ciris.mobile.shared.calls.media.SoundFacts? = devices.sound()
 
     /**
      * Whether asking the devices again can change [audioUnavailable]: not where this platform
@@ -762,6 +994,8 @@ class CallViewModel(
     private val audioLock = Mutex()
 
     private fun stopAudio() {
+        soundJob?.cancel()
+        soundJob = null
         audio?.stop()
         audio = null
         video?.stop()
@@ -835,6 +1069,12 @@ class CallViewModel(
     }
 }
 
+/** How long the page says that this device's share was taken away, before the line that says why. */
+private const val SHARE_TAKEN_MS = 8_000L
+
+/** Looks of a second between two lines about the sound. */
+private const val SOUND_LINE_EVERY = 10
+
 /** How often the stage is looked at again. */
 private const val LOOK_EVERY_MS = 250L
 
@@ -846,10 +1086,11 @@ internal fun CallState.InCall.stageKey(publisher: String): String =
     personKeyOf(publisher) ?: attendees[publisher]?.person ?: publisher
 
 /** A frame that cannot be converted costs one picture, never the call. */
-private fun ai.ciris.mobile.shared.calls.media.VideoFrame.toImageBitmapSafe(): androidx.compose.ui.graphics.ImageBitmap? =
-    runCatching { toImageBitmap() }.getOrNull()
+private fun ai.ciris.mobile.shared.calls.media.VideoFrame.toPainterSafe(): androidx.compose.ui.graphics.painter.Painter? =
+    runCatching { toPainter() }.getOrNull()
 
 private const val CALL_LOG_TAG = "CallViewModel"
+private const val SHOWS_LOOK_MS = 500L
 
 /** How long a join waits for the stored relay choice. A phone that has not read it says off. */
 private const val RELAY_READ_MS = 3_000L

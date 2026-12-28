@@ -213,3 +213,9 @@ val InstrumentOcean = OceanTokens(
 
 /** The water for this ground. */
 val Ground.ocean: OceanTokens get() = if (this == Ground.PAPER) PaperOcean else InstrumentOcean
+
+/** The two colours Apple allows its sign-in button (Human Interface Guidelines, Sign in with Apple). Not the theme's: nothing else takes them. */
+object AppleColours {
+    val black = Color(0xFF000000)
+    val white = Color(0xFFFFFFFF)
+}

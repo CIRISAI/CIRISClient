@@ -65,6 +65,9 @@ shape this card:
   an error. On v0.7.5 "announced" means, for the code, that this node's mesh
   started announced, which the kept first-run choice decides, and not that its
   owner binding is at `federation` (CIRISServer#1059; §2).
+  A node of CIRISServer 0.7.10 also offers this device while it isn't announced, with
+  `announced: false`. A code that names it reaches it with nothing listed publicly. The card then draws the code and says how
+  the device stands (§2, "This device isn't listed"). It goes by `announced` in the answer, never by a version.
 * **A code with no devices only works for people you can already be found
   through.** The directory only knows people with at least one announced device,
   so when nothing is announced a no-device code reaches no one. The card says
@@ -129,7 +132,7 @@ fields:
     use: emit
     type: "enum[all,list,none]"
     example: "all"
-    renders: "three choices: 'All my reachable devices' (default: `nodes` absent = every announced node), 'Choose devices' (`nodes` = the ticked comma list), 'No devices' (`nodes=none`) — `src/self_devices.rs:695-731` (0.5.218; v0.7.5 `:1289-1320`). Tagged `opt_contact_code_nodes_all`, `opt_contact_code_nodes_list` and `opt_contact_code_nodes_none`"
+    renders: "three choices: 'All devices listed here' (default: `nodes` absent = every device the node offers), 'Choose devices' (`nodes` = the ticked comma list), 'No devices' (`nodes=none`) — `src/self_devices.rs:695-731` (0.5.218; v0.7.5 `:1289-1320`). Tagged `opt_contact_code_nodes_all`, `opt_contact_code_nodes_list` and `opt_contact_code_nodes_none`"
     tag: opt_contact_code_nodes_all
     assert:
       one_of: {opt_contact_code_nodes_all: [all, list, none]}
@@ -137,20 +140,20 @@ fields:
     use: display-only
     type: "list[string]"
     example: ["node-phone"]
-    renders: "one row per device in `available_nodes` (`{node_key_id, label?, announced, has_transport?, this_node}`): its label if any, else its node key id middle-truncated, and a tick box. `available_nodes` holds ONLY announced devices (0.5.218 `announced_nodes_of`, `:691`; on v0.7.5 this node alone, when its running mesh started announced, `:1284-1288`), so every row here is reachable"
+    renders: "one row per device in `available_nodes` (`{node_key_id, label?, announced, has_transport?, this_node}`): its label if any, else its node key id middle-truncated, and a tick box. `available_nodes` holds ONLY announced devices up to v0.7.9 (0.5.218 `announced_nodes_of`, `:691`; on v0.7.5 this node alone, when its running mesh started announced, `:1284-1288`), so every row there is reachable; from 0.7.10 this device also while it isn't announced, as `announced: false`"
     tag: "row_contact_code_node_*"
   - ceg: "ownership:{relation}:{target_kind}:{version}"
     bind: {relation: responsible_party, target_kind: node, version: v1}
     use: display-only
     type: string
     example: "federation"
-    renders: "under the picker, one line: 'Only reachable devices can go in a code. Your other devices are private.' Private devices are not listed here at all. CC 2.6.8 constraint 2 asks that a device's owner-binding be widened to federation (POST /v1/federation/announce, per device, #655); on v0.7.5 the code offers this node when its mesh started announced, from the kept first-run choice (CIRISServer#1059, §2)"
+    renders: "under the picker, one line. While every device in `available_nodes` is announced: 'Only reachable devices can go in a code. Your other devices are private.' Where this device is in it with `announced: false`: 'This device isn't listed publicly. It can be found only with a code that names it. Anyone with such a code can reach this device and see that it's yours. They see nothing else until you say yes.' Up to v0.7.9 private devices are not listed here at all. CC 2.6.8 constraint 2 asks that a device's owner-binding be widened to federation (POST /v1/federation/announce, per device, #655); on v0.7.5 the code offers this node when its mesh started announced, from the kept first-run choice (CIRISServer#1059, §2)"
     tag: text_contact_code_private_note
   - ceg: x_private:included_nodes
     use: display-only
     type: "list[string]"
     example: ["node-phone", "node-laptop"]
-    renders: "under the QR: 'This code includes 2 devices: Phone, Laptop.' Read back from the node's `included_nodes` (`{key_id, transport_identity_hex, dial_hints}`), not echoed from the picker, so the sentence says what the code actually carries; `reachable_without_directory` is whether a stranger can reach you from this code alone. `nodes_without_transport` is kept for the 0.5 shape and is always `[]` on v0.7.5 (`src/self_devices.rs:1379`), so its line is never drawn there"
+    renders: "under the QR: 'This code includes 2 devices: Phone, Laptop.' Read back from the node's `included_nodes` (`{key_id, transport_identity_hex, dial_hints}`), not echoed from the picker, so the sentence says what the code actually carries; a code that names none says 'People find you through the federation directory.', and where no device offered is announced 'People can find you with it only if another of your devices is listed publicly.', because the directory doesn't have this one; `reachable_without_directory` is whether a stranger can reach you from this code alone. `nodes_without_transport` is kept for the 0.5 shape and is always `[]` on v0.7.5 (`src/self_devices.rs:1379`), so its line is never drawn there"
     tag: text_contact_code_included
   - ceg: x_private:refusal_reason_id
     use: display-only
@@ -179,6 +182,12 @@ a directory that does not list this person. The node would mint it. The card
 declines to present it. "Share a code that includes it" in the copy only has a
 way out once a device is announced, since `self.node_not_announced` refuses a
 private one, so the button here is the announce act and not the picker.
+
+**This device isn't listed.** Where the node offers this device with `announced: false`, the state is `populated`: the QR, the code,
+Copy and the choice of devices, as for a listed one, because the code does reach it. The line under the picker says how it stands,
+in place of the one about reachable devices, which would be false here. What a holder of the code sees before the person says yes
+is who they are and that this device is theirs, and nothing else (tested by CIRISServer, 2026-12-27). This state has no
+button to list the device: the way out of `empty` is not needed here.
 
 **On v0.7.5 the button does not put this device in a code** (CIRISServer#1059, read
 from source). The code read offers this node only when the running mesh started
@@ -258,6 +267,7 @@ reads:
   #     nodes_without_transport: [], reachable_without_directory} (:1365-1382) with at least one device in
   #     `available_nodes`. On v0.7.5 that is this node alone, when its mesh started announced (:1284-1288): the
   #     view model draws the code only then (publishContactCode).
+  #     From 0.7.10 this node is in it while it isn't announced too, with `announced: false`: ready as well.
   #   unreachable: the same 200 with `available_nodes` empty. The node would mint a code naming no device; the card
   #     does not show it (section 2, `empty`).
   #   refused: 409 `self.contact_code_unencodable` (the owner is not an edition-2 identity, :1275-1282, or the code
@@ -355,7 +365,7 @@ instances:
       empty:     unreach
       populated: shown
     was: {loading: contact_code_loading, error: contact_code_error, empty: contact_code_unreachable, populated: card_contact_code}
-  # self.node_not_announced, said above the code that is true now ('Your list of reachable devices was reloaded').
+  # self.node_not_announced, said above the code that is true now ('The list of your devices and the code below were loaded again.').
   - {id: share_stale, primitive: FieldRow, of: code, present: "shown and code.stale", was: contact_code_refusal}
   - {id: share_qr, primitive: QrCode, prefix: qr, of: code, present: shown, was: qr_contact_code}
   - {id: share_text, primitive: FieldRow, of: code, present: shown, was: text_contact_code}
@@ -478,7 +488,7 @@ card opened again before it comes says that it is still out, and can't send a se
 |---|---|---|---|
 | the contact code | `GET {nodeUrl}/v1/self/contact-code?nodes=` (owner session, at the NODE URL — the device the app is connected to, which works on every agent version; reach through the agent works from agent 2.12.1, CIRISAgent#1213 closed by #1215): `nodes` absent = every announced device, a comma list = exactly those, `none` = the fed-ID only (resolved through the public directory) | CIRISServer | **0.5.218** (CIRISServer#673), then `src/self_devices.rs:611`, routed at `:869`; on v0.7.5 `contact_code` is `src/self_devices.rs:1263`, routed at `:1561`, behind `owner_caller` with a delegate admitted (a read, `:1268-1272`). The route map cannot read this call's verb (`contactCodeUrl` builds the URL), so §2.1's reads name no `via:` |
 | `nodes` encoding | comma list, trimmed, sorted, deduped; an empty list after trimming is 400 `self.bad_request` (v0.7.5 `:1289-1306`) | CIRISServer | readable |
-| which devices can go in | on v0.7.5 only this node: `available_nodes` is the running mesh filtered by `announced()`, a flag the mesh takes when it starts from the kept first-run choice (`src/self_devices.rs:1284-1288`, `src/mesh_runtime.rs:1163-1166`, `src/compose.rs:960`, `:981`), and every entry says `announced`, `has_transport` and `this_node` true | CIRISServer | readable; since v0.7.7 an announce keeps that choice, so a device made reachable goes in from its next start (CIRISServer#1059) |
+| which devices can go in | from 0.7.10 this node whether it is announced or not, `announced` saying which (CIRISServer, 2026-12-27); on v0.7.5 only this node: `available_nodes` is the running mesh filtered by `announced()`, a flag the mesh takes when it starts from the kept first-run choice (`src/self_devices.rs:1284-1288`, `src/mesh_runtime.rs:1163-1166`, `src/compose.rs:960`, `:981`), and every entry says `announced`, `has_transport` and `this_node` true | CIRISServer | readable; since v0.7.7 an announce keeps that choice, so a device made reachable goes in from its next start (CIRISServer#1059) |
 | the response | `key_id`, `code`, `qr_payload`, `format` (`fedcode-e2`), `available_nodes[{node_key_id,label?,announced,has_transport?,this_node}]`, `included_nodes[{key_id,dial_hints,transport_identity_hex}]`, `nodes_without_transport[]`, `reachable_without_directory` (as answered by ciris-server 0.6.0, server e06b8e71, 2026-12-05: `?nodes=none` answers `included_nodes: []` and `reachable_without_directory: false`; an empty `nodes=` is 400 `self.bad_request`) | CIRISServer | readable; decoded 1:1 by `ContactCodeResponse` (`ContactCodeWireTest`) |
 | refusal for a private or foreign device | `self.node_not_announced` (400, detail names the refused ids) | CIRISServer | readable (0.5.218 `:716-728`; v0.7.5 `:1307-1318`); bundle key present |
 | refusals about this identity | v0.7.5: `self.contact_code_unencodable` (409), when the owner is not an edition-2 identity or the code does not encode (`:1275-1282`, `:1355-1364`); the gate's `self.owner_session_required` (401, 403) and `self.store_unavailable` (503). 0.5.218 also sent `self.contact_code_owner_key_absent`, `self.contact_code_not_a_person`, `self.contact_code_key_not_derived`, `self.contact_code_no_pqc_half` (400s) | CIRISServer | readable; bundle keys present |

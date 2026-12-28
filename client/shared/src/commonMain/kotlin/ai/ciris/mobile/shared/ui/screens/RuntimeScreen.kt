@@ -29,6 +29,7 @@ import ai.ciris.mobile.shared.ui.icons.*
 import ai.ciris.mobile.shared.ui.components.CIRISIcons
 import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -395,7 +396,7 @@ private fun PipelineStatusCard(
                 // Cognitive State
                 StatusMetric(
                     label = localizedString("system.system_cognitive_state"),
-                    value = answer.cognitiveState ?: NOT_READ,
+                    value = cognitiveStateWord(answer.cognitiveState),
                     color = getCognitiveStateColor(answer.cognitiveState),
                     tag = "txt_runtime_cognitive_state",
                 )

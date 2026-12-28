@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun billingWaitingLine(provider: String): String =
     if (isAndroid() || isIOS()) localizedString("mobile.billing_refresh_waiting", "provider", provider)
-    else localizedString("auth.browser_signin.waiting")
+    else localizedString("auth.browser_signin.waiting", "provider", provider)
 
 /**
  * "Credits need a fresh Google sign-in" — a CREDITS state with the one action

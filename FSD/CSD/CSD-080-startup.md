@@ -590,6 +590,12 @@ answer is not a failure.
   answers.
 * **A node that has answered since it was started and falls silent** has the
   shorter waits: 5 s after a resume, 90 s here.
+* **The page stays where the app was never away.** On an iPhone a question of the
+  system, Control Center or a banner pulled down makes the app inactive for a
+  moment, not a background app. When it is active again nothing is drawn over the
+  page and no wait begins; the node is asked on as before, and one that has fallen
+  silent meanwhile is found that way. "Resuming…" stands there only after the app
+  was in the background, until the node answers (`BackendSupervisor.onResumed`).
 * **What the person sees** is `startup_waiting_node` with its seconds, on the
   status line, from the fifth second on; a step the backend names itself stands
   for three seconds first. On an iPhone the same words stand under the steps

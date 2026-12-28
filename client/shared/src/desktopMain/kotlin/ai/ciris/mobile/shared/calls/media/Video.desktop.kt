@@ -60,7 +60,8 @@ import org.bytedeco.javacpp.DoublePointer
  * in this app: the person turns it on, it is downloaded from Cisco onto their
  * machine, and they can turn it off again ([h264Download]). The FFmpeg in this
  * app can also encode and decode H.264, and this file does not ask it to. With
- * H.264 off, this desktop neither sends nor shows H.264.
+ * H.264 off, this desktop neither sends nor shows H.264. One exception, for a
+ * test only and off in every person's app: [AppleH264].
  *
  * Encoder: AV1 where a probe at the requested size shows SVT-AV1 keeps up in
  * real time; else H.264 if it is on; else none, and the call is audio only from
@@ -76,10 +77,10 @@ actual fun createVideoEncoder(width: Int, height: Int, fps: Int, bitrate: Int): 
 }
 
 actual fun createVideoDecoder(codecId: Int): VideoDecoder? = when (codecId) {
-    CallVideoCodec.TEMPORAL_LAYERED -> DesktopH264Holder.get()?.api?.decoder()
+    CallVideoCodec.TEMPORAL_LAYERED -> AppleH264.decoder() ?: DesktopH264Holder.get()?.api?.decoder()
     CallVideoCodec.AV1_SVC -> if (!Ffmpeg.loaded) null else {
         val codec = avcodec_find_decoder_by_name("libdav1d") ?: avcodec_find_decoder_by_name("libaom-av1")
-        try { codec?.let { FfmpegVideoDecoder(it) } } catch (e: IllegalStateException) { null }
+        codec?.let { FfmpegVideoDecoder(it) } // one that can't be made is the call's to say, once (CallVideo.decoderFor)
     }
     else -> null
 }
@@ -141,6 +142,18 @@ private const val SVT_AV1 = "libsvtav1"
  * bitstream and no damaged stream without it.
  */
 private const val SVT_ONE_STREAM = "lp=1"
+
+/**
+ * For a camera's few bits ([CallBitrate.COMPUTER_CAMERA]), so that it goes through a slow line beside the voice: a first picture of
+ * half the size (1.3 kB for 2.7 at 70 kbit/s; it starts with 150 ms in its buffer and not with the library's own amount), and
+ * smaller bursts after that (no picture finer than quantizer 30). The look is the same, 32.1 dB for a moving film with and without.
+ * NOT for a share: its text needs the fine quantizers this forbids.
+ */
+private const val SVT_SMALL_LINE = "buf-initial-sz=150:min-qp=30"
+
+/** What the encoder is opened with at this rate. */
+internal fun svtParams(bitrate: Int, oneStream: Boolean): String =
+    "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0" + (if (oneStream) ":$SVT_ONE_STREAM" else "") + (if (bitrate <= CallBitrate.COMPUTER_CAMERA) ":$SVT_SMALL_LINE" else "")
 
 /**
  * SVT-AV1 encoders are opened and closed one at a time in this process; they
@@ -331,8 +344,7 @@ internal class FfmpegVideoEncoder(
         // rate only with CRF, so no rc_max_rate here), and a forced keyframe is a
         // real KEY_FRAME (closed GOP), not an intra-only frame;
         // and one logical processor, so the bytes are a function of the frames.
-        val params = "pred-struct=1:rc=2:lookahead=0:irefresh-type=2:scd=0" + if (oneStream) ":$SVT_ONE_STREAM" else ""
-        av_dict_set(opts, "svtav1-params", params, 0)
+        av_dict_set(opts, "svtav1-params", svtParams(bitrate, oneStream), 0)
         val r = synchronized(SvtOpenClose) {
             avcodec_open2(ctx, c, opts).also { if (it < 0) avcodec_free_context(ctx) }
         }

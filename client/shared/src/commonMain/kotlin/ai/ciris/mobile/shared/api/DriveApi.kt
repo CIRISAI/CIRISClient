@@ -1,7 +1,7 @@
 package ai.ciris.mobile.shared.api
 
+import ai.ciris.mobile.shared.platform.whole
 import ai.ciris.mobile.shared.models.drive.DriveListing
-import io.ktor.utils.io.readAvailable
 import ai.ciris.mobile.shared.models.drive.DriveRoom
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.models.drive.CustodyAnswer
@@ -148,15 +148,41 @@ class ClientDrive(
     override suspend fun writeFile(write: FileWrite): FileWritten {
         if (!v62) return client.writeFile(write, nodeUrl = nodeUrl())
         // A self file names no room: the node puts it in the person's self
-        // room and founds that room on the first write (CIRISServer ec8ba2e1).
-        val room = write.roomId?.takeIf { it.isNotBlank() && write.cohort != "self" }
-        return client.writeRoomFileV62(
-            roomId = room,
-            name = write.filename ?: "file",
-            format = write.mediaType,
-            dataBase64 = write.bytesBase64,
-            nodeUrl = nodeUrl(),
-        ).toWritten(write.cohort)
+        // room and founds that room on the first write (CIRISServer ec8ba2e1). A large one names it.
+        val room = if (write.cohort == "self") { if (write.bytesBase64.length > UNNAMED_AT_MOST) ownRoom() else null } else write.roomId?.takeIf { it.isNotBlank() }
+        return try {
+            client.writeRoomFileV62(
+                roomId = room,
+                name = write.filename ?: "file",
+                format = write.mediaType,
+                dataBase64 = write.bytesBase64,
+                nodeUrl = nodeUrl(),
+            ).toWritten(write.cohort)
+        } catch (e: NodeRefusal) {
+            // The node's front door says no more than a number for a body it doesn't read: said in words, and never as "413".
+            if (e.statusCode == 413 && e.reasonId == null) throw NodeRefusal("files_chunked_not_served", null, 413)
+            throw e
+        }
+    }
+
+    /**
+     * The person's own room, for a file that `POST /v1/files` doesn't take: up to 0.7.9 it reads no body over 2 MB, and
+     * the room's own route reads 140 MB (CSD-007). Where there is none yet, an empty file founds it: the node founds the room first and then
+     * refuses the file (`files.empty`), so nothing is left behind. Null where the node made none.
+     */
+    private suspend fun ownRoom(): String? {
+        client.readDriveV62(nodeUrl()).selfRooms.firstOrNull()?.let { return it }
+        try {
+            client.writeRoomFileV62(roomId = null, name = "file", format = "application/octet-stream", dataBase64 = "", nodeUrl = nodeUrl())
+        } catch (e: NodeRefusal) {
+            if (e.reasonId != "files.empty") throw e
+        }
+        return client.readDriveV62(nodeUrl()).selfRooms.firstOrNull()
+    }
+
+    private companion object {
+        /** So many characters of base64, 1 MB of file, go to `POST /v1/files` on every node. */
+        const val UNNAMED_AT_MOST = 1_400_000
     }
 
     @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
@@ -173,7 +199,7 @@ class ClientDrive(
             // its refusal by id when it takes less. Server 0.6.4 takes up to its whole-read cap
             // (a 140 MB body); 0.6.0-0.6.3 refused past 1 MiB as `files_chunked_not_served`
             // themselves, so no compiled-in 1 MiB is needed to say so.
-            val bytes = readWhole(file)
+            val bytes = file.whole()
             onProgress(bytes.size.toLong(), file.sizeBytes)
             return writeFile(FileWrite(
                 cohort = cohort,
@@ -184,17 +210,6 @@ class ClientDrive(
             ))
         }
         return client.writeFileStreamed(cohort, roomId, mediaType, file, onProgress, nodeUrl = nodeUrl())
-    }
-    private suspend fun readWhole(file: ai.ciris.mobile.shared.platform.PickedFileStream): ByteArray {
-        val ch = file.open()
-        val out = ByteArray(file.sizeBytes.toInt())
-        var at = 0
-        while (at < out.size) {
-            val n = ch.readAvailable(out, at, out.size - at)
-            if (n < 0) break
-            at += n
-        }
-        return if (at == out.size) out else out.copyOf(at)
     }
 
     override suspend fun readNotes(): NoteListing = client.readNotes(nodeUrl = nodeUrl())

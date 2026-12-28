@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
@@ -279,7 +280,8 @@ private fun DrawScope.drawNodeLabel(
         text = displayLabel,
         style = TextStyle(
             color = if (isSelected) GraphColors.LabelColor else GraphColors.LabelColorMuted,
-            fontSize = fontSize.sp
+            fontSize = fontSize.sp,
+            textDirection = TextDirection.Content, // a name or a key, in its own order on every page
         )
     )
 

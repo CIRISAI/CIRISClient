@@ -166,7 +166,7 @@ actual object ScheduledTaskNotifications {
         // Create intent for notification tap (deep link to scheduler screen)
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra("navigate_to", "scheduler")
+            putExtra(NotificationTarget.KEY, NotificationTarget.SCHEDULER.id)
             putExtra("task_id", notification.taskId)
         }
 
@@ -464,7 +464,7 @@ actual object ScheduledTaskNotifications {
         }
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
         val context = applicationContext ?: return
 
         if (!hasNotificationPermission()) return
@@ -476,7 +476,7 @@ actual object ScheduledTaskNotifications {
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             taskId?.let {
-                putExtra("navigate_to", "scheduler")
+                putExtra(NotificationTarget.KEY, opens.id)
                 putExtra("task_id", it)
             }
         }

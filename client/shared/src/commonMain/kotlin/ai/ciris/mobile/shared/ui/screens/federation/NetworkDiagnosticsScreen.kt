@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.ui.screens.federation
 
+import ai.ciris.mobile.shared.ui.primitives.typedStyle
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.localization.localizedString
@@ -32,7 +33,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -287,10 +289,10 @@ private fun DiagnosticsSearchBox(
             onValueChange = onQueryChange,
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
-            textStyle = LocalTextStyle.current.copy(
+            textStyle = typedStyle(query, LocalTextStyle.current.copy(
                 color = CIRISColors.TextPrimary,
                 fontSize = 13.sp,
-            ),
+            ), KeyboardType.Text),
             cursorBrush = SolidColor(CIRISColors.AccentCyan),
             decorationBox = { inner ->
                 if (query.isEmpty()) {

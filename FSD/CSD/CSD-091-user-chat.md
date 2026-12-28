@@ -307,7 +307,8 @@ are what the gate reads, and §5 has its lines):
    (`GET /v1/chat/{community_id}/messages`), and the room's files: on 0.6 every time, because
    its transcript has no file rows, so a file added or held changes nothing in it; on 0.5
    when the messages changed. A held file's name so leaves the chat, a copied conversation
-   and the open files panel (`FilesViewModel.follow`) with that read. One read of a room's files is
+   and the open files panel (`FilesViewModel.follow`) with that read. While a call is on screen with its chat closed, the
+   messages alone are read, for the count on the call's Chat control (CSD-134 §2.8); opening the chat reads the files too. One read of a room's files is
    open at a time, shared by the chat and its files panel, and never one from before a flag, a
    reveal, an upload or a removal. Nothing is drawn for the read: no spinner, and the transcript stays. The
    answer is shown only if the same room is still open and it differs from what is
@@ -616,6 +617,8 @@ kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatScreen.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatMessages.kt
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatDetails.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatPhotoViewer.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/ChatPhotosStrip.kt
 instances:
   - id: room
     primitive: StateBlock
@@ -633,6 +636,22 @@ instances:
   - {id: row, primitive: Transcript, of: room, per: message, present: populated, was: "chat_msg_$id"}
   - {id: system, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "chat_note_${message.attestationId}"}
   - {id: file_added, primitive: Transcript, prefix: note, of: room, per: file, present: "populated and room.extras", was: "note_chat_file_added.${row.entry.attestationId}"}
+  # Section 2.6: a photo of the room, in place of that line, where the device makes copies; and what its place says meanwhile.
+  - {id: photo, primitive: CardShell, of: room, per: file, present: "populated and room.extras", was: ["media_chat_photo.${one.id}", "media_chat_photo.${p.id}"]}
+  - {id: picture_coming, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: ["txt_media_chat_picture.$m", "txt_media_chat_picture.$p", "txt_$tag"]}
+  # The large view, one photo after the other: the photo itself, and which of how many it is.
+  - {id: picture_whole, primitive: CardShell, of: room, per: message, present: "populated and room.extras", was: "media_chat_picture_whole.${photo.id}"}
+  - {id: picture_position, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_picture_position}
+  # Before they are sent: the photos chosen, what they say of themselves, and what became of one that didn't go.
+  - {id: photos_chosen, primitive: CardShell, of: room, present: "populated and room.extras", was: card_chat_photos}
+  - {id: photo_chosen, primitive: CardShell, of: room, per: photo, present: "populated and room.extras", was: "media_chat_chosen.${p.key}"}
+  - {id: photos_say, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_photos_say}
+  - {id: photos_reading, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_photos_reading}
+  - {id: photos_unread, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_photos_unread}
+  - {id: photos_smaller, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_photos_smaller}
+  - {id: photo_sending, primitive: FieldRow, of: room, per: photo, present: "populated and room.extras", was: "txt_chat_photo_sending.${p.key}"}
+  - {id: photo_not_sent, primitive: FieldRow, of: room, per: photo, present: "populated and room.extras", was: "txt_chat_photo_not_sent.${p.key}"}
+  - {id: picture_saved, primitive: FieldRow, of: room, present: "populated and room.extras", was: txt_chat_picture_saved}
   # A `chat:call:v1` row: no words, drawn as the line "{who} started a call" (mobile.call_notice).
   - {id: call_note, primitive: Transcript, prefix: note, of: room, per: message, present: "populated and room.extras", was: "note_chat_call.${message.attestationId}"}
   # 0.6: the file a message carries inside itself, by its name and size. Its bytes are not in the transcript.
@@ -678,7 +697,7 @@ instances:
   - {id: details, primitive: CardShell, of: room, present: "populated and room.extras", was: sheet_chat_details}
   - {id: picture, primitive: CardShell, of: room, present: "populated and room.extras", was: sheet_chat_picture}
   # The menu of one message, and under an entry that can't be pressed now, why.
-  - {id: message_menu, primitive: CardShell, of: room, per: message, present: "populated and room.extras", was: "card_menu_${m.id}"}
+  - {id: message_menu, primitive: CardShell, of: room, per: message, present: "populated and room.extras", was: ["card_menu_${m.id}", "card_menu_${p.id}"]}
   - {id: message_menu_why, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "${a.tag}_why"}
   - {id: details_signed_by, primitive: FieldRow, of: room, per: message, present: "populated and room.extras", was: "txt_provenance_message_${message.attestationId}"}
   - {id: details_time, primitive: FieldRow, of: room, present: "populated and room.extras"}
@@ -830,9 +849,20 @@ acts:
   # The message's menu: Copy and Select text ask nothing, and Details opens `sheet_chat_details`. Reply is under the fence.
   - {id: select, per: message, present: "populated and room.extras", effect: []}
   - {id: message_more, per: message, present: "populated and room.extras", effect: [], was: "btn_chat_message_more.${m.id}"}
-  - {id: picture_open, per: message, present: "populated and room.extras", effect: [], was: "media_chat_picture.${m.id}"}
+  - {id: picture_open, per: message, present: "populated and room.extras", effect: [], was: ["media_chat_picture.${m.id}", "media_chat_picture.${p.id}"]}
   - {id: details_copy, per: id, present: "populated and room.extras", effect: [], was: [btn_chat_details_copy_id, btn_chat_details_copy_author, btn_chat_details_copy_device]}
   - {id: details_close, present: "populated and room.extras", effect: []}
+  # Saves the file as it was sent. The model holds no saving: a read of the node, and a write on this device.
+  - {id: picture_save, present: "populated and room.extras", effect: [], was: btn_chat_picture_save}
+  # Photos chosen and not sent yet. The model holds no picking: the choosing, taking out and sending are each photo's own.
+  - {id: to_new, present: "populated and room.extras", effect: []}
+  - {id: photo_remove, per: photo, present: "populated and room.extras", effect: [], was: "btn_chat_photo_remove.${p.key}"}
+  - {id: photo_again, per: photo, present: "populated and room.extras", effect: [], was: "btn_chat_photo_again.${p.key}"}
+  - {id: photo_send, present: "populated and room.extras", effect: [], was: btn_chat_photo_send}
+  - {id: photo_with, present: "populated and room.extras", effect: [], was: btn_chat_photo_with}
+  - {id: photo_without, present: "populated and room.extras", effect: [], was: btn_chat_photo_without}
+  - {id: picture_before, present: "populated and room.extras", effect: [], was: btn_chat_picture_before}
+  - {id: picture_next, present: "populated and room.extras", effect: [], was: btn_chat_picture_next}
   - {id: picture_close, present: "populated and room.extras", effect: []}
   - {id: attachment_open, per: message, present: "populated and room.extras", effect: [{set: {files_open: true}}], was: "btn_chat_attachment_$id"}
 ```
@@ -1226,19 +1256,119 @@ not say which member is an AI (`author_kind` is `voice` for every member of a pr
 members", which is true of all of them. *Asked of CIRISServer:* the kind of each member on the room's row.
 
 **Pictures.** The place for a picture is there; the picture waits for the node. The client draws only bytes the person's
-own node encoded anew (CC 5.3.2.12, CSD-007 `picture-not-drawn`), and no released node serves them. So the place opens on
+own node encoded anew (CC 5.3.2.12, CSD-007), and no released node serves them. So the place opens on
 `renditions: true` in `GET /v1/media/policy`, and by nothing else. Then: the size is asked first and the message keeps that
 room from the start, so nothing jumps; while the picture is on its way there is a calm ground; its name is what a screen
 reader hears; a press shows it whole. Until then, and for every other file, the file's row. *Asked of CIRISServer
 (CIRISServer#1004):* `GET /v1/chat/{room}/files/{id}/rendition?size=thumb|display|info`. `ChatPictures` asks for it,
 two at a time and each once, and gives a decoder only bytes whose digest is the one the node sent with them; a copy that is
-refused or doesn't match leaves the file's row. Tested against a stand-in (`ChatPicturesTest`), because no node serves it.
+refused or doesn't match leaves the file's row. Tested against a stand-in (`ChatPicturesTest`), because no released node
+serves it. A photo is a file of the room and has a row of its own: section 2.6.
+
+### 2.6 Photos (CIRISServer 0.7.10, for client 0.8.2)
+
+**Status:** decided and built 2026-12-25, tested against a stand-in (`ChatPhotosDrawnTest`, `ChatPicturesTest`, `PhotosToSendTest`,
+`PhotoNotesTest`), and played on macOS with three nodes of the test build `1289d890`: photos of 12 and 48 megapixels, four together, taken back and flagged while open whole, and
+sent without and with what they say, the file at the other side read byte by byte. **Not run:** the pickers of iPhone and Android, which are only compiled; a HEIC; a real phone. What the server does is read from its source at the test build
+`test-0.7.10-1289d890` (`src/renditions.rs`, `src/communities.rs`, `tests/pictures_v0710.rs`) and from what its session
+says of the next one. No released node does it yet.
+
+**Two ways a picture comes.** One of up to 12,288 bytes rides in its message (section 2.5). A photo is larger: it is a file of
+the room, its row is in `GET /v1/chat/{room}/files` and not among the messages, and the chat puts it where its time says
+(`roomTimeline`). Until now that row was one line, "Ada added photo.jpg to this room".
+
+**A photo is drawn like a message.** Where the row says that it is a picture (`format` is `image/…`), is `live`, opened here
+and isn't held, and the node makes copies (`renditions: true`), it stands in a bubble at its author's side, joins that
+person's run, and has the name and the time where a message has them. A press opens it whole. Its menu has Open, Block in a group, and
+"More about this file", which goes to it in the chat's Files, where taking back, flagging and "Where is this file" are. Any other
+file, and a picture no copy comes of, keeps its line.
+
+**Two to four sent together** are one picture block: two beside each other, three as a large one and two small, four in a square.
+They belong together where one person sent them on one day, with nothing between them and no more than ten seconds from one to
+the next (those chosen together go straight after each other; one sent by itself a little earlier stays by itself); a fifth begins the next block. The block has its size from the first moment, whatever the photos' own are, and each is cut to
+its cell. Each is still a file of its own: it opens by itself, and has its own menu (a long press, a right click). One that is taken back leaves the block, and
+the others take its room.
+
+**Sharp on a phone.** The node's `thumb` is 320 px on its long edge, a third of what a phone's screen draws there. So the chat asks for `chat`
+(1,080 px) where the media policy names it in `rendition_sizes`, as the test build after `1289d890` will, and else for `display` (2,048 px). It keeps either no larger
+than it is drawn, at most 1,200 px, so that a chat of photos doesn't fill a phone's memory: 24 of them at once. The large view asks for `display`.
+
+**Its room, so that nothing jumps.** `picture` on the row has the width and the height, once this device has looked at it
+before; else `size=info` is asked first. Until either is known the photo has a square place. That is the one change of size
+there can be, once, and a person who stands at the end of the chat still stands at the end after it. Whoever has scrolled up to read is not moved, by that or by
+anything new that comes: "New messages: 2" stands over the end of the page instead, and a press goes there (`btn_chat_to_new`). Only their own message takes them to the end by itself. `placeholder` (a
+thumbhash, about 25 bytes, turned into colours by arithmetic and by no decoder) is drawn in that place until the picture is there. The
+row's own words about size are its sender's and are not used.
+
+**On its way.** A calm ground and "On its way". Where the node says how much is there (`received` and `size` in the answer), "1.2 of 3.4 MB" and
+a line that fills. No spinner. The status decides what happens next, never a list of ids:
+
+| The node answers | The app |
+|---|---|
+| 200 | draws it, if the digest is that of the bytes |
+| 409 | it is on its way, and the node fetches it on behind its answer: asks again after 1, 1, 2, 2, 4, 8, 15 and then every 30 seconds |
+| 409 `blob_no_candidate_holder`, 404 `files.bytes_not_held` | nobody it could come from can be asked: asks again after 1, 2, 5 and then every 10 minutes, and says "Not here yet" |
+| 410 | taken back: never again, and the picture goes |
+| 413, 415, 422 | no picture can be made of it: never again; the file's line |
+| 403 | held: the picture goes, and the row says what a held file's row says; asked anew once the row is no longer held |
+| any other 404 | there is no such file: the line, never again |
+| no answer, 5xx | not known: asks again as for `files.bytes_not_held`, and says nothing of it |
+
+It asks only for photos that are in sight, four at a time so that one that has to come first doesn't hold the others, for at most 15 seconds each, and stops when the chat is left.
+(The test build after `1289d890` answers within 1.2 seconds that a copy isn't here; the first took 20.)
+
+**Gone means gone at once.** A photo that was taken back, flagged and held, or whose author this person blocked, goes from the
+chat with the next reading of the room, and from memory. If it is open whole just then, that view closes too, and so does one opened from
+a message. A copy lives in memory alone: never on the disk, never in a cache of the system's, at most 24 of them, and none
+after the chat is left.
+
+**The whole picture** stands on the dark ground, whichever the app has. A swipe goes to the chat's next photo and to the one before, in the chat's order, and "3 of 7" says where one is; a
+computer has the arrow keys and two buttons for it. Two fingers or a double tap make it larger, up to four times, and move it about, never beyond its edges; a swipe goes on only when it is at its
+own size. Until the large copy is here the chat's own is drawn, so nothing is ever blank. It has the way back, by its button, the system's back and Escape, and **Save a copy**. What is saved is the file as it was sent,
+checked against its digest and by the same rule as in Files (CSD-007 `RenderTier.inspect`): it is written, and no decoder of ours or the platform's is
+given it. It says where it was saved, or that it wasn't.
+
+**Sending.** The paperclip of the field opens **Photo** and **File**, where the node makes copies; elsewhere nobody would see a photo, and it opens the files at once as before. A message of a 0.6 node carries no file of the room, so there File opens the chat's Files, where one is added. Photo opens what the system has for that, and never asks for the whole library:
+
+| | |
+|---|---|
+| iPhone | the system's photo picker (`PHPickerViewController`), which needs no permission. HEIC is made into JPEG on the phone, because the node makes no copy of HEIC; what the photo says of itself goes along into the JPEG |
+| Android | the system's photo picker (`PickVisualMedia`). Android itself takes the place out of what it hands over unless an app asks for more; this app doesn't |
+| Computer | the file dialog, for pictures. On a Mac the HEIC of an iPhone too, which macOS makes into a JPEG in memory with all it says; Windows and Linux can't read one, so it isn't offered there |
+
+**A huge photo.** The node makes no copy of one over 33 megapixels, over 16,384 pixels on a side, or over 16 MB (`src/media_render.rs`, 413), and it would show as a line. The app makes it
+smaller on the sender's device, to 24 megapixels and 12 MB at most, and says so: "Made smaller so that it can be shown." What the photo says of itself goes
+along unless the person leaves it out. The original can still go, from File.
+
+Up to ten at once. They stand over the field, each with its own ×, before anything is sent. Each goes as its own file, in the
+order they were picked, one after another; one that isn't taken stays there with its reason and Try again, and the others go on. An
+own photo is drawn from the person's own device like anybody else's: from the node's copy. Before it is sent, a small picture of it is made by the
+system's own means: it is the person's own, picked on this device, and nobody sent it (CC 5.3.2.12 is about what is received). The words in the field stay there: they are
+a message of their own. A photo of which nobody knows whether it came is never sent again by itself; the line says to look in the chat first.
+
+**What a photo says of itself** (CIRISClient#486; the owner's rule of 2026-12-14: tell the person, take nothing out by default). Before
+sending, the app reads the photo's own notes: where it was taken, when, with which camera, and a name written in it. It reads them
+as bytes (`APP1` and `eXIf`), without decoding the picture. Where there are any, a line over the field says which, in plain words,
+"These photos also contain: the place, the time, the camera used" ("This photo also contains: …" when it is the only one), and in place of the one button that sends them stand two of the same weight:
+**Send without these details** and **Send with these details**, beside each other, or one under the other where a phone has no room. The field's own Send is away while photos wait for that
+choice: two ways to send at once would leave open which does what. What is typed stays there. Neither is preselected or remembered. Where there are none, there is Send, and nothing is said.
+
+* *Without these details* leaves the picture's own data as it is, byte for byte, and leaves out the notes: Exif, XMP, IPTC and comments, and the
+  small preview inside them. It keeps which way up the photo is, and its colours. The file goes as "photo.jpg": a camera's own names hold the day. Where the app can't be certain that it got everything, it doesn't send, and says so.
+* *With these details* sends the photo with everything it says of itself: the file unchanged, or, of a HEIC or a huge one, the JPEG made of it with all its notes. The button speaks of
+  the notes and never says that the file is the original.
+* The line says what was found and never that a photo is "safe" or "anonymous": what can be seen in it stays in it.
+
+**Not in 0.8.2:** a picture that moves stands still; no words sent with a photo; no camera inside the chat; no Photo in the browser.
+
+**The words** are a person's: "On its way", "Not here yet", never "rendition", "metadata" or "Exif".
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| a picture's safe copy | `GET /v1/chat/{room}/files/{id}/rendition?size=thumb\|display\|info` | CIRISServer | **no released node serves it** (CIRISServer#1004). Asked only where `GET /v1/media/policy` says `renditions: true` (`ChatPictures`, §2.5) |
+| the file of a picture, to save it | `GET /v1/chat/{room}/files/{id}` | CIRISServer | the bytes with their SHA-256, for a file of the room and for one inside a message (0.6 on); asked only by Save a copy (section 2.6) |
+| a picture's safe copy | `GET /v1/chat/{room}/files/{id}/rendition?size=thumb\|display\|info` | CIRISServer | from 0.7.10 (CIRISServer#1004, section 2.6). Asked only where `GET /v1/media/policy` says `renditions: true` (`ChatPictures`, §2.5) |
 | open / resolve a PAIR room | `POST /v1/chat` at the node URL | CIRISServer (`src/contacts_chat.rs:3787`) | live — idempotent; returns BEFORE any write when the community exists, so for an open room this is a read, and it is the only read that answers with the authoritative roster the header needs. **Pair-only**: `start_chat` builds "the two-member community for (owner, contact)"; a room of more than two is never asked of it |
 | **the pair room by invitation** (0.5.218) | `POST /v1/chat` → `state` (`open` / `invited` / `accepted` / `awaiting_invitation`) + `proposal_id`; `member_key_ids` is the ACTIVE roster | CIRISServer (CIRISServer#706; `src/contacts_chat.rs::start_chat` and `pair_room_response`) | **0.5.218, called** — persist v52 admits a founding record only for its signers, so only the CREATOR (the lexicographically smaller fed-ID, edge's `PairRole`) founds the room and proposes the other person; the joiner's own `POST /v1/chat` accepts a held invitation from that contact (step 1) or answers `awaiting_invitation` and keeps the request on disk (`pair_intents`) until it lands. The client reads it into `PairPhase` (§2) and re-asks while waiting. **Server finding, not worked around beyond the roster check:** the joiner branch answers `awaiting_invitation` even after the joiner is seated (it returns before reading the room), so the client treats two active members as open and remembers an `accepted` answer for the session |
 | the request a node keeps | `GET /v1/contacts/connect-requests` (CSD-005 §2, one open read per node, shared with People) and, for Try again and Cancel, `POST …/{request_id}/try`, `DELETE …/{request_id}` | CIRISServer | served since 0.7.7, only where the node names `contacts:connect-request`. `ContactOpens.readKept`; the chat asks for it after a press and otherwise draws what People's read brought |
@@ -1284,7 +1414,7 @@ on a read and `community.delegate_may_not_author` on a write.
 |---|---|---|
 | open a pair room | `POST /v1/chat {key_id}` → `state`, `proposal_id`, `member_key_ids` | **served, a different shape.** `POST /v1/chat {key_id, introduction?: [hex string], dry_run?: bool}`. Founder or re-invite → `{community_id, community_name, member_key_ids: [this person's room key], cohort_scope: "community", freshly_created, already_member, invitation_refused: null \| {reason_id, error}, invitation_id}`; no `state`, no `proposal_id`. Accept (the other person's invitation is held) → `{state: "accepted", community_id, community_name, cohort_scope, freshly_created: false, already_member: false, reply_id, invitation_id: null, invitation_refused: null, awaiting}`. Dry run → `{dry_run: true, state: would_found \| would_invite \| would_accept \| already_member, would_found, would_invite, would_accept, already_member, community_id \| null}`, nothing written. Refusals: 400 `chat.with_self` (this person's key, or the node's), 400 `community.malformed`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (an accept returns its `membership.*` refusals as they are; founding can refuse 503 `community.undecided` or `chat.room_keys_unavailable`). A refused invitation is a 200 with `invitation_refused.reason_id` (`membership.invitee_has_no_binding_key`, 409 inside, when no key of a device of theirs comes, §2.4). **No `chat.not_a_contact`:** there is no contact test |
 | the transcript | `GET /v1/chat/{id}/messages` → `messages`, `total`, `ready`, `handshake`, `viewer_duties`, `accepts_attachments`, `converges_on_its_own` | **served, a different shape.** `{community_id, cohort_scope: "community", kind: "room", messages, total, ready: true, epoch, withdraw_effect: {message, file}}`. No `handshake`, `viewer_duties`, `accepts_attachments` or `converges_on_its_own`. Each entry: `attestation_id`, `attesting_key_id` (= `attested_key_id`), `author`, `attestation_type` (`scores`, or `supersedes` on an edited head), `status` (`live`, `withdrawn`, `recanted`; never `superseded`: an edit is its head, with `edits` naming the row it replaces), `status_attestation_id`, `viewer_ops` (`supersede`, `withdraw`, `recant` on this person's own live row, `[]` otherwise), `body` (null for a reaction, a withdrawn or recanted row, and a row that did not open; `""` for a message that carries a file), `unopened_reason` (`no_body`, `malformed_body`, `key_not_held`, `open_failed`; only on a live row), `content_type: "text/plain"`, `asserted_at`, `mine`, `kind` (always `"message"`), `author_kind` (`voice` in a private room, `person` in a public one), `relation` (`self` or `other`), `author_duties`, `reply_to`, `reaction` (the emoji), `file` (`{name, mime, size, sha256}`), and **`dimension`** on every entry (`chat:message:v1` here). Oldest first by the row's signed instant. Refusals: 404 `community.not_found` (no such room, or this person is not seated in it) |
-| send | `POST /v1/chat/{id}/messages {body, content_type?, attachment_attestation_id?}` | **served, a different shape.** `{body?, content_type?: "text/plain", reply_to?: row id (64 hex), reaction?: emoji, file?: {name, mime?, format?, data_base64}}`; `attachment_attestation_id` is not read. Answer `{attestation_id, community_id, cohort_scope, message: <an entry above> \| null, fully_readable, excluded_key_ids}`. Refusals: 400 `chat.message_size` (empty, or over 16 KiB: the same ceiling as 0.5, `MAX_TEXT_BYTES`; **there is no `chat.empty_message` or `chat.message_too_large`**), 415 `chat.unsupported_content_type`, 400 `community.malformed` (a reaction without `reply_to`, or a `reply_to` that is not 64 hex), 503 `community.undecided`, 503 `chat.room_keys_unavailable`, 413 `chat.file_too_large_inline` (a file in a message is at most 48 KiB), 400 `community.malformed`, 404 `community.not_found`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (`chat.write_failed` 502, `chat.store_unavailable` 503, `chat.epoch_closed` 409). A message's `attestation_id` after an edit is its head's |
+| send | `POST /v1/chat/{id}/messages {body, content_type?, attachment_attestation_id?}` | **served, a different shape.** `{body?, content_type?: "text/plain", reply_to?: row id (64 hex), reaction?: emoji, file?: {name, mime?, format?, data_base64}}`; `attachment_attestation_id` is not read. Answer `{attestation_id, community_id, cohort_scope, message: <an entry above> \| null, fully_readable, excluded_key_ids}`. Refusals: 400 `chat.message_size` (empty, or over 16 KiB: the same ceiling as 0.5, `MAX_TEXT_BYTES`; **there is no `chat.empty_message` or `chat.message_too_large`**), 415 `chat.unsupported_content_type`, 400 `community.malformed` (a reaction without `reply_to`, or a `reply_to` that is not 64 hex), 503 `community.undecided`, 503 `chat.room_keys_unavailable`, 413 `chat.file_too_large_inline` (a file in a message is at most 12,288 bytes), 400 `community.malformed`, 404 `community.not_found`, 403 `community.author_signer_unavailable`, 403 `community.delegate_may_not_author`, and the room layer's own (`chat.write_failed` 502, `chat.store_unavailable` 503, `chat.epoch_closed` 409). A message's `attestation_id` after an edit is its head's |
 | leave | `POST /v1/communities/{id}/leave` | **served** (CSD-102 §3): 200 `{community_id, op: "leave", attestation_id}`. No last-founder and no pair-room check: a person can always leave a room (the owner's ruling, CIRISServer#1071), and the client keys no `community.last_founder`. After it, the room's reads answer 404 `community.left` |
 | replace, withdraw, recant | `POST …/messages/{id}/{supersede\|withdraw\|recant}` with `{body}` or `{reason}` | **served, a different shape.** `{body}` for `supersede` (a non-empty body, else 400 `community.malformed`; no 16 KiB check on this route; 400 `community.malformed` too when the id is not a row id); `withdraw` and `recant` read no member: **a `reason` is dropped.** Answer `{attestation_id, community_id, op, supersedes \| withdraws \| recants: <the row id sent>}`. Refusals: 404 `chat.message_not_found`, 403 `chat.not_the_author`, 404 `chat.unknown_revision_op`, 404 `community.not_found`. There is no `chat.message_not_live`, `chat.not_author`, `chat.reason_invalid` or `chat.message_too_large` on this route. |
 | a message's history | `GET …/messages/{id}/history` | **retired on 0.6, not ported** (the server owner, 2026-12-04; REV6). No route; the path matches the revise route's, which takes POST only, so a GET is answered 405 (read from the router, not run). The row is `0.6: pending (CIRISServer)` only in the sense that nothing replaces it: the screen does not draw the History control on edition 2 |

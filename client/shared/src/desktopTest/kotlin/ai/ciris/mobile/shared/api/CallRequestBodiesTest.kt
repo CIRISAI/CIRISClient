@@ -132,6 +132,17 @@ class CallRequestBodiesTest {
         "GET /v1/calls/ringing" to false,
     )
 
+    /** Always said: an older node reads past it, and a newer one takes a device that says nothing for an older one. */
+    @Test fun everyJoinSaysHowManyPeoplesVideoThisDeviceShows() = runBlocking {
+        val calls = CIRISApiClient(node.url, "session-of-a-test").callTransport(node.url, scope)
+        for (video in listOf(true, false)) runCatching { calls.join("r1", video) }
+        val said = node.seen.filter { it.method == "POST" }.map { it.body.decodeToString() }
+        assertEquals(2, said.size)
+        assertTrue(said.all { """"video_people":4""" in it }, "$said")
+        // Four was played on real devices, in a browser never (CSD-134 §2.2): a change here is a decision, not a side effect.
+        assertTrue(ai.ciris.mobile.shared.platform.Platform.entries.all { ai.ciris.mobile.shared.calls.media.videoPeople(it) == if (it == ai.ciris.mobile.shared.platform.Platform.WEB) 2 else 4 })
+    }
+
     @Test fun aCallRequestCarriesABodyOnlyWhereTheNodeTakesOne() = runBlocking {
         val api = CIRISApiClient(node.url, "session-of-a-test")
         val calls = api.callTransport(node.url, scope)

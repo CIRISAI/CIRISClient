@@ -9,7 +9,35 @@ import kotlinx.coroutines.withContext
  * suppressor between the speaker and the microphone; the camera through FFmpeg's
  * avdevice ([desktopCamera]).
  */
-actual fun platformCallMediaDevices(): CallMediaDevices = object : CallMediaDevices {
+actual fun platformCallMediaDevices(): CallMediaDevices =
+    if (realCameraInTest()) RealCameraOnly(DesktopCallMediaDevices()) else DesktopCallMediaDevices()
+
+/** Test mode only: a run asked for this computer's real camera (`CIRIS_TEST_REAL_CAMERA=1`). Its microphone stays closed ([RealCameraOnly]). */
+internal fun realCameraInTest(): Boolean =
+    System.getenv("CIRIS_TEST_REAL_CAMERA") == "1" && ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()
+
+/**
+ * The real camera and speaker, and the sound a run supplied, or the tone: never the real microphone. Two devices of one call that
+ * stand in one room would hear each other.
+ */
+internal class RealCameraOnly(
+    private val real: CallMediaDevices,
+    private val supplied: SuppliedMedia = SuppliedMedia.shared,
+    private val scope: kotlinx.coroutines.CoroutineScope = kotlinx.coroutines.CoroutineScope(Dispatchers.Default),
+) : CallMediaDevices {
+    override val realInTest: Boolean get() = true
+    override suspend fun microphone(): AudioSource? = when (val s = supplied.microphone(scope)) {
+        Supply.None -> ToneSource(scope)
+        is Supply.Ready -> s.source
+        is Supply.Refused -> null
+    }
+    override fun speaker(): AudioSink? = real.speaker()
+    override suspend fun camera(): VideoSource? = real.camera()
+    override val cameraFailure: MediaOpenFailure? get() = real.cameraFailure
+    override fun sound(): SoundFacts? = real.sound()
+}
+
+private class DesktopCallMediaDevices : CallMediaDevices {
     // One canceller per start of audio: the call asks for the microphone, then the
     // speaker, and both halves of it must be the same canceller.
     private var echo: EchoCanceller? = null

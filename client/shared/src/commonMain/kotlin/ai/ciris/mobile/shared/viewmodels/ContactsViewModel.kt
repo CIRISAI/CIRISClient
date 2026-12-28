@@ -1526,7 +1526,7 @@ class ContactsViewModel(
         } else {
             _contactCodeTicked.value intersect offered.toSet()
         }
-        // THE HONESTY RULE (CSD-092 `empty`). No announced device means every
+        // THE HONESTY RULE (CSD-092 `empty`). No device offered means every
         // code the node can mint names no device and resolves through a
         // directory that does not list this person: it reaches no one. The
         // node would mint it; the card does not hand it out.

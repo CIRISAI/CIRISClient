@@ -30,6 +30,8 @@ internal class SetupRig(
     writeRouter: (suspend (Boolean) -> ai.ciris.mobile.shared.models.PortMapping)? = null,
     /** The name from before a Start over; null is a setup with none. */
     before: ai.ciris.mobile.shared.auth.PreviousNameStore? = null,
+    /** Whose sign-ins may be offered. A test of a Mac's page names it, or it is true on a Mac alone. */
+    on: ai.ciris.mobile.shared.viewmodels.SignInPlatform = currentSignInPlatform(),
 ) : AutoCloseable {
     val options = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(OPTIONS)))
     val join = RecordingAddDevice()
@@ -55,6 +57,7 @@ internal class SetupRig(
         ownerStandingMaxAskMs = 2,
         ownerStandingWindowMs = 6,
         heldPollMs = 5,
+        signInProviders = ai.ciris.mobile.shared.viewmodels.signInProvidersOn(on),
     )
 
     val provider: ProviderSignIn? = if (!nativeProvider) null else ProviderSignIn("google", nativeApple = false) { done ->

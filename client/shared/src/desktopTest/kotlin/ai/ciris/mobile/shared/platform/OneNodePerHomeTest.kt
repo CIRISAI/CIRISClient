@@ -59,6 +59,16 @@ class OneNodePerHomeTest {
                     except FileExistsError: print("another ciris-server holds this home"); sys.exit(75)
                     os.makedirs(os.path.join(home, "data"), exist_ok=True)
                     with open(os.path.join(home, "data", "serving.json"), "w") as f: f.write('{"pid": %d, "instance_id": "%s"}' % (os.getpid(), me))
+                asked = os.path.join(home, "refused-when-asked")
+                if os.path.exists(asked):  # ends with 75 while a question to it is out, every time
+                    import socket
+                    how = open(asked).read()
+                    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", $api)); s.listen(5)
+                    c, _ = s.accept(); c.recv(4096)
+                    if os.fork(): print("another ciris-server holds this home", flush=True); os._exit(75)
+                    s.close(); time.sleep(1)  # the question stays open until the process is seen to have ended
+                    if how == "a stranger answers": c.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                    c.close(); os._exit(0)
                 if os.path.exists(os.path.join(home, "stops-slowly")):  # in the middle of its store: puts it down first
                     import signal
                     def put_down(*a):
@@ -467,6 +477,42 @@ class OneNodePerHomeTest {
         } finally {
             stranger.destroyForcibly(); elsewhere.deleteRecursively()
         }
+    }
+
+    /** The refusal used to be looked for at the start of a round only: in the middle of one it was read as a death. */
+    @Test
+    fun aRefusalWhileAQuestionIsOutIsNoDeathAndTheHoldersNodeIsUsed() = runBlocking<Unit> {
+        val mark = File(home, "refused-when-asked").apply { writeText("silent") }
+        val r = runtime()
+        val asked = async(Dispatchers.IO) { r.startServer() }
+        while (starts().isEmpty() || alive(starts().first())) delay(10)
+        delay(3_000)
+        assertEquals(1, starts().size, "a held home was started in again: ${starts()}")
+        assertNull(r.hostEnded())
+        // The one that holds the home begins to answer.
+        mark.delete(); File(home, "locked").createNewFile()
+        val holder = ProcessBuilder(File(bin, "ciris-server").path, "--home", home.path).start()
+        try {
+            assertTrue(asked.await().isSuccess)
+            assertEquals(holder.pid(), serving())
+            assertNull(r.startedPid, "it is not this app's")
+            assertEquals(2, starts().size, "the refused one and the holder: ${starts()}")
+        } finally {
+            holder.destroyForcibly()
+        }
+    }
+
+    @Test
+    fun anAnswerThatComesAfterTheRefusalIsAskedWhoseItIs() = runBlocking<Unit> {
+        File(home, "refused-when-asked").writeText("a stranger answers")
+        val r = runtime()
+        val asked = async(Dispatchers.IO) { r.startServer() }
+        while (starts().isEmpty() || alive(starts().first())) delay(10)
+        delay(3_000)
+        assertTrue(asked.isActive, "what answered was used without asking whose node it is")
+        assertEquals(1, starts().size)
+        r.shutdown()
+        assertTrue(asked.await().isFailure)
     }
 
     @Test

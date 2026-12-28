@@ -6,6 +6,7 @@ import ai.ciris.mobile.shared.models.chat.contentClassWordKey
 import ai.ciris.mobile.shared.models.chat.heldWords
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
+import ai.ciris.mobile.shared.ui.primitives.oneAfterTheOther
 import androidx.compose.runtime.Composable
 
 /** The words for a moderator's flag class; an unknown class falls to the general word. */
@@ -21,7 +22,7 @@ private fun flagWord(flag: String?): String = localizedString(contentClassWordKe
 private fun consentWords(m: RoomModeration): String? {
     if (m.classes.isEmpty()) return if (m.heldReason != null && contentClassWordKey(m.flag) == null) null else flagWord(m.flag)
     val keys = m.classes.distinct().map { contentClassWordKey(it) ?: return null }
-    return keys.map { localizedString(it) }.joinToString(", ")
+    return oneAfterTheOther(keys.map { localizedString(it) })
 }
 
 /** The first fact of [RevealConfirm]: what the item is flagged as, or, with no word for that, why it is held. */

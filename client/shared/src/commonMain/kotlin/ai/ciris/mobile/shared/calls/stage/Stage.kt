@@ -31,7 +31,7 @@ data class StageInput(
     val self: String,
     /** The shares that live, oldest first. */
     val shares: List<String> = emptyList(),
-    /** The person picked, who may have left since. */
+    /** The person or the shared screen picked, who may be gone since. */
     val pinned: String? = null,
     /** Who holds the floor ([SpeakerPick]); never oneself. */
     val speaker: String? = null,
@@ -74,6 +74,8 @@ object StageRule {
     const val STRIP_WIDTH = 142f
     const val STRIP_TILE_HEIGHT = 84f
     const val STRIP_TILE_WIDTH = 104f
+    /** What a finger needs: on a low stage the strip's tiles are as low as this, and no lower. */
+    const val LEAST_STRIP_TILE = 48f
     /** From this many others on, one person is large to begin with. */
     const val FOCUS_FROM = 5
 
@@ -112,7 +114,8 @@ object StageRule {
     /** How many tiles the strip beside or under the large place holds, "+30" included. */
     fun stripCapacity(width: Float, height: Float): Int {
         val room = if (wide(width, height)) (height + GAP) / (STRIP_TILE_HEIGHT + GAP) else (width + GAP) / (STRIP_TILE_WIDTH + GAP)
-        return room.toInt().coerceAtLeast(2)
+        val least = if (wide(width, height) && height < 2 * LEAST_STRIP_TILE + GAP) 1 else 2
+        return room.toInt().coerceAtLeast(least)
     }
 }
 
@@ -126,19 +129,22 @@ fun stage(input: StageInput): Stage {
     val others = input.others.filter { it != input.self }.distinct()
     val shares = input.shares.distinct()
     val pinned = input.pinned?.takeIf { it in others || it == input.self }
+    // A pick wins, of a person or of a shared screen. With none a shared screen stands large, of two that began at once the first.
+    val share = input.pinned?.takeIf { it in shares } ?: shares.firstOrNull().takeIf { pinned == null }
     val speaker = input.speaker?.takeIf { it in others }
     val self = StageItem.Self(input.self)
     fun item(id: String): StageItem = if (id == input.self) self else StageItem.Person(id)
 
-    val focus = shares.isNotEmpty() || pinned != null || when (input.arrangement) {
+    val focus = pinned != null || share == input.pinned && share != null || when (input.arrangement) {
+        // Chosen by the person, so it holds with a shared screen too.
         Arrangement.EVERYONE -> false
         Arrangement.FOCUS -> true
-        Arrangement.AUTO -> others.size <= 1 || others.size >= StageRule.FOCUS_FROM
+        Arrangement.AUTO -> shares.isNotEmpty() || others.size <= 1 || others.size >= StageRule.FOCUS_FROM
     }
-    if (!focus) return everyone(others, self, input)
+    if (!focus) return everyone(shares, others, self, input)
 
     val main: StageItem = when {
-        shares.isNotEmpty() -> StageItem.Share(shares.last())
+        share != null -> StageItem.Share(share)
         pinned != null -> item(pinned)
         speaker != null -> item(speaker)
         // Nobody has spoken yet: the first in the order, so the place is never empty.
@@ -152,26 +158,34 @@ fun stage(input: StageInput): Stage {
         return Stage(main, small, 0, if (small.isEmpty()) StripSide.NONE else side(input), 0, 1, 0, selfInCorner = !selfIsMain)
     }
 
-    // THE STRIP. The other shares, the person picked, whoever speaks, then the rest in their order. One's own tile
+    // THE STRIP. The shares that are not large, the person picked, whoever speaks, then the rest in their order. One's own tile
     // is the last with a face, and "+30" stands after it.
-    val lead = shares.dropLast(1).reversed().map { StageItem.Share(it) } +
+    val lead = shares.filter { it != share }.map { StageItem.Share(it) } +
         listOfNotNull(pinned, speaker).distinct().filter { it != input.self }.map { item(it) }
     val faces = (lead + others.map { item(it) }).distinct().filter { it != main }
     val own = if (main == self) emptyList() else listOf(self)
     val room = StageRule.stripCapacity(input.width, input.height)
     if (faces.size + own.size <= room) return Stage(main, faces + own, 0, side(input), 0, 1, 0)
-    val shown = faces.take(max(0, room - own.size - 1))
+    // One tile and no more: another shared screen, else oneself. The others are behind the People control.
+    if (room < 2) return Stage(main, (faces.filter { it is StageItem.Share } + own + faces).take(1), 0, side(input), 0, 1, 0)
+    val places = max(0, room - own.size - 1)
+    // Another shared screen is picked by its tile, so it has one before one's own picture does.
+    val screens = faces.count { it is StageItem.Share }
+    val mine = if (screens > places) emptyList() else own
+    val short = faces.take(max(0, room - mine.size - 1))
+    // The last place is the count's only where it counts somebody.
+    val shown = if (faces.drop(short.size).any { it is StageItem.Person }) short else faces.take(room - mine.size)
     val hidden = faces.drop(shown.size).count { it is StageItem.Person }
-    return Stage(main, shown + own, 0, side(input), 0, 1, hidden)
+    return Stage(main, shown + mine, 0, side(input), 0, 1, hidden)
 }
 
 private fun side(input: StageInput): StripSide =
     if (StageRule.wide(input.width, input.height)) StripSide.SIDE else StripSide.BOTTOM
 
-/** The grid. One's own tile is the last of the first page, wherever the others stand. */
-private fun everyone(others: List<String>, self: StageItem.Self, input: StageInput): Stage {
+/** The grid: what is shared, then the people. One's own tile is the last of the first page, wherever the others stand. */
+private fun everyone(shares: List<String>, others: List<String>, self: StageItem.Self, input: StageInput): Stage {
     val room = StageRule.capacity(input.width, input.height)
-    val all = others.map { StageItem.Person(it) }
+    val all: List<StageItem> = shares.map { StageItem.Share(it) } + others.map { StageItem.Person(it) }
     if (all.size + 1 <= room || room < 2) {
         // A stage with room for one tile still shows everyone: one after another, a page each.
         val tiles: List<StageItem> = all + self

@@ -334,6 +334,7 @@ it	mobile.settings_account	Italian uses the same word ('Account' is written this
 it	mobile.settings_palette_lime	Italian uses the same word ('Lime' is the name of a palette of colours)
 it	mobile.setup_hw_backend_software	Italian uses the same word ('Software' is written this way in Italian UI)
 it	mobile.setup_you_password	Italian uses the same word ('Password' is written this way in Italian UI)
+it	mobile.signin_ways_password	Italian uses the same word ('Password' is written this way in Italian UI)
 it	mobile.skill_remove_fact_skill	Italian uses the same word ('Skill' is written this way in Italian UI)
 it	mobile.skill_studio	Italian uses the same word ('Skill Studio' is written this way in Italian UI)
 it	mobile.tickets_email	Italian uses the same word ('Email *' is written this way in Italian UI)
@@ -408,3 +409,5 @@ de	mobile.delegations_link	the German word for it
 it	mobile.delegations_link	the Italian word for it
 pt	mobile.delegations_link	the Portuguese word for it
 fr	mobile.service_incidents	the French word is spelled the same
+fr	mobile.chat_photo	the French word is the same
+it	mobile.chat_attach_file	the Italian word is the same

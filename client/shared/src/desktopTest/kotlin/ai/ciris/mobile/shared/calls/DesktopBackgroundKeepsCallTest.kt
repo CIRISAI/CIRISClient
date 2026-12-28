@@ -24,6 +24,7 @@ class DesktopBackgroundKeepsCallTest {
         var closed = false
         override val leaveUnconfirmed = MutableStateFlow(false)
         override var windowHidden = false
+        override var cameraResting = false
         override fun leave(reason: LeaveReason) {
             left += reason
             flow.value = CallState.Left(reason)

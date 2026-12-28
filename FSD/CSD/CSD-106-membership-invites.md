@@ -211,7 +211,7 @@ fields:
     use: display-only
     type: "enum[pending,accepted,declined,expired,joined]"
     example: "pending"
-    renders: "on the inviter's roster (CSD-101 / CSD-103), one row per invitation under the members: 'Invited: waiting for them to accept', 'Accepted: waiting to be seated' (founder_only) or 'Accepted: waiting for the members to sign' (a quorum, and every room at persist v61, where `majority` is the default: the acceptance is the second voice only in a room of one), 'Declined', 'Expired'. on 0.6 also 'Joined', last: there the list is what this person sent and what became of it. `withdrawn` is gone and not drawn, and before 0.6 neither is `joined`, which the member's row says; none is counted as a member"
+    renders: "on the inviter's roster (CSD-101 / CSD-103), one row per invitation under the members: 'Invited: waiting for them to accept', 'Accepted: waiting to be let in' (founder_only) or 'Accepted: waiting for the members to sign' (a quorum, and every room at persist v61, where `majority` is the default: the acceptance is the second voice only in a room of one), 'Declined', 'Expired'. on 0.6 also 'Joined', last: there the list is what this person sent and what became of it. `withdrawn` is gone and not drawn, and before 0.6 neither is `joined`, which the member's row says; none is counted as a member"
     tag: "row_layer_family_pending.*"
   - ceg: x_private:membership_invitation_expires_at
     use: display-only
@@ -283,6 +283,19 @@ should believe of today's build until the gaps close.
   0.7.9 none (§2.2); the two empty answers look the same, so the line is true of both: "No
   sent invitation is listed here. Someone you invited shows up once they accept.", and
   never that nobody is invited; on a 0.5 node it says "Nobody is invited right now." (`PendingInvites`).
+  **While somebody's joining is being decided in a room** (a held widening is listed) that line is not drawn, and a sent
+  invitation with no answer yet says "Invitation sent. They join only if they accept." in place of "waiting for them to
+  accept": a device may take several people one after the other (CIRISServer#1124), and whoever accepted second is not
+  listed as that until the first is decided. Nothing on the page then says that they haven't answered.
+  A device that says `accepted` for them all along (planned for 0.7.10) is drawn as it says: from 0.6 on "Accepted: waiting to
+  be seated", which is true while the members decide and while they wait for their turn. `accepted` has no end date, whatever
+  `expires_at` comes with it, and the app works out no "Expired" of its own.
+  **A yes that can't be used any more** is `accepted_lapsed: true` beside `pending` or `expired` (planned for 0.7.10), and by that
+  member alone, whether or not the list ever said `accepted`: "This person had accepted, but isn't in the group. Invite them
+  again.", no end date, and Invite on their row (`btn_invitation_again_*`), which opens the same question as the picker; the picker
+  offers them too. It gives no reason, because none is sent. A new yes or a new invitation takes it away. Where the member is
+  missing nothing is said of it. **The list is this device's own**: another of the person's devices doesn't have what this one sent,
+  so an empty one says that no sent invitation *is listed here*, and never that nobody is invited.
   The model has one `empty` for both. A roster not asked yet draws no line: its
   root says `idle`.
   *The hub of the notice.* The notice "You accepted" or "You declined" is drawn
@@ -373,8 +386,9 @@ reads:
       kind:     {type: enum, values: [listed, refused, not_mounted]}
       # The first row the roster draws (`rosterInvites` leaves out joined and withdrawn). accepted_quorum
       # is an accepted row in a group whose rule is not founder_only, read with the group, not with this list.
+      # `lapsed`: `accepted_lapsed` beside `pending` or `expired`, a yes that can't be used any more.
       # `joined` is drawn on 0.6 alone, where the list is the person's own and that closes it; before, the member's row says it.
-      state:    {type: enum, values: [none, pending, accepted, accepted_quorum, declined, expired, joined]}
+      state:    {type: enum, values: [none, pending, accepted, accepted_quorum, lapsed, declined, expired, joined]}
       # Withdraw is offered: the row is pending and (the viewer's key is unreadable, or it is the
       # proposer's) (`withdrawShown`).
       withdraw: {type: bool}
@@ -542,6 +556,8 @@ acts:
         on_fail:    [{ask: roster}]
     was: "btn_invitation_seat_$proposalId"
   - {id: seat_reload, present: seat_unread, effect: [{ask: seats}], was: "btn_invitation_seat_reload_$communityId"}
+  # Invite again, on the row of somebody whose yes can't be used any more: it opens the page's own question (CSD-103, `invite`), and sends nothing.
+  - {id: again, per: invite, present: "community_hub and rows and roster.state = lapsed", effect: [{leave: true}], was: "btn_invitation_again_$proposalId"}
   # Block…, CSD-152's panel, about the person the device proved. It sends nothing by itself.
   - {id: block, per: invite, present: "here and inbox.proven", effect: [{leave: true}], was: "btn_layer_family_block.$proposalId"}
   - {id: approve, per: invite, present: "seat_known and seats.entry in [can_approve, can_approve_counted]", effect: [{open: seat_approve}], was: "btn_invitation_seat_approve_$proposalId"}

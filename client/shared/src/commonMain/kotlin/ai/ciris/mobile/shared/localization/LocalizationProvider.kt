@@ -10,8 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Usage:
  * ```kotlin
- * // At the root of your app:
- * CompositionLocalProvider(LocalLocalization provides localizationManager) {
+ * // At the root of the app, and of a test's page: the words, and the way the page reads.
+ * InTheLanguage(localizationManager) {
  *     // Your app content
  * }
  *

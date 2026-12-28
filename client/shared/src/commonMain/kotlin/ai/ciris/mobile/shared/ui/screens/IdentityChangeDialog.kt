@@ -20,6 +20,8 @@ import ai.ciris.mobile.shared.viewmodels.IdentityResolveOutcome
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment

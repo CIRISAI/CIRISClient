@@ -26,15 +26,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /*
@@ -98,10 +96,10 @@ internal fun BackArrow(onBack: () -> Unit, size: androidx.compose.ui.unit.Dp = 3
         contentAlignment = Alignment.Center,
     ) {
         // The label is the screen reader's only handle on this control: a test tag is not a description.
-        // The glyph points to the right, where back is in a language that runs from the right.
+        // The glyph points on, and back is the other way.
         Glyph(
             GlyphName.ARROW_FORWARD, tint = CirisTheme.tokens.dim, size = 18.dp,
-            contentDescription = label, modifier = if (LocalLayoutDirection.current == LayoutDirection.Rtl) Modifier else Modifier.mirrored(),
+            contentDescription = label, modifier = Modifier.mirrored(),
         )
     }
 }

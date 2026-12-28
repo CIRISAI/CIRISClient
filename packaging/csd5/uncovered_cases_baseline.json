@@ -442,7 +442,6 @@
   "CSD-087 lookup=ok"
  ],
  "CSD-092": [
-  "CSD-092 code.kind=ready",
   "CSD-092 code=ok",
   "CSD-092 long_code.kind=code",
   "CSD-092 long_code.kind=refused",

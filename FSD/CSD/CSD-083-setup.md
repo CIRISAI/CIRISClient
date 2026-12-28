@@ -56,8 +56,8 @@ What the person can do on each step:
 * **You.** Say how old they are (first on the page), then sign in. Where the node offers this
   phone's provider, they press "Sign in with Apple" or "Sign in with Google"; the token is held on
   this device and nothing is sent to the node. On a desktop (no native control) whose node offers a
-  **held** sign-in (`signin-state` `web_hold`, CIRISServer#980, 0.6.8), they press "Continue with
-  Google": the browser opens on the node's sign-in, the node verifies them with Google and creates
+  **held** sign-in (`signin-state` `web_hold`, CIRISServer#980, 0.6.8), they press "Sign in with
+  Google", or on a Mac "Sign in with Apple", one button for each the node holds: the browser opens on the node's sign-in, the node verifies them with Google and creates
   nothing (no user, no session, no claim), and the wizard keeps what it hands back (a one-use hold
   value, the ID token, who they are) until Apply presents it (CSD-147), and Apply then links it to the
   owner right after the owner session, on the new-ID path and on the add-a-device path alike
@@ -71,8 +71,8 @@ What the person can do on each step:
   with Google", their email and their name, with "Use a different account" to undo it. Which
   provider a platform may offer at all is fixed (CIRISClient#389, `signInProvidersOn`): Sign in with
   Apple on iOS and macOS only, Google everywhere except iOS. The node's `web_hold` is narrowed to
-  that, so a node that lists Apple there does not put Apple on Linux, Windows or the web. Apple on
-  macOS is drawn only when a node lists it in `web_hold`: 0.6: pending (CIRISServer), CIRISServer#981
+  that, so a node that lists Apple there does not put Apple on Linux, Windows or the web. On a Mac both
+  are drawn where a node lists both (CIRISServer#981, 0.7.10), Apple's first, of one size
   (`HostedAiOfferTest`). Where neither
   is offered they type a name, a username and a password twice. Two quiet links sit under the form: "Set up without Apple/Google" and "Already use
   CIRIS on another device?", which opens CSD-093's add-a-device section in place of the form.
@@ -86,7 +86,12 @@ What the person can do on each step:
   Under Advanced: a device name, and one box for a hardware key or a stored identity, whose controls
   appear on Review and nowhere else.
 * **Private.** Choose who can find them: visible to the network (on and recommended) or only people
-  they add. Each answer says what it gives and costs. Under Advanced: hide
+  they add. Each answer says what it gives and costs. The first: "People who know your CIRIS ID can find you without your code.
+  Everybody can see that this device belongs to your CIRIS ID, but not your name." (What is public is the link between the device
+  and the ID. A name reaches only those who share a chat or a group with the person, and nobody can search by it: CIRISServer,
+  2026-12-27.) The second: "This device isn't listed publicly. Only somebody who has
+  your code can reach it, directly or through a relay." (CIRISServer, 2026-12-27, for 0.7.10: a relay helps such a device too,
+  and a code that was passed on works as well, so the line says "has your code" and not "whom you added"). Under Advanced: hide
   when I'm active (the node's own choices), rough location, help others connect, and on a node
   client the traces question.
 * **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
@@ -480,9 +485,10 @@ instances:
   - {id: agent_want, primitive: Choice, var: want, present: "mode = agent and step = agent", was: opt_setup_agent_want}
   - {id: agent_mode, primitive: Choice, var: llm, present: "mode = agent and step = agent and want = yes and signin = provider", was: opt_setup_agent_mode}
   - {id: agent_hosted_absent, primitive: FieldRow, present: "mode = agent and step = agent and want = yes and signin != provider"}
-  # The first answer is the device's: `opt_setup_agent_provider.on_device` where `on_device_offered`, `.local` where `server_offered`,
-  # never both (`provider` above). The line under it, what it gives and costs, is the Choice's `cost` slot keyed by the same
-  # answer (`opt_setup_agent_provider__cost.on_device` or `.local`); no other answer has one.
+  # One keyless answer is the device's: `opt_setup_agent_provider.local` where `server_offered`, the first of them, or `.on_device` where
+  # `on_device_offered`, the last, after "Another provider" (§2.3.1); never both (`provider` above). The line under it, what it gives and
+  # costs, is the Choice's `cost` slot keyed by the same answer (`opt_setup_agent_provider__cost.local`, and `.on_device` once that is
+  # open); no other answer has one.
   - {id: agent_provider, primitive: Choice, var: provider, slots: [cost], present: "mode = agent and step = agent and own_drawn", on_change: [{drop: [test]}, {set: {next_asked: false}}], was: opt_setup_agent_provider}
   # L5: the closed answer names its reason, beside it (`mobile.on_device_not_yet`, the answer's `unavailable` line): "Needs more
   # testing. Coming soon. For now, use your own API key with a provider (BYOK)." The answer itself refuses a press.
@@ -547,6 +553,8 @@ acts:
   # "Continue with Google" on a desktop: the held browser sign-in. A refusal and a run out of time are both said on the step,
   # each in its own sentence, with the button again. Nothing is written for any of them.
   - id: you_signin_web
+    was: [btn_setup_you_signin_web, btn_setup_you_signin_web_apple]
+    was_why: "a button for each provider the browser can do here, Google's and Apple's, with the same effect; the model has one"
     present: "step = you and path = new and age != minor and signin = none and web_offered"
     effect:
       - set: {signin_error: false}
@@ -657,7 +665,7 @@ destinations check passes with no entry for any of them in `other_ends`.
 * `on_device` is the model on this device, `local` a server the person runs (and every other
   provider that needs no key), `other_provider` ("Another provider", the agent's `other`) every
   provider that needs a key, reached at an address the person types; the named rows beside it and
-  the chips under it are drawn and not followed (gap `named-provider-rows-not-modelled`). Which of `on_device` and `local` is the first answer is the
+  the chips under it are drawn and not followed (gap `named-provider-rows-not-modelled`). Which of `on_device` and `local` is offered is the
   device's fact (`device.on_device`, a local read): the app has it at once, from the platform
   (`onDeviceModelOffered`); the model asks it as the step opens and draws neither until it is
   answered, and its `failed` is a state the app cannot reach. A Choice offers every value of its
@@ -741,7 +749,13 @@ soon or use BYOK"". While the ruling holds:
 * **"On this device" stays drawn and is disabled, with its reason beside it** (L5): the answer
   `opt_setup_agent_provider.on_device` refuses a press, and under it `txt_setup_agent_on_device_not_yet`
   reads `mobile.on_device_not_yet`, "Needs more testing. Coming soon. For now, use your own API key
-  with a provider (BYOK)." The answer's own line (`__cost.on_device`) is still drawn.
+  with a provider (BYOK)."
+* **It is the last answer, after "Another provider", and looks closed** (Eric, 2026-12-26, after setting up a
+  real iPhone: "Move that to be the last option instead of the first obviously"). First on the list, on a card
+  like the others and with "A small model runs here. Private and free, but slower." under it, it was taken for
+  a real choice. So while it is closed its own line (`__cost.on_device`) is not drawn, it has no ring to pick
+  and no raised card, its words are muted, and the reason stands under it. Open again, it is still the last,
+  with its line. The LLM settings keep the same order (CSD-021).
 * **On every device that runs a model**, the capability check included: the device's fact
   (`device.on_device`) still says which keyless answer is drawn; the ruling says it cannot be taken.
   In the model it is `on_device_enabled: "false"`, so `provider` never keeps `on_device`
@@ -749,8 +763,8 @@ soon or use BYOK"". While the ruling holds:
   so re-opening is that one line and the code's `ON_DEVICE_INFERENCE_ENABLED` (`SetupRequest.kt`).
 * **A phone's first run therefore offers only providers with a key**, and hosted AI where this card
   already allows it (`agent_mode`, a provider sign-in): the "no key needed" first answer is gone on
-  phones. A server the person runs is still a chip under "Another provider". A desktop is unchanged:
-  its first answer is `local`, a server the person runs, which is not the model on this device.
+  phones. A server the person runs is still a chip under "Another provider". A desktop has no such answer:
+  its first is `local`, a server the person runs, which is not the model on this device.
 * **Nobody can newly pick it; nobody already on it is switched off.** First run sets nothing up
   for an install that has an agent, so the install already running the on-device model meets the
   ruling on the LLM settings screen (CSD-021), where its agent keeps that provider and the screen

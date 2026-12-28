@@ -5,7 +5,8 @@ import ai.ciris.mobile.shared.api.SystemWarning
 /**
  * The app's own words for what an AI assistant warns of (CSD-010 section 2.4), by the warning's code. Its `message` is a
  * line of English for whoever runs it. Not among these are the warnings about its AI provider: they come in the person's
- * language, and name the provider and the model. A code that is not known here keeps its message.
+ * language, and name the provider and the model, and keep their message. Any other code that is not known here is said to be
+ * one, with the code for whoever helps: a line written for a log is never shown.
  */
 @PublishedApi
 internal val WORDS = mapOf(
@@ -21,10 +22,16 @@ internal val WORDS = mapOf(
     "wakeup_step_rejected" to "mobile.warn_wakeup_step_rejected",
     "shared_task_stranded" to "mobile.warn_shared_task_stranded",
     "node_unclaimed" to "mobile.warn_node_unclaimed",
+    "io_stall" to "mobile.warn_io_stall",
 )
 
+/** Whether a warning is about the assistant's AI provider: `no_llm_provider`, `llm_key_rejected`, `llm_provider_failed` and the like. */
+@PublishedApi
+internal fun aboutItsProvider(code: String): Boolean = code.startsWith("llm_") || "_llm_" in code
+
 /** What to say of this warning, [text] being the bundle. */
-inline fun SystemWarning.says(text: (String) -> String): String = WORDS[code]?.let(text) ?: message
+inline fun SystemWarning.says(text: (String) -> String): String =
+    WORDS[code]?.let(text) ?: if (aboutItsProvider(code)) message else text("mobile.warn_unknown").replace("{code}", code)
 
 /** The codes this app has words for. */
 val WARNINGS_WITH_WORDS: Set<String> get() = WORDS.keys

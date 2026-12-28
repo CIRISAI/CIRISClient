@@ -182,7 +182,7 @@ local:
   announce_confirm: {type: bool}
   announce_result:  {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
 reads:
-  # GET /v1/setup/owned-nodes at the node's own address, no session (src/auth/bootstrap.rs `owned_nodes` :1753,
+  # GET /v1/setup/owned-nodes at the node's own address, with the person's session where that address issued it, else without (src/auth/bootstrap.rs `owned_nodes` :1753,
   # route :1867, behind require_loopback :1887). {owner, nodes: [{key_id, is_self, roster_member, announced?, label?,
   # agents?}]} (OwnedNode :1665-1688, owned_nodes_of :1699-1745); `nodes` is empty when the node has no owner (:1742).
   # `agents` is the subjects of the owner's standing community_trust grant about the node, other than the node and the
@@ -414,7 +414,7 @@ pattern stops holding, so closing a gap means deleting its entry in the same com
 
 ## 3. Contracts (who)
 
-All at the local node: the owned nodes need no session and are loopback only; the writes
+All at the local node: the owned nodes are asked for with the person's session where that address issued it, else without, and are loopback only; the writes
 need the owner's session. Source: CIRISServer v0.7.5, `src/`, read 2026-12-21, not run.
 
 | value | endpoint | owner | state |

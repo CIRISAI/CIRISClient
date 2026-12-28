@@ -154,7 +154,7 @@ adds a device to this person's identity (CC 3.3.6).
 
 ```yaml csd:states
 populated: {tag: identity_device_list}
-empty:     {tag: state_identity_management_keys__empty, renders: "an answered roster with no rows: mobile.identity_roster_none, 'This device lists no keys.', in the rows' place"}
+empty:     {tag: state_identity_management_keys__empty, renders: "an answered roster with no rows: nothing is drawn of it, neither the heading nor a sentence. The tag is there"}
 loading:   {tag: state_identity_management_keys__loading, renders: "a 14dp progress affordance and mobile.common_loading under the roster heading, in place of any rows read before; under __idle while the owner is still being read"}
 error:     {tag: state_identity_management_keys__error, renders: "mobile.identity_roster_unreadable in the roster's place, under the error banner identity_error, which is section 2.1's load_error"}
 ```
@@ -219,7 +219,8 @@ no owner is known, for whichever reason, the card above Sign out names no ID and
 person signed in, or only that they are signed in where the login didn't record how.
 
 **The roster's states.** A roster not yet read, being read, unanswered or answered is drawn
-as that. An answered roster with no rows is `empty`, the node's statement. A
+as that. An answered roster with no rows is `empty`: the list is left out with its heading, since
+"no keys" would read as if this device had none. A
 re-read draws loading in place of the rows, and a failed one the error, never the rows read
 before. Refresh lets go of a roster read that is still out (`drop`), so an older answer is never
 drawn. An answer with no reason id (a 500 `{error}`, or axum's
@@ -283,7 +284,7 @@ local:
   label_draft:  {type: text, lives_while: labelling}
   label_result: {type: enum, values: [none, refused, unknown], keyed_on: reason_id}
 reads:
-  # GET /v1/setup/owned-nodes on the device itself, no session (src/auth/bootstrap.rs `owned_nodes` :1753,
+  # GET /v1/setup/owned-nodes on the device itself, with the person's session where that address issued it, else without (src/auth/bootstrap.rs `owned_nodes` :1753,
   # route :1867). {owner, nodes}: `owner` is the bound owner's key id, null when the node names none (:1691-1695): an
   # unclaimed node, an owner with no federation ID, a binding that no longer stands, or an owner it couldn't read.
   # Loopback only: a caller off the device is refused 403 auth.loopback_only (src/auth/loopback.rs:44-56), an answer
@@ -355,7 +356,7 @@ instances:
     was: {populated: identity_device_list}
   # A public answer, said as such over its rows: what anyone may see of this person's devices
   # (mobile.identity_roster_public_note; section 7, question 5).
-  - {id: public_note, primitive: FieldRow, of: roster, present: "roster = ok and roster.public"}
+  - {id: public_note, primitive: FieldRow, of: roster, present: "roster = ok and roster.public and roster.rows"}
   # One card per key: its name or 'A device you haven't named yet' (mobile.device_unnamed_title), the short key in
   # mono under it, then 'Revoked', the class, the encryption chip and when it was added.
   - {id: key, primitive: ItemRow, of: roster, per: occurrence, present: listed, was: "identity_row_${occ.occurrenceKeyId}"}
@@ -730,7 +731,7 @@ the session when there is one; the writes need the owner's session.
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback, no session; off the device 403 `auth.loopback_only`; `owner` is null when the node names none, which is more than an unclaimed node, §2.1). `GET /v1/federation/self-key-record` answers the node's OWN key (`src/federation_admin.rs:151-190`), not a person's; this screen does not read it (§2.1) |
+| the self fed-ID | `GET /v1/setup/owned-nodes` → `owner` | CIRISServer | live: `src/auth/bootstrap.rs:1753` (route `:1867`, loopback; asked with the person's session where that address issued it, else without; off the device 403 `auth.loopback_only`; `owner` is null when the node names none, which is more than an unclaimed node, §2.1). `GET /v1/federation/self-key-record` answers the node's OWN key (`src/federation_admin.rs:151-190`), not a person's; this screen does not read it (§2.1) |
 | the roster | `GET /v1/self/occurrences?identity_key_id=…` | CIRISServer | live: `src/auth/occurrence.rs:209-325`. Who asks decides what they see: the owner's own session sees every row and its label (`audience: "owner"`); anyone else sees only the devices the person announced, and an empty list when there are none, the same answer as an unknown identity (`audience: "public"`). A store failure is 500 `{error}` with no reason id. A public answer is said to be that (`public_note`, §2.1). Which devices are announced is read with `GET /v1/self/contact-code`, not from a flag on the rows |
 | reachable / private on a row | same route, owner session | CIRISServer | **unconfirmed** field name (CIRISClient#78); not drawn |
 | make a device reachable | this device: `POST /v1/federation/announce` (owner-gated, loopback; the RNS announce follows on the next boot). Another device: `POST /v1/self/nodes/{node_key_id}/announce` on the approving side (`src/self_devices.rs:1006`) | CIRISServer | served; not called from this screen (CSD-094 §3) |
@@ -897,9 +898,8 @@ cards, which cannot land on 0.6 (§2.4); hardware attestation, which no CI devic
    CIRISConstitution for the rule; and whether its gated home is CSD-149 (§2.5).
 4. **What does the mint do on an owned home? Closed** by 0.7.7 (CIRISServer#1066): it refuses,
    `self_identity.owner_held`, and writes nothing (§2.4).
-5. **The words for an empty roster, and for a public one.** Both are drawn, in plain words that
-   are Eric's to change. Empty: "This device lists no keys." (`mobile.identity_roster_none`). The owner's own roster holds
-   the device asking, so an empty answer may only ever be a public one. Public: "This is what
+5. **The words for a public roster.** They are drawn, and Eric's to change. An empty roster has none: it is left out
+   (section 2.1). The owner's own roster holds the device asking, so an empty answer may only ever be a public one. Public: "This is what
    anyone can see: only reachable devices, without their names. Sign in as this device's owner to
    see all of them." (`mobile.identity_roster_public_note`).
 6. **The roster's cohort scope. Closed** (CIRISServer#655, CC 5.4.6; §6).

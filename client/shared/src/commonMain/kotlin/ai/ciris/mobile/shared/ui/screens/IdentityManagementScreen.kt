@@ -49,10 +49,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -294,24 +294,29 @@ fun IdentityManagementScreen(
             }
 
             // ── Device roster ─────────────────────────────────────────────────
-            Spacer(Modifier.height(16.dp))
-            Text(
-                localizedString("mobile.identity_roster_title"),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.height(8.dp))
+            // An answer with no rows leaves the list out, with its heading: it is a public answer about devices nobody
+            // announced, or a node that keeps none, and "no keys" would read as if this device had none.
+            val noRows = !loading && rosterRead is RosterRead.Read && occurrences.isEmpty()
             val publicView = (rosterRead as? RosterRead.Read)?.publicView == true
-            if (publicView) {
-                // Not the person's whole list, and it says so before its rows, or before there are none.
-                val note = localizedString("mobile.identity_roster_public_note")
+            if (!noRows) {
+                Spacer(Modifier.height(16.dp))
                 Text(
-                    note,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_identity_management_public_note", note),
+                    localizedString("mobile.identity_roster_title"),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(8.dp))
+                if (publicView) {
+                    // Not the person's whole list, and it says so before its rows.
+                    val note = localizedString("mobile.identity_roster_public_note")
+                    Text(
+                        note,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testable("txt_identity_management_public_note", note),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
             }
             if (loading || rosterRead == RosterRead.Loading) {
                 // In place of the rows of an earlier read: they are not what the device says now. `idle` while the
@@ -335,14 +340,8 @@ fun IdentityManagementScreen(
                 )
             } else if (rosterRead == RosterRead.Idle) {
                 // No owner to list keys for: the line above says so, and nothing is claimed here.
-            } else if (occurrences.isEmpty()) {
-                val none = localizedString("mobile.identity_roster_none")
-                Text(
-                    none,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("state_identity_management_keys__empty", none),
-                )
+            } else if (noRows) {
+                Box(Modifier.testable("state_identity_management_keys__empty"))
             } else {
                 Column(modifier = Modifier.fillMaxWidth().testable("identity_device_list")) {
                     occurrences.forEach { occ ->

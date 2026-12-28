@@ -2,6 +2,7 @@ package ai.ciris.mobile.shared.approvals
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.platform.errorForLog
+import ai.ciris.mobile.shared.platform.NotificationTarget
 import ai.ciris.mobile.shared.platform.PlatformLogger
 import ai.ciris.mobile.shared.platform.ScheduledTaskNotifications
 import ai.ciris.mobile.shared.platform.SecureStorage
@@ -70,6 +71,8 @@ class ApprovalNotifier(
     /** Above this many new approvals at once, collapse to one summary. */
     private val burstThreshold: Int = 3,
     private val strings: ApprovalNotificationStrings = ApprovalNotificationStrings(),
+    /** Dedupe/notification id of the collapsed burst notification. */
+    private val summaryId: String = SUMMARY_ID,
 ) {
     /** Lazily hydrated from [store] on first observation. */
     private var notified: LinkedHashSet<String>? = null
@@ -121,9 +124,17 @@ class ApprovalNotifier(
      *   new, when permission is absent, or when the list is empty. Returned for
      *   testability and for callers that want to log; the UI does not need it.
      */
-    suspend fun onApprovalsObserved(approvals: List<PendingApproval>): List<String> = gate.withLock {
+    suspend fun onApprovalsObserved(approvals: List<PendingApproval>): List<String> = observe(
+        approvals.map { WaitingThing(it.id, { strings.title(it) }, { strings.body(it) }) },
+    ) { fresh ->
+        val ids = fresh.mapTo(HashSet()) { it.id }
+        strings.summaryTitle(fresh.size) to strings.summaryBody(approvals.filter { it.id in ids })
+    }
+
+    /** The same for anything that waits for the person (contact requests, CSD-109): each at most once, [summary] for a burst. */
+    suspend fun observe(things: List<WaitingThing>, summary: (List<WaitingThing>) -> Pair<String, String>): List<String> = gate.withLock {
         val seen = loadNotified()
-        val fresh = approvals.filter { it.id !in seen }
+        val fresh = things.filter { it.id !in seen }
         if (fresh.isEmpty()) {
             // Nothing to announce. Re-check permission *only* while we are
             // claiming alerts are off, so a "notifications are disabled" banner
@@ -149,15 +160,22 @@ class ApprovalNotifier(
         _notificationsBlocked.value = false
 
         val notifiedNow = if (fresh.size > burstThreshold) {
-            emit(SUMMARY_ID, strings.summaryTitle(fresh.size), strings.summaryBody(fresh))
+            val (title, body) = summary(fresh)
+            emit(summaryId, title, body)
             fresh.map { it.id }
         } else {
-            fresh.forEach { emit(it.id, strings.title(it), strings.body(it)) }
+            fresh.forEach { emit(it.id, it.title(), it.body()) }
             fresh.map { it.id }
         }
 
-        remember(notifiedNow, stillPending = approvals.mapTo(HashSet()) { it.id })
+        remember(notifiedNow, stillPending = things.mapTo(HashSet()) { it.id })
         notifiedNow
+    }
+
+    /** The person had [ids] before their eyes: none of them is told later, when the app is no longer in front. */
+    suspend fun alreadyKnown(ids: List<String>) = gate.withLock {
+        val seen = loadNotified()
+        if (ids.any { it !in seen }) remember(ids, stillPending = ids.toSet())
     }
 
     /**
@@ -241,6 +259,9 @@ class ApprovalNotifier(
     }
 }
 
+/** One thing that waits for the person, as a notification says it. */
+class WaitingThing(val id: String, val title: () -> String, val body: () -> String)
+
 /** Where a notification actually goes. Swapped for a fake in tests. */
 interface ApprovalNotificationSink {
     fun hasPermission(): Boolean
@@ -252,7 +273,10 @@ interface ApprovalNotificationSink {
  * The production sink — delegates to the existing four platform
  * implementations. No new `expect`/`actual` is introduced.
  */
-object PlatformApprovalNotificationSink : ApprovalNotificationSink {
+object PlatformApprovalNotificationSink : ApprovalNotificationSink by PlatformNotificationSink(NotificationTarget.DECISIONS)
+
+/** The platform's own, for things whose page is [opens]: a press on the notification leads there ([NotificationTaps]). */
+class PlatformNotificationSink(private val opens: NotificationTarget) : ApprovalNotificationSink {
     override fun hasPermission(): Boolean =
         runCatching { ScheduledTaskNotifications.hasNotificationPermission() }.getOrDefault(false)
 
@@ -263,7 +287,7 @@ object PlatformApprovalNotificationSink : ApprovalNotificationSink {
         // taskId doubles as the platform notification id, which is what gives
         // us one-notification-per-approval replacement semantics on Android
         // rather than a growing stack.
-        ScheduledTaskNotifications.showImmediateNotification(title, body, id)
+        ScheduledTaskNotifications.showImmediateNotification(title, body, id, opens)
     }
 }
 

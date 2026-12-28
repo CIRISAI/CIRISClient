@@ -245,7 +245,8 @@ object IosBackendBridge {
     }
 
     /**
-     * `scenePhase == .active`. Also opens the request gate
+     * `scenePhase == .active`, after the background and after a moment of `.inactive`; which it was the supervisor
+     * knows from [reportBackgrounded]. Also opens the request gate
      * ([ai.ciris.mobile.shared.platform.AppVisibility]): every request that
      * waited while the app was away goes now. Main thread, repeatable.
      */

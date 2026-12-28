@@ -271,4 +271,5 @@ internal object DesktopH264Holder {
     fun get(): DesktopH264? = current ?: default
 }
 
-actual fun h264Download(): H264Download? = DesktopH264Holder.get()
+/** Nothing to download, and nothing to say of it, where this computer shows H.264 by itself. */
+actual fun h264Download(): H264Download? = if (AppleH264.on) null else DesktopH264Holder.get()

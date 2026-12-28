@@ -102,14 +102,19 @@ class BackendSupervisor(
     // ------------------------------------------------------------------
 
     /**
-     * The app came back to the foreground. Opens a fresh thaw window.
+     * The app came back to the foreground. Opens a fresh thaw window, if it was in the background.
+     *
+     * An iPhone says "active" also after a system question, Control Center or a banner pulled down, where the app was
+     * only inactive: nothing slept, so nothing thaws. A window opened then covered a working page with "Resuming…" until
+     * the next answer. What is known of the backend stays, and the next [tick] asks as before (CSD-080).
      *
      * This is the event Android never had. iOS had it (`scenePhase == .active`)
      * and spent it on a two-second deadline.
      */
     fun onResumed() {
+        val wasAway = !foregrounded
         foregrounded = true
-        openThawWindow("resumed")
+        if (wasAway) openThawWindow("resumed")
     }
 
     /**

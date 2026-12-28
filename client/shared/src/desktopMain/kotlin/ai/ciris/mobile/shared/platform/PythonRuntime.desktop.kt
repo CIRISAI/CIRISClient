@@ -152,7 +152,8 @@ actual class PythonRuntime internal constructor(
 
     private fun endedWhy(): String? = synchronized(startLock) {
         val p = _serverProcess ?: return@synchronized null
-        if (p.isAlive) return@synchronized null
+        // Refused because another holds the home is no death ([refusedForHeldHome]), whenever in a round it is seen.
+        if (p.isAlive || p.exitValue() == HOME_HELD_EXIT) return@synchronized null
         "CIRIS ended with ${p.exitValue()} while it was starting." +
             recentOutput.takeLast(4).joinToString("\n", prefix = "\n").trimEnd()
     }
@@ -289,19 +290,22 @@ actual class PythonRuntime internal constructor(
         // Wait for server to become healthy
         _healthyOnFirstCheck = false
         var homeHeld = false
+        fun noticeHeldHome() {
+            if (homeHeld || !refusedForHeldHome()) return
+            homeHeld = true
+            println("[PythonRuntime.desktop] ciris-server ended with $HOME_HELD_EXIT: a node already runs in this home — looking for it, starting no other")
+        }
         // As long as its process lives it is waited for, up to ten minutes: a node may be changing its store after an
         // update and answer nothing meanwhile (FirstStart). One that has ended is said to have ended at once.
         suspend fun firstAnswer() = ai.ciris.mobile.shared.backend.awaitFirstAnswer(
             before = { attempt ->
                 stillWanted(stop)
-                if (!homeHeld && refusedForHeldHome()) {
-                    homeHeld = true
-                    println("[PythonRuntime.desktop] ciris-server ended with $HOME_HELD_EXIT: a node already runs in this home — looking for it, starting no other")
-                }
+                noticeHeldHome()
                 if (attempt < 5 || attempt % 10 == 0) println("[PythonRuntime.desktop] Health check attempt $attempt")
             },
             // With the home held by another, what answers is used only when it is that one.
-            answers = { checkHealth().getOrNull() == true && (!homeHeld || answersForThisHome()) },
+            // The refusal may come while the question is out, so it is looked for again before the answer counts.
+            answers = { checkHealth().getOrNull() == true && run { noticeHeldHome(); !homeHeld || answersForThisHome() } },
             ended = { endedWhy() },
             limitMs = firstStartMs,
         )

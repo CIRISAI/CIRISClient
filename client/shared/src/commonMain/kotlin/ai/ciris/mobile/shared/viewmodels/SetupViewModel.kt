@@ -116,13 +116,14 @@ data class SetupUiState(
     val steps: List<WizardStep> get() = presentSteps(build, changes)
 
     /**
-     * The provider step 1 offers as a held browser sign-in: only where this platform has no native control, and
+     * The providers step 1 offers as held browser sign-ins, from the top down: only where this platform has no native control, and
      * only one the node lists in `signin-state` `web_hold` (never `providers`: a provider listed there and not in
      * `web_hold` is one whose browser sign-in would create the user and claim the node before Apply), and only
      * one this platform may offer ([signInProvidersOn]: no Sign in with Apple on Linux, Windows or the web).
      */
-    val webHoldProvider: String?
-        get() = if (build.nativeProviderSignIn) null else webHoldProviderOf(reads.signin?.webHold, build.signInProviders)
+    val webHoldProviders: List<String>
+        get() = if (build.nativeProviderSignIn) emptyList() else signInsToOffer(reads.signin?.webHold, build.signInProviders)
+    val webHoldProvider: String? get() = webHoldProviders.firstOrNull()
     /** "2 of 5". */
     val position: Int get() = positionOf(step, steps)
     val count: Int get() = steps.size
@@ -294,18 +295,22 @@ class SetupViewModel(
         }
     }
 
+    /** This Mac can't draw Apple's button, so Apple isn't offered ([ai.ciris.mobile.shared.platform.appleButtonIsDrawn]). */
+    fun leaveOutApple() = update { it.copy(build = it.build.copy(signInProviders = it.build.signInProviders - "apple")) }
+
     private var heldJob: Job? = null
 
     /**
      * **"Continue with Google" where there is no native control** (CIRISServer#980): open the browser on the node's
      * HELD sign-in and poll the hand-off. The node verifies the person with the provider and creates nothing (no
      * user, session or claim); its answer, the one-use hold value, the provider's ID token and who the person is,
-     * goes into the change set like a native sign-in's token. Offered only for [SetupUiState.webHoldProvider].
+     * goes into the change set like a native sign-in's token. Offered only for [SetupUiState.webHoldProviders]; [asked] is the
+     * one that was pressed, the first where none is named.
      * [openBrowser] returns false when no browser took the address; the step then shows it.
      */
-    fun startHeldSignIn(openBrowser: (String) -> Boolean) {
+    fun startHeldSignIn(asked: String? = null, openBrowser: (String) -> Boolean) {
         val s = _state.value
-        val provider = s.webHoldProvider ?: run {
+        val provider = s.webHoldProviders.firstOrNull { asked == null || it == asked } ?: run {
             // No held sign-in is offered here: a native control, a node with no `web_hold`, or a provider this
             // platform may not offer ([signInProvidersOn]). The step draws no button for it; a call that arrives
             // anyway ends in a named refusal, never in silence, and opens nothing.

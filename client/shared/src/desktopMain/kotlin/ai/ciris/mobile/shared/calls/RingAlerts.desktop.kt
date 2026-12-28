@@ -175,9 +175,12 @@ internal class MacStandingNotifier(
     override fun clear(room: String) = Unit
 }
 
-internal actual fun platformRingSound(scope: CoroutineScope): RingSound = DesktopRingSound()
+/** In test mode a computer stays quiet and tells the system nothing, also where a run asked for the real camera. */
+internal actual fun platformRingSound(scope: CoroutineScope): RingSound =
+    if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) QuietRingSound else DesktopRingSound()
 
-internal actual fun platformRingNotifier(): RingNotifier = desktopRingNotifier(System.getProperty("os.name").orEmpty())
+internal actual fun platformRingNotifier(): RingNotifier =
+    if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) RingNotifier.None else desktopRingNotifier(System.getProperty("os.name").orEmpty())
 
 /** Which notice this desktop gets, by the system's name; [tray] is the real one outside a test. */
 internal fun desktopRingNotifier(osName: String, tray: RingTray = AwtRingTray): RingNotifier =

@@ -935,7 +935,7 @@ non-founder in a room of three may not be told who the third person is.
   `chat_with`. Where no name is known, the line says "Member {short key}" so it
   reads as a person, not as an error.
 * **A pair that is not open yet says the true step**, from `PairPhase`: waiting
-  for them to accept; accepted and waiting to be seated here ("Joining the
+  for them to accept; accepted and waiting to be let in here ("Joining the
   conversation with {name}", the screen opens it by itself, there is no composer
   yet); or waiting for their side to start it. The top-bar line follows the same
   phase, never "Not started yet" after the invitation was accepted.

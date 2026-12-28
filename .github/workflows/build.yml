@@ -330,6 +330,13 @@ jobs:
           python3 client/tools/check_safe_call_reads.py --self-test
           python3 client/tools/check_safe_call_reads.py
 
+      - name: Every page reads the way of the chosen language, and a key or an address its own way
+        # HEURISTIC (a reading of the Kotlin and the words), with no baseline. Up to 0.8.0 Arabic, Persian and Urdu pages
+        # stayed laid out from the left on a computer set to another language. --self-test plants it first.
+        run: |
+          python3 client/tools/check_reading_direction.py --self-test
+          python3 client/tools/check_reading_direction.py
+
       - name: A control that is off is off for the keyboard, the mouse and a test too
         # HEURISTIC (a reading of the Kotlin), with no baseline. CIRISClient#629: `testableClickable` adds a press of
         # its own, and 121 grey buttons did not hand it their `enabled`, so Tab and Enter started them (a decision
@@ -667,6 +674,13 @@ jobs:
         # and it is gone before the tests below begin, as before.
         working-directory: client
         run: ./gradlew --no-daemon :shared:compileDebugKotlinAndroid
+
+      - name: The Android library's own libraries are those the repository names
+        # The .aar is taken as a bare file, so an app learns what it needs from
+        # the list beside it; a new library has to be seen in the change that
+        # brings it (client/shared/aar.deps.txt).
+        working-directory: client
+        run: ./gradlew --no-daemon :shared:checkAarDeps
 
       - name: No method of :shared near the JVM's limit (desktop and Android)
         # Every method of every class the two compiles above wrote, read from

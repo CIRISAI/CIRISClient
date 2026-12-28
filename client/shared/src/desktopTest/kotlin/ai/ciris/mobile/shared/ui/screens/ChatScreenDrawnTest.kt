@@ -224,7 +224,7 @@ class ChatScreenDrawnTest {
 
     /** A Refresh used to throw the reader back to the newest message. */
     @Test
-    fun aRefreshLeavesTheReaderWhereTheyAreAndANewMessageIsShown() {
+    fun aRefreshLeavesTheReaderWhereTheyAreAndANewMessageIsSaid() {
         val node = Node().apply { messages = (1..60).map { said("m$it", "line $it") } }
         val inSight = { seen.keys.filter { it.startsWith("chat_msg_m") }.toSet() }
         chat(node) { vm, look ->
@@ -238,10 +238,14 @@ class ChatScreenDrawnTest {
             node.messages = node.messages + said("m61", "news")
             // The page's own quiet read may be out when this one is asked for: then that one is waited for, and the next brings it.
             val end = System.nanoTime() + 20_000_000_000L
-            while ("chat_msg_m61" !in seen) {
-                assertTrue(System.nanoTime() < end, "a new message is brought into sight: ${inSight()}, read: ${vm.timeline.value.size}")
+            while ("btn_chat_to_new" !in seen) {
+                assertTrue(System.nanoTime() < end, "a new message is said: ${inSight()}, read: ${vm.timeline.value.size}")
                 vm.poll(); look(); Thread.sleep(10)
             }
+            assertEquals("New messages: 1", seen["btn_chat_to_new"]?.text)
+            assertEquals(there, inSight(), "and whoever reads further up is left there")
+            press("btn_chat_to_new"); repeat(6) { look() }
+            assertTrue("chat_msg_m61" in seen && "btn_chat_to_new" !in seen, "a press goes to it: ${seen.keys.sorted()}")
         }
     }
 

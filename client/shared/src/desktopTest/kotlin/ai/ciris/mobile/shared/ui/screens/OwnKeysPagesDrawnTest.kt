@@ -152,7 +152,8 @@ class OwnKeysPagesDrawnTest {
     @Test
     fun a_list_with_no_rows_is_the_devices_answer_and_not_a_failure() = myKeys(Device().apply { roster = { listing() } }) {
         assertEquals("empty", tags[keys])
-        assertEquals("mobile.identity_roster_none", tags["${keys}__empty"])
+        assertTrue("${keys}__empty" in this)
+        assertEquals("", tags["${keys}__empty"].orEmpty(), "nothing is said of a list that isn't there")
         assertFalse("${keys}__error" in this)
         assertFalse("identity_error" in this)
     }

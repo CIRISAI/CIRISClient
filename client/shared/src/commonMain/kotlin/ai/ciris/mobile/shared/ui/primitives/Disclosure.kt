@@ -1,5 +1,7 @@
 package ai.ciris.mobile.shared.ui.primitives
 
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.ui.theme.CirisShape
@@ -20,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +61,8 @@ fun Disclosure(
     val type = CirisTheme.type
     val reduced = LocalReducedMotion.current
     var open by rememberSaveable(tag) { mutableStateOf(initiallyOpen) }
-    val turn by animateFloatAsState(if (open) 0f else -90f, quietSpec(reduced), label = "chevron")
+    val closed = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 90f else -90f
+    val turn by animateFloatAsState(if (open) 0f else closed, quietSpec(reduced), label = "chevron")
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = CirisShape.hairlineWidth, color = t.hairline)
         Row(

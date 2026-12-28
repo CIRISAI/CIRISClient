@@ -29,6 +29,13 @@ expect fun isMacDesktop(): Boolean
 expect fun isWindowsDesktop(): Boolean
 
 /**
+ * What the `Info.plist` of the running iPhone app says under `UIBackgroundModes`, as it stands there: a list of names, or
+ * null where the entry is missing. The client is a library in other apps too, so this is the app's word and not ours. Null
+ * on every other platform.
+ */
+expect fun hostBackgroundModes(): Any?
+
+/**
  * Platform-specific logging.
  */
 expect fun platformLog(tag: String, message: String)

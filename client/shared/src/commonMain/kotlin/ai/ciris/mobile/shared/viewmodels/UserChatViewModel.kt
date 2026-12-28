@@ -224,9 +224,11 @@ class UserChatViewModel(
     private val _roomFiles = MutableStateFlow<List<DriveEntry>>(emptyList())
 
     /** The transcript with the room's added files placed in time ([roomTimeline]). */
-    val timeline: StateFlow<List<RoomRow>> = combine(_messages, _roomFiles, _community) { m, f, c ->
+    val timeline: StateFlow<List<RoomRow>> = combine(_messages, _roomFiles, _community, _roster) { m, f, c, r ->
         val room = c?.communityId
-        if (room == null) m.map { RoomRow.Message(it) } else roomTimeline(room, m, f)
+        val row = (r as? RoomRosterRead.Known)?.room
+        val own = row?.let { it.members.filter { k -> k.isMe }.map { k -> k.keyId } + listOfNotNull(it.myKeyId) }.orEmpty()
+        if (room == null) m.map { RoomRow.Message(it) } else roomTimeline(room, m, f, own.filter { it.isNotBlank() }.toSet())
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
@@ -394,10 +396,10 @@ class UserChatViewModel(
     private val _draft = MutableStateFlow("")
     val draft: StateFlow<String> = _draft.asStateFlow()
 
-    /** Something here is typed, picked or held and not sent: a draft, a changed message, a file, a message that did not leave. */
+    /** Something here is typed, picked or held and not sent: a draft, a changed message, a file, photos, a message that did not leave. */
     val hasUnsent: Boolean
         get() = _draft.value.let { it.isNotBlank() && it != _editing.value?.body } || _attached.value != null ||
-            _unsentAll.value.isNotEmpty() || undoneEdits.isNotEmpty()
+            _unsentAll.value.isNotEmpty() || undoneEdits.isNotEmpty() || photosOf.values.any { it.photos.value.isNotEmpty() || it.reading.value > 0 }
 
     /** The chats a message is on its way in, by room id: one at a time in each, and no other chat waits for it. */
     private val _sendingIn = MutableStateFlow<Set<String>>(emptySet())
@@ -850,10 +852,10 @@ class UserChatViewModel(
      * knew. The same epoch guard as [enter] applies — a late transcript for a
      * room the person has since left is discarded, never painted.
      */
-    fun enterRoom(communityId: String, name: String, memberCount: Int?) =
-        enterById(theOneId(communityId), name, memberCount, ChatPage(communityId, contactKeyId = null))
+    fun enterRoom(communityId: String, name: String, memberCount: Int?, files: Boolean = true) =
+        enterById(theOneId(communityId), name, memberCount, ChatPage(communityId, contactKeyId = null), files)
 
-    private fun enterById(communityId: String, name: String, memberCount: Int?, page: ChatPage) {
+    private fun enterById(communityId: String, name: String, memberCount: Int?, page: ChatPage, files: Boolean = true) {
         val epoch = nextEpoch()
         entryJob?.cancel()
         resetIfAnotherRoom(communityId)
@@ -872,7 +874,7 @@ class UserChatViewModel(
         PlatformLogger.i(tag, "[enterRoom] community=${communityId.take(24)}… members=${memberCount ?: "?"}")
         entryJob = viewModelScope.launch {
             clearRefusal()
-            loadMessages(node, communityId, epoch)
+            loadMessages(node, communityId, epoch, files = files)
         }
     }
 
@@ -989,6 +991,29 @@ class UserChatViewModel(
 
     fun setDraft(text: String) {
         _draft.value = text
+    }
+
+    private val photosOf = mutableMapOf<String, PhotosToSend>()
+
+    /**
+     * The photos chosen for the chat that is open (CSD-091 section 2.6). They are that chat's: another one has its own, and what is on
+     * its way goes on when the person looks at another. Null while no chat is open.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun photosToSend(): PhotosToSend? {
+        val room = _community.value?.communityId ?: return null
+        val node = roomNodeUrl ?: return null
+        // By any id this chat had: what was chosen under an old one is still there.
+        photosOf.entries.firstOrNull { theOneId(it.key) == room }?.let { return it.value }
+        return photosOf.getOrPut(room) {
+            PhotosToSend(
+                viewModelScope,
+                write = { name, type, bytes ->
+                    driveAt(node).writeFile(ai.ciris.mobile.shared.models.drive.FileWrite("community", theOneId(room), kotlin.io.encoding.Base64.encode(bytes), type, name))
+                },
+                sent = { if (theOneId(room) == _community.value?.communityId) refreshRoomFiles() },
+            )
+        }
     }
 
     /** Carry [file] on the next send. It must already be in this room's drive; the node refuses otherwise. */
@@ -1433,6 +1458,10 @@ class UserChatViewModel(
     private var transcriptRequest = 0L
     private var filesRequest = 0L
 
+    /** For [poll]: the files are asked for, and the transcript changed since they were read. */
+    private var filesWanted = false
+    private var filesOwed = false
+
     /**
      * The open room re-reads itself (CSD-091): the transcript, read again without the
      * spinner, published only under the same entry and only when it differs from what is
@@ -1440,8 +1469,13 @@ class UserChatViewModel(
      * flight, and one poll at a time. A poll that fails or is refused changes NOTHING on
      * screen: no refusal, no detail, the transcript kept. The person's own Refresh is
      * where a failure is reported, and the poll that is answered after it takes that line away.
+     *
+     * [files] false: nobody sees the chat, only its messages are counted (a call with the chat closed), so its files are not
+     * read. Such a read and the open chat's own can be out at once, and one of them waits for the other: what either
+     * wants is read.
      */
-    fun poll(): Job? {
+    fun poll(files: Boolean = true): Job? {
+        if (files) filesWanted = true
         polling?.takeIf { it.isActive }?.let { return it }
         // A room this person left or was removed from is not read again by itself: the answer is final.
         if (_roomGone.value != null) return null
@@ -1480,7 +1514,11 @@ class UserChatViewModel(
                 // Part of this quiet read, so the next one waits for it too. A 0.6 transcript has no file rows, so a file
                 // added, held or shown again changes nothing in it: there the files are read every time, and a held
                 // file's name leaves the open screen with this read.
-                if (messagesChanged || onEdition2) loadRoomFiles(node, theOneId(id), epoch)
+                if (messagesChanged) filesOwed = true
+                if (filesWanted) {
+                    filesWanted = false
+                    if (filesOwed || onEdition2) { filesOwed = false; loadRoomFiles(node, theOneId(id), epoch) }
+                }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: NodeRefusal) {
@@ -1568,7 +1606,7 @@ class UserChatViewModel(
      * read after the person's own act (a message sent, one withdrawn): the rows stay while it is out, as in [poll]. One
      * that fails is said and takes the rows away, whoever asked it.
      */
-    private suspend fun loadMessages(node: String, asked: String, epoch: Long, quiet: Boolean = false) {
+    private suspend fun loadMessages(node: String, asked: String, epoch: Long, quiet: Boolean = false, files: Boolean = true) {
         val communityId = theOneId(asked)
         if (epoch != entryEpoch) return
         val request = ++transcriptRequest
@@ -1602,7 +1640,7 @@ class UserChatViewModel(
             _acceptsAttachments.value = transcript.acceptsAttachments
             _withdrawEffect.value = transcript.withdrawEffect
             // Its own job: the transcript is loaded now, whatever the drive read does.
-            viewModelScope.launch { loadRoomFiles(node, theOneId(communityId), epoch) }
+            if (files) viewModelScope.launch { loadRoomFiles(node, theOneId(communityId), epoch) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: NodeRefusal) {

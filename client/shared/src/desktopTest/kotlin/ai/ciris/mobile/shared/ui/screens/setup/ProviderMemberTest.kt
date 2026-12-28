@@ -27,8 +27,8 @@ class ProviderMemberTest {
         for (phone in listOf(Platform.ANDROID, Platform.IOS)) {
             assertTrue(onDeviceModelOffered(phone), "$phone runs a model itself")
             val top = topProviders(phone)
-            assertEquals(LOCAL_ON_DEVICE_PROVIDER_ID, top.first(), "$phone: the first answer is the on-device provider")
-            assertEquals("opt_setup_agent_provider.on_device", chipTags(phone).first(), "$phone: its tag names the card's `on_device`")
+            assertEquals(LOCAL_ON_DEVICE_PROVIDER_ID, top.last(), "$phone: the last of the named answers is the on-device provider")
+            assertEquals("opt_setup_agent_provider.on_device", chipTags(phone).last(), "$phone: its tag names the card's `on_device`")
             assertFalse("opt_setup_agent_provider.local" in chipTags(phone), "$phone: a server the person runs is not an answer here")
             assertEquals(LOCAL_ON_DEVICE_PROVIDER_ID, providerForMember("on_device", top), "$phone: picking `on_device` sets the on-device provider")
         }

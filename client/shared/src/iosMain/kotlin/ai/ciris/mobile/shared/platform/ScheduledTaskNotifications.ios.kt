@@ -32,17 +32,21 @@ actual object ScheduledTaskNotifications {
             if (error != null) {
                 PlatformLogger.e("ScheduledTaskNotifications", "Notification permission error: ${error.domain} ${error.code}")
             }
+            allowed = granted
             cont.resume(granted)
         }
     }
 
+    /** What iOS last said. It answers a moment later, on a thread of its own, so the check never waited long enough and always said no (CIRISClient#676). */
+    @kotlin.concurrent.Volatile
+    private var allowed = false
+
+    /** What iOS said last, and it is asked anew: the first look of a run says no, the next one the truth. */
     actual fun hasNotificationPermission(): Boolean {
-        var hasPermission = false
         notificationCenter.getNotificationSettingsWithCompletionHandler { settings ->
-            hasPermission = settings?.authorizationStatus == UNAuthorizationStatusAuthorized
+            allowed = settings?.authorizationStatus in listOf(UNAuthorizationStatusAuthorized, UNAuthorizationStatusProvisional, UNAuthorizationStatusEphemeral)
         }
-        // Note: This is synchronous check - may need async handling in production
-        return hasPermission
+        return allowed
     }
 
     actual suspend fun requestCalendarPermission(): Boolean {
@@ -178,7 +182,7 @@ actual object ScheduledTaskNotifications {
     actual fun cancelNotification(taskId: String) {
         val identifier = taskIdToNotificationId[taskId] ?: "ciris_task_$taskId"
         notificationCenter.removePendingNotificationRequestsWithIdentifiers(listOf(identifier))
-        notificationCenter.removeDeliveredNotificationsWithIdentifiers(listOf(identifier))
+        notificationCenter.removeDeliveredNotificationsWithIdentifiers(listOf(identifier, "ciris_immediate_$taskId"))
         taskIdToNotificationId.remove(taskId)
     }
 
@@ -223,13 +227,13 @@ actual object ScheduledTaskNotifications {
         // TODO: Cancel BGTaskScheduler task when implemented
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(message)
             setSound(UNNotificationSound.defaultSound())
             taskId?.let {
-                setUserInfo(mapOf("task_id" to it, "navigate_to" to "scheduler"))
+                setUserInfo(mapOf("task_id" to it, NotificationTarget.KEY to opens.id))
             }
         }
 

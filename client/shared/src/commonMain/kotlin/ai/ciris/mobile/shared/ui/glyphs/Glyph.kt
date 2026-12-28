@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -17,11 +18,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /**
@@ -32,6 +35,8 @@ import androidx.compose.ui.unit.dp
  * cannot dash. The transform scales the 22-unit viewbox to [size], so the
  * 1.75 stroke and the dash intervals scale with it — the same drawing at
  * 16dp and 44dp, as the design's SVGs do.
+ *
+ * A glyph that points along the line ([ALONG_THE_LINE]) points the other way where the page reads from the right.
  *
  * Colour is [tint], a token. There is no default other than ink; a glyph never
  * chooses its own colour.
@@ -50,7 +55,8 @@ fun Glyph(
     } else {
         Modifier
     }
-    Canvas(modifier = modifier.size(size).then(semantics)) {
+    val turned = name in ALONG_THE_LINE && LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier = modifier.size(size).then(if (turned) Modifier.scale(scaleX = -1f, scaleY = 1f) else Modifier).then(semantics)) {
         val s = this.size.minDimension / GLYPH_VIEWBOX
         scale(scale = s, pivot = androidx.compose.ui.geometry.Offset.Zero) {
             for ((seg, path) in paths) {
@@ -71,6 +77,9 @@ fun Glyph(
         }
     }
 }
+
+/** What points to where one reads on, or back from there. */
+private val ALONG_THE_LINE = setOf(GlyphName.ARROW_FORWARD, GlyphName.SEND)
 
 private val parsedCache = HashMap<GlyphName, List<Pair<GlyphSeg, Path>>>()
 
@@ -94,6 +103,7 @@ fun glyphVector(name: GlyphName, paint: Color): ImageVector {
         defaultHeight = 22.dp,
         viewportWidth = GLYPH_VIEWBOX,
         viewportHeight = GLYPH_VIEWBOX,
+        autoMirror = name in ALONG_THE_LINE,
     )
     for (seg in GLYPH_SEGMENTS[name] ?: emptyList()) {
         builder.addPath(

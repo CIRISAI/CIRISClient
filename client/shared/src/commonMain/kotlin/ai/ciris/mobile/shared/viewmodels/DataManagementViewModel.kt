@@ -161,11 +161,7 @@ class DataManagementViewModel(
         readNodeKeyId ?: { runCatching { apiClient.getNodeCode().keyId }.getOrNull() }
     /** The check after the restart: a first run, and the old session refused (CSD-039). */
     val resetCheck: ResetCheck = resetCheckOverride
-        ?: ResetCheck(
-            SecureResetCheckStore(secureStorage),
-            sessionAccepted = { session -> apiClient.sessionLiveness(session) },
-            claimed = { apiClient.signinClaimed() },
-        )
+        ?: ResetCheck.through(apiClient, SecureResetCheckStore(secureStorage))
 
     private val storedTokenDeleter: suspend () -> Result<Unit> =
         deleteStoredToken ?: { secureStorage.deleteAccessToken() }

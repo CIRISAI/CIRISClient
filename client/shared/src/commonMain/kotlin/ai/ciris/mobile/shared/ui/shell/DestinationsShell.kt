@@ -40,6 +40,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -47,7 +50,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -102,8 +105,25 @@ internal fun DestinationsShell(
     onDevice: () -> Unit = {},
     /** The notice under the top bar (CSD-146): drawn by the caller, absent when nothing holds. */
     notice: @Composable () -> Unit = {},
+    /** How many things wait for the person's answer in a destination (§2.5): drawn on its sign in the bar and beside its name in the rail. */
+    counts: Map<ShellDestination, Int> = emptyMap(),
+    /** The line that says what waits ([WaitingLine]), under the notice; not over a call's stage. */
+    waiting: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    val hands = remember { Hands() }
+    CompositionLocalProvider(LocalHands provides hands) {
+        ShellFrame(screen, hasAgent, hostsComposer, onBack, onDestination, onStop, onOpen, openedName, device, onDevice, notice, counts, waiting, content)
+    }
+}
+
+@Composable
+private fun ShellFrame(
+    screen: Screen, hasAgent: Boolean, hostsComposer: Boolean, onBack: (() -> Unit)?, onDestination: (ShellDestination) -> Unit, onStop: (() -> Unit)?,
+    onOpen: (Screen) -> Unit, openedName: String?, device: String?, onDevice: () -> Unit, notice: @Composable () -> Unit,
+    counts: Map<ShellDestination, Int>, waiting: @Composable () -> Unit, content: @Composable () -> Unit,
+) {
+    val watched = Modifier.watching(LocalHands.current)
     val band = LocalLayoutBand.current
     val t = CirisTheme.tokens
     val open = destinationOf(screen)
@@ -134,6 +154,7 @@ internal fun DestinationsShell(
         // absent otherwise. Its content is the shell `notice` CIRISConstitution ruled on 2026-12-19
         // (CIRISConstitution#251, registry draft 7), drawn by CSD-146 (NoticePlace.kt).
         notice()
+        if (!stage.value) waiting()
         if (!stage.value && chat == null) CardHeader(null, onBack, publishedTitle.value)
         // The other cards of the entry that opened this page are rows ON the page, its last (CSD-149 §2.11): the page
         // draws them where its own content ends, so nothing sits above what waits for the person's answer.
@@ -147,15 +168,15 @@ internal fun DestinationsShell(
         }
     }
     if (band.rail) {
-        Row(modifier = Modifier.fillMaxSize().background(t.ground)) {
-            Rail(open, onDestination, assistant)
+        Row(modifier = watched.fillMaxSize().background(t.ground)) {
+            Rail(open, onDestination, assistant, counts)
             VerticalDivider(thickness = CirisShape.hairlineWidth, color = t.hairline)
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) { body() }
         }
     } else {
-        Column(modifier = Modifier.fillMaxSize().background(t.ground)) {
+        Column(modifier = watched.fillMaxSize().background(t.ground)) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth()) { body() }
-            if (!hostsComposer && !stage.value) BottomBar(open, onDestination, assistant)
+            if (!hostsComposer && !stage.value) BottomBar(open, onDestination, assistant, counts)
         }
     }
 }
@@ -308,10 +329,10 @@ private fun PageRows(rows: List<NavSurface>, onOpen: (Screen) -> Unit) {
 }
 
 @Composable
-private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem) {
+private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem, counts: Map<ShellDestination, Int>) {
     val entries = buildList {
         for (d in ShellDestination.entries) {
-            add(BarEntry(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) { onDestination(d) })
+            add(BarEntry(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on, count = counts[d] ?: 0) { onDestination(d) })
         }
         if (assistant.drawn) add(BarEntry(GlyphName.AGENT, localizedString(ASSISTANT_LABEL_KEY), ASSISTANT_TAG, on = assistant.on, onClick = assistant.onOpen))
     }
@@ -322,8 +343,31 @@ private fun BottomBar(open: ShellDestination?, onDestination: (ShellDestination)
     }
 }
 
-/** One entry of the bottom bar: its glyph, its words (always its accessible name), its tag, whether it is open. */
-internal class BarEntry(val glyph: GlyphName, val label: String, val tag: String, val on: Boolean, val onClick: () -> Unit)
+/**
+ * One entry of the bottom bar: its glyph, its words (always its accessible name), its tag, whether it is open, and how many things wait
+ * behind it. The count lies on the glyph and is no part of the label: the bar measures its labels, and a count must not change that.
+ */
+internal class BarEntry(val glyph: GlyphName, val label: String, val tag: String, val on: Boolean, val count: Int = 0, val onClick: () -> Unit)
+
+/** "3"; from a hundred on "99+", which still fits. */
+internal fun countWords(n: Int): String = if (n > 99) "99+" else n.toString()
+
+/** How many wait, on [of]'s sign. A set size: at large text the number is in the entry's accessible name, and in the line on the page. */
+@Composable
+private fun CountMark(n: Int, of: String, modifier: Modifier = Modifier) {
+    val t = CirisTheme.tokens
+    val words = countWords(n)
+    val size = with(LocalDensity.current) { 10.dp.toSp() }
+    Box(
+        modifier.defaultMinSize(minWidth = 16.dp, minHeight = 16.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(t.brand)
+            .testable(WaitingTags.count(of), words).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.foundation.text.BasicText(
+            words, style = CirisTheme.type.label.copy(fontSize = size, lineHeight = size * 1.2f, letterSpacing = 0.sp, color = t.onAccent), maxLines = 1, softWrap = false,
+        )
+    }
+}
 
 /** The size bar labels start from (the theme's label size) and the least they may be drawn at: readable, never smaller. */
 internal val BAR_LABEL_FLOOR_SP = 10f
@@ -466,13 +510,21 @@ internal fun BarRow(entries: List<BarEntry>, modifier: Modifier = Modifier) {
 @Composable
 private fun BarText(e: BarEntry, sizeSp: Float, modifier: Modifier = Modifier) {
     val t = CirisTheme.tokens
+    // The same callback as long as the label is the same, and none at all in the app. Compose throws a text's measured layout
+    // away whenever it is handed another callback, and [e] is made anew at every change of page: so each change emptied every
+    // label's layout, and once one was drawn before it was measured again ("You must call layoutWithConstraints first": the app
+    // ended on an iPhone, 2026-12-25).
+    val probe = BarLabelProbe.onLaid
+    val laid: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = remember(probe, e.tag, e.label) {
+        if (probe == null) null else { r -> probe(e.tag, e.label, barLabelFits(r, e.label)) }
+    }
     // BasicText, not Text: drawn with exactly the style the bar measured ([barLayout]), nothing merged in from around it.
     androidx.compose.foundation.text.BasicText(
         e.label,
         style = barStyle(CirisTheme.type.label, sizeSp).copy(color = if (e.on) t.brand else t.ink),
         maxLines = 2, overflow = TextOverflow.Clip, softWrap = true,
         modifier = modifier,
-        onTextLayout = { r -> BarLabelProbe.onLaid?.invoke(e.tag, e.label, barLabelFits(r, e.label)) },
+        onTextLayout = laid,
     )
 }
 
@@ -484,19 +536,23 @@ private fun BarItem(e: BarEntry, labelSp: Float?, modifier: Modifier) {
         modifier = modifier
             .clip(CirisShape.card)
             .testableClickable(e.tag, e.label) { e.onClick() }
-            .semantics(mergeDescendants = true) { contentDescription = e.label }
-            .padding(vertical = 4.dp, horizontal = BAR_ITEM_PAD)
-            .alpha(if (e.on) 1f else 0.55f),
+            .semantics(mergeDescendants = true) { contentDescription = if (e.count > 0) "${e.label}, ${countWords(e.count)}" else e.label }
+            .padding(vertical = 4.dp, horizontal = BAR_ITEM_PAD),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Glyph(e.glyph, tint = if (e.on) t.brand else t.ink, size = 21.dp)
-        if (labelSp != null) BarText(e, labelSp)
+        val dimmed = Modifier.alpha(if (e.on) 1f else 0.55f)
+        Box {
+            Box(dimmed) { Glyph(e.glyph, tint = if (e.on) t.brand else t.ink, size = 21.dp) }
+            // On the sign's corner, over its edge: it takes no room, so nothing in the bar moves when it comes or goes.
+            if (e.count > 0) CountMark(e.count, e.tag, Modifier.align(Alignment.TopEnd).wrapContentSize(unbounded = true).offset(x = 9.dp, y = (-5).dp))
+        }
+        if (labelSp != null) BarText(e, labelSp, dimmed)
     }
 }
 
 @Composable
-private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem) {
+private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> Unit, assistant: AssistantItem, counts: Map<ShellDestination, Int>) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Column(
@@ -517,7 +573,7 @@ private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> U
         }
         Spacer(Modifier.height(6.dp))
         for (d in ShellDestination.entries) {
-            RailItem(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on) {
+            RailItem(destinationGlyph(d), localizedString(destinationLabelKey(d)), d.tag, on = d == open && !assistant.on, count = counts[d] ?: 0) {
                 onDestination(d)
             }
         }
@@ -533,7 +589,7 @@ private fun Rail(open: ShellDestination?, onDestination: (ShellDestination) -> U
 }
 
 @Composable
-private fun RailItem(glyph: GlyphName, label: String, tag: String, on: Boolean, onClick: () -> Unit) {
+private fun RailItem(glyph: GlyphName, label: String, tag: String, on: Boolean, count: Int = 0, onClick: () -> Unit) {
     val t = CirisTheme.tokens
     Row(
         modifier = Modifier
@@ -547,7 +603,8 @@ private fun RailItem(glyph: GlyphName, label: String, tag: String, on: Boolean, 
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Glyph(glyph, tint = if (on) t.ink else t.dim, size = 18.dp)
-        Text(label, style = CirisTheme.type.body, color = if (on) t.ink else t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = CirisTheme.type.body, color = if (on) t.ink else t.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (count > 0) Modifier.weight(1f) else Modifier)
+        if (count > 0) CountMark(count, tag)
     }
 }
 
@@ -576,12 +633,15 @@ internal fun DestinationPage(
     deviceSetting: @Composable () -> Unit = {},
     /** Who is blocked, above the rows on Me › Privacy (CSD-152 section 2.2). */
     blockedPeople: @Composable () -> Unit = {},
+    /** How many things wait on a card (§2.5): beside the card, and beside the entry that holds it. */
+    waiting: Map<NavSurface, Int> = emptyMap(),
 ) {
     if (entry != null) {
         SurfaceList(
             entry.cards(hasAgent, edition), tag = "screen_${destination.id}_${entry.id}", onOpen = { onOpen(surfaceToScreen(it)) },
             footer = if (entry == ShellEntry.MORE_DEVICE) ({ deviceSetting(); AppVersionLine() }) else null,
             header = if (entry == ShellEntry.ME_PRIVACY) blockedPeople else null,
+            badges = waiting,
         )
         return
     }
@@ -601,6 +661,8 @@ internal fun DestinationPage(
                 glyph = GlyphName.CIRCLE,
                 glyphTint = t.dim,
                 title = localizedString(e.labelKey),
+                chips = e.cards(hasAgent, edition).sumOf { waiting[it] ?: 0 }.takeIf { it > 0 }
+                    ?.let { listOf(ai.ciris.mobile.shared.ui.primitives.ChipSpec(countWords(it), tag = WaitingTags.count(e.tag), tone = ai.ciris.mobile.shared.ui.theme.Tone.BRAND)) } ?: emptyList(),
                 tag = e.tag,
                 onClick = { onOpen(openEntry(e, hasAgent)) },
                 // The sign of the card the entry begins with, as the page behind it draws it.

@@ -68,6 +68,16 @@ class ResetCheckStoreDesktopTest {
     }
 
     @Test
+    fun theDeviceThatIssuedTheSessionIsReadBackWithItAfterARestart() = runBlocking {
+        plantEnv()
+        ResetCheck(SecureResetCheckStore(storage()), issuedBy = { "loopback" }) { null }.arm(UnknownActKind.WIPE_KEY, "session-from-before")
+        val known = mutableListOf<Pair<String, String>>()
+        val later = ResetCheck(SecureResetCheckStore(storage()), knowsAs = { s, d -> known += s to d }) { false }
+        assertEquals(ResetCheckOutcome.DONE, later.check(isFirstRun = true)?.outcome)
+        assertEquals(listOf("session-from-before" to "loopback"), known.toList())
+    }
+
+    @Test
     fun aRecordThatCannotBeReadIsDroppedWithoutTouchingTheEnvFile() = runBlocking {
         plantEnv()
         val store = SecureResetCheckStore(storage())

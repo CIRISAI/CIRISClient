@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -413,12 +413,19 @@ fun PendingInvites(
     seatStatusOf: ((GroupInvite) -> SeatStatus)? = null,
     /** Approve seating the person a [SeatStatus.CanApprove] row names, behind its confirm. */
     onApprove: ((NodeDecision, GroupInvite) -> Unit)? = null,
+    /**
+     * Somebody's joining is being decided in this room. A device may take them one after the other (CIRISServer#1124): whoever else has
+     * accepted is not listed as that until then, so nothing here says that they haven't answered.
+     */
+    joiningOpen: Boolean = false,
+    /** Invite the person of a row again whose yes can't be used any more ([GroupInvite.yesLapsed]); null where the page has no such act. */
+    onInviteAgain: ((GroupInvite) -> Unit)? = null,
 ) {
     when (read) {
         is GroupInvitesRead.Loaded -> {
             val shown = rosterInvites(read.invites, joined = edition == ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2)
             val me = viewerOf(read, ownerKeyId)
-            if (shown.isEmpty()) {
+            if (shown.isEmpty() && !joiningOpen) {
                 // A device before 0.7.9 answers `[]` for every room, and a later one lists what it sent itself since then, so an
                 // empty list there is no answer to "who is invited", and is never said as one.
                 val none = localizedString(
@@ -431,7 +438,7 @@ fun PendingInvites(
                 // A held change (0.6) has no proposer to withdraw it and names no invitee.
                 val withdraw = withdrawShown(inv, me, edition, withdrawGone)
                 val seat = seatStatusOf?.invoke(inv) ?: SeatStatus.Unknown
-                PendingInviteRow(inv, nameOf(inv.inviteeKeyId), withdraw, inv.isHeldChange(edition), quorum, busy, onWithdraw, onSeat, seatLimit, seat, onApprove)
+                PendingInviteRow(inv, nameOf(inv.inviteeKeyId), withdraw, inv.isHeldChange(edition), quorum, busy, onWithdraw, onSeat, seatLimit.takeIf { edition != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2 }, seat, onApprove, joiningOpen, edition, onInviteAgain)
             }
         }
         is GroupInvitesRead.Failed -> StateBlock(
@@ -515,13 +522,18 @@ private fun PendingInviteRow(
     seatLimit: String?,
     seatStatus: SeatStatus = SeatStatus.Unknown,
     onApprove: ((NodeDecision, GroupInvite) -> Unit)? = null,
+    joiningOpen: Boolean = false,
+    edition: ai.ciris.mobile.shared.models.capability.NodeEdition = ai.ciris.mobile.shared.models.capability.NodeEdition.UNKNOWN,
+    onInviteAgain: ((GroupInvite) -> Unit)? = null,
 ) {
     val accepted = invite.state == InviteState.ACCEPTED
     val status = when {
         held -> localizedString("mobile.invites_pending_held")
+        invite.yesLapsed -> localizedString("mobile.invites_pending_fell_back")
         else -> when (invite.state) {
-        InviteState.PENDING -> localizedString("mobile.invites_pending_invited")
-        InviteState.ACCEPTED -> localizedString(if (quorum) "mobile.invites_pending_accepted_quorum" else "mobile.invites_pending_accepted")
+        InviteState.PENDING -> localizedString(if (joiningOpen) "mobile.invites_notice_invited" else "mobile.invites_pending_invited")
+        // From 0.6 on this is one word for two waits: for their turn, and for the members. The second has its own row (RoomPendingRows).
+        InviteState.ACCEPTED -> localizedString(if (quorum && edition != ai.ciris.mobile.shared.models.capability.NodeEdition.EDITION_2) "mobile.invites_pending_accepted_quorum" else "mobile.invites_pending_accepted")
         InviteState.DECLINED -> localizedString("mobile.invites_pending_declined")
         InviteState.EXPIRED -> localizedString("mobile.invites_pending_expired")
         InviteState.JOINED -> localizedString("mobile.invites_pending_joined")
@@ -529,7 +541,7 @@ private fun PendingInviteRow(
         }
     }
     val flags = buildList {
-        if (invite.state == InviteState.PENDING && !held) {
+        if (invite.state == InviteState.PENDING && !held && !invite.yesLapsed) {
             readableDate(invite.expiresAt)?.let {
                 add(RowFlag(localizedString("mobile.invites_expires", "date", it), tag = InviteTags.expires(invite.proposalId), tone = Tone.DIM))
             }
@@ -563,6 +575,7 @@ private fun PendingInviteRow(
     }
     val approve = (seatStatus as? SeatStatus.CanApprove)?.decision?.takeIf { onApprove != null }
     val seat = accepted && quorum && onSeat != null
+    val again = onInviteAgain?.takeIf { invite.yesLapsed && !held }
     ItemRow(
         glyph = GlyphName.INVITE,
         title = if (held) status else name,
@@ -572,14 +585,14 @@ private fun PendingInviteRow(
         chips = listOf(ChipSpec(
             status,
             tone = when (invite.state) {
-                InviteState.PENDING, InviteState.ACCEPTED -> Tone.BRAND
+                InviteState.PENDING, InviteState.ACCEPTED -> if (invite.yesLapsed) Tone.MUTE else Tone.BRAND
                 InviteState.DECLINED -> Tone.DANGER
                 else -> Tone.MUTE
             },
         )),
         flags = flags,
         tag = InviteTags.pending(invite.proposalId),
-        trailing = if (!withdraw && !seat && approve == null) null else {
+        trailing = if (!withdraw && !seat && approve == null && again == null) null else {
             {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (approve != null && onApprove != null) {
@@ -592,6 +605,12 @@ private fun PendingInviteRow(
                         CirisTextButton(
                             localizedString("mobile.invites_seat"), tag = InviteTags.seat(invite.proposalId),
                             onClick = { onSeat(invite) }, enabled = !busy,
+                        )
+                    }
+                    if (again != null) {
+                        CirisTextButton(
+                            localizedString("mobile.invites_community_invite_submit"), tag = InviteTags.again(invite.proposalId),
+                            onClick = { again(invite) }, enabled = !busy,
                         )
                     }
                     if (withdraw) {

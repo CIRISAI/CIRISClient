@@ -1,0 +1,12 @@
+# The camera's receiver, in Objective-C and not in Kotlin. iOS holds a video
+# output's delegate weakly and asks it for every picture whether it is still
+# alive, inside a lock of the Objective-C runtime. A Kotlin object may wait there
+# for the garbage collector, which waits for a thread inside Skia, which waits
+# for that lock: the app stands still for good (JetBrains KT-79384, Kotlin 2.0.21).
+# This object answers without Kotlin and then calls the block, which it holds strongly.
+language = Objective-C
+package = ai.ciris.mobile.shared.calls.media.camera
+headers = ciris_camera.h
+headerFilter = ciris_camera.h
+compilerOpts = -fobjc-arc
+linkerOpts = -framework AVFoundation -framework CoreMedia

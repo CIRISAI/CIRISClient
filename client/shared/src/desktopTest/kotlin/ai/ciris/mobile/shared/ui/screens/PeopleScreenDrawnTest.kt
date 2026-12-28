@@ -39,6 +39,10 @@ import ai.ciris.mobile.shared.viewmodels.AddContactOutcome
 import ai.ciris.mobile.shared.viewmodels.ChatsApi
 import ai.ciris.mobile.shared.viewmodels.ChatsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactOpens
+import ai.ciris.mobile.shared.ui.nav.LocalInsideShell
+import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
+import ai.ciris.mobile.shared.ui.shell.Hands
+import ai.ciris.mobile.shared.ui.shell.LocalHands
 import ai.ciris.mobile.shared.viewmodels.ContactRequestsViewModel
 import ai.ciris.mobile.shared.viewmodels.ContactsViewModel
 import ai.ciris.mobile.shared.viewmodels.PeopleOutcome
@@ -194,6 +198,147 @@ class PeopleScreenDrawnTest {
             pendingWait = { awaitCancellation() },
         ).also { made += it }
         return vm to opens
+    }
+
+    /** Where each tag stands, top and bottom, on a page as high as a phone. */
+    private val placed = mutableMapOf<String, Pair<Int, Int>>()
+
+    /** People on a phone of [width] by [height], text at [size]; each part's place is in [placed]. */
+    private fun onAPhone(vm: ContactsViewModel, requests: ContactRequestsViewModel, width: Int, height: Int, size: Float, seen: () -> Unit = {}, hands: Hands = Hands(), steps: Page.(ImageComposeScene) -> Unit) {
+        placed.clear(); drawn.clear()
+        TestAutomation.configure(
+            onRegister = { tag, _, y, w, h, text -> drawn[tag] = text; sizes[tag] = w to h; placed[tag] = y to y + h },
+            onUnregister = { drawn.remove(it); placed.remove(it) }, onSetScreen = {}, onClear = { drawn.clear() }, isEnabled = { true },
+        )
+        ImageComposeScene(width, height, Density(1f, size)) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalIsCompactWindow provides true, LocalInsideShell provides true, LocalHands provides hands) {
+                    ContactsScreen(vm, onBack = {}, onOpenChat = { _, _, _ -> }, requests = requests, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}, onRequestsSeen = seen))
+                }
+            }
+        }.use { scene ->
+            var at = 0L
+            val page = Page { scene.render(at).close(); at += 100_000_000L }
+            page.look(); page.steps(scene)
+        }
+    }
+
+    /** "be at the top of the contact screen, not the bottom, right now without scrolling there is no way to see an incoming connection request" (Eric, 2026-12-26). */
+    @Test
+    fun whoWantsToConnectIsSeenWithoutScrollingOnTheSmallestPhone() {
+        // What the shell leaves of an iPhone SE's 568: its top bar and its bottom bar go off.
+        // The device sends no name today; with one the sentence is longer.
+        for (size in listOf(1f, 2f)) for (label in listOf(null, "Cleo")) {
+            val api = Asks().apply { listed = listOf(asks("g1", ignorable = true), asks("g2", ignorable = true)).map { it.copy(requesterLabel = label) } }
+            val node = Node().apply { groups = (1..6).map { CommunityRoom(communityId = "r$it", name = "Group $it") } }
+            val (vm, _) = model(node)
+            var seen = 0
+            onAPhone(vm, requestsOf(api), 320, 568 - 48 - 60, size, seen = { seen++ }) { scene ->
+                val row = placed.getValue(ContactRequestTags.row("g1"))
+                for (tag in listOf(ContactRequestTags.accept("g1"), ContactRequestTags.ignore("g1"))) assertTrue(placed.getValue(tag).second <= 568 - 48 - 60, "text at $size: $tag at ${placed[tag]}, its row $row")
+                placed[PeopleTags.GROUPS_STATE]?.let { assertTrue(it.first >= row.second, "Groups stand under it") }
+                assertTrue(seen > 0, "it stands before the person's eyes")
+                System.getenv("CIRIS_CHAT_PREVIEW")?.let { dir -> FirstRunKit.writePng(scene.render(9_000_000_000L), java.io.File(dir, "people-request-$size-$label.png")) }
+            }
+        }
+    }
+
+    @Test
+    fun withNobodyAskingThereIsNoPartForThemAndNoGap() {
+        val (vm, _) = model(Node()); val api = Asks()
+        val requests = requestsOf(api)
+        onAPhone(vm, requests, 360, 700, 1f) {
+            assertFalse(ContactRequestTags.LIST in drawn)
+            val alone = placed.getValue(PeopleTags.GROUPS_STATE).first
+            api.listed = listOf(asks("g1", ignorable = true)); requests.load(); look()
+            Thread.sleep(1100); look(); look()
+            assertTrue(placed.getValue(ContactRequestTags.row("g1")).first <= alone + 40, "it takes the first place: ${placed[ContactRequestTags.row("g1")]} and $alone")
+        }
+    }
+
+    /** One that comes while the page is open moves nothing under a hand, and is gone up to when the hand is off. */
+    @Test
+    fun aRequestThatComesMovesNothingUnderAHand() {
+        val (vm, _) = model(Node()); val api = Asks()
+        val requests = requestsOf(api)
+        val hands = Hands()
+        placed.clear()
+        underHands(hands, vm, requests) { page, _ ->
+            page.look()
+            val before = placed.getValue(PeopleTags.GROUPS_STATE)
+            hands.saw(pressed = true)
+            api.listed = listOf(asks("g1", ignorable = true)); requests.load(); page.look()
+            Thread.sleep(1200); page.look()
+            assertEquals(before, placed.getValue(PeopleTags.GROUPS_STATE), "the page moved under a hand")
+            hands.saw(pressed = false); page.look()
+            assertEquals(before, placed.getValue(PeopleTags.GROUPS_STATE), "the hand has only just gone")
+            val end = System.nanoTime() + 10_000_000_000L
+            while ((placed[ContactRequestTags.accept("g1")]?.first ?: 0) < before.first) { assertTrue(System.nanoTime() < end, "it is not in sight: $placed"); Thread.sleep(50); page.look() }
+        }
+    }
+
+    /** Seen on a real node: gone to another page and back, the request stood above what was in sight. It is on the page as it opens, each time. */
+    @Test
+    fun eachTimePeopleOpensWhoeverAsksIsInSight() {
+        for (height in listOf(460, 700)) {
+            val api = Asks().apply { listed = listOf(asks("g1", ignorable = true)); putAway = listOf(asks("g0", ignorable = true)) }
+            val (vm, _) = model(Node().apply { rows = emptyList() })
+            val requests = requestsOf(api)
+            repeat(3) { visit ->
+                // The device answers once the page stands: what comes then is put before what is there.
+                val answer = CompletableDeferred<Unit>().also { api.gate = it }
+                // The press that opened the page is a hand on it, too.
+                onAPhone(vm, requests, 360, height, 1f, hands = Hands().apply { saw(pressed = false) }) {
+                    look(); answer.complete(Unit)
+                    val end = System.nanoTime() + 2_500_000_000L
+                    while (System.nanoTime() < end) { Thread.sleep(50); frame() }
+                    val list = placed.getValue(PeopleTags.LIST_STATE); val accept = placed[ContactRequestTags.accept("g1")]
+                    assertTrue(accept != null && accept.first >= list.first && accept.second <= height, "visit $visit, $height: Accept at $accept, the list $list, Groups ${placed[PeopleTags.GROUPS_STATE]}")
+                }
+            }
+        }
+    }
+
+    /** Somebody asked before the page opened, and nobody is a contact yet. Whatever the device's first answer was, they come into sight with nothing pressed. */
+    @Test
+    fun whoAskedBeforeThePageOpenedComesIntoSightWhateverTheFirstAnswer() {
+        val one = listOf(asks("g1", ignorable = true))
+        for (first in listOf("late", "without them", "without the invitations")) {
+            val api = Asks(); val again = CompletableDeferred<Unit>(); val answer = CompletableDeferred<Unit>()
+            when (first) {
+                "late" -> { api.listed = one; api.gate = answer }
+                "without the invitations" -> { api.listed = one; api.invitationsGate = CompletableDeferred() }
+            }
+            val asked = mutableListOf<Long>()
+            val requests = requestsOf(api) { asked += it; if (asked.size == 1) again.await() else awaitCancellation() }
+            val (vm, _) = model(Node().apply { rows = emptyList() })
+            onAPhone(vm, requests, 360, 700, 1f, hands = Hands().apply { saw(pressed = false) }) {
+                look()
+                assertEquals("empty", drawn[PeopleTags.LIST_STATE]?.lowercase(), "nobody is a contact yet")
+                when (first) {
+                    "late" -> { assertFalse(ContactRequestTags.accept("g1") in placed); answer.complete(Unit) }
+                    "without them" -> { assertFalse(ContactRequestTags.accept("g1") in placed); assertEquals(listOf(15_000L), asked); api.listed = one; again.complete(Unit) }
+                }
+                val end = System.nanoTime() + 2_500_000_000L
+                while (System.nanoTime() < end) { Thread.sleep(50); frame() }
+                val list = placed.getValue(PeopleTags.LIST_STATE); val accept = placed[ContactRequestTags.accept("g1")]
+                assertTrue(accept != null && accept.first >= list.first && accept.second <= 700, "$first: Accept at $accept, the list $list")
+            }
+        }
+    }
+
+    private fun underHands(hands: Hands, vm: ContactsViewModel, requests: ContactRequestsViewModel, steps: (Page, ImageComposeScene) -> Unit) {
+        TestAutomation.configure(
+            onRegister = { tag, _, y, w, h, text -> drawn[tag] = text; sizes[tag] = w to h; placed[tag] = y to y + h },
+            onUnregister = { drawn.remove(it); placed.remove(it) }, onSetScreen = {}, onClear = { drawn.clear() }, isEnabled = { true },
+        )
+        ImageComposeScene(360, 700, Density(1f)) {
+            FirstRunKit.Themed {
+                CompositionLocalProvider(LocalHands provides hands) {
+                    ContactsScreen(vm, onBack = {}, onOpenChat = { _, _, _ -> }, requests = requests, destination = PeopleDestination(camera = QrCameraAccess.Granted, onOpenGroup = {}))
+                }
+            }
+        }.use { scene -> var at = 0L; steps(Page { scene.render(at).close(); at += 100_000_000L }, scene) }
     }
 
     /** People in English unless [words] are others, as the shell's second place, kept up while [steps] press on it. */
@@ -743,7 +888,8 @@ class PeopleScreenDrawnTest {
             return ContactRequestIgnoreAnswer("ignored", grantAttestationId)
         }
         override suspend fun unignore(nodeUrl: String, grantAttestationId: String) = throw NodeRefusal(null, null, 0)
-        override suspend fun unproven(nodeUrl: String): List<InboxInvite> = unproven
+        var invitationsGate: CompletableDeferred<Unit>? = null
+        override suspend fun unproven(nodeUrl: String): List<InboxInvite> { invitationsGate?.await(); return unproven }
         /** Like the server: an invitation is off its list before it says that it took the answer. */
         override suspend fun answerUnproven(nodeUrl: String, proposalId: String, accept: Boolean) {
             answers += (if (accept) "yes " else "no ") + proposalId
@@ -753,7 +899,7 @@ class PeopleScreenDrawnTest {
 
     private fun stranger(id: String) = InboxInvite(proposalId = id, isPairRoom = true, inviterProven = null, claimsToBe = "nobody-known")
 
-    private fun requestsOf(api: Asks) = ContactRequestsViewModel(api, { NODE }, wait = { awaitCancellation() }).also { made += it }
+    private fun requestsOf(api: Asks, wait: suspend (Long) -> Unit = { awaitCancellation() }) = ContactRequestsViewModel(api, { NODE }, wait = wait).also { made += it }
 
     private fun asks(id: String, ignorable: Boolean) = ContactRequest(
         grantAttestationId = id, requesterKeyId = "k-$id", requesterLabel = "Cleo", requestedAt = "2026-12-20T10:00:00Z",
@@ -814,7 +960,10 @@ class PeopleScreenDrawnTest {
         }
     }
 
-    /** Not only an answer moves the rows: so do Try again above them, whose section changes, and Add contact, whose card opens there. */
+    /**
+     * Not only an answer moves the rows: so does Try again above them, whose section changes, and Add contact, whose card opens there.
+     * Who wants to connect stands above all that now, so nothing moves it, and its Decline stays the one that was meant.
+     */
     @Test
     fun aSecondPressOnWhatMovesTheRowsDeclinesNobody() {
         val api = Asks().apply { unproven = listOf(stranger("p")) }
@@ -824,14 +973,13 @@ class PeopleScreenDrawnTest {
         val ben = PeopleTags.chatDecline(BEN)
         people(vm, requestsOf(api)) {
             stands(stranger)
-            node.groupsError = null
-            pressTwice(PeopleTags.GROUPS_RETRY, stranger)
-            stands(stranger)
             node.listError = null
-            pressTwice(PeopleTags.LIST_RETRY, stranger, ben) { ben in drawn }
-            stands(stranger)
+            pressTwice(PeopleTags.LIST_RETRY, ben) { ben in drawn }
             stands(ben)
-            pressTwice(PeopleTags.ADD_OPEN, stranger, ben) { PeopleTags.ADD_KEY in drawn }
+            node.groupsError = null
+            pressTwice(PeopleTags.GROUPS_RETRY, ben)
+            stands(ben)
+            pressTwice(PeopleTags.ADD_OPEN, ben) { PeopleTags.ADD_KEY in drawn }
         }
         assertEquals(emptyList<String>(), api.answers + node.declined)
     }

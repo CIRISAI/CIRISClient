@@ -2264,18 +2264,37 @@ class CIRISApiClient internal constructor(
      * CIRISServer, CIRISServer#1004; no released node has it, and [served] is false there).
      */
     fun pictureSource(nodeUrl: String) = object : ai.ciris.mobile.shared.viewmodels.PictureSource {
-        override suspend fun served(): Boolean = readMediaPolicy(nodeUrl).renditions == true
+        private var sizes: List<String> = emptyList()
+        override suspend fun served(): Boolean = readMediaPolicy(nodeUrl).also { sizes = it.renditionSizes }.renditions == true
+        override suspend fun hasChatSize(): Boolean = ai.ciris.mobile.shared.viewmodels.PICTURE_CHAT in sizes
 
-        override suspend fun info(room: String, id: String): ai.ciris.mobile.shared.viewmodels.PictureInfo =
-            getV62("pictureInfo", rendition(room, id, "info"), ai.ciris.mobile.shared.viewmodels.PictureInfo.serializer())
+        override suspend fun info(room: String, id: String): ai.ciris.mobile.shared.models.drive.PictureInfo =
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.drive.PictureInfo.serializer(), ask(rendition(room, id, "info")) { it.bodyAsText() })
 
-        override suspend fun copy(room: String, id: String, size: String): ai.ciris.mobile.shared.viewmodels.PictureBytes {
-            val method = "pictureCopy"
-            val client = federationHttpClient()
+        /** The file as it was sent, in a message or as a file of the room, to be saved. */
+        override suspend fun original(room: String, id: String) =
+            getV62("pictureOriginal", file(room, id), ai.ciris.mobile.shared.models.drive.V62FileBytes.serializer()).toOpened()
+
+        override suspend fun copy(room: String, id: String, size: String): ai.ciris.mobile.shared.viewmodels.PictureBytes =
+            ask(rendition(room, id, size)) { ai.ciris.mobile.shared.viewmodels.PictureBytes(it.body<ByteArray>(), it.headers["X-Ciris-Rendition-Sha256"]) }
+
+        // The node says within 1.2 seconds that a copy isn't here (0.7.10); making one takes a few. The first test build took 20
+        // seconds to say no, and a photo that waits so long is asked for again later instead.
+        private suspend fun <T> ask(url: String, take: suspend (io.ktor.client.statement.HttpResponse) -> T): T {
+            val client = federationHttpClient(requestTimeoutMillis = 15_000)
             return try {
-                val response = client.get(rendition(room, id, size)) { authHeader()?.let { header("Authorization", it) } }
-                if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, response.bodyAsText())
-                ai.ciris.mobile.shared.viewmodels.PictureBytes(response.body<ByteArray>(), response.headers["X-Ciris-Rendition-Sha256"])
+                val response = client.get(url) { authHeader()?.let { header("Authorization", it) } }
+                if (response.status.isSuccess()) take(response)
+                else {
+                    val raw = response.bodyAsText()
+                    if (response.status == HttpStatusCode.Conflict) {
+                        val o = try { jsonConfig.parseToJsonElement(raw) as? JsonObject } catch (e: kotlinx.serialization.SerializationException) { null }
+                        fun of(k: String) = (o?.get(k) as? JsonPrimitive)?.content?.toLongOrNull()?.takeIf { it >= 0 }
+                        val nobody = (o?.get("reason_id") as? JsonPrimitive)?.content == "blob_no_candidate_holder"
+                        throw ai.ciris.mobile.shared.viewmodels.PictureOnItsWay(of("received"), of("size"), nobody)
+                    }
+                    throw nodeRefusal("picture", response.status, raw)
+                }
             } finally {
                 client.close()
             }
@@ -2284,6 +2303,8 @@ class CIRISApiClient internal constructor(
         // One still picture in the chat: nothing there moves by itself.
         private fun rendition(room: String, id: String, size: String) =
             "$nodeUrl/v1/chat/${room.encodeURLPathPart()}/files/${id.encodeURLPathPart()}/rendition?size=$size&play=still"
+
+        private fun file(room: String, id: String) = "$nodeUrl/v1/chat/${room.encodeURLPathPart()}/files/${id.encodeURLPathPart()}"
     }
 
     /** `GET /v1/files/{row}` on 0.6: the row found in any room the person is in, with its bytes. */
@@ -2707,7 +2728,13 @@ class CIRISApiClient internal constructor(
                 val response = client.post("$nodeUrl${callPath(room)}") {
                     authHeader()?.let { header("Authorization", it) }
                     contentType(ContentType.Application.Json)
-                    setBody(buildJsonObject { put("video", video); relay?.let { put("relay", it) }; alert?.let { put("alert", it.wire) } }.toString())
+                    setBody(
+                        buildJsonObject {
+                            put("video", video); put("video_people", ai.ciris.mobile.shared.calls.media.videoPeople()); relay?.let { put("relay", it) }; alert?.let { put("alert", it.wire) }
+                            // What this device can show, so that the others send no more (CSD-134 §2.9). A node that doesn't know it reads past it.
+                            ai.ciris.mobile.shared.calls.media.deviceShows()?.let { put("shows", ai.ciris.mobile.shared.calls.media.showsJson(it)) }
+                        }.toString(),
+                    )
                 }
                 val raw = response.bodyAsText()
                 if (!response.status.isSuccess()) {
@@ -2791,6 +2818,27 @@ class CIRISApiClient internal constructor(
             }
         }
 
+        // Never throws: what isn't said now is said with the next change, and the sender has its own ways to notice.
+        override suspend fun sayShows(room: String, shows: List<ai.ciris.mobile.shared.calls.media.Shows>): Boolean {
+            val client = federationHttpClient()
+            return try {
+                val response = client.post("$nodeUrl${callPath(room)}/shows") {
+                    authHeader()?.let { header("Authorization", it) }
+                    contentType(ContentType.Application.Json)
+                    setBody(buildJsonObject { put("shows", ai.ciris.mobile.shared.calls.media.showsJson(shows)) }.toString())
+                }
+                logInfo("callShows", "${shows.joinToString(",") { "${it.codec}:${it.maxHeight ?: "-"}" }} answered ${response.status.value}")
+                response.status.isSuccess()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logInfo("callShows", "not said: ${e::class.simpleName}")
+                false
+            } finally {
+                client.close()
+            }
+        }
+
         override suspend fun setRelay(room: String, relay: Boolean): ai.ciris.mobile.shared.calls.RelayAnswer {
             val method = "setCallRelay"
             logInfo(method, "POST $nodeUrl${callPath(room)}/relay relay=$relay")
@@ -2865,8 +2913,9 @@ class CIRISApiClient internal constructor(
                 if (!response.status.isSuccess()) {
                     // A node without the share route (before Edge 45.1) answers 404 or 405: not available, by name.
                     val r = NodeRefusal.fromBody(response.status.value, raw)
+                    fun said(key: String) = runCatching { ((jsonConfig.parseToJsonElement(raw) as JsonObject)[key] as kotlinx.serialization.json.JsonPrimitive).contentOrNull }.getOrNull()
                     throw ai.ciris.mobile.shared.calls.CallRefusal(
-                        r.reasonId ?: ai.ciris.mobile.shared.calls.CallTransport.SHARE_UNAVAILABLE, r.detail,
+                        r.reasonId ?: ai.ciris.mobile.shared.calls.CallTransport.SHARE_UNAVAILABLE, r.detail, said("max_people")?.toIntOrNull(), said("cause"),
                     )
                 }
                 val o = jsonConfig.parseToJsonElement(raw) as JsonObject
@@ -2929,8 +2978,20 @@ class CIRISApiClient internal constructor(
     ) : ai.ciris.mobile.shared.calls.CallSocket {
         private val outbox = kotlinx.coroutines.channels.Channel<ByteArray>(capacity = 64)
         private val sender = scope.launch {
-            for (bytes in outbox) session.send(io.ktor.websocket.Frame.Binary(true, bytes))
+            for (bytes in outbox) {
+                sending = kotlin.time.TimeSource.Monotonic.markNow()
+                session.send(io.ktor.websocket.Frame.Binary(true, bytes))
+                sending = null
+            }
         }
+
+        @kotlin.concurrent.Volatile
+        private var sending: kotlin.time.TimeSource.Monotonic.ValueTimeMark? = null
+        override val behindMs: Long get() = sending?.elapsedNow()?.inWholeMilliseconds ?: 0
+
+        @kotlin.concurrent.Volatile
+        override var leftOut = 0
+            private set
 
         override val incoming = kotlinx.coroutines.flow.flow {
             for (frame in session.incoming) {
@@ -2946,7 +3007,8 @@ class CIRISApiClient internal constructor(
 
         /** Dropped, not queued without bound, when the socket cannot keep up: live media is never late-delivered. */
         override fun send(bytes: ByteArray) {
-            outbox.trySend(bytes)
+            // Counted roughly (sound and pictures come from two threads): what matters is that it moved.
+            if (outbox.trySend(bytes).isFailure) leftOut++
         }
 
         override fun close() {
@@ -4538,12 +4600,24 @@ class CIRISApiClient internal constructor(
         // Ten screens ask who owns this device: one open at a time (OpenReads).
         openReads.join("GET /v1/setup/owned-nodes", nodeUrl, accessToken) { readOwnedNodes(nodeUrl) }
 
+    /**
+     * The list of a person's devices is asked for with their session, where this address issued it ([SessionRetryConfig.mayGoTo]
+     * takes it off for any other). Refused with it (401), it is asked for once more without: a session that has run out
+     * leaves open who owns the device, which is answered without one.
+     */
+    private suspend fun ownedNodesAnswer(client: io.ktor.client.HttpClient, nodeUrl: String): io.ktor.client.statement.HttpResponse {
+        val session = authHeader()
+        val answer = client.get("$nodeUrl/v1/setup/owned-nodes") { session?.let { header("Authorization", it) } }
+        val ranOut = answer.status == HttpStatusCode.Unauthorized && answer.request.headers[HttpHeaders.Authorization] != null
+        return if (ranOut) client.get("$nodeUrl/v1/setup/owned-nodes") else answer
+    }
+
     private suspend fun readOwnedNodes(nodeUrl: String): OwnedNodesDto {
         val method = "getOwnedNodes"
         logDebug(method, "GET $nodeUrl/v1/setup/owned-nodes")
         val client = federationHttpClient()
         return try {
-            val response = client.get("$nodeUrl/v1/setup/owned-nodes")
+            val response = ownedNodesAnswer(client, nodeUrl)
             if (!response.status.isSuccess()) {
                 throw nodeRefusal(method, response.status, runCatching { response.bodyAsText() }.getOrDefault(""))
             }
@@ -4561,7 +4635,7 @@ class CIRISApiClient internal constructor(
      * not go ahead (CIRISClient#184 item 3). Never throws.
      *
      * The two node-side signals ciris-server 0.5.231 serves for this, both
-     * loopback reads needing no session:
+     * loopback reads that answer without a session:
      *
      * 1. `GET /v1/setup/owned-nodes` → `owner` (`src/auth/bootstrap.rs:1619`):
      *    the CEG owner-binding, the predicate every owner-gated route consults.
@@ -4578,7 +4652,7 @@ class CIRISApiClient internal constructor(
         val method = "probeNodeOwnershipForClaim"
         val client = federationHttpClient(requestTimeoutMillis = 10_000)
         return try {
-            val owned = client.get("$nodeUrl/v1/setup/owned-nodes")
+            val owned = ownedNodesAnswer(client, nodeUrl)
             val ownedBody = owned.bodyAsText()
             if (!owned.status.isSuccess()) {
                 val refusal = NodeRefusal.fromBody(owned.status.value, ownedBody)
@@ -7856,6 +7930,57 @@ class CIRISApiClient internal constructor(
         return authPost("setOwnerPassword", "$nodeUrl/v1/auth/owner/password", ownerSession, body)
             ?.let { (s, b) -> ai.ciris.mobile.shared.auth.ownerLinkAnswerFrom(s, b) }
             ?: ai.ciris.mobile.shared.auth.OwnerLinkAnswer.Unanswered
+    }
+
+    /** `GET {node}/v1/auth/oauth/links`, the owner's session: the sign-ins that reach the owner (CSD-154). */
+    suspend fun signInWays(): ai.ciris.mobile.shared.auth.SignInWays {
+        val method = "signInWays"
+        val client = federationHttpClient(requestTimeoutMillis = 15_000)
+        return try {
+            val response = client.get("$baseUrl/v1/auth/oauth/links") { authHeader()?.let { header("Authorization", it) } }
+            val raw = response.bodyAsText()
+            if (!response.status.isSuccess()) throw nodeRefusal(method, response.status, raw)
+            jsonConfig.decodeFromString(ai.ciris.mobile.shared.auth.SignInWays.serializer(), raw)
+        } catch (e: Exception) {
+            logException(method, e, "ways to sign in")
+            throw e
+        } finally {
+            client.close()
+        }
+    }
+
+    /** Remove one of them: `POST {node}/v1/auth/oauth/unlink {"id"}`. It ends the account's other sessions and kept sign-ins. */
+    suspend fun unlinkSignIn(id: String) = wayOf(
+        authPost("unlinkSignIn", "$baseUrl/v1/auth/oauth/unlink", ownSession(), buildJsonObject { put("id", id) }.toString(), onlyHere = true),
+    )
+
+    /** Add one, by exactly one of [hold] and [idToken]. */
+    suspend fun addSignInWay(provider: String, hold: String?, idToken: String?) = wayOf(
+        authPost("addSignInWay", "$baseUrl/v1/auth/oauth/link", ownSession(), buildJsonObject { put("provider", provider); if (hold != null) put("hold", hold) else put("id_token", idToken.orEmpty()) }.toString(), onlyHere = true),
+    )
+
+    /** The owner's password, for the first time with the name to sign in with. */
+    suspend fun changeOwnerPassword(password: String, username: String?) = wayOf(
+        authPost("changeOwnerPassword", "$baseUrl/v1/auth/owner/password", ownSession(), buildJsonObject { put("password", password); if (username != null) put("username", username) }.toString(), onlyHere = true),
+    )
+
+    /** End this person's other sign-ins to the device, this one kept. */
+    suspend fun endMyOtherSessions() = wayOf(
+        authPost("endMyOtherSessions", "$baseUrl/v1/auth/sessions/end", ownSession(), buildJsonObject { put("keep_this", true) }.toString(), onlyHere = true),
+    )
+
+    /** End everybody's, this one kept: the owner's to do. */
+    suspend fun endEverybodysSessions() = wayOf(
+        authPost("endEverybodysSessions", "$baseUrl/v1/auth/sessions/end-all", ownSession(), buildJsonObject { put("keep_this", true) }.toString(), onlyHere = true),
+    )
+
+    private fun ownSession(): String? = authHeader()?.removePrefix("Bearer ")
+
+    /** What such a route answered. A session in it is this device's from here on. */
+    private fun wayOf(answer: Pair<Int, String>?): ai.ciris.mobile.shared.auth.WaysAnswer {
+        val a = answer?.let { (s, b) -> ai.ciris.mobile.shared.auth.waysAnswerFrom(s, b) } ?: return ai.ciris.mobile.shared.auth.WaysAnswer.NoAnswer
+        (a as? ai.ciris.mobile.shared.auth.WaysAnswer.Done)?.session?.let { origins.issued(it, baseUrl) }
+        return a
     }
 
     // ─── THIS NODE'S TRUST ROOT (card: Accord › trust root) — CIRISServer#400 ──
@@ -12597,17 +12722,17 @@ class CIRISApiClient internal constructor(
         // something is actually wrong, so a steady status=ok node doesn't spam.
         logDebug(method, "Fetching system health")
 
-        return try {
-            // Use direct HTTP call to properly parse warnings
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
+        // Use direct HTTP call to properly parse warnings
+        val client = agentHttpClient {
+            install(ContentNegotiation) {
+                json(Json {
+                    ignoreUnknownKeys = true
+                    isLenient = true
+                })
             }
+        }
 
+        return try {
             val response = client.get("$baseUrl/v1/system/health") {
                 authHeader()?.let { header("Authorization", it) }
             }
@@ -12647,6 +12772,8 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e)
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -13320,20 +13447,20 @@ class CIRISApiClient internal constructor(
         val url = "$baseUrl/v1/system/llm/ciris-services/disable"
         logInfo(method, "POST $url")
 
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-                install(HttpTimeout) {
-                    requestTimeoutMillis = 10000
-                    connectTimeoutMillis = 5000
-                }
+        val client = agentHttpClient {
+            install(ContentNegotiation) {
+                json(Json {
+                    ignoreUnknownKeys = true
+                    isLenient = true
+                })
             }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10000
+                connectTimeoutMillis = 5000
+            }
+        }
 
+        return try {
             val response = client.post(url) {
                 contentType(ContentType.Application.Json)
                 authHeader()?.let { header("Authorization", it) }
@@ -13348,6 +13475,8 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e, "disabling CIRIS services")
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -13371,20 +13500,20 @@ class CIRISApiClient internal constructor(
         val url = "$baseUrl" + cirisServicesTogglePath(enable = true)
         logInfo(method, "POST $url")
 
-        return try {
-            val client = agentHttpClient {
-                install(ContentNegotiation) {
-                    json(Json {
-                        ignoreUnknownKeys = true
-                        isLenient = true
-                    })
-                }
-                install(HttpTimeout) {
-                    requestTimeoutMillis = 10000
-                    connectTimeoutMillis = 5000
-                }
+        val client = agentHttpClient {
+            install(ContentNegotiation) {
+                json(Json {
+                    ignoreUnknownKeys = true
+                    isLenient = true
+                })
             }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10000
+                connectTimeoutMillis = 5000
+            }
+        }
 
+        return try {
             val response = client.post(url) {
                 contentType(ContentType.Application.Json)
                 authHeader()?.let { header("Authorization", it) }
@@ -13399,6 +13528,8 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e, "enabling CIRIS services")
             throw e
+        } finally {
+            client.close()
         }
     }
 
@@ -16272,6 +16403,8 @@ class CIRISApiClient internal constructor(
         } catch (e: Exception) {
             logException(method, e)
             CountriesResponse(countries = emptyList(), count = 0)
+        } finally {
+            client.close()
         }
     }
 

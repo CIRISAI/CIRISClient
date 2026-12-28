@@ -14,6 +14,8 @@ import ai.ciris.mobile.shared.platform.getPlatform
 import ai.ciris.mobile.shared.platform.Platform
 import ai.ciris.mobile.shared.viewmodels.RoomRow
 import ai.ciris.mobile.shared.viewmodels.PictureStand
+import ai.ciris.mobile.shared.viewmodels.isPhoto
+import ai.ciris.mobile.shared.platform.whole
 import ai.ciris.mobile.shared.viewmodels.ChatPictures
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.models.chat.chatPlaces
@@ -74,6 +76,7 @@ import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.OffReason
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.oneAfterTheOther
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,6 +98,10 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,10 +109,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -362,17 +369,40 @@ fun ChatScreen(
     // What the page draws: a row with nothing to show for itself has no place in it. The messages that didn't leave stand last.
     val rows = remember(timeline) { timeline.filterNot { it is RoomRow.Message && it.message.isWordless } }
     val theEnd = (rows.size + unsent.size - 1).coerceAtLeast(0)
+    // The pictures that are still this chat's to show, in its order: one that was taken back, is held, or is behind a block is not among them.
+    val picturesHere = remember(rows, blocked, peopleHere.toMap(), openedAnyway) {
+        rows.filterNot { hiddenRow(it, behindBlock, openedAnyway) }.mapNotNull { r ->
+            when (r) {
+                is RoomRow.FileAdded -> if (r.entry.isPhoto) ViewedPhoto(r.entry.attestationId, r.entry.filename.orEmpty()) else null
+                is RoomRow.Message -> r.message.file?.takeIf { r.message.isLive && it.mime?.startsWith("image/") == true }?.let { ViewedPhoto(r.message.attestationId, it.name) }
+            }
+        }
+    }
     // Nothing to go to before there are rows: the list would wait for its first ones and go to the top of them.
     LaunchedEffect(keyboardUp) { if (rows.isNotEmpty()) listState.scrollToItem(theEnd) }
     LaunchedEffect(unsent.lastOrNull()?.id) { if (unsent.isNotEmpty()) listState.scrollToItem(theEnd) }
+    // Whether the person stands at the end, as they left it: what grows by itself doesn't change that.
+    var atEnd by remember(communityId, contactKeyId) { mutableStateOf(true) }
+    LaunchedEffect(listState) { androidx.compose.runtime.snapshotFlow { listState.isScrollInProgress }.collect { going -> if (!going) atEnd = !listState.canScrollForward } }
+    // The page has less room when photos are chosen, a long message is typed or a line comes up over the field: the end stays in sight.
+    val endNow by rememberUpdatedState(theEnd)
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { listState.layoutInfo.viewportSize.height }.collect { high -> if (high > 0 && atEnd) listState.scrollToItem(endNow) }
+    }
+    // What came in below while they read further up: said, with the way to it.
+    var unseen by remember(communityId, contactKeyId) { mutableStateOf(0) }
+    LaunchedEffect(atEnd) { if (atEnd) unseen = 0 }
     // Only a row that is new at the BOTTOM moves the list. A late one that belongs further up (a message from an older
     // room of the same chat) is put in its place, and the rows that come back with a Refresh are not new: the person
     // goes on reading where they are.
     val shown = remember(communityId, contactKeyId) { mutableSetOf<String>() }
     LaunchedEffect(timeline) {
-        val newAtTheEnd = timeline.lastOrNull()?.let { it.key !in shown } == true
+        val fresh = timeline.takeLastWhile { it.key !in shown }.size
+        val newAtTheEnd = fresh > 0
         timeline.forEach { shown += it.key }
-        if (newAtTheEnd) listState.scrollToItem(theEnd)
+        // Whoever reads further up is left there, unless it is what they have just sent themselves.
+        val own = when (val r = timeline.lastOrNull()) { is RoomRow.Message -> r.message.mine; is RoomRow.FileAdded -> r.mine; null -> false }
+        if (newAtTheEnd && (atEnd || own)) { atEnd = true; listState.scrollToItem(theEnd) } else if (newAtTheEnd) unseen += fresh
     }
 
     var detailsFor by remember { mutableStateOf<CegChatMessage?>(null) }
@@ -382,7 +412,16 @@ fun ChatScreen(
     val toQuoted = androidx.compose.runtime.rememberCoroutineScope()
     val pics = remember(community?.communityId, pictures == null) { community?.communityId?.let { pictures?.invoke(it) } }
     val stands = pics?.stands.readOr(emptyMap())
-    var wholePicture by remember { mutableStateOf<CegChatMessage?>(null) }
+    val copies = pics?.served.readOr(null) == true
+    LaunchedEffect(pics) { pics?.ask() }
+    // As sharp as this screen draws them, and no larger.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.SideEffect { pics?.edge = with(density) { 380.dp.roundToPx() } }
+    // A picture's place takes its size once (section 2.6). Whoever stands at the end still does after it.
+    val sized = stands.values.count { it !is PictureStand.Coming || it.ratio != null }
+    LaunchedEffect(sized, copies) { if (atEnd && rows.isNotEmpty()) listState.scrollToItem(theEnd) }
+    // The picture that is open whole, by its row.
+    var wholePicture by remember { mutableStateOf<String?>(null) }
     val reviseNote by viewModel.reviseNote.collectAsState()
     // 0.6 (edition 2) takes no withdraw reason, and a flag only where it holds something ([UserChatViewModel.flagsHold]).
     val onEdition2 = viewModel.onEdition2
@@ -461,7 +500,7 @@ fun ChatScreen(
                                 "mobile.chat_subtitle_widened",
                                 mapOf(
                                     "count" to pair.people.toString(),
-                                    "names" to pair.others.joinToString(", ") { ai.ciris.mobile.shared.ceg.personName(it) },
+                                    "names" to oneAfterTheOther(pair.others.map { ai.ciris.mobile.shared.ceg.personName(it) }),
                                 ),
                             )
                             pair is PairRoster.Unknown -> localizedString("mobile.chat_subtitle_roster_unknown")
@@ -673,7 +712,17 @@ fun ChatScreen(
                     "populated" -> {
                         val localization = ai.ciris.mobile.shared.localization.LocalLocalization.current
                         val copyKeys = remember { TranscriptCopyKeys() }
-                        val places = remember(rows, blocked, peopleHere.toMap()) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock)) }) }
+                        val isPicture: (ai.ciris.mobile.shared.models.drive.DriveEntry) -> Boolean = { e -> copies && e.isPhoto && stands[e.attestationId] != PictureStand.None }
+                        val linesOfPhotos = stands.count { it.value == PictureStand.None }
+                        val places = remember(rows, blocked, peopleHere.toMap(), copies, linesOfPhotos, rosterRead) { chatPlaces(rows.map { chatItemOf(it, alone = rowBehindBlock(it, behindBlock), photo = isPicture, who = { k -> rosterRead.personBehind(k) ?: peopleHere[k] ?: k }) }) }
+                        val blocks = remember(rows, places, blocked, peopleHere.toMap()) {
+                            ai.ciris.mobile.shared.models.chat.photoBlocks(rows.mapIndexed { i, r ->
+                                (r as? RoomRow.FileAdded)?.takeIf { isPicture(it.entry) && !rowBehindBlock(it, behindBlock) }?.let {
+                                    val at = runCatching { kotlinx.datetime.Instant.parse(it.entry.assertedAt.trim()) }.getOrNull()
+                                    ai.ciris.mobile.shared.models.chat.BlockPhoto(it.entry.authorKeyId, at, at?.toLocalDateTime(TimeZone.currentSystemDefault())?.date)
+                                }
+                            }).flatMap { run -> run.map { it to run } }.toMap()
+                        }
                         val hiddenRuns = remember(rows, places, blocked, peopleHere.toMap()) {
                             hiddenRunsOf(rows.mapIndexed { i, r -> if (rowBehindBlock(r, behindBlock)) writerOf(r).let { (key, person) -> person ?: peopleHere[key] ?: key } else null }, { places[it].newDay != null })
                         }
@@ -737,6 +786,25 @@ fun ChatScreen(
                                         ) { openedAnyway = if (open) openedAnyway - keys else openedAnyway + keys }
                                         if (row.key !in openedAnyway) return@itemsIndexed
                                     }
+                                    // A photo stands where its author's messages do, as long as a picture of it can come. Those sent
+                                    // together are one block, drawn at the first of them.
+                                    if (row is RoomRow.FileAdded && row.entry.isPhoto) {
+                                        val run = blocks[n]
+                                        if (run != null && n != run.first) return@itemsIndexed
+                                        val sent = (run ?: n..n).mapNotNull { rows.getOrNull(it) as? RoomRow.FileAdded }
+                                        sent.forEach { p -> androidx.compose.runtime.key(p.key) { LaunchedEffect(p.key, pics) { pics?.bring(p.entry.attestationId, p.entry.mediaType, p.entry.picture) } } }
+                                        if (isPicture(row.entry)) {
+                                            PhotosRow(
+                                                sent, place.copy(last = places[run?.last ?: n].last), stands, roomNames,
+                                                onOpen = { wholePicture = it },
+                                                onMore = if (roomFiles == null) null else ({ openingAttachment = it; filesOpen = true }),
+                                                block = { id -> rosterRead.personBehind(row.entry.authorKeyId)?.takeIf { blocking != null && isRoom && !row.mine }?.let { p ->
+                                                    MessageAct("mi_chat_block_$id", if (p in blocked) unblockLabel else blockMenuLabel) { blocking?.ask(p, roomNames.resolve(row.entry.authorKeyId).name) }
+                                                } },
+                                            )
+                                            return@itemsIndexed
+                                        }
+                                    }
                                     if (row is ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded) {
                                         FileAddedRow(
                                             row = row,
@@ -777,10 +845,10 @@ fun ChatScreen(
                                             if (at >= 0) toQuoted.launch { listState.animateScrollToItem(at) }
                                         },
                                         picture = msg.file?.let { f ->
-                                            LaunchedEffect(msg.attestationId, pics) { pics?.bring(msg.attestationId, f.mime) }
+                                            LaunchedEffect(msg.attestationId, pics) { pics?.bring(msg.attestationId, f.mime, f.picture) }
                                             stands[msg.attestationId]
                                         },
-                                        onOpenPicture = { wholePicture = msg },
+                                        onOpenPicture = { wholePicture = msg.attestationId },
                                         selecting = selecting == msg.attestationId,
                                         onSelected = { selecting = null },
                                         onSelect = { selecting = msg.attestationId },
@@ -846,6 +914,9 @@ fun ChatScreen(
                         }
                     }
                 }
+                if (unseen > 0 && roomState == "populated") NewBelow(unseen, Modifier.align(Alignment.BottomCenter)) {
+                    toQuoted.launch { atEnd = true; listState.scrollToItem(theEnd) }
+                }
             }
 
             // ── Composer ──────────────────────────────────────────────────────
@@ -884,6 +955,11 @@ fun ChatScreen(
                             ) { Text(localizedString("mobile.confirm_cancel")) }
                         }
                     }
+                    // Photos go by themselves, as files of the room, and the words in the field stay for their own message.
+                    val toSend = remember(community?.communityId, openRoom) { viewModel.photosToSend() }
+                    toSend?.let { ChatPhotosStrip(it, openRoom) }
+                    // Only where everybody's device can show them: one that makes copies.
+                    val pickPhotos = photoPick(toSend, copies)
                     // What this message carries. The node takes the file by its id
                     // in this room, so the panel it came from is this room's drive.
                     attached?.let { file ->
@@ -924,10 +1000,13 @@ fun ChatScreen(
                         draft = draft, hint = localizedString("mobile.chat_input_hint"), canSend = canSend, off = off,
                         onDraft = viewModel::setDraft, onSend = { if (canSend) viewModel.send() }, sendSays = localizedString("mobile.chat_send"),
                         // Gated on the transcript: an older node drops the file. A replacement keeps the attachment it already has.
-                        attachSays = if (openRoom && acceptsAttachments && roomFiles != null && editing == null) localizedString("mobile.chat_attach") else null,
-                        onAttach = { if (!sending) { attaching = true; filesOpen = true } },
+                        attachSays = if (openRoom && (acceptsAttachments || pickPhotos != null) && roomFiles != null && editing == null) localizedString("mobile.chat_attach") else null,
+                        // Where a message carries no file of the room (0.6), File is the chat's Files, and one is added there.
+                        onAttach = { if (!sending) { attaching = acceptsAttachments; filesOpen = true } },
                         enabled = !sending,
                         replacing = editing != null,
+                        sends = !photosWait(toSend),
+                        onPhoto = pickPhotos,
                     )
                     // Say the ceiling BEFORE the node refuses at it — the
                     // refusal is correct but arrives after the writing.
@@ -957,7 +1036,15 @@ fun ChatScreen(
         }
     }
     detailsFor?.let { m -> ChatDetails(m, roomNames, onClose = { detailsFor = null }) }
-    wholePicture?.let { m -> pics?.let { ChatWholePicture(it, m.attestationId, m.file?.name.orEmpty(), onClose = { wholePicture = null }) } }
+    wholePicture?.takeIf { id -> picturesHere.any { it.id == id } }?.let { id ->
+        // Those a picture came of: nothing is swiped to that would stay black.
+        val seen = picturesHere.filter { it.id == id || stands[it.id] is PictureStand.Here || stands[it.id] is PictureStand.Coming }
+        pics?.let { ChatPhotoViewer(it, seen, id, onOpen = { p -> wholePicture = p }, onClose = { wholePicture = null }) }
+    }
+    LaunchedEffect(pics, picturesHere) {
+        pics?.only(picturesHere.map { it.id }.toSet())
+        if (picturesHere.none { it.id == wholePicture }) wholePicture = null
+    }
     custody?.let { FileCustodyHost(it) }
     flagged?.let { FlaggedItemsHost(it, roomNames, messages, myRoomKey, onClosed = viewModel::refresh) }
     val room = community?.communityId
@@ -1191,6 +1278,75 @@ fun chatCustodyTarget(message: CegChatMessage): CustodyTarget? =
 internal fun fileOpens(entry: ai.ciris.mobile.shared.models.drive.DriveEntry): Boolean =
     !isHeld(entry.unopenedReason, entry.moderation) || canReveal(entry.unopenedReason, entry.moderation)
 
+/** A photo somebody sent, or up to four sent together: who, the pictures or their places, and when. What else can be done with each is in the chat's Files. */
+@Composable
+private fun PhotosRow(
+    sent: List<RoomRow.FileAdded>, place: ChatPlace, stands: Map<String, PictureStand>, names: RoomNames,
+    onOpen: (String) -> Unit, onMore: ((String) -> Unit)?, block: (String) -> MessageAct?,
+) {
+    val e = sent.first().entry
+    val mine = sent.first().mine
+    val sender = names.resolve(e.authorKeyId, null, mine)
+    val group = names.showsDuties
+    val photo = localizedString("mobile.chat_photo")
+    val moreSays = localizedString("mobile.chat_photo_more")
+    val openSays = localizedString("mobile.files_open")
+    val each = sent.map { r ->
+        val id = r.entry.attestationId
+        val stand = stands[id]
+        BlockLook(
+            id, pictureLook(stand ?: PictureStand.Coming(r.entry.picture?.ratio), r.entry.filename?.takeIf { it.isNotBlank() } ?: photo) ?: PictureLook(photo, 1f, null),
+            acts = buildList {
+                if (stand is PictureStand.Here) add(MessageAct("mi_chat_photo_open_$id", openSays) { onOpen(id) })
+                block(id)?.let { add(it) }
+                onMore?.let { add(MessageAct("mi_chat_photo_more_$id", moreSays) { it(id) }) }
+            },
+            onOpen = { onOpen(id) },
+        )
+    }
+    val one = each.singleOrNull()
+    val look = MessageLook(
+        id = e.attestationId, own = mine, words = null,
+        who = senderText(sender).takeIf { !mine && group },
+        circle = e.authorKeyId.takeIf { !mine && group }, circleName = sender.name,
+        first = place.first, last = place.last,
+        time = sent.last().entry.assertedAt.takeIf { it.isNotBlank() }?.let { clockOf(it) },
+        picture = one?.picture, block = if (one == null) each else emptyList(),
+    )
+    val bubble = @Composable { MessageBubble(look, one?.acts.orEmpty(), onOpenPicture = { one?.onOpen?.invoke() }) }
+    if (one == null) bubble() else Box(Modifier.fillMaxWidth().testable("media_chat_photo.${one.id}", one.picture.name)) { bubble() }
+}
+
+/** What came in while the person reads further up, and the way down to it. */
+@Composable
+private fun NewBelow(count: Int, where: Modifier, onPress: () -> Unit) {
+    val t = CirisTheme.tokens
+    val says = localizedString("mobile.call_unread", "count", count.toString())
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        where.padding(bottom = 10.dp).sizeIn(minHeight = 44.dp).clip(shape).background(t.raised).border(1.dp, t.hairlineStrong, shape)
+            .testableClickable("btn_chat_to_new", says) { onPress() }.padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(says, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = t.ink) }
+}
+
+/** Until its size is known a picture has a square place. */
+@Composable
+internal fun pictureLook(stand: PictureStand, name: String): PictureLook? = when (stand) {
+    PictureStand.None -> null
+    is PictureStand.Here -> PictureLook(name, stand.ratio, stand.image)
+    is PictureStand.Coming -> {
+        val have = stand.received
+        val all = stand.size?.takeIf { it > 0 }
+        val waiting = when {
+            stand.nobodyHere -> localizedString("mobile.chat_picture_not_here")
+            have != null && all != null -> localizedString("mobile.chat_picture_part", mapOf("have" to pictureSize(have), "size" to pictureSize(all)))
+            else -> localizedString("mobile.chat_picture_coming")
+        }
+        PictureLook(name, stand.ratio ?: 1f, null, waiting, stand.soft, if (have != null && all != null && !stand.nobodyHere) have.toFloat() / all else null)
+    }
+}
+
 @Composable
 private fun FileAddedRow(
     row: ai.ciris.mobile.shared.viewmodels.RoomRow.FileAdded,
@@ -1408,13 +1564,13 @@ private fun MessageRow(
         instead = if (broken) null else lockedSays ?: takenBack,
         alarm = lockedSays.takeIf { broken },
         file = when {
-            picture != null || locked != null -> null
+            picture != null && picture != PictureStand.None || locked != null -> null
             file != null -> FileLook(file.name.ifBlank { localizedString("mobile.files_untitled") }, inlineFileSize(file.size), fileGlyph(file.mime), open = null)
             // What a held message carries opens only where the message does.
             message.attachment != null -> FileLook("", "", GlyphName.FILE, openSays.takeIf { onOpenAttachment != null && (choice || !isHeld(message.unopenedReason, message.moderation)) })
             else -> null
         },
-        picture = picture?.let { PictureLook(file?.name.orEmpty(), it.ratio, (it as? PictureStand.Here)?.image, localizedString("mobile.state_loading")) },
+        picture = picture?.let { pictureLook(it, file?.name.orEmpty()) },
     )
     val replySays = localizedString("mobile.chat_reply")
     val copySays = localizedString("mobile.common_copy")
@@ -1484,8 +1640,11 @@ private fun clockOf(asserted: String): String =
     runCatching { kotlinx.datetime.Instant.parse(asserted.trim()) }.getOrNull()?.let { ai.ciris.mobile.shared.ceg.messageTime(asserted, now = it) } ?: asserted
 
 /** A row's place among the others. [alone]: it stands behind a line of its own, and lends nobody its name or its time. */
-private fun chatItemOf(row: RoomRow, alone: Boolean): ChatItem {
+private fun chatItemOf(row: RoomRow, alone: Boolean, photo: (ai.ciris.mobile.shared.models.drive.DriveEntry) -> Boolean, who: (String) -> String): ChatItem {
     fun at(t: String?) = t?.let { runCatching { kotlinx.datetime.Instant.parse(it.trim()) }.getOrNull() }
+    if (!alone && row is RoomRow.FileAdded && row.entry.isPhoto && photo(row.entry)) {
+        return ChatItem.Said(row.key, at(row.entry.assertedAt), if (row.mine) "self" else who(row.entry.authorKeyId).takeIf { it.isNotBlank() })
+    }
     if (row !is RoomRow.Message) return ChatItem.Note(row.key, at((row as? RoomRow.FileAdded)?.entry?.assertedAt))
     val m = row.message
     if (alone || m.isSystemEntry || m.isCallRow) return ChatItem.Note(row.key, at(m.assertedAt))
@@ -1825,6 +1984,10 @@ private fun MenuLine(says: String, tagged: Modifier, why: String? = null, act: (
         },
     )
 }
+
+/** How much of a picture is there, to a tenth of a megabyte: whole ones would stand still for a while. */
+internal fun pictureSize(bytes: Long): String =
+    if (bytes < 1024 * 1024) "${bytes / 1024} KB" else (bytes * 10 / (1024 * 1024)).let { "${it / 10}.${it % 10} MB" }
 
 /** A file's size for the line under a message: bytes, KB or MB, with no words to translate. */
 internal fun inlineFileSize(bytes: Long): String = when {

@@ -2,7 +2,38 @@ package ai.ciris.mobile.shared.ui.screens.files
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.ceg.Dim
+import ai.ciris.mobile.shared.ceg.timeHere
 import ai.ciris.mobile.shared.localization.localizedString
+import ai.ciris.mobile.shared.models.drive.DriveEntry
+import ai.ciris.mobile.shared.ui.primitives.RoomPanel
+import ai.ciris.mobile.shared.ui.primitives.readOr
+import ai.ciris.mobile.shared.ui.screens.BlockLook
+import ai.ciris.mobile.shared.ui.screens.ChatField
+import ai.ciris.mobile.shared.ui.screens.ChatPhotoViewer
+import ai.ciris.mobile.shared.ui.screens.ChatPhotosStrip
+import ai.ciris.mobile.shared.ui.screens.FieldTags
+import ai.ciris.mobile.shared.ui.screens.MessageAct
+import ai.ciris.mobile.shared.ui.screens.MessageMenu
+import ai.ciris.mobile.shared.ui.screens.PhotosHere
+import ai.ciris.mobile.shared.ui.screens.PictureLook
+import ai.ciris.mobile.shared.ui.screens.ViewedPhoto
+import ai.ciris.mobile.shared.ui.screens.photoPick
+import ai.ciris.mobile.shared.ui.screens.photosWait
+import ai.ciris.mobile.shared.ui.screens.pictureLook
+import ai.ciris.mobile.shared.viewmodels.ChatPictures
+import ai.ciris.mobile.shared.viewmodels.FileActState
+import ai.ciris.mobile.shared.viewmodels.FilesViewModel
+import ai.ciris.mobile.shared.viewmodels.NoteRow
+import ai.ciris.mobile.shared.viewmodels.PictureStand
+import ai.ciris.mobile.shared.viewmodels.isPhoto
+import ai.ciris.mobile.shared.viewmodels.noteRows
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalDensity
 import ai.ciris.mobile.shared.models.drive.Note
 import ai.ciris.mobile.shared.platform.testableWithHandler
 import ai.ciris.mobile.shared.ui.glyphs.Glyph
@@ -43,7 +74,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -75,6 +106,24 @@ object NotesTags {
     const val WRITE_DISMISS = "btn_notes_save_dismiss"
     /** Why Save is off while the field is blank. */
     const val SAVE_REASON = "txt_notes_save_reason"
+
+    // The paperclip of the field, and what it opens (CSD-008 section 2.1).
+    const val ATTACH = "btn_notes_attach"
+    const val PHOTO = "btn_notes_photo"
+    const val FILE = "btn_notes_file"
+    /** The dimmed page beside the Files of "Just me": a press closes them. */
+    const val FILES_CLOSE = "btn_notes_files_close"
+    const val FILES_UNREAD = "txt_notes_files_unread"
+    fun fileMenu(id: String) = "btn_notes_file_menu.$id"
+    fun fileOpen(id: String) = "btn_notes_file_open.$id"
+    /** The menu's own: Open, More about this file, Remove. */
+    fun fileShow(id: String) = "btn_notes_file_show.$id"
+    fun fileMore(id: String) = "btn_notes_file_more.$id"
+    fun fileRemove(id: String) = "btn_notes_file_remove.$id"
+    fun fileRow(id: String) = "card_notes_file.$id"
+    /** Where a file's bytes are, under its name. */
+    fun fileBytes(id: String) = "txt_notes_file_bytes.$id"
+    const val FILES_PANEL = "card_notes_files"
 
     // The edit of one note (CSD-008 `edit`, `edit_sheet`): its own field, apart from the new-note field.
     const val EDIT_INPUT = "input_notes_edit"
@@ -114,6 +163,10 @@ fun NotesScreen(
     viewModel: NotesViewModel,
     /** The one "Where is this file" card (CSD-107); null leaves the item out of the menu. */
     custody: FileCustodyViewModel? = null,
+    /** The files of "Just me" (CSD-007): where one is added, opened and removed. Null: the page takes no files. */
+    files: FilesViewModel? = null,
+    /** The pictures of the person's own room, by its id. */
+    pictures: ((String) -> ChatPictures)? = null,
 ) {
     val t = CirisTheme.tokens
     val state by viewModel.state.collectAsState()
@@ -144,6 +197,21 @@ fun NotesScreen(
             viewModel.clearDeleteResult()
         }
     }
+    val room by viewModel.room.collectAsState()
+    // Asked for with no room yet too: whether the node makes copies is the same for every room.
+    val pics = remember(room, pictures == null) { pictures?.invoke(room.orEmpty()) }
+    val stands = pics?.stands.readOr(emptyMap())
+    val copies = pics?.served.readOr(null) == true
+    LaunchedEffect(pics) { pics?.ask() }
+    val density = LocalDensity.current
+    SideEffect { pics?.edge = with(density) { 380.dp.roundToPx() } }
+    // A photo is drawn as one where a copy can come of it, from the room the pictures are asked of.
+    val isPicture: (DriveEntry) -> Boolean = { e -> copies && e.isPhoto && e.roomId == room && stands[e.attestationId] != PictureStand.None }
+    var whole by remember { mutableStateOf<String?>(null) }
+    // The Files of "Just me" over the page, and the file they open with.
+    var filesOpen by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf<DriveEntry?>(null) }
+    val openIn: (DriveEntry?) -> Unit = { opening = it; filesOpen = true }
     // The edit is drawn only while the list holds its note (CSD-008: `has_rows and editing`).
     val editShown = editing?.takeIf { e -> (state as? NotesState.Listed)?.notes?.any { it.attestationId == e.attestationId } == true }
 
@@ -183,14 +251,25 @@ fun NotesScreen(
                             CirisTextButton(label = localizedString("mobile.common_retry"), tag = NotesTags.RETRY, onClick = { viewModel.refresh() })
                         },
                     )
-                    is NotesState.Listed -> LazyColumn(
-                        // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
-                        state = rememberTestableLazyListState(name = "notes_list"),
+                    is NotesState.Listed -> {
+                    val shapes = s.files.map(isPicture)
+                    val rows = remember(s, shapes) { noteRows(s.notes, s.files, isPicture) }
+                    // Drivable: `/scroll` reaches this list (check_scroll_reach.py).
+                    val list = rememberTestableLazyListState(name = "notes_list")
+                    EndInSight(list, rows)
+                    LazyColumn(
+                        state = list,
                         modifier = Modifier.fillMaxSize().testable(NotesTags.LIST),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        items(s.notes, key = { it.attestationId }) { note ->
+                        items(rows, key = { it.key }) { row ->
+                            if (row is NoteRow.Files) {
+                                row.files.forEach { f -> key(f.attestationId) { LaunchedEffect(f.attestationId, pics) { if (f.isPhoto && f.roomId == room) pics?.bring(f.attestationId, f.mediaType, f.picture) } } }
+                                FilesHere(row.files, isPicture(row.files.first()), stands, onWhole = { whole = it }, onFiles = openIn, onRemove = files?.let { it::askWithdraw })
+                                return@items
+                            }
+                            val note = (row as NoteRow.Words).note
                             // A note is a signed row like any file, so it carries the same
                             // receipt and hamburger ItemRow gives a drive row (`btn_receipt_<id>`);
                             // its acts hold "Where is this file" (CSD-107).
@@ -226,7 +305,7 @@ fun NotesScreen(
                             CardShell(tag = NotesTags.row(note.attestationId)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        note.assertedAt.take(16).replace('T', ' '),
+                                        timeHere(note.assertedAt),
                                         style = CirisTheme.type.label, color = t.mute,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -247,7 +326,12 @@ fun NotesScreen(
                             }
                         }
                     }
+                    }
                 }
+            }
+            if ((state as? NotesState.Listed)?.filesUnread == true) {
+                val said = localizedString("mobile.notes_files_unread")
+                Text(said, style = CirisTheme.type.body, color = t.dim, modifier = Modifier.padding(horizontal = 16.dp).testable(NotesTags.FILES_UNREAD, said))
             }
             // What the last Delete left: deleted, refused by its id, or not known. Three lines, three tags.
             when (val d = deleteResult) {
@@ -318,33 +402,50 @@ fun NotesScreen(
                 is NoteWrite.Refused -> SaveLine(refusalText(w.refusal), NotesTags.WRITE_ERROR, viewModel::clearWriteResult)
                 NoteWrite.NotKnown -> SaveLine(localizedString("mobile.notes_save_not_known"), NotesTags.WRITE_NOT_KNOWN, viewModel::clearWriteResult)
             }
-            // Why Save is off, drawn only while it is off because the field is blank.
-            if (draft.isBlank() && !writing) {
-                val why = localizedString("mobile.notes_save_reason")
-                Text(why, style = CirisTheme.type.body, color = t.dim,
-                    modifier = Modifier.padding(horizontal = 16.dp).testable(NotesTags.SAVE_REASON, why))
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                CirisTextField(
-                    tag = NotesTags.INPUT,
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = localizedString("mobile.notes_placeholder"),
-                    singleLine = false,
-                    modifier = Modifier.weight(1f),
-                )
-                CirisButton(
-                    label = localizedString("mobile.notes_save"),
-                    tag = NotesTags.SAVE,
-                    enabled = draft.isNotBlank() && !writing,
+            // The chat's own field, with its paperclip and the photos chosen over it (CSD-091 section 2.6).
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
+                val toSend = viewModel.photosToSend.takeIf { pictures != null }
+                toSend?.let { ChatPhotosStrip(it, open = true) }
+                val pickPhotos = photoPick(toSend, copies)
+                ChatField(
+                    draft = draft, hint = localizedString("mobile.notes_placeholder"), canSend = draft.isNotBlank() && !writing,
+                    off = if (writing) localizedString("mobile.chat_sending") else null,
+                    onDraft = { draft = it }, sendSays = localizedString("mobile.notes_save"),
                     // The draft is blanked only when the node says the note was saved.
-                    onClick = { viewModel.write(draft) { draft = "" } },
+                    onSend = { viewModel.write(draft) { draft = "" } },
+                    attachSays = if (files != null) localizedString("mobile.chat_attach") else null,
+                    onAttach = { openIn(null) },
+                    sends = !photosWait(toSend),
+                    onPhoto = pickPhotos,
+                    tags = NOTES_FIELD,
                 )
             }
+        }
+    }
+    val photosHere = (state as? NotesState.Listed)?.files.orEmpty().filter(isPicture).sortedBy { it.assertedAt }
+        .map { ViewedPhoto(it.attestationId, it.filename.orEmpty()) }
+    whole?.takeIf { id -> photosHere.any { it.id == id } }?.let { id ->
+        val seen = photosHere.filter { it.id == id || stands[it.id] is PictureStand.Here || stands[it.id] is PictureStand.Coming }
+        pics?.let { ChatPhotoViewer(it, seen, id, onOpen = { p -> whole = p }, onClose = { whole = null }) }
+    }
+    // While the list is read again its photos are not gone.
+    LaunchedEffect(pics, photosHere, state) {
+        if (state == NotesState.Loading) return@LaunchedEffect
+        pics?.only(((state as? NotesState.Listed)?.files.orEmpty().filter { it.isPhoto }).map { it.attestationId }.toSet())
+        if (photosHere.none { it.id == whole }) whole = null
+    }
+    files?.let { vm ->
+        // Not a sheet: the Files page opens its own, and one inside another froze the desktop window (2026-11-27).
+        if (filesOpen) {
+            LaunchedEffect(opening) { opening?.let(vm::openFile) }
+            RoomPanel(onDismiss = { filesOpen = false; opening = null; viewModel.fileChanged() }, tag = NotesTags.FILES_CLOSE) {
+                Box(Modifier.fillMaxWidth().height(560.dp).testable(NotesTags.FILES_PANEL)) { FilesScreen(viewModel = vm, custody = custody, fileViewInline = true) }
+            }
+        } else {
+            val act by vm.act.collectAsState()
+            val asked by vm.withdrawAsk.collectAsState()
+            FileActDialogs(vm, act, asked)
+            LaunchedEffect(act) { if (act is FileActState.Done || act is FileActState.Unknown) viewModel.fileChanged() }
         }
     }
     receiptFor?.let { r ->
@@ -377,6 +478,73 @@ fun NotesScreen(
         )
     }
     custody?.let { FileCustodyHost(it) }
+}
+
+private val NOTES_FIELD = FieldTags(NotesTags.INPUT, NotesTags.SAVE, NotesTags.ATTACH, NotesTags.PHOTO, NotesTags.FILE, NotesTags.SAVE_REASON, NotesTags.SAVE_REASON)
+
+/** The page opens at its end, where the last note stands, and what is added comes into sight. Whoever reads further up stays there when the field grows. */
+@Composable
+private fun EndInSight(list: LazyListState, rows: List<NoteRow>) {
+    val end by rememberUpdatedState(rows.lastIndex)
+    var atEnd by remember { mutableStateOf(true) }
+    LaunchedEffect(rows.lastOrNull()?.key) { if (end >= 0) { list.scrollToItem(end); atEnd = true } }
+    LaunchedEffect(list) { snapshotFlow { list.isScrollInProgress }.collect { going -> if (!going) atEnd = !list.canScrollForward } }
+    LaunchedEffect(list) { snapshotFlow { list.layoutInfo.viewportSize.height }.collect { high -> if (high > 0 && atEnd && end >= 0) list.scrollToItem(end) } }
+    // A photo above gets its place once its size is known, and pushes the end out of sight.
+    LaunchedEffect(list) { snapshotFlow { list.canScrollForward }.collect { more -> if (more && atEnd && !list.isScrollInProgress && end >= 0) list.scrollToItem(end) } }
+}
+
+/** One file, or the photos put in together, in its place among the notes: when, what it is, and a menu with all that can be done. */
+@Composable
+private fun FilesHere(
+    of: List<DriveEntry>, pictures: Boolean, stands: Map<String, PictureStand>,
+    onWhole: (String) -> Unit, onFiles: (DriveEntry?) -> Unit, onRemove: ((DriveEntry) -> Unit)?,
+) {
+    val t = CirisTheme.tokens
+    val openSays = localizedString("mobile.files_open")
+    val moreSays = localizedString("mobile.chat_photo_more")
+    val removeSays = localizedString("mobile.common_remove")
+    val menuSays = localizedString("mobile.call_path_details")
+    val photo = localizedString("mobile.chat_photo")
+    fun acts(e: DriveEntry) = buildList {
+        val id = e.attestationId
+        if (!pictures) add(MessageAct(NotesTags.fileShow(id), openSays) { onFiles(e) })
+        else if (stands[id] is PictureStand.Here) add(MessageAct(NotesTags.fileShow(id), openSays) { onWhole(id) })
+        add(MessageAct(NotesTags.fileMore(id), moreSays) { onFiles(e) })
+        onRemove?.let { add(MessageAct(NotesTags.fileRemove(id), removeSays, danger = true) { it(e) }) }
+    }
+    val first = of.first()
+    CardShell(tag = NotesTags.fileRow(first.attestationId)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(timeHere(first.assertedAt), style = CirisTheme.type.label, color = t.mute, modifier = Modifier.weight(1f))
+            // Of a block each photo has its own menu, by a long press or a right click; the sign opens them all in Files.
+            var open by remember(first.attestationId) { mutableStateOf(false) }
+            val press = { if (of.size > 1) onFiles(null) else open = true }
+            Box {
+                IconButton(onClick = press, modifier = Modifier.size(32.dp).testableWithHandler(NotesTags.fileMenu(first.attestationId)) { press() }) {
+                    Glyph(GlyphName.INFO, tint = t.mute, size = 18.dp, contentDescription = menuSays)
+                }
+                MessageMenu(open, { open = false }, acts(first))
+            }
+        }
+        if (pictures) {
+            PhotosHere(of.map { e ->
+                val id = e.attestationId
+                val name = e.filename?.takeIf { it.isNotBlank() } ?: photo
+                BlockLook(id, pictureLook(stands[id] ?: PictureStand.Coming(e.picture?.ratio), name) ?: PictureLook(name, 1f, null), acts(e)) { onWhole(id) }
+            }, menuSays)
+        } else {
+            val name = driveEntryTitle(first)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, style = CirisTheme.type.body, color = t.ink)
+                    val where = byteStateText(first.byteState)
+                    Text(where, style = CirisTheme.type.label, color = t.dim, modifier = Modifier.testable(NotesTags.fileBytes(first.attestationId), where))
+                }
+                CirisTextButton(label = openSays, tag = NotesTags.fileOpen(first.attestationId), onClick = { onFiles(first) })
+            }
+        }
+    }
 }
 
 /** The state the notes are in, as CSD-008 names it (`list`). */

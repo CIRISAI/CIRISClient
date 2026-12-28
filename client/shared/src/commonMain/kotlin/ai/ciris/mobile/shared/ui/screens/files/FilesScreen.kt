@@ -46,6 +46,7 @@ import ai.ciris.mobile.shared.ui.primitives.Receipt
 import ai.ciris.mobile.shared.ui.primitives.ReceiptAct
 import ai.ciris.mobile.shared.ui.primitives.ReceiptSheet
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.pathInWords
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
 import ai.ciris.mobile.shared.ui.screens.ReadFailureBlock
 import ai.ciris.mobile.shared.models.chat.canReveal
@@ -83,7 +84,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -126,6 +127,8 @@ object FilesTags {
     const val ADD_CLOSE = "btn_files_add_status_close"
     // What a withdraw does with the file's contents, in its sheet, before the press; and what it leaves alone.
     const val WITHDRAW_CONTENTS = "txt_files_withdraw_contents"
+    /** Of the person's own: it stands in Notes to self and in Files, and goes from both. */
+    const val REMOVE_BOTH = "txt_files_remove_both"
     const val WITHDRAW_OWN_COPY = "txt_files_withdraw_own_copy"
     const val WITHDRAW_CONFIRM = "btn_file_withdraw_confirm"
     const val SHEET = "sheet_file"
@@ -910,6 +913,33 @@ private fun AddStatus(one: FileAdd, newest: Boolean, policy: MediaPolicy, onDism
     }
 }
 
+/**
+ * A picture among the files: draws the safe copy the person's own node made (CSD-091 section 2.6), never the file itself. Else says why
+ * there is none, for the line in its place.
+ */
+@Composable
+private fun filePicture(entry: DriveEntry, name: String, decision: RenderTier.Decision.AwaitingNodeRendition): String? {
+    val of = ai.ciris.mobile.shared.viewmodels.LocalPictures.current
+    val pictures = remember(entry.roomId, of) { of?.invoke(entry.roomId) }
+    var image by remember(entry.attestationId) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var asked by remember(entry.attestationId) { mutableStateOf(pictures == null) }
+    LaunchedEffect(entry.attestationId, pictures) { pictures?.let { it.ask(); image = it.whole(entry.attestationId); asked = true } }
+    val shown = image
+    val served = pictures?.served.readOr(null) == true
+    if (shown != null) {
+        androidx.compose.foundation.Image(
+            shown, contentDescription = name, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).testable("media_file_picture", name),
+        )
+        return null
+    }
+    return when {
+        !asked -> localizedString("mobile.state_loading")
+        served -> localizedString("mobile.files_render_failed_copy", "format", decision.format)
+        else -> renderDecisionText(decision)
+    }
+}
+
 /** Why an opened file is not shown, in words. */
 @Composable
 private fun renderDecisionText(d: RenderTier.Decision): String = when (d) {
@@ -1086,7 +1116,7 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                         RenderTier.Save.Disguised -> Unit
                     }
                     savedTo?.let {
-                        Text(localizedString("mobile.files_saved_to", "path", it), style = CirisTheme.type.body, color = t.dim,
+                        Text(localizedString("mobile.files_saved_to", "path", pathInWords(it)), style = CirisTheme.type.body, color = t.dim,
                             modifier = Modifier.testable("file_saved_to"))
                     }
                     if (saveFailed) {
@@ -1099,12 +1129,14 @@ private fun FileView(open: OpenState, policy: PolicySource, onClose: () -> Unit,
                         ) {
                             Text(decision.visible.take(20_000), style = CirisTheme.type.body, color = t.ink)
                         }
-                        else -> Text(
-                            renderDecisionText(decision),
-                            style = CirisTheme.type.body,
-                            color = if (decision is RenderTier.Decision.Mismatch || decision is RenderTier.Decision.Polyglot) t.danger else t.dim,
-                            modifier = Modifier.testable("file_not_rendered"),
-                        )
+                        else -> (if (decision is RenderTier.Decision.AwaitingNodeRendition) filePicture(open.entry, name, decision) else renderDecisionText(decision))?.let {
+                            Text(
+                                it,
+                                style = CirisTheme.type.body,
+                                color = if (decision is RenderTier.Decision.Mismatch || decision is RenderTier.Decision.Polyglot) t.danger else t.dim,
+                                modifier = Modifier.testable("file_not_rendered", it),
+                            )
+                        }
                     }
                 }
             }
@@ -1219,7 +1251,7 @@ internal fun fileActs(
 
 /** The withdraw's confirm, and the outcome of the last act by name. */
 @Composable
-private fun FileActDialogs(viewModel: FilesViewModel, state: FileActState, withdrawing: WithdrawAsk?) {
+internal fun FileActDialogs(viewModel: FilesViewModel, state: FileActState, withdrawing: WithdrawAsk?) {
     withdrawing?.let { ask ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { viewModel.cancelWithdraw() },
@@ -1230,6 +1262,10 @@ private fun FileActDialogs(viewModel: FilesViewModel, state: FileActState, withd
                 // contents, and what is left alone. Nothing about the contents that the device did not say.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(localizedString(if (ask.entry.isOwn) "mobile.files_remove_explain" else "mobile.files_withdraw_explain", "name", driveEntryTitle(ask.entry)))
+                    if (ask.entry.isOwn) {
+                        val both = localizedString("mobile.files_remove_both")
+                        Text(both, modifier = Modifier.testable(FilesTags.REMOVE_BOTH, both))
+                    }
                     ask.contents?.let {
                         val said = localizedString(if (ask.entry.isOwn) it.ownBeforeKey else it.beforeKey)
                         Text(said, modifier = Modifier.testable(FilesTags.WITHDRAW_CONTENTS, said))

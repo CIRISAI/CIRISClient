@@ -8,7 +8,8 @@ import kotlinx.serialization.Serializable
  * (CIRISServer#673, 0.5.218; CSD-092).
  *
  * A v3 fedcode naming the PERSON (their fed-ID key and the commitment to its
- * ML-DSA-65 half) and, by the person's choice, some of their ANNOUNCED devices.
+ * ML-DSA-65 half) and, by the person's choice, some of the devices the node offers:
+ * the announced ones, and from CIRISServer 0.7.10 this one while it isn't.
  * With devices it resolves at the adder with no directory; with none it
  * resolves through the public federation directory, which only knows people
  * who announced at least one device.
@@ -28,7 +29,7 @@ data class ContactCodeResponse(
     @SerialName("qr_payload")
     val qrPayload: String? = null,
     val format: String? = null,
-    /** The announced devices the person may choose from. Only announced devices appear. */
+    /** The devices the person may choose from. Up to CIRISServer 0.7.9 only announced ones; then this one too, as `announced: false`. */
     @SerialName("available_nodes")
     val availableNodes: List<ContactCodeNode> = emptyList(),
     /** What THIS code carries — read back from the node, not echoed from the picker. */
@@ -45,13 +46,14 @@ data class ContactCodeResponse(
     val qrValue: String get() = qrPayload?.takeIf { it.isNotBlank() } ?: code
 }
 
-/** One entry of `available_nodes`: an announced device the person may put in a code. */
+/** One entry of `available_nodes`: a device the person may put in a code. */
 @Serializable
 data class ContactCodeNode(
     @SerialName("node_key_id")
     val nodeKeyId: String,
     /** The owner's own name for the device, when they gave it one. */
     val label: String? = null,
+    /** False: no public list has it, and only a code that names it leads to it. */
     val announced: Boolean = true,
     /** False until the device's transport route is bound here (after its next boot). */
     @SerialName("has_transport")

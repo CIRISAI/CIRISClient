@@ -36,8 +36,8 @@ val ALL_SIGN_IN_PROVIDERS: Set<String> = setOf("apple", "google")
 /**
  * Which provider sign-ins a platform may offer (CIRISClient#389): Sign in with Apple on iOS and macOS
  * only, Google everywhere except iOS. This is the most a platform offers; what is drawn is still only
- * what the node serves there (`signin-state`), so macOS shows Apple only once a node lists it in
- * `web_hold` (0.6: pending (CIRISServer), CIRISServer#981).
+ * what the node serves there (`signin-state`), so macOS shows Apple only where a node lists it
+ * (`web_login` and `web_hold`, CIRISServer#981).
  */
 fun signInProvidersOn(platform: SignInPlatform): Set<String> = when (platform) {
     SignInPlatform.IOS -> setOf("apple")
@@ -45,9 +45,15 @@ fun signInProvidersOn(platform: SignInPlatform): Set<String> = when (platform) {
     SignInPlatform.ANDROID, SignInPlatform.DESKTOP_OTHER, SignInPlatform.WEB -> setOf("google")
 }
 
-/** The first provider of the node's `web_hold` this platform may offer, or null. */
-fun webHoldProviderOf(webHold: List<String>?, allowed: Set<String>): String? =
-    webHold?.firstOrNull { it.isNotBlank() && it.lowercase() in allowed }
+/**
+ * The sign-ins to draw, of those the node [listed] and this platform [allowed], from the top down. The node's order says
+ * nothing: Apple stands first where it is allowed at all, which is Apple's own computers and phones. A provider the
+ * device's [owner] is known to use stands before it: an owner who signs in with Google isn't led to Apple by the order.
+ */
+fun signInsToOffer(listed: List<String>?, allowed: Set<String>, owner: String? = null): List<String> {
+    val here = listed.orEmpty().map { it.trim().lowercase() }.toSet()
+    return listOf("apple", "google").filter { it in here && it in allowed }.sortedBy { if (it == owner?.trim()?.lowercase()) 0 else 1 }
+}
 
 /** How the owner of this node signs in, as far as hosted AI needs to know (CIRISClient#389). */
 enum class HostedAiOffer {

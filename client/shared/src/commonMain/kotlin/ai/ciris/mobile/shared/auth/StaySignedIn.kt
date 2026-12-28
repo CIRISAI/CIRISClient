@@ -6,10 +6,12 @@ import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.platform.isLoopbackUrl
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -236,6 +238,7 @@ sealed interface LaunchSession {
  *    gone), after a session that only goes on ([goesOn]) when none is kept or it is getting old;
  *  - at launch, [launchSession]: the stored session; if it is missing, expired or refused, the remember token
  *    (`POST /v1/auth/remember/session`), whose NEW token is kept (the old one is spent); only then sign-in;
+ *  - through a change to the ways to sign in, [through]: this device stays signed in, with a new token;
  *  - on sign-out, [forget] (`POST /v1/auth/remember/forget`) and clear.
  *
  * Only where the person signs in once ([allowed], `SignInLockState.signInOnce`): "Require sign-in every time"
@@ -358,6 +361,61 @@ class StaySignedIn(
             is RememberResume.Resumed -> LaunchSession.Use(r.accessToken, fromRemember = true)
             else -> LaunchSession.SignIn(r)
         }
+    }
+
+    /**
+     * **This device stays signed in through [act]**, a change to the ways to sign in (CSD-154): the token kept here is asked for anew once
+     * the change is made, with the session that goes on ([session], or the new one the answer brings, which [adopt] takes over first).
+     *
+     * It is marked as due before the change, so an app that is closed in the middle of it asks at its next session. Once begun it goes
+     * on to its end, whoever leaves. The answer is [act]'s, whatever comes of the token.
+     */
+    suspend fun through(session: () -> String?, adopt: suspend (String) -> Unit, act: suspend () -> WaysAnswer): WaysAnswer = withContext(NonCancellable) {
+        val was = quietly("mark it as due") { due() }
+        val answer = try { act() } catch (e: Exception) { log("the change got no answer: ${e::class.simpleName}"); WaysAnswer.NoAnswer }
+        val next = (answer as? WaysAnswer.Done)?.session
+        if (next != null) quietly("adopt the new session") { adopt(next) }
+        if (was != null) quietly("ask anew") {
+            when (answer) {
+                is WaysAnswer.Done -> askAnew(was, next ?: session(), made = true)
+                WaysAnswer.NoAnswer -> askAnew(was, session(), made = false)
+                is WaysAnswer.Refused -> mutex.withLock { if (store.read()?.token == was.token) store.write(was) }
+            }
+        }
+        answer
+    }
+
+    /** The token kept for this address, now marked so that the next session replaces it (best effort); null where there is none to replace. */
+    private suspend fun due(): KeptRemember? = mutex.withLock {
+        val kept = if (allowed()) store.read() else null
+        kept?.takeIf { issuer(it) == addressOf(at()) }?.also { call { store.write(KeptRemember(it.token, 0L, it.from)) } }
+    }
+
+    /** [made]: the change is known to be made. Else the kept token may still be good: it stays, still due, unless there is a new one. */
+    private suspend fun askAnew(was: KeptRemember, session: String?, made: Boolean) = mutex.withLock {
+        // Signed out meanwhile, or the new session has asked already.
+        if (!allowed() || store.read()?.token != was.token) return@withLock
+        val here = at()
+        if (issuer(was) != addressOf(here)) return@withLock
+        val issue = if (session.isNullOrBlank() || gateSays() == AuthRouteGate.NOT_OFFERED) null else call { routes.remember(session, here) }
+        val kept = issue is RememberIssue.Issued && call { store.write(KeptRemember(issue.token, now(), addressOf(here))) } != null
+        if (kept) {
+            goesOn(session!!)
+            owedAt = null
+            log("stays signed in: a new remember token is kept")
+            if (!made) retire(was, session)
+        } else {
+            if (made) store.clear()
+            owedAt = addressOf(here)
+            log("no new remember token (${issue?.let { it::class.simpleName } ?: "not asked"}): the next session asks")
+        }
+    }
+
+    private suspend fun <T> quietly(what: String, block: suspend () -> T): T? = try {
+        block()
+    } catch (e: Exception) {
+        log("stay signed in: could not $what: ${e::class.simpleName}")
+        null
     }
 
     /** Sign-out: the token leaves this device first, then the node that issued it is told (best effort). */

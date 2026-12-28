@@ -835,6 +835,9 @@ def _server_message_texts_all(root: Path) -> Dict[str, List[str]]:
 # Empty at the 0.6 pin: every id that stood here (chat.community_shape_conflict, the dismissal split, mesh_config.refusal.*,
 # operator.store.*_not_measured, trust_root.*) is no longer emitted by the 0.6 server. The list can only shrink; a NEW uncovered id fails.
 KNOWN_UNLOCALIZED: Tuple[str, ...] = (
+    # 0.7.10. The last way in has the page's own sentence (mobile.signin_ways_last); a sign-in that is gone already is said as a
+    # plain refusal and the list is read again; the app names no account and sends no list of what it shows that can't be read:
+    "auth.oauth.link_last_way_in", "auth.oauth.link_unknown", "auth.remember.no_such_account", "call.bad_shows",
     # 0.7.2 (CIRISServer next/0.7.2): ids no screen of this app draws for a person.
     # The build registry's routes are an operator's and a build pipeline's, not the app's:
     "builds.chunked_not_served", "builds.disk_full", "builds.draft_refused", "builds.kind_unknown",

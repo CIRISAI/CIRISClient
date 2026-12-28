@@ -41,6 +41,9 @@ data class VideoBox(val longSide: Int, val shortSide: Int) {
         /** A camera: 640x480 or 480x640, the size every platform's encoder runs in real time. */
         val CAMERA = VideoBox(640, 480)
 
+        /** A camera where the line has very little left for it: 320x240 or 240x320, before no picture at all. */
+        val SMALL_CAMERA = VideoBox(320, 240)
+
         /**
          * A shared screen or window: neither side over 1280, so a 1920x1080 screen
          * is 1280x720, a 1920x1200 one 1280x800 and a phone's 1080x2400 is 576x1280.
@@ -316,4 +319,44 @@ class VideoSendStats {
         if (resized) sizeChanges++
         if (cut) cuts++
     }
+}
+
+/**
+ * WHAT A CALL'S PICTURES ARE SENT WITH AT TODAY'S SIZE, in bits per second: the one place. Two values for each stream ([Bits]).
+ *
+ * UNASKED, while the node has said nothing about the line in this call (`video_limits`; no server before 0.7.10 does), and while an
+ * older device is linked: nothing follows the line then, so the picture has to go through the lines people have, and the voice comes first. Measured on server
+ * 0.7.9 with both sides sending at 0.6 Mbit/s: a sum of 150 kbit/s from a device stays whole, 200 silences the call for both, and a
+ * computer that sends too much silences the phone it talks to (2026-12-26). There a picture costs 2.4 to 3.6 times its size on the
+ * line. A phone and a computer have values of their own.
+ *
+ * FOLLOWED, from the first `video_limits` on: the most that is asked for. The node's word takes it down from there ([StreamSizing]).
+ */
+object CallBitrate {
+    /** The camera of an iPhone, an iPad or an Android phone. About 450 kbit/s on that line with the voice; at 100 it was 520 to 540, with no room left. */
+    const val PHONE_CAMERA = 80_000
+    /** The camera of a desktop or in the browser. A desktop's encoder looks better at 70 than a phone's at 80, and sends up to twice what it is asked for when the picture is all grain. */
+    const val COMPUTER_CAMERA = 70_000
+    /**
+     * A phone's shared screen. A page of text cannot be sent in that: the encoder is at its coarsest long before, and really sends
+     * 240 to 330 kbit/s. It is what phones sent up to 0.8.0 by a mistake (ciris_aom.h), no better and no worse.
+     */
+    const val PHONE_SHARE = 50_000
+    /** A computer's: text needs it, and it is a thing one person chooses. */
+    const val COMPUTER_SHARE = 800_000
+    const val FOLLOWED_CAMERA = 400_000
+    /** The small picture ([VideoBox.SMALL_CAMERA]). At that size an encoder keeps to this in a busy film too, where 480x640 sends a fifth more. */
+    const val SMALL_CAMERA = 50_000
+    const val FOLLOWED_SHARE = 800_000
+
+    /** One stream's: [unasked] before the node has said its limits, [followed] at most once it has. */
+    data class Bits(val unasked: Int, val followed: Int)
+
+    private fun isPhone(platform: ai.ciris.mobile.shared.platform.Platform) =
+        platform == ai.ciris.mobile.shared.platform.Platform.IOS || platform == ai.ciris.mobile.shared.platform.Platform.ANDROID
+
+    fun camera(platform: ai.ciris.mobile.shared.platform.Platform): Int = if (isPhone(platform)) PHONE_CAMERA else COMPUTER_CAMERA
+    fun share(platform: ai.ciris.mobile.shared.platform.Platform): Int = if (isPhone(platform)) PHONE_SHARE else COMPUTER_SHARE
+    fun of(kind: VideoKind, platform: ai.ciris.mobile.shared.platform.Platform): Bits =
+        if (kind.isShare) Bits(share(platform), FOLLOWED_SHARE) else Bits(camera(platform), FOLLOWED_CAMERA)
 }

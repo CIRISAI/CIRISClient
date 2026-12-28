@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2467322 distinct states with this model; TLC
+   The Python explorer reaches 2546762 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -142,7 +142,7 @@ Answer_access ==
     /\ \/ st' = Norm(Norm([st EXCEPT !.r_access = "failed"]))
        \/ \E a \in Answers_access : st' = Norm(Norm([st EXCEPT !.r_access = "ok", !.c_access_step = a.step, !.c_access_device = a.device]))
 
-Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, crowd : {"false", "true"}, line : {"none", "connecting", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused", "reconnecting", "waiting", "new_call_wanted", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait", "talking_muted"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true")) /\ ((a.tiles = "true") \/ (~(a.crowd = "true"))) /\ ((a.line # "reconnecting") \/ (a.tiles = "true")) /\ ((a.line \in {"none", "picture", "stranded", "reconnecting"}) \/ ((a.rung = "none") /\ (a.no_answer = "none")))}
+Answers_call == {a \in [phase : {"refused", "in_call", "left"}, refusal : {"none", "no_key", "other"}, left : {"none", "rejoinable", "final", "no_answer"}, rung : {"none", "ringing", "notified", "declined", "unreachable"}, no_answer : {"none", "declined", "timeout", "unreachable"}, tiles : {"false", "true"}, crowd : {"false", "true"}, line : {"none", "connecting", "stranded", "video_limited", "picture", "departed", "h264_needed", "path_failed", "path_restored", "relaying_for", "paused", "reconnecting", "waiting", "new_call_wanted", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait", "talking_muted", "nobody_can_show", "older_device"}] : ((a.phase = "refused") \/ (a.refusal = "none")) /\ ((a.phase # "refused") \/ (a.refusal # "none")) /\ ((a.phase = "left") \/ (a.left = "none")) /\ ((a.phase # "left") \/ (a.left # "none")) /\ ((a.phase = "in_call") \/ (((a.rung = "none") /\ (~(a.tiles = "true"))) /\ (a.line = "none"))) /\ ((a.phase # "refused") \/ (a.no_answer = "none")) /\ (((a.phase # "in_call") \/ (a.no_answer # "declined")) \/ (a.rung = "declined")) /\ (((a.phase # "in_call") \/ (a.no_answer # "unreachable")) \/ (a.rung = "unreachable")) /\ ((a.line # "paused") \/ (a.tiles = "true")) /\ ((a.tiles = "true") \/ (~(a.crowd = "true"))) /\ ((a.line # "reconnecting") \/ (a.tiles = "true")) /\ ((a.line \in {"none", "picture", "stranded", "reconnecting"}) \/ ((a.rung = "none") /\ (a.no_answer = "none")))}
 
 Answer_call ==
     /\ st.r_call = "pending"
@@ -306,7 +306,7 @@ Press_panel_close ==
 
 Press_more_notices ==
     /\ st.sheet = "none"
-    /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.l_panel # "more")) /\ ((((((st.c_call_line \in {"stranded", "path_failed"}) \/ (st.c_call_line \in {"new_call_wanted", "talking_muted"})) \/ (st.c_call_line \in {"video_limited", "own_withheld", "must_update", "in_other_call", "member_waits", "members_wait", "paused", "path_restored", "departed"})) \/ (st.c_call_line = "h264_needed")) /\ ((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.c_access_device = "audio_only")) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"}))) \/ ((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.c_access_device = "audio_only")) /\ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"}))))
+    /\ ((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.l_panel # "more")) /\ ((((((st.c_call_line \in {"stranded", "path_failed"}) \/ (st.c_call_line \in {"new_call_wanted", "talking_muted"})) \/ (st.c_call_line \in {"video_limited", "nobody_can_show", "own_withheld", "older_device", "must_update", "in_other_call", "member_waits", "members_wait", "paused", "path_restored", "departed"})) \/ (st.c_call_line = "h264_needed")) /\ ((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.c_access_device = "audio_only")) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"}))) \/ ((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.c_access_device = "audio_only")) /\ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"}))))
     /\ TRUE
     /\ st' \in {Norm(Norm(t)) : t \in {Set_panel_more(st)}}
 
@@ -337,6 +337,12 @@ Press_pin ==
 Press_unpin ==
     /\ st.sheet = "none"
     /\ (((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.l_pinned = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(Norm(t)) : t \in {Set_pinned_false(st)}}
+
+Press_show_share ==
+    /\ st.sheet = "none"
+    /\ (((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "picture"))
     /\ TRUE
     /\ st' \in {Norm(Norm(t)) : t \in {Set_pinned_false(st)}}
 
@@ -460,6 +466,7 @@ Next ==
     \/ Press_people_rest
     \/ Press_pin
     \/ Press_unpin
+    \/ Press_show_share
     \/ Press_pin_person
     \/ Press_page_next
     \/ Press_page_back
@@ -573,7 +580,9 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "h264_needed")) /\ ((~(((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"}))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_access_device = "audio_only")) /\ ((~((((st.c_call_line \in {"stranded", "path_failed"}) \/ (st.c_call_line \in {"new_call_wanted", "talking_muted"})) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_call_line = "h264_needed"))) \/ (st.l_panel = "more"))) => st.r_access = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "video_limited")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
+    /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "nobody_can_show")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "own_withheld")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
+    /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "older_device")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "must_update")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "in_other_call")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")
     /\ (((((((st.l_screen = "call") /\ ((st.r_access = "ok") /\ (st.c_access_step = "ready"))) /\ (st.r_call = "ok")) /\ (st.c_call_phase = "in_call")) /\ (st.c_call_line = "member_waits")) /\ ((~((((st.c_access_device = "lacks_audio") \/ ((st.c_access_device = "lacks_video") /\ (st.c_call_line # "video_limited"))) \/ (st.l_shared \in {"refused", "not_known", "stop_unconfirmed"})) \/ (st.c_access_device = "audio_only"))) \/ (st.l_panel = "more"))) => st.r_call = "ok")

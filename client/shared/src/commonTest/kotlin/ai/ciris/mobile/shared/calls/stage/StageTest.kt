@@ -88,20 +88,91 @@ class StageTest {
         assertEquals(StageItem.Person("p002"), stage(input(3).copy(pinned = "p002")).main, "from the grid too")
     }
 
+    /** Three others and two shared screens on the smallest phone: the second screen can be picked, though the strip holds two tiles. */
+    @Test
+    fun whereRoomIsShortTheOtherSharedScreenComesBeforeOnesOwnPicture() {
+        val i = input(3).copy(shares = listOf("s1", "s2"), width = 292f, height = 330f)
+        val s = stage(i)
+        assertEquals(StageItem.Share("s1"), s.main)
+        assertEquals(listOf<StageItem>(StageItem.Share("s2")), s.tiles)
+        assertEquals(3, s.more, "the people are behind the last tile")
+        assertEquals(setOf("s1", "s2"), s.drawn.map { it.id }.toSet(), "and nothing is decoded for them")
+        val other = stage(i.copy(pinned = "s2"))
+        assertEquals(StageItem.Share("s2") to listOf<StageItem>(StageItem.Share("s1")), other.main to other.tiles)
+        // A panel is open on that phone, and the stage is low: two tiles that can be pressed, else one.
+        assertEquals(listOf("s2") to 3, stage(i.copy(height = 119f)).let { t -> t.tiles.map { it.id } to t.more })
+        assertEquals(listOf("s2") to 0, stage(i.copy(height = 100f)).let { t -> t.tiles.map { it.id } to t.more })
+        assertEquals(listOf("me") to 0, stage(i.copy(height = 100f, shares = listOf("s1"))).let { t -> t.tiles.map { it.id } to t.more })
+        // With one shared screen, as ever.
+        assertEquals(listOf<StageItem>(StageItem.Self("me")), stage(i.copy(shares = listOf("s1"))).tiles)
+    }
+
     @Test
     fun aSharedScreenTakesTheLargePlace() {
         val i = input(9).copy(shares = listOf("s1"), speaker = "p007")
         assertEquals(StageItem.Share("s1"), stage(i).main)
         assertEquals(StageItem.Person("p007"), stage(i).tiles.first())
-        val pinned = stage(i.copy(pinned = "p003"))
-        assertEquals(StageItem.Share("s1"), pinned.main)
-        assertEquals(listOf("p003", "p007"), pinned.tiles.take(2).map { it.id }, "the picked person stays beside it")
         val two = stage(i.copy(shares = listOf("s1", "s2")))
-        assertEquals(StageItem.Share("s2"), two.main, "the newest in front")
-        assertEquals(StageItem.Share("s1"), two.tiles.first(), "the other a tile")
+        assertEquals(StageItem.Share("s1"), two.main, "the first in front")
+        assertEquals(StageItem.Share("s2"), two.tiles.first(), "the other a tile")
+        val picked = stage(i.copy(shares = listOf("s1", "s2"), pinned = "s2"))
+        assertEquals(StageItem.Share("s2") to StageItem.Share("s1"), picked.main to picked.tiles.first(), "until it is picked")
+        assertEquals(StageItem.Share("s1"), stage(i.copy(shares = listOf("s1"), pinned = "s2")).main, "and when the picked one ends the other is there")
         // One other person and a share: their picture and one's own are both small.
         assertEquals(listOf("p001", "me"), stage(input(1).copy(shares = listOf("s1"))).tiles.map { it.id })
         assertNull(stage(input(3).copy(shares = emptyList())).main, "when it ends the grid is back")
+    }
+
+    /** Every number of others and size, with one shared screen and with two. */
+    private fun walkShared(check: (String, StageInput) -> Unit) {
+        for ((name, size) in sizes + ("smallest phone" to (292f to 330f))) for (n in counts) for (k in 1..2)
+            check("$n others, $k shared, $name", input(n, size).copy(shares = (1..k).map { "s$it" }, speaker = "p001"))
+    }
+
+    @Test
+    fun aPickWinsOverASharedScreenWhichIsThenTheFirstTile() = walkShared { what, i ->
+        for (a in Arrangement.entries) for (who in listOf(i.others.last(), "me")) {
+            val s = stage(i.copy(pinned = who, arrangement = a))
+            assertEquals(who, s.main?.id, "$what, $a: the one picked")
+            assertEquals(StageItem.Share("s1"), s.tiles.first(), "$what, $a: what is shared can be pressed")
+            assertEquals(s.drawn.size, s.drawn.map { it.id }.toSet().size, "$what, $a: twice")
+            // Nobody jumps when it begins later, and pressing it gives it the place.
+            assertEquals(s.main, stage(i.copy(pinned = who, arrangement = a, shares = emptyList())).main, "$what, $a")
+            assertEquals(StageItem.Share("s1"), stage(i.copy(pinned = "s1", arrangement = a)).main, "$what, $a: pressed")
+            if (a != Arrangement.EVERYONE) for (gone in listOf(null, "gone"))
+                assertEquals(StageItem.Share("s1"), stage(i.copy(pinned = gone, arrangement = a)).main, "$what, $a: let go, or left")
+        }
+    }
+
+    @Test
+    fun everyoneHoldsWithASharedScreenWhichStandsFirst() = walkShared { what, i ->
+        val e = i.copy(arrangement = Arrangement.EVERYONE)
+        val pages = (0 until stage(e).pages).map { stage(e.copy(page = it)) }
+        for (p in pages) assertNull(p.main, what)
+        val first = pages.first().tiles
+        if (first.size > 1) {
+            assertEquals(StageItem.Self("me"), first.last(), what)
+            assertEquals(i.shares, pages.flatMap { it.tiles }.filter { it != StageItem.Self("me") }.take(i.shares.size).map { it.id }, what)
+        }
+        val seen = pages.flatMap { it.tiles }
+        assertEquals((i.shares + i.others + "me").sorted(), seen.map { it.id }.sorted(), "$what: each once")
+        assertEquals(StageItem.Share("s1"), first.first(), what)
+        assertEquals(first.count { it is StageItem.Person }, firstPageOthers(e), what)
+    }
+
+    /** Four people and a shared screen on a phone: all of them at once. */
+    @Test
+    fun aPhoneShowsFourPeopleAndTheSharedScreenTogether() {
+        val s = stage(input(3, sizes.getValue("phone upright")).copy(shares = listOf("s1"), arrangement = Arrangement.EVERYONE))
+        assertEquals(listOf("s1", "p001", "p002", "p003", "me"), s.tiles.map { it.id })
+        assertEquals(1 to 0, s.pages to s.more)
+    }
+
+    /** One other person, picked, and two shared screens on the smallest phone: no place is kept for a count of nobody. */
+    @Test
+    fun whereNobodyIsHiddenNoPlaceIsKeptForTheCount() {
+        val s = stage(input(1, 292f to 330f).copy(shares = listOf("s1", "s2"), pinned = "p001"))
+        assertEquals(listOf("s1", "s2") to 0, s.tiles.map { it.id } to s.more)
     }
 
     @Test

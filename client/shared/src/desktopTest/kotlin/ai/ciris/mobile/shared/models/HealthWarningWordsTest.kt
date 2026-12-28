@@ -15,15 +15,17 @@ class HealthWarningWordsTest {
     private val english: (String) -> String = { FirstRunKit.english.getString(it) }
 
     @Test
-    fun aKnownCodeIsSaidInTheAppsWordsAndAnUnknownOneInItsOwn() {
-        assertEquals(12, WARNINGS_WITH_WORDS.size)
+    fun aKnownCodeIsSaidInTheAppsWordsAndAnUnknownOneIsSaidToBeOne() {
+        assertEquals(13, WARNINGS_WITH_WORDS.size)
         for (code in WARNINGS_WITH_WORDS) {
             val said = SystemWarning(code, "English for a log").says(english)
             assertTrue(said != "English for a log" && !said.startsWith("mobile."), "$code: $said")
         }
         assertEquals("This device's disk is almost full: less than 200 MB are free.", SystemWarning("disk_almost_full", "x").says(english))
         // About its AI provider it writes in the person's language already, and names it.
-        for (code in listOf("llm_key_rejected", "no_llm_provider", "something_new")) assertEquals("its own", SystemWarning(code, "its own").says(english))
+        for (code in listOf("llm_key_rejected", "no_llm_provider")) assertEquals("its own", SystemWarning(code, "its own").says(english))
+        assertEquals("This device's disk is very slow right now, so CIRIS answers late.", SystemWarning("io_stall", "fsync took 4 s").says(english))
+        assertEquals("This device reports something this app has no words for yet (something_new).", SystemWarning("something_new", "Traceback: x").says(english))
     }
 
     @Test

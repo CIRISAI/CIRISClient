@@ -38,7 +38,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,7 +93,8 @@ fun IncomingCallBanner(
     // The sound and the system's notice: RingAlerts decides, the platform plays. The test
     // runner's sound is silent and it sends nothing to the system.
     val ringAlerts = alerts ?: remember {
-        if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) RingAlerts(QuietRingSound, RingNotifier.None)
+        // A run on a real device that asked for the real ones rings too: on an iPhone the ring has the call's own engine first.
+        if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled() && !ai.ciris.mobile.shared.calls.media.platformCallMediaDevices().realInTest) RingAlerts(QuietRingSound, RingNotifier.None)
         else RingAlerts(platformRingSound(scope), platformRingNotifier(), ::platformAppInFront)
     }
     val someone = localizedString("mobile.call_someone")

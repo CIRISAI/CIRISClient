@@ -16,6 +16,7 @@ import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.QrCode
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
+import ai.ciris.mobile.shared.ui.primitives.oneAfterTheOther
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import ai.ciris.mobile.shared.viewmodels.ContactCodeNodes
 import ai.ciris.mobile.shared.viewmodels.ContactCodeState
@@ -32,7 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
+import ai.ciris.mobile.shared.ui.primitives.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -245,13 +246,13 @@ private fun Populated(
         )
     }
     Spacer(Modifier.height(6.dp))
-    val included = includedSentence(code.includedNodes.map { nameOf(it.keyId) })
+    val included = includedSentence(code.includedNodes.map { nameOf(it.keyId) }, listed = code.availableNodes.any { it.announced })
     Text(included, style = type.body, color = t.ink, modifier = Modifier.testable(PeopleTags.CODE_INCLUDED, included))
     if (code.nodesWithoutTransport.isNotEmpty()) {
         Text(
             localizedString(
                 "mobile.contact_code_without_transport", "devices",
-                code.nodesWithoutTransport.joinToString(", ") { nameOf(it) },
+                oneAfterTheOther(code.nodesWithoutTransport.map { nameOf(it) }),
             ),
             style = type.body, color = t.dim,
         )
@@ -289,18 +290,20 @@ private fun Populated(
             ))
         }
     }
+    // How the devices offered stand (CSD-092 §2). "Only reachable devices can go in" is false once one that isn't listed can.
+    // The only one a node offers unlisted is itself.
+    val note = localizedString(if (code.availableNodes.all { it.announced }) "mobile.contact_code_private_note" else "mobile.contact_code_unlisted_note")
     Spacer(Modifier.height(6.dp))
-    val note = localizedString("mobile.contact_code_private_note")
     Text(note, style = type.body, color = t.dim, modifier = Modifier.testable(PeopleTags.CODE_PRIVATE_NOTE, note))
 }
 
-/** "This code includes 2 devices: Phone, Laptop." — read back from the node, not the picker. */
+/** "This code includes 2 devices: Phone, Laptop." — read back from the node, not the picker. [listed]: a device of theirs is in the directory. */
 @Composable
-private fun includedSentence(names: List<String>): String = when (names.size) {
-    0 -> localizedString("mobile.contact_code_included_none")
+private fun includedSentence(names: List<String>, listed: Boolean): String = when (names.size) {
+    0 -> localizedString(if (listed) "mobile.contact_code_included_none" else "mobile.contact_code_included_none_unlisted")
     1 -> localizedString("mobile.contact_code_included_one", "device", names.single())
     else -> localizedString(
         "mobile.contact_code_included_many",
-        mapOf("count" to names.size.toString(), "devices" to names.joinToString(", ")),
+        mapOf("count" to names.size.toString(), "devices" to oneAfterTheOther(names)),
     )
 }

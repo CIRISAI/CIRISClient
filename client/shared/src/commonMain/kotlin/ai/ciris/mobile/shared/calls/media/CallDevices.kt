@@ -18,6 +18,12 @@ interface CallMediaDevices {
      * screen then keeps its general line, and never guesses a reason (CIRISClient#633).
      */
     val cameraFailure: MediaOpenFailure? get() = null
+
+    /** What the sound does behind the counting of what arrives; null where this platform does not say, or no call has sound. */
+    fun sound(): SoundFacts? = null
+
+    /** Test mode only: a run on a real device asked for its real microphone, camera and ring (`CIRIS_TEST_REAL_MEDIA=1`). */
+    val realInTest: Boolean get() = false
 }
 
 /** Why a device that is there did not open, as far as the platform's own error tells. */
@@ -41,13 +47,19 @@ expect fun platformCallMediaDevices(): CallMediaDevices
  * sent instead, through the same pipeline. A supplied file that cannot be read is
  * refused, and this device then has no camera or microphone (the call says so),
  * never the pattern or the tone in its place.
+ *
+ * SO A CALL IN TEST MODE SAYS NOTHING ABOUT THE MICROPHONE OR THE CAMERA. An iPhone without sound either way passed every
+ * such run until 2026-12-26. A run on a real device asks for the real ones: [CallMediaDevices.realInTest].
  */
 class TestModeDevices(
     private val real: CallMediaDevices,
     private val scope: kotlinx.coroutines.CoroutineScope,
     private val supplied: SuppliedMedia = SuppliedMedia.shared,
 ) : CallMediaDevices {
-    override suspend fun microphone(): AudioSource? = when (val s = supplied.microphone(scope)) {
+    override fun sound(): SoundFacts? = real.sound()
+    override val cameraFailure: MediaOpenFailure? get() = if (real.realInTest) real.cameraFailure else null
+
+    override suspend fun microphone(): AudioSource? = if (real.realInTest) real.microphone() else when (val s = supplied.microphone(scope)) {
         Supply.None -> ToneSource(scope)
         is Supply.Ready -> s.source
         is Supply.Refused -> null
@@ -55,8 +67,10 @@ class TestModeDevices(
 
     override fun speaker(): AudioSink? = real.speaker()
 
-    override suspend fun camera(): VideoSource? =
-        when (val s = supplied.video(SuppliedKind.CAMERA, scope, SuppliedMedia.CAMERA_MAX_W, SuppliedMedia.CAMERA_MAX_H)) {
+    override suspend fun camera(): VideoSource? = if (real.realInTest) real.camera() else
+        // Where this device can send large pictures the clip comes at its own size, as a camera would, and the call makes it fit.
+        when (val s = if (largeVideoCodecs().isEmpty()) supplied.video(SuppliedKind.CAMERA, scope, SuppliedMedia.CAMERA_MAX_W, SuppliedMedia.CAMERA_MAX_H)
+        else supplied.video(SuppliedKind.CAMERA, scope, VideoStep.P2160.longSide, VideoStep.P2160.lines)) {
             Supply.None -> TestPatternSource(scope)
             is Supply.Ready -> s.source
             is Supply.Refused -> null

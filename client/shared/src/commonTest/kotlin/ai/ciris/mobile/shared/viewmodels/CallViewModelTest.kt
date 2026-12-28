@@ -81,6 +81,8 @@ class CallViewModelTest {
         val lit get() = stops == 0
         override fun start(onFrame: (VideoFrame) -> Unit) { this.onFrame = onFrame; everStarted = true }
         override fun stop() { onFrame = null; stops++ }
+        var ended: (() -> Unit)? = null
+        override fun whenEnded(ended: () -> Unit) { this.ended = ended }
         /** At the size the call opens the encoder at, so the encoder is not reopened. */
         fun deliver() = onFrame!!(VideoFrame(640, 480, ByteArray(640 * 480), ByteArray(640 * 480 / 4), ByteArray(640 * 480 / 4), 0))
     }
@@ -129,6 +131,8 @@ class CallViewModelTest {
         )
         val devices = FakeDevices()
         val encoded = mutableListOf<String>()
+        /** What each encoder was asked for, in bits per second. */
+        val asked = mutableListOf<Int>()
         /** What this machine can encode right now; null is "nothing". */
         var codec: Int? = CallVideoCodec.AV1_SVC
         val vm = CallViewModel(
@@ -136,8 +140,9 @@ class CallViewModelTest {
             transport = { transport },
             devices = devices,
             h264 = h264,
-            newEncoder = { _, _, _, _ -> codec?.let { FakeEncoder(it, encoded) } },
+            newEncoder = { _, _, _, bits -> asked += bits; codec?.let { FakeEncoder(it, encoded) } },
             scope = scope.backgroundScope,
+            clock = { scope.testScheduler.currentTime },
         )
         suspend fun say(json: String) = transport.socket.inbox.send(CallSocketMessage.Text(json))
         val sentCodecs get() = transport.socket.sent.map { CallFrames.decodeOutgoing(it).codecId }
@@ -149,12 +154,73 @@ class CallViewModelTest {
             "video_allowed":false,"video_max_people":2}"""
         const val READY = """{"type":"ready","frame_budget_bytes":244,"fragmenting":true}"""
         const val OTHER_CALL = """{"call_id":"c2","stream_id":"s2","epoch":1,"frame_budget_bytes":244,"attendees":["bob"],"already_joined":true}"""
+        const val LIMITS = """{"type":"video_limits","large_frames":true,"frame_budget_bytes":8388608,"target_bps":null,"path":"local"}"""
         const val LEG_UP = """{"type":"leg_up","member":"alice","node":"node-a","path":"direct","opened_ms":40}"""
         const val LEG_UP_OTHER = """{"type":"leg_up","member":"bob","node":"node-b","path":"forwarded","opened_ms":900}"""
         const val REPLACED = """{"type":"call_replaced","call_id":"c2","why":"both_called"}"""
         const val HUNG_UP = """{"type":"call_ended","ended":"hung_up","reason_id":"call.end.hung_up"}"""
         const val TOO_MANY = """{"type":"video_allowed","allowed":false,"people":3,"max_people":2,"reason_id":"call.video_two_people_only"}"""
         const val TWO_AGAIN = """{"type":"video_allowed","allowed":true,"people":2,"max_people":2,"reason_id":"call.video_two_people_only"}"""
+    }
+
+    /** The targets stand in one place ([ai.ciris.mobile.shared.calls.media.CallBitrate]); a number of its own here would not follow it. */
+    @Test fun theCameraAndAShareAreAskedForThisPlatformsBitrate() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent(); r.say(READY); runCurrent(); r.devices.opened[0].deliver()
+        val here = ai.ciris.mobile.shared.platform.getPlatform()
+        val rates = ai.ciris.mobile.shared.calls.media.CallBitrate
+        assertTrue(r.asked.isNotEmpty() && r.asked.all { it == rates.camera(here) }, "the camera asked for ${r.asked}, wanted ${rates.camera(here)}")
+        // Server 0.7.9 on a line of 0.6 Mbit/s: 150 from one device stays whole, 200 silences both.
+        for (p in ai.ciris.mobile.shared.platform.Platform.entries) assertTrue(rates.camera(p) <= 150_000, "$p's camera leaves the voice its room")
+    }
+
+    /** Through the call itself: the node's first `video_limits`, an older device in the call, and a call that is replaced (a new socket). */
+    @Test fun theCameraIsAskedForMoreOnlyOnceTheNodeHasSaidItsLimits() = runTest {
+        val r = Rig(this)
+        val few = ai.ciris.mobile.shared.calls.media.CallBitrate.camera(ai.ciris.mobile.shared.platform.getPlatform())
+        r.vm.join(video = true); runCurrent(); r.say(READY); runCurrent()
+        fun asked(): Int { r.devices.opened.last().deliver(); return r.asked.last() }
+        assertEquals(few, asked())
+        r.say(LIMITS); runCurrent()
+        assertEquals(400_000, asked())
+        r.say("""{"type":"member_older","member":"alice","node":"node-a","older":true,"what":["joins_out_of_turn"]}"""); runCurrent()
+        assertEquals(400_000, asked(), "that word is for the notice alone")
+        r.say(LIMITS.replace("true", "false")); runCurrent()
+        assertEquals(400_000, asked(), "somebody may have joined, and be new")
+        advanceTimeBy(2_100); runCurrent()
+        assertEquals(few, asked())
+        r.say(LIMITS); runCurrent()
+        assertEquals(400_000, asked())
+        r.transport.next = CallJoinAnswer.parse(kotlinx.serialization.json.Json.parseToJsonElement(OTHER_CALL) as kotlinx.serialization.json.JsonObject)
+        r.transport.nowIn = "c2"
+        r.say(REPLACED); runCurrent(); r.say(HUNG_UP); advanceTimeBy(1_000); runCurrent(); r.say(READY); runCurrent()
+        assertTrue(r.transport.sockets.size > 1, "a new socket")
+        assertEquals(few, asked())
+    }
+
+    /** Whatever the reason: the camera is let go and nothing is encoded. Known reasons end by the node's word, an unknown one by a press. */
+    @Test fun anyRefusalOfVideoStopsItAndAPressAsksOnce() = runTest {
+        for (id in listOf("call.of_tomorrow", "call.video_two_people_only")) {
+            val r = Rig(this)
+            r.vm.join(video = true); runCurrent(); r.say(READY); runCurrent()
+            r.devices.opened[0].deliver()
+            r.say("""{"type":"publish_refused","reason":"frame_over_budget","budget":244}"""); runCurrent()
+            assertEquals(1, r.devices.lit, "one frame was too large, and that is all")
+            val refused = """{"type":"publish_refused","reason":"x","reason_id":"$id","max_people":2}"""
+            r.say(refused); runCurrent()
+            assertEquals(0, r.devices.lit, id)
+            val known = id == "call.video_two_people_only"
+            assertEquals(!known, assertIs<CallState.InCall>(r.vm.state.value).videoAskable, id)
+            r.vm.askForVideo(); runCurrent()
+            assertEquals(if (known) 0 else 1, r.devices.lit, "$id: a press asks again only where nothing else would")
+            if (known) continue
+            r.devices.opened.last().deliver()
+            assertEquals("key", r.encoded.last(), "the question is a picture")
+            r.say(refused); runCurrent()
+            assertEquals(0, r.devices.lit, "no once more")
+            advanceTimeBy(60_000); runCurrent()
+            assertEquals(0, r.devices.lit, "and nobody asks but the person")
+        }
     }
 
     @Test fun theCameraIsHeldOnlyWhileThePersonHasItOnInAVideoCall() = runTest {
@@ -199,6 +265,42 @@ class CallViewModelTest {
         r.vm.leave(); runCurrent()
         assertEquals(0, r.devices.lit, "leaving releases the camera")
         assertTrue(r.devices.opened.all { it.stops == 1 }, "each opening is closed once")
+    }
+
+    /** An iPhone that is locked, or shows another app (CSD-134 §2): iOS stops the camera, the call goes on. */
+    @Test fun awayTheCameraRestsAndComesBackOnlyIfItWasOn() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent(); r.say(READY); runCurrent()
+        r.vm.setMuted(true)
+        r.vm.cameraResting = true; runCurrent()
+        assertEquals(0, r.devices.lit, "the camera is let go")
+        assertIs<CallState.InCall>(r.vm.state.value)
+        assertEquals(0, r.transport.leaves)
+        assertFalse(r.vm.cameraOff.value, "the person did not turn it off, and nothing says so")
+        assertTrue(r.vm.muted.value, "a muted microphone stays muted")
+        r.vm.cameraResting = false; runCurrent()
+        assertEquals(1, r.devices.lit, "back, and it goes on by itself")
+        assertTrue(r.vm.muted.value)
+        r.encoded.clear(); r.devices.opened.last().deliver()
+        assertEquals("key", r.encoded.first(), "with a picture the others can start from")
+        // Turned off by the person: coming back does not turn it on.
+        r.vm.setCameraOff(true); runCurrent()
+        r.vm.cameraResting = true; runCurrent(); r.vm.cameraResting = false; runCurrent()
+        assertEquals(0, r.devices.lit)
+        // The call ends while the app is away: nothing opens on coming back.
+        r.vm.setCameraOff(false); runCurrent()
+        r.vm.cameraResting = true; runCurrent()
+        r.say(HUNG_UP); runCurrent()
+        val opened = r.devices.opened.size
+        r.vm.cameraResting = false; runCurrent()
+        assertEquals(opened, r.devices.opened.size, "a call that is over opened the camera")
+    }
+
+    @Test fun aVoiceCallThatWasAwayOpensNoCamera() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = false); runCurrent(); r.say(READY); runCurrent()
+        r.vm.cameraResting = true; runCurrent(); r.vm.cameraResting = false; runCurrent()
+        assertEquals(0, r.devices.asked)
     }
 
     @Test fun aCallOverTheLimitDoesNotOpenTheCameraUntilItIsAllowed() = runTest {
@@ -359,6 +461,62 @@ class CallViewModelTest {
         assertEquals(2, starts, "Try again starts the microphone again")
         assertFalse(r.vm.microphoneFailed.value)
         assertFalse(r.vm.audioUnavailable.value)
+        r.vm.leave(); runCurrent()
+    }
+
+    /**
+     * An iPhone's microphone was open and gave nothing for a whole call, and the node heard "mic_on" (2026-12-26). It is told to the
+     * person, and taken back when it gives again. A microphone that does not promise a piece every 20 ms is not judged.
+     */
+    @Test fun aMicrophoneThatIsOpenAndGivesNothingIsTold() = runTest {
+        if (!ai.ciris.mobile.shared.calls.media.opusAvailable) return@runTest
+        for (steady in listOf(true, false)) {
+            val r = Rig(this)
+            var give: ((ShortArray) -> Unit)? = null
+            r.devices.mic = object : AudioSource {
+                override val steady = steady
+                override fun start(onFrame: (ShortArray) -> Unit) { give = onFrame }
+                override fun stop() { give = null }
+            }
+            r.devices.sink = object : AudioSink {
+                override fun play(publisher: String, pcm: ShortArray) = Unit
+                override fun remove(publisher: String) = Unit
+                override fun stop() = Unit
+            }
+            r.vm.join(video = false); runCurrent(); r.say(READY); runCurrent()
+            r.vm.setMuted(true) // a muted microphone gives its pieces all the same
+            suspend fun seconds(n: Int, gives: Boolean) = repeat(n) { if (gives) give!!(ShortArray(960)); testScheduler.advanceTimeBy(1_000); runCurrent() }
+            seconds(5, gives = true)
+            assertFalse(r.vm.microphoneFailed.value, "steady=$steady: it gives, though the person is muted")
+            seconds(4, gives = false)
+            assertEquals(steady, r.vm.microphoneFailed.value, "steady=$steady")
+            assertEquals(steady, r.vm.audioUnavailable.value, "steady=$steady")
+            seconds(2, gives = true)
+            assertFalse(r.vm.microphoneFailed.value, "it gives again")
+            assertFalse(r.vm.audioUnavailable.value)
+            r.vm.leave(); runCurrent()
+        }
+    }
+
+    /** Nobody may think they are seen when they aren't: a camera that stopped by itself takes the person's own picture with it. */
+    @Test fun aCameraThatStopsDuringTheCallIsClosedAndSaid() = runTest {
+        val r = Rig(this)
+        r.vm.join(video = true); runCurrent(); r.say(READY); runCurrent()
+        val first = r.devices.opened[0]
+        first.deliver(); runCurrent()
+        assertTrue(r.vm.selfPicture.value != null)
+        first.ended!!(); runCurrent()
+        assertEquals(0, r.devices.lit)
+        assertEquals(null, r.vm.selfPicture.value, "no picture that stands still")
+        assertTrue(r.vm.videoUnavailable.value)
+        assertEquals(ai.ciris.mobile.shared.calls.media.MediaOpenFailure.NOT_STARTED, r.vm.cameraFailure.value)
+        r.say(LEG_UP); runCurrent()
+        assertEquals(1, r.devices.asked, "it is not opened again by itself")
+        r.vm.retryCamera(); runCurrent()
+        assertEquals(1, r.devices.lit)
+        assertFalse(r.vm.videoUnavailable.value)
+        first.ended!!(); runCurrent()
+        assertEquals(1, r.devices.lit, "what the first one says late is not about the second")
         r.vm.leave(); runCurrent()
     }
 

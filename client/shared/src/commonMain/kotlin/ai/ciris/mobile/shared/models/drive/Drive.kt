@@ -104,6 +104,8 @@ data class DriveEntry(
      * as sent. Null where no rule fixes it (a 0.5 listing).
      */
     @kotlinx.serialization.Transient val rowDimension: String? = null,
+    /** 0.7.10: the picture's size where the row says it ([V62FileRow.picture]). */
+    @kotlinx.serialization.Transient val picture: PictureInfo? = null,
 ) {
     val byteState: ByteState get() = ByteState.of(bytes)
 

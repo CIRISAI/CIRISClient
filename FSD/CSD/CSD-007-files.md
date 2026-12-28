@@ -156,6 +156,18 @@ applies the node's own predicate from `read_notes`: an unnamed `text/plain`
 row in the self room is a note, and Files leaves it out
 (`DriveEntry.isNote`). A named `.txt` stays a file.
 
+**A file of one's own stands in two places** (the owner, 2026-12-25): here under "Just
+me", and in Notes to self in its order among the notes (CSD-008 §1), whichever of the
+two it was put in from. It is one row of the person's own room and not a copy, so
+Remove in one place removes it in both. The question says so
+(`txt_files_remove_both`), here as there. A note is in Notes to self alone.
+
+**A file over 1 MB in "Just me"** goes by the room's own route,
+`POST /v1/chat/{room}/files`: `POST /v1/files` reads no body over 2 MB on server
+0.7.9 and answers 413 with no reason id. The room is `self_rooms` of
+`GET /v1/drive?cohort=self`; where there is none yet, an empty file founds it and is
+refused (400 `files.empty`), which leaves nothing in the room (CSD-008 §3).
+
 ```yaml csd:states
 populated: {tag: files_list}
 empty:     {tag: files_empty, renders: "Nothing here yet. What you add stays on your own devices. To share a file, attach it in a chat. (family: This household has no files yet; community: No files in your groups yet.)"}
@@ -319,16 +331,17 @@ every file this card refuses, and what the opener sees is decided here alone. Th
 is why every refusal on this sheet has to say what was found. The differences are
 listed for CIRISServer in open question 14.
 
-**Which pictures preview today: none, on any platform (CIRISClient#475).** The
-ruling says a picture is always shown, and this is where the code does not yet do
-it (§6: `picture-not-drawn`). The
+**Which pictures preview today: none on a released node, on any platform (CIRISClient#475).** The
+ruling says a picture is always shown. From CIRISServer 0.7.10 on the sheet shows the node's own copy (`media_file_picture`, the `display` size), or says that none can be made. The
 client has no path that decodes a received image: not the platform's decoder, not
 a library, on Android, iOS, desktop or web. That is the rule, not an omission. A
 Tier A picture is drawn only from bytes the person's own node re-encoded with a
 memory-safe decoder (CC 5.3.2.12: "every client renders only bytes the node's safe
 encoder produced"; "Decoders for every Tier-A format MUST be memory-safe"). On 0.6
-no node makes such a copy (§3.1), so there is nothing to draw and nothing to wait
-for. Text is the one thing previewed (`text/plain`, on every platform). Through
+no released node makes such a copy (§3.1), so there is nothing to draw and nothing to wait
+for. CIRISServer 0.7.10 will (CIRISServer#1004: `GET /v1/chat/{room}/files/{id}/rendition`, `renditions: true` in its media
+policy). The chat draws it (CSD-091 section 2.6), and so does this sheet, by the same means (`ChatPictures`): it asks by the room the
+file is in. Not yet seen on a real node for a file of the person's own room. Text is the one thing previewed (`text/plain`, on every platform). Through
 0.6.11 the sheet said "Previews of image/png come from a safe copy that this device
 makes first. This device can't do that yet.", which the owner read as a fault in
 the phone. It now says "image/png files can't be previewed yet. A preview is drawn
@@ -771,7 +784,7 @@ instances:
       refused:   "file = ok and file.outcome = refused"
       waiting:   "file = ok and file.outcome = waiting"
       populated: opened
-    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: [state_files_file__refused, file_too_large], waiting: file_awaiting_key, populated: [file_preview_text, file_not_rendered]}
+    was: {root: sheet_file, loading: file_opening, error: [file_not_opened, file_unreadable], refused: [state_files_file__refused, file_too_large], waiting: file_awaiting_key, populated: [file_preview_text, file_not_rendered, media_file_picture]}
     was_why: "the sheet draws a failed open and bytes that do not hash to the digest (file_unreadable) as two tags; both are a read that could not be used, so the model has one error state. A file over the whole-read cap has a tag of its own beside the other refusals, for its size"
   - {id: digest, primitive: FieldRow, of: file, present: opened, was: [file_digest_verified, file_digest_not_sent], was_why: "the sheet drew one tag for a matching digest and another for none sent; the model has one line whose words follow file.digest"}
   - {id: policy, primitive: FieldRow, of: file, present: "opened and file.builtin", was: file_policy_builtin}
@@ -876,6 +889,8 @@ view:
   - {id: withdraw_result, primitive: FieldRow, present: "withdraw_result != none", was: dialog_file_act_result}
   # What the sheet says before the press: what withdraw_effect.file says of the contents, and what is left alone.
   - {id: withdraw_contents, primitive: FieldRow, present: withdraw_sheet}
+  # Of one's own ("Just me"): it stands in Notes to self too, and goes from both.
+  - {id: remove_both, primitive: FieldRow, present: withdraw_sheet}
   - {id: withdraw_own_copy, primitive: FieldRow, present: withdraw_sheet}
   - id: withdraw_sheet
     primitive: ConfirmSheet
@@ -1175,13 +1190,6 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
-- id: picture-not-drawn
-  card: 'a received PNG or JPEG is always shown (the owner''s ruling of 2026-12-14, CIRISClient#474), drawn from the copy CC 5.3.2.12 allows: bytes the person''s own node re-encoded with a memory-safe decoder'
-  code: 'no picture is drawn on any platform: RenderTier answers AwaitingNodeRendition for every Tier A image and the sheet draws a sentence. The client has no decode path, and 0.6 serves no rendition (v0.6.13: media_render has no caller, renditions false). 0.6: pending (CIRISServer), or a ruling on open question 13'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/models/drive/RenderTier.kt
-  open_while: 'else -> Decision\.AwaitingNodeRendition\(sniffed\)'
-  blocked_on: 'CIRISServer#614'
-  decides: 'Eric and CIRISConstitution (open question 13); CIRISServer (the rendition route)'
 - id: receipt-subject-not-served
   card: 'the receipt says who a file is about, from the row''s subject_key_ids (CSD-006; section 3.3)'
   code: 'no node sends subject_key_ids on a file row (v0.7.1 file_json has no such member), so fileReceipt names it as not provided and guesses nobody. 0.6: pending (CIRISServer)'
@@ -1266,7 +1274,7 @@ commit that closes it.
     whose decode: "every client renders only bytes the node's safe encoder
     produced", and "Decoders for every Tier-A format MUST be memory-safe". 0.6
     serves no such copy, so the client draws no picture, with or without data
-    after the marker (§6: `picture-not-drawn`). The card does not pick between the
+    after the marker. The card does not pick between the
     ruling and CC: it implements what both allow (the data after the marker never
     blocks, and decides only the save) and leaves the decode to open question 13.
     (b) *CC's recommended row.* For JPEG, PNG and GIF it says "reject bytes after
@@ -1287,7 +1295,7 @@ commit that closes it.
 13. **What makes a received picture visible** (CIRISClient#475). No image is drawn
     in 0.6.11 on any platform. The owner's ruling (2026-12-14) is that a picture is
     always shown; CC 5.3.2.12 allows one way to do it, the node's rendition, and
-    0.6 serves none. So the gap (`picture-not-drawn`) cannot be closed in the
+    0.6 serves none. So it could not be shown by the
     client alone without a ruling on how. The options:
     - **A. The node serves the rendition it can already make.** `media_render::render`
       gets a route on the reader's own node (0.5.255 had `GET /v1/files/{id}/rendition`);
