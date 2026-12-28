@@ -49,6 +49,10 @@ runs:
         # The engine reads a clip back with it too (ciris-harness 0.8.0, capture.py: duration and frame count):
         # HARNESS_FFMPEG is the name the engine looks for, CIRIS_FFMPEG the one this repo's recorders do.
         echo "HARNESS_FFMPEG=$exe" >> "$GITHUB_ENV"
+        # A film is for a viewer: 15 pictures a second (capture_parts.clip_fps), and the first run's school of fish swims
+        # (UxVariants.holdsStill), as docs/filming.md asks at a desk. Stills, which are compared, keep it held.
+        echo "CIRIS_CLIP_FPS=15" >> "$GITHUB_ENV"
+        echo "CIRIS_VARIANT_MOTION=on" >> "$GITHUB_ENV"
 
     # The Android build stages a Python runtime and the §2 wheels from a CIRISAgent checkout; this tree
     # deliberately does not vendor them (client/VENDORING.md §2).
