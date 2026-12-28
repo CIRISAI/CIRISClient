@@ -1,6 +1,7 @@
 # Filming the main paths
 
-Clips of the app for people who have not seen it: the first run, a chat, a group. They are harness runs with
+Clips of the app for people who have not seen it: the first run, a chat, a group. What to film, with which people and
+photographs, and what is usable is `docs/marketing-clips.md`; this page is how. They are harness runs with
 `capture: clips`, so the footage is the app the gate drives, on a real node, and a clip whose run failed is not
 used. The harness films and cuts nothing: it leaves the clip, a cut list and a contact sheet, and editing is
 someone else's job (ciris-harness `capture.py`).
@@ -11,6 +12,7 @@ someone else's job (ciris-harness `capture.py`).
 |---|---|---|
 | `marketing_first_run` | setup from its first screen to Chats, with the AI assistant's item on the left once it answers (CSD-149 §2.2) | the clip itself |
 | `marketing_chat` | Chats as the app opens, the chat with the seeded person, a reply sent | unfilmed, before the clip |
+| `marketing_photos_chat` | four photographs sent in a chat, looked through one by one, and a reply | unfilmed, before the clip |
 | `marketing_group` | People, a group, a member invited | unfilmed, before the clip |
 | `marketing_call` | a video call between two people: the chat, the call, both pictures, the hang-up; from both sides | unfilmed, before the clip |
 | `marketing_photos` | cat photographs shown from one person's screen in a call, and a line about them in the chat after it | unfilmed, before the clip |
@@ -20,7 +22,16 @@ first run to an owned app, unfilmed, then films the journey. The seeded person, 
 typed are the journeys' own (`chat_with_person.yaml`, `group_member_invited.yaml`). The call and the photographs are journeys too, in `video_call.yaml`, and need a second
 app: see "A call, with two people" below.
 
+`testing/gate/film_group.py` films four people in one group, which no spec can: their chat (`--scene chat`), and a video
+call with a shared screen (`--scene call`).
+
 ## Filming on a runner
+
+**The released app, on Linux and Windows:** `.github/workflows/film.yml` (`gh workflow run film.yml`, or a push to a
+`film/` branch). It installs the app and the node from PyPI, films each scene in a job of its own and keeps the clips as
+artifacts. A call of four is too much for a runner's four processors, so that scene is filmed at a desk.
+
+**Android, and a first run with the AI assistant:** the harness.
 
 ```sh
 gh workflow run harness-five-platform.yml -f spec=marketing_first_run -f model=mock:llm -f platforms=linux \
@@ -41,7 +52,9 @@ gh workflow run harness-five-platform.yml -f spec=marketing_first_run -f model=m
 |---|---|---|
 | spec | `pace: {step_s, end_s}` | seconds held after each step the person takes, and on the screen the run ends on, so a viewer can follow and the end is not a cut. Held only when the run films |
 | spec, device | `display_name` | the name the app shows for its owner, in test mode only (Me, the owner's own messages): `TestDisplayName`. Never sent to the node |
-| desk | `CIRIS_CLIP_FPS` | the desktop recorder's rate, 1 to 30. A runner's dispatch does not carry it |
+| desk, `film.yml` | `CIRIS_CLIP_FPS` | the desktop recorder's rate, 1 to 30. The harness's dispatch does not carry it |
+| desk, `film.yml` | `CIRIS_FILM_SCALE` | how many pixels a point is: `2` films the window at 2400 × 1600 |
+| desk, `film.yml` | `CIRIS_FILM_ONE_SIDE` | films the caller only, on a machine too small to film two windows of a call |
 
 The school of fish in the first run's band is held still in test mode, so two runs of one build take the same
 stills (`UxVariants.holdsStill`). A clip is better with it swimming, and `CIRIS_VARIANT_MOTION=on` lets it swim:
@@ -121,8 +134,4 @@ runs on after the hang-up, so cut both ends: after it, their app says "Someone l
 
 What does not film yet:
 
-- **A photograph in a chat.** The app draws no picture that was sent: it is a line with the file's name, on every
-  platform (CSD-007, CIRISClient#475). That is why the cats are on a shared screen. When a chat draws pictures, film it
-  there.
-- **These two scenes on a phone, or on a runner.** The second app is a desktop app, and only a desktop leg has one to
-  start. A desktop runner has the parts, and no run has tried it.
+- **A call on a phone.** The second app is a desktop app, and only a desktop leg has one to start.
