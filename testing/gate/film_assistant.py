@@ -99,14 +99,14 @@ class Scene:
         # The app asks the system to open the sign-in page. Here that is this scene's own browser window.
         shims = self.work / "bin"
         shims.mkdir(parents=True)
-        (shims / "xdg-open").write_text(f'#!/bin/sh\nprintf "%s" "$1" > "{self.asked}.new" && mv "{self.asked}.new" "{self.asked}"\n')
+        (shims / "xdg-open").write_text(f'#!/bin/sh\nprintf "%s" "$1" > "{self.asked}.new" && mv "{self.asked}.new" "{self.asked}"\n', encoding="utf-8")
         (shims / "xdg-open").chmod(0o755)
         apps = Path.home() / ".local/share/applications"
         apps.mkdir(parents=True, exist_ok=True)
         (apps / "film-browser.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Film\nExec={shims}/xdg-open %u\n"
-                                                   "MimeType=x-scheme-handler/http;x-scheme-handler/https;\n")
+                                                   "MimeType=x-scheme-handler/http;x-scheme-handler/https;\n", encoding="utf-8")
         (apps / "mimeapps.list").write_text("[Default Applications]\nx-scheme-handler/http=film-browser.desktop\n"
-                                            "x-scheme-handler/https=film-browser.desktop\n")
+                                            "x-scheme-handler/https=film-browser.desktop\n", encoding="utf-8")
         os.environ["PATH"] = f"{shims}{os.pathsep}{os.environ['PATH']}"
 
     def assistant_up(self) -> None:
@@ -144,7 +144,7 @@ class Scene:
             rc = subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, timeout=900,
                                 env={**os.environ, "HARNESS_MODEL": self.model, "HARNESS_CARD_MODE": "agent", "PYTHONPATH": str(ROOT)}).returncode
         if rc:
-            raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace')[-1500:]}")
+            raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace', encoding="utf-8")[-1500:]}")
         if self.has("btn_direct_connect_not_now"):
             self.drv.click("btn_direct_connect_not_now")
         until("the app after setup", lambda: self.has("destination_more"), 90)
@@ -157,7 +157,7 @@ class Scene:
         prefs = self.work / "browser" / "Default"
         prefs.mkdir(parents=True)       # no "Save password?" over the lamp
         (prefs / "Preferences").write_text(json.dumps({"credentials_enable_service": False,
-                                                       "profile": {"password_manager_enabled": False, "password_manager_leak_detection": False}}))
+                                                       "profile": {"password_manager_enabled": False, "password_manager_leak_detection": False}}), encoding="utf-8")
         w = SCREEN[0] - APP_W
         self.context = self.play.chromium.launch_persistent_context(
             str(self.work / "browser"), channel="chrome", chromium_sandbox=True, headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
@@ -250,7 +250,7 @@ class Scene:
             self.tap("btn_submit_manual_url")
         self.asked.unlink(missing_ok=True)
         self.tap("btn_oauth_sign_in")
-        url = until("the sign-in page asked for", lambda: self.asked.exists() and self.asked.read_text(), 60)
+        url = until("the sign-in page asked for", lambda: self.asked.exists() and self.asked.read_text(encoding="utf-8"), 60)
         self.mark("sign in")
         self.sign_in(url)
         time.sleep(2.5)
@@ -308,7 +308,7 @@ class Scene:
                 raise FilmFailed("the assistant did not say what the thermometer says")
         except FilmFailed:
             self.mark(f"no answer seen {name}")
-        (self.out / f"tree-{name}.json").write_text(json.dumps([{"tag": e.test_tag, "text": e.text} for e in self.drv.tree()], indent=1))
+        (self.out / f"tree-{name}.json").write_text(json.dumps([{"tag": e.test_tag, "text": e.text} for e in self.drv.tree()], indent=1), encoding="utf-8")
         time.sleep(5)
 
     def run(self) -> None:
@@ -338,7 +338,7 @@ class Scene:
         """The harness's own check, off camera and over the assistant's API."""
         chat = smart_home.Assistant(AGENT, OWNER, self.password)
         rec = smart_home.check(self.home, chat, mock=self.model.startswith("mock"), fresh=self.fresh)
-        (self.out / "smart-home.json").write_text(json.dumps(rec, indent=1))
+        (self.out / "smart-home.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
         for row in rec["asks"]:
             say(f"check {row['ask']}: {row['verdict']}, {row['detail']}; it said: {row['said'][:200]}")
         if rec["verdict"] != "pass":
@@ -354,8 +354,8 @@ class Scene:
 
     def down(self) -> None:
         self.stop_filming()
-        (self.out / "marks.json").write_text(json.dumps({"model": self.model, "marks": self.marks}, indent=1))
-        (self.out / "home-assistant.log").write_text(self.home.log())
+        (self.out / "marks.json").write_text(json.dumps({"model": self.model, "marks": self.marks}, indent=1), encoding="utf-8")
+        (self.out / "home-assistant.log").write_text(self.home.log(), encoding="utf-8")
         for close in (self.context and self.context.close, self.play and self.play.stop, self.home.down):
             try:
                 close and close()
@@ -374,10 +374,10 @@ class Scene:
         shutil.rmtree(self.work, ignore_errors=True)
         hide = [v for k, v in os.environ.items() if k.endswith("_API_KEY") and v] + [self.password, *self.home.secrets()]
         for f in [*self.out.glob("*.log"), *self.out.glob("*.json")]:
-            text = f.read_text(errors="replace")
+            text = f.read_text(errors="replace", encoding="utf-8")
             for v in hide:
                 text = text.replace(v, "[redacted]")
-            f.write_text(text)
+            f.write_text(text, encoding="utf-8")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
