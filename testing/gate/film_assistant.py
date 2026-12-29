@@ -144,7 +144,7 @@ class Scene:
             rc = subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, timeout=900,
                                 env={**os.environ, "HARNESS_MODEL": self.model, "HARNESS_CARD_MODE": "agent", "PYTHONPATH": str(ROOT)}).returncode
         if rc:
-            raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace', encoding="utf-8")[-1500:]}")
+            raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace', encoding='utf-8')[-1500:]}")
         if self.has("btn_direct_connect_not_now"):
             self.drv.click("btn_direct_connect_not_now")
         until("the app after setup", lambda: self.has("destination_more"), 90)
