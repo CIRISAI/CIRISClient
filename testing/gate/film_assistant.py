@@ -38,7 +38,7 @@ HA_IMAGE = "ghcr.io/home-assistant/home-assistant:stable"
 HA, NODE, AGENT = "http://127.0.0.1:8123", "http://127.0.0.1:4243", "http://127.0.0.1:8080"
 APP_PORT = 9091
 LAMP = "light.living_room_lamp"
-SCREEN, APP_W, APP_SCALE, PAGE_SCALE = (2560, 1440), 1560, 1.3, 1.5
+SCREEN, APP_W, APP_SCALE, PAGE_SCALE = (3200, 1800), 2000, 2, 2
 OWNER = "maya"
 #: What is asked: (name, the words a person types, what the test model is told, what the lamp must then say).
 ASKS = [
@@ -207,7 +207,7 @@ class Scene:
         self.play = sync_playwright().start()
         w = SCREEN[0] - APP_W
         self.context = self.play.chromium.launch_persistent_context(
-            str(self.work / "browser"), channel="chrome", headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
+            str(self.work / "browser"), channel="chrome", chromium_sandbox=True, headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
             args=[f"--app={HA}/manifest.json", f"--window-position={int(APP_W / PAGE_SCALE)},0",
                   f"--window-size={int(w / PAGE_SCALE)},{int(SCREEN[1] / PAGE_SCALE)}", f"--force-device-scale-factor={PAGE_SCALE}",
                   "--disable-features=Translate", "--password-store=basic"])
@@ -218,7 +218,7 @@ class Scene:
         self.show_home()
 
     def show_home(self) -> None:
-        self.page.goto(f"{HA}/lovelace/living-room?kiosk")
+        self.page.goto(f"{HA}/our-home/living-room")
         self.page.get_by_text("Living room lamp").first.wait_for(timeout=60000)
 
     def lay_out(self) -> None:
@@ -239,7 +239,7 @@ class Scene:
     # ── the camera ──
     def film(self) -> None:
         self.recorder = self.start("ffmpeg", ["ffmpeg", "-y", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15", "-video_size",
-                                              f"{SCREEN[0]}x{SCREEN[1]}", "-i", ":77", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                                              f"{SCREEN[0]}x{SCREEN[1]}", "-i", ":77", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "14",
                                               "-pix_fmt", "yuv420p", self.out / "assistant-lamp.mkv"])
         self.began = time.monotonic()
         time.sleep(2)

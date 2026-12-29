@@ -31,4 +31,5 @@ template:
         device_class: temperature
         state: "20.5"
 lovelace:
-  mode: yaml
+  dashboards:
+    our-home: {mode: yaml, title: Home, icon: "mdi:home", show_in_sidebar: true, filename: home.yaml}
