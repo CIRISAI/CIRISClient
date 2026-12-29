@@ -32,8 +32,7 @@ jobs:
         with: {packages: "xvfb xdotool ffmpeg libgl1 fonts-noto-core fonts-noto-color-emoji"}
       - name: The released assistant and app, and a browser
         run: |
-          python -m pip install --quiet -r testing/requirements.txt playwright==1.56.0
-          python -m playwright install --with-deps chromium
+          python -m pip install --quiet -r testing/requirements.txt playwright
           python -m venv "$RUNNER_TEMP/agent"
           "$RUNNER_TEMP/agent/bin/pip" install --quiet "ciris-agent==${{ inputs.agent || '3.1.4' }}"
           "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris

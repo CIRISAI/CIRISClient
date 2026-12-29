@@ -207,7 +207,7 @@ class Scene:
         self.play = sync_playwright().start()
         w = SCREEN[0] - APP_W
         self.context = self.play.chromium.launch_persistent_context(
-            str(self.work / "browser"), headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
+            str(self.work / "browser"), channel="chrome", headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
             args=[f"--app={HA}/manifest.json", f"--window-position={int(APP_W / PAGE_SCALE)},0",
                   f"--window-size={int(w / PAGE_SCALE)},{int(SCREEN[1] / PAGE_SCALE)}", f"--force-device-scale-factor={PAGE_SCALE}",
                   "--disable-features=Translate", "--password-store=basic"])
