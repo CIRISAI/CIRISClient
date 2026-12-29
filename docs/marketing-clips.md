@@ -21,9 +21,16 @@ they can be cut together or used alone.
 | 4 | `marketing_call` | Maya calls Sam from their chat | calling one person | 10 to 15 s | Linux, Windows |
 | 5 | `marketing_first_run` | the app is set up, and opens on Chats with the AI assistant | starting is easy | 15 to 20 s | Linux, Windows, Android |
 | 6 | `marketing_chat` | one message answered | the shortest look at the app | 8 s | Linux, Windows, Android |
+| 7 | the assistant is connected to Home Assistant | the app finds the home by itself, Maya signs in on Home Assistant's own page | it is a few presses | 25 to 30 s | Linux |
+| 8 | the assistant and the lamp | Maya asks how warm it is, and has the lamp turned on, dimmed and turned off; the room beside the app changes | an AI assistant that does something | 20 to 40 s | Linux |
 
 `marketing_group` films inviting somebody to a group. That page still shows long keys and technical sentences, so its
 clip is for tests and not for viewers. `marketing_photos` (cats on a shared screen) is replaced by scene 3.
+
+Scenes 7 and 8 are one recording: the released app 0.8.2, CIRIS Agent 3.1.4 with a real AI model
+(`qwen/qwen3.6-35b-a3b`), and a real Home Assistant whose lamp and thermometer are simulated. Say so where the clip is
+shown. A recording on the assistant's test model is a rehearsal and is never shown. In 8, each action also leaves a row
+"Unknown Tool" in the chat (CIRISClient#753); film it again when that is mended, before it is used in an advertisement.
 
 ## The people and the photographs
 
