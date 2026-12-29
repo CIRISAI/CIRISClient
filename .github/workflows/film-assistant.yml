@@ -1,6 +1,6 @@
 # Films the AI assistant with Home Assistant (testing/gate/film_assistant.py, docs/marketing-clips.md): the released
 # assistant and app, and Home Assistant in a container with one simulated lamp. A push to a `film-assistant/` branch
-# rehearses it on the assistant's test model, which needs no key.
+# rehearses it on the assistant's test model, which needs no key; one to `film-assistant/live-…` films it with a real one.
 name: film-assistant
 
 on:
@@ -38,9 +38,12 @@ jobs:
           "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris
           docker pull --quiet ghcr.io/home-assistant/home-assistant:stable
       - name: Film
+        env:
+          MODEL: ${{ startsWith(github.ref, 'refs/heads/film-assistant/live-') && 'openrouter:qwen/qwen3.6-35b-a3b' || 'mock:llm' }}
+          OPENROUTER_API_KEY: ${{ startsWith(github.ref, 'refs/heads/film-assistant/live-') && secrets.OPENROUTER_API_KEY || '' }}
         run: |
           JAR=$(ls "$RUNNER_TEMP"/agent/lib/python3.12/site-packages/ciris_client/_artifacts/*.jar | head -1)
-          python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --out film
+          python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --model "$MODEL" --out film
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: film-assistant, path: film/, retention-days: 14, if-no-files-found: ignore}

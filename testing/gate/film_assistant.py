@@ -26,6 +26,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -120,7 +121,7 @@ class Home:
         return got if status == 200 else {}
 
     def log(self) -> str:
-        return subprocess.run(["docker", "logs", "film-home"], capture_output=True, text=True).stdout[-20000:]
+        return subprocess.run(["docker", "logs", "film-home"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout[-20000:]
 
     def down(self) -> None:
         subprocess.run(["docker", "rm", "-f", "film-home"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -129,7 +130,8 @@ class Home:
 class Scene:
     def __init__(self, python: Path, jar: Path, out: Path, model: str):
         self.python, self.jar, self.out, self.model = python, jar, out.resolve(), model
-        self.work = self.out / "work"
+        # Outside what is uploaded: the assistant keeps its AI provider's key in its home.
+        self.work = Path(tempfile.mkdtemp(prefix="film-assistant-"))
         self.procs: list = []
         self.home, self.page, self.play, self.context, self.recorder = Home(self.work), None, None, None, None
         self.marks: list = []
@@ -205,6 +207,10 @@ class Scene:
     def browser_up(self) -> None:
         from playwright.sync_api import sync_playwright  # noqa: PLC0415
         self.play = sync_playwright().start()
+        prefs = self.work / "browser" / "Default"
+        prefs.mkdir(parents=True)       # no "Save password?" over the lamp
+        (prefs / "Preferences").write_text(json.dumps({"credentials_enable_service": False,
+                                                       "profile": {"password_manager_enabled": False, "password_manager_leak_detection": False}}))
         w = SCREEN[0] - APP_W
         self.context = self.play.chromium.launch_persistent_context(
             str(self.work / "browser"), channel="chrome", chromium_sandbox=True, headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
@@ -338,7 +344,9 @@ class Scene:
         raise FilmFailed("the wizard never finished")
 
     def ask(self, name: str, words: str, told: str, done: Callable) -> None:
-        said = {(e.text or "") for e in self.drv.tree()}
+        def answers():
+            return {e.test_tag: e.text for e in self.drv.tree() if e.text and re.fullmatch(r"msg_agent_\d+", e.test_tag)}
+        said = set(answers().values())
         self.drv.input("input_message", told if self.model.startswith("mock") else words)
         time.sleep(1.5)
         self.mark(f"ask {name}")
@@ -347,18 +355,15 @@ class Scene:
         lamp = self.home.lamp()
         self.mark(f"lamp {name}", state=lamp["state"], brightness=lamp["attributes"].get("brightness"))
 
-        def answered():
-            return [e.text for e in self.drv.tree() if e.text and len(e.text) > 8 and e.text not in said and words not in e.text
-                    and "$tool" not in e.text and e.test_tag.startswith(("txt_", "msg", "row_", "item_", "bubble"))]
-        try:
-            self.mark(f"answer {name}", text=until("the answer", answered, 120)[-1][:300])
+        try:        # the test model always answers with the same words, so there is nothing new to wait for
+            got = until("the answer", lambda: [t for t in answers().values() if t not in said], 10 if self.model.startswith("mock") else 240)
+            self.mark(f"answer {name}", text=got[-1][:600])
         except FilmFailed:
             self.mark(f"no answer seen {name}")
         (self.out / f"tree-{name}.json").write_text(json.dumps([{"tag": e.test_tag, "text": e.text} for e in self.drv.tree()], indent=1))
         time.sleep(5)
 
     def run(self) -> None:
-        self.work.mkdir(parents=True)
         self.screen_up()
         self.home.up()
         self.assistant_up()
@@ -427,7 +432,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         scene.run()
     except Exception as e:  # noqa: BLE001 — said, with a picture, and the run is red
         say(f"FAILED: {type(e).__name__}: {e}")
-        scene.still("failed")
+        if scene.recorder or args.model.startswith("mock"):      # setup has the key in a field
+            scene.still("failed")
         try:
             say("the app had: " + " ".join(sorted(x.test_tag for x in scene.drv.tree()))[:3000])
         except Exception:  # noqa: BLE001
