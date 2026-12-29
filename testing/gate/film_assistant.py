@@ -234,6 +234,7 @@ class Scene:
             sizes[i] = int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0))
         i = max(sizes, key=sizes.get)
         subprocess.run(["xdotool", "windowmove", i, "0", "0", "windowsize", i, str(APP_W), str(SCREEN[1])], check=True)
+        subprocess.run(["xdotool", "mousemove", str(SCREEN[0] - 1), str(SCREEN[1] - 1)], check=False)
         time.sleep(3)
 
     # ── the camera ──
@@ -267,6 +268,9 @@ class Scene:
         self.mark("connect")
         for t in ("destination_more", "nav_more_agent", "nav_epistemic_adapters", "btn_add_menu", "btn_add_adapter"):
             self.tap(t)
+        until("the list of what can be added", lambda: self.has("state_adapters_types__populated"), 60)
+        time.sleep(1.5)
+        self.drv.scroll_to("item_adapter_type_home_assistant")
         self.tap("item_adapter_type_home_assistant")
         # Found on the network by itself, or typed.
         until("the wizard's first step", lambda: self.has(r"item_discovered_.+") or self.has("input_manual_url"), 60)
