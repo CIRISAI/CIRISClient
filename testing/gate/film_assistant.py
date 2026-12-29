@@ -361,8 +361,13 @@ class Scene:
         def loud(x):
             h.call("media_player/volume_set", {"entity_id": speaker, "volume_level": x})
         say(f"trial speaker: {h.state(speaker)}")
+        loud(0.6)
+        until("the speaker at 60", lambda: level() == 60, 15)
         loud(0.8)
         until("the speaker at 80", lambda: level() == 80, 15)
+        for want in (True, False):
+            h.call("media_player/volume_mute", {"entity_id": speaker, "is_volume_muted": want})
+            until(f"the speaker muted: {want}", lambda: (h.state(speaker).get("attributes") or {}).get("is_volume_muted") is want, 15)
         if self.model.startswith("mock"):
             return
         asks = [("lamp", 30, "Can you dim the living room lamp to about 30 percent?"),
@@ -386,6 +391,16 @@ class Scene:
             ok = abs((now() or 0) - pct) <= 3
             rows.append(ok)
             say(f"trial {what} {pct}: {'pass' if ok else 'FAIL'}, it is at {now()}, {time.monotonic() - t:.0f} s, {got['outcome']}; it said: {got['text'][:220]}")
+        for want, words in ((True, "Please mute the living room speaker."), (False, "You can unmute the living room speaker again.")):
+            def muted():
+                return bool((h.state(speaker).get("attributes") or {}).get("is_volume_muted"))
+            try:
+                got = chat.ask(words, 180)
+            except smart_home.HomeError as e:
+                got = {"text": f"ERROR {e}", "outcome": "error"}
+            smart_home.wait_for(lambda: muted() == want, 10)
+            rows.append(muted() == want)
+            say(f"trial muted {want}: {'pass' if rows[-1] else 'FAIL'}, muted is {muted()}, {got['outcome']}; it said: {got['text'][:220]}")
         say(f"trial: {sum(rows)} of {len(rows)} right")
 
     def stop_filming(self) -> None:
