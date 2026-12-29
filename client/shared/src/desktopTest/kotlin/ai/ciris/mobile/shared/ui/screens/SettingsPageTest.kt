@@ -183,7 +183,8 @@ class SettingsPageTest {
 
     @Test
     fun withNoAssistantNothingIsAskedOfOneOrDrawnFromIt() = visit(hasAgent = false) {
-        until("why the place can't be set") { "txt_settings_location_needs_agent" in this }
+        until("why the city can't be searched") { "txt_settings_location_needs_agent" in this }
+        assertTrue("input_agent_settings_place_here" in this, "what the person typed at setup can be read and changed")
         scene.frames(30); Thread.sleep(300); scene.frames(10)
         assertEquals(emptyList(), agent.asked.map { it.what })
         for (tag in listOf("btn_refresh", "state_agent_settings_ai_config", "state_agent_settings_mode_state", "state_agent_settings_place_state",

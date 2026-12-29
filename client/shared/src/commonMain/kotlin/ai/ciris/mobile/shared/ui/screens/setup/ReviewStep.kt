@@ -17,6 +17,9 @@ import ai.ciris.mobile.shared.viewmodels.ApplyState
 import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.ItemOutcome
 import ai.ciris.mobile.shared.viewmodels.LlmMode
+import ai.ciris.mobile.shared.viewmodels.FREE_TOOL_TITLES
+import ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent
+import ai.ciris.mobile.shared.viewmodels.placeKeptHere
 import ai.ciris.mobile.shared.viewmodels.SETUP_LLM_PROVIDERS
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.SignInChoice
@@ -109,7 +112,17 @@ private fun ReviewLines(s: SetupUiState, env: SetupEnv) {
                 WizardStep.PRIVATE,
             )
         )
+        if (c.path != IdentityPath.OWNER) {
+            add(Triple("place", localizedString("mobile.setup_review_place") to placeValue(s), WizardStep.PRIVATE))
+            add(Triple("share_place", localizedString("mobile.setup_review_share_place") to sharePlaceValue(c.privacy.localCommunity), WizardStep.PRIVATE))
+        }
         if (WizardStep.AGENT in s.steps) add(Triple("assistant", localizedString("mobile.setup_review_assistant") to assistantValue(s), WizardStep.AGENT))
+        if (WizardStep.AGENT in s.steps && c.agent.wantsAssistant == true) {
+            c.agent.freeTools?.tools.orEmpty().forEach { tool ->
+                val on = localizedString(if (c.agent.isOn(tool)) "mobile.common_yes" else "mobile.common_no")
+                add(Triple(tool.id, localizedString(FREE_TOOL_TITLES.getValue(tool.id)) to on, WizardStep.AGENT))
+            }
+        }
         if (s.reads.traceQuestionOffered) {
             add(
                 Triple(
@@ -139,6 +152,20 @@ private fun signInValue(c: SignInChoice): String = when (c) {
     SignInChoice.External -> localizedString("mobile.setup_review_sign_in_external")
     SignInChoice.None -> localizedString("mobile.setup_review_not_answered")
 }
+
+/** The place setup will keep: a picked one, or a typed one where there is no list. A name typed and not picked counts for nothing. */
+@Composable
+private fun placeValue(s: SetupUiState): String =
+    s.changes.place.found?.displayName ?: placeKeptHere(s.build, s.changes) ?: localizedString("mobile.setup_review_not_answered")
+
+@Composable
+private fun sharePlaceValue(a: LocalCommunityIntent): String = localizedString(
+    when (a) {
+        LocalCommunityIntent.YES -> "mobile.setup_review_share_place_yes"
+        LocalCommunityIntent.NO -> "mobile.common_no"
+        LocalCommunityIntent.UNANSWERED -> "mobile.setup_review_not_answered"
+    }
+)
 
 @Composable
 private fun ageValue(a: AgeAnswer?): String = localizedString(

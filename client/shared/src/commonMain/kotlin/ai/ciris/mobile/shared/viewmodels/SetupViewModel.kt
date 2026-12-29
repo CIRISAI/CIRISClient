@@ -277,6 +277,24 @@ class SetupViewModel(
         if (after != before) dropLlmCheck(keepModels = after.copy(model = before.model) == before)
     }
 
+    /** The search for a city, where an AI assistant is there to look it up ([typePlace]). */
+    val placeFinder = PlaceFinder(viewModelScope)
+
+    /** "Where are you?" as it is typed. An edit lets a picked place go, and asks for the cities it could be. */
+    fun typePlace(text: String) {
+        edit { it.copy(place = PlaceAnswer(text)) }
+        if (!_state.value.build.hasAgent) return
+        placeFinder.type(text) { asked ->
+            llmAnswerOf({ PlatformLogger.w(TAG, "place search not answered: $it") }) { apiClient.searchLocations(asked, null, PlaceFinder.LIMIT).results }
+        }
+    }
+
+    /** One of the found cities. Sharing it is another question, and is not answered by this. */
+    fun pickPlace(found: ai.ciris.mobile.shared.api.LocationResultData) {
+        edit { it.copy(place = PlaceAnswer(found.displayName, found)) }
+        placeFinder.picked(found.displayName)
+    }
+
     /** A model picked from the provider's list (CIRISClient#600): the model field's answer, checked again by Next. */
     fun pickModel(id: String) = edit { c -> c.copy(agent = c.agent.copy(llm = c.agent.llm.copy(model = id))) }
 
@@ -604,6 +622,26 @@ class SetupViewModel(
             reads { it.copy(adaptersRead = ReadStatus.FAILED) }
         }
     }
+
+    private var readingTools: kotlinx.coroutines.Job? = null
+
+    /**
+     * Reads the assistant's free tools (CSD-083 §2.7) when Your agent opens, and goes on when the step is left, so Review
+     * shows what was read. Again only while none could be read. The person's answers stay.
+     */
+    fun readFreeTools(fetch: suspend () -> FreeToolList) {
+        if (readingTools?.isActive == true || _state.value.changes.agent.freeTools?.readable == true) return
+        readingTools = viewModelScope.launch {
+            val list = try { fetch() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                PlatformLogger.w(TAG, "free tools read failed: ${errorForLog(e)}")
+                toolsThatCouldNotBeRead()
+            }
+            edit { c -> c.copy(agent = c.agent.copy(freeTools = list)) }
+        }
+    }
+
+    fun answerTool(id: String, on: Boolean) =
+        edit { c -> c.copy(agent = c.agent.copy(toolAnswers = c.agent.toolAnswers + (id to on))) }
 
     /** What each adapter choice grants the agent (#941). A failure is "could not be listed", never "grants nothing". */
     suspend fun loadToolDisclosure(fetch: suspend () -> ToolDisclosureReport) {
@@ -943,7 +981,7 @@ class SetupViewModel(
     fun takeCollectedSession(): OwnerSession? =
         _state.value.apply.session?.takeIf { it.source == SessionSource.ADD_DEVICE }?.let { takeOwnerSession() }
 
-    /** What is kept on this device only: the device name, the rough-location answer, the name this ID is shown by. */
+    /** What is kept on this device only: the device name, a typed place, the rough-location answer, the name this ID is shown by. */
     private suspend fun keepOnDevice(keyId: String?) {
         val c = _state.value.changes
         val store = deviceStore ?: SetupDeviceStore { k, v -> ai.ciris.mobile.shared.platform.createSecureStorage().save(k, v) }
@@ -951,6 +989,11 @@ class SetupViewModel(
         if (deviceName.isNotBlank()) {
             try { store.save(PREF_DEVICE_NAME, deviceName) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 PlatformLogger.w(TAG, "device name not kept: ${e::class.simpleName}")
+            }
+        }
+        placeKeptHere(_state.value.build, c)?.let { place ->
+            try { store.save(PlaceHereStore.STORAGE_KEY, place) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                PlatformLogger.w(TAG, "place not kept: ${e::class.simpleName}")
             }
         }
         if (c.privacy.localCommunity != LocalCommunityIntent.UNANSWERED) {
@@ -979,6 +1022,8 @@ class SetupViewModel(
         heldJob?.cancel()
         heldJob = null
         addDeviceFlow.stop()
+        placeFinder.clear()
+        readingTools?.cancel()
         _state.value = SetupUiState(build = _state.value.build.copy(hasAgent = build0.hasAgent))
     }
 

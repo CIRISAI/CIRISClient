@@ -476,6 +476,16 @@
    }
   },
   {
+   "id": "place_here",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node",
+   "tags": {
+    "root": "input_agent_settings_place_here"
+   }
+  },
+  {
    "id": "place_state",
    "primitive": "StateBlock",
    "bound_to": {

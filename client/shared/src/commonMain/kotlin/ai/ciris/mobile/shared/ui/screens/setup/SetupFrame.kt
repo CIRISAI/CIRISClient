@@ -82,6 +82,11 @@ object SetupTags {
     const val PRIVATE_ADVANCED = "btn_setup_private_advanced"
     const val SHAPING = "opt_setup_private_shaping"
     const val PRIVACY_RETRY = "btn_setup_private_retry"
+    const val PLACE = "input_setup_private_place"
+    /** The city search under it: that it is out, found nothing or failed; the cities; and the one that was picked. */
+    const val PLACE_SEARCH = "txt_setup_private_place_search"
+    fun placeFound(at: String) = "btn_setup_private_place_found.$at"
+    const val PLACE_PICKED = "txt_setup_private_place_picked"
     const val LOCATION = "opt_setup_private_location"
     const val RELAY = "opt_setup_private_relay"
 
@@ -105,6 +110,9 @@ object SetupTags {
     const val CHECK_FAILED = "txt_setup_agent_check_failed"
     /** The provider's models, offered under the model field after a valid key (one chip per model id). */
     const val MODELS = "chip_setup_agent_models"
+    /** The assistant's free tools, one switch each by the tool's id; and that their list couldn't be read. */
+    fun tool(id: String) = "opt_setup_agent_tool.$id"
+    const val TOOLS_UNREAD = "txt_setup_agent_tools_unread"
     const val AGENT_ADVANCED = "btn_setup_agent_advanced"
     const val ADAPTERS = "chip_setup_agent_adapters"
     /** Which of the chosen ones ask questions of their own, after setup. */
@@ -186,6 +194,8 @@ class SetupSources(
     val consentDisclosure: (suspend () -> ConsentDisclosure)? = null,
     val adapters: (suspend () -> List<CommunicationAdapter>)? = null,
     val toolDisclosure: (suspend () -> ToolDisclosureReport)? = null,
+    /** `GET /v1/setup/free-tools`, read when Your agent opens. */
+    val freeTools: (suspend () -> ai.ciris.mobile.shared.viewmodels.FreeToolList)? = null,
     val validateLlm: (suspend (ValidateLlmRequest) -> LlmValidationResult)? = null,
     /** `POST /v1/setup/list-models`, read once after a valid key (CIRISClient#600). */
     val listModels: (suspend (ValidateLlmRequest) -> ai.ciris.mobile.shared.api.CIRISApiClient.ModelListResult)? = null,

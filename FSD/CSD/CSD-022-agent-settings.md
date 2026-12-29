@@ -64,7 +64,8 @@ configuration, the Interface entry, setting up the AI assistant again — and th
 `ClientMode` (`SettingsPlanes`, `hasAgent` threaded from `CIRISApp.kt`). On a
 node build the ground section says why it is absent
 (`txt_settings_location_needs_agent`) instead of offering a search its node
-cannot serve. The three planes are one scroll (§6.3).
+cannot serve, and draws a field for the name the person typed at first run (`input_agent_settings_place_here`, CSD-083
+§2.7): kept on this device only, sent nowhere, and theirs to change or empty. The three planes are one scroll (§6.3).
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -295,6 +296,8 @@ instances:
   - {id: mode_unknown, primitive: FieldRow, present: "mode = agent and mode_result = unknown"}
   # Where you are (LocationSection). With no assistant, the one line that says why it cannot be set.
   - {id: place_needs_agent, primitive: FieldRow, present: "mode = node", was: txt_settings_location_needs_agent}
+  # The typed place of a device with no assistant (`PlaceHereStore`). No guard reads it, so the model does not follow it.
+  - {id: place_here, primitive: Field, untracked: true, present: "mode = node"}
   - id: place_state
     primitive: StateBlock
     of: place
@@ -459,7 +462,7 @@ parts:
       viz_settings, rerun, rerun_confirm, reset_not_done, app_mode]
   ground:
     inputs: [mode, place, places, query, results_open, place_result, set_place]
-    instances: [place_needs_agent, place_state, read_place, place_retry, search, search_now, places_state, pick_place,
+    instances: [place_needs_agent, place_here, place_state, read_place, place_retry, search, search_now, places_state, pick_place,
       clear_search, place_not_saved, place_unknown]
   device:
     inputs: [mode, language_open, live_background, classic_viz, theme, brightness, kept, communities]
@@ -654,7 +657,7 @@ the verified rung is a device test.
    serve `/v1/setup/location`, or move the person's ground off the agent.**
    The client half is closed: a node build neither offers the search nor
    asks where the person is, and says why
-   (`txt_settings_location_needs_agent`). The server half is CIRISServer#668, which
+   (`txt_settings_location_needs_agent`); it keeps a typed name on this device instead, with no coordinates. The server half is CIRISServer#668, which
    also asks for the agent mode as a node fact; when a node answers it,
    `SettingsPlanes` widens to offer both on a node build.
 3. **The three planes are one scroll.** A person cannot tell that language is

@@ -16297,6 +16297,33 @@ class CIRISApiClient internal constructor(
     // ===== Location Search API =====
 
     /**
+     * The AI assistant's free tools (`GET /v1/setup/free-tools`), open without a sign-in. The answer's shape was stated by
+     * the assistant's owners on 2026-12-28 and no released assistant has shown it. Never throws for a failure: what can't be
+     * read is a list with every tool off.
+     */
+    suspend fun getFreeTools(): ai.ciris.mobile.shared.viewmodels.FreeToolList {
+        val method = "getFreeTools"
+        val client = agentHttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10000
+                connectTimeoutMillis = 5000
+            }
+        }
+        return try {
+            val response = client.get("$baseUrl/v1/setup/free-tools")
+            ai.ciris.mobile.shared.viewmodels.freeToolsAnswered(response.status.value, response.bodyAsText())
+                .also { logInfo(method, "status=${response.status.value}, shown=${it.tools.size}, readable=${it.readable}, without a name=${it.unnamed.size}") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Free tools not read: ${e::class.simpleName}")
+            ai.ciris.mobile.shared.viewmodels.toolsThatCouldNotBeRead()
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * Search for cities by name (typeahead autocomplete).
      * Uses GeoNames cities15000 data (33K+ cities with population > 15,000).
      *

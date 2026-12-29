@@ -7,6 +7,8 @@ import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
+import ai.ciris.mobile.shared.ui.components.FoundPlace
+import ai.ciris.mobile.shared.ui.components.placeSearchLine
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
 import ai.ciris.mobile.shared.ui.components.NotAnsweredBlock
 import ai.ciris.mobile.shared.ui.components.agentModeName
@@ -303,6 +305,7 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testable("txt_settings_location_needs_agent"),
                 )
+                PlaceHere(secureStorage = secureStorage)
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
@@ -1216,21 +1219,7 @@ private fun PlaceSearch(viewModel: SettingsViewModel) {
             ) {
                 found.forEach { result ->
                     DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(
-                                    text = result.displayName,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                if (result.population > 0) {
-                                    Text(
-                                        text = localizedString("mobile.settings_place_population", mapOf("count" to grouped(result.population))),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        },
+                        text = { FoundPlace(result) },
                         onClick = { viewModel.selectLocation(result) },
                         // A found place has no id, and two can share a name: where it is names it.
                         modifier = Modifier.testableWithHandler(
@@ -1255,13 +1244,7 @@ private fun PlaceSearch(viewModel: SettingsViewModel) {
 @Composable
 private fun PlaceSearchLine(read: LlmRead<List<LocationResultData>>) {
     val failed = read as? LlmRead.Failed
-    if (failed == null && read.answer()?.isEmpty() != true) return
-    val line = if (failed == null) {
-        localizedString("mobile.settings_places_none")
-    } else {
-        val why = failed.failure.reasonKey()?.let { localizedString(it) }
-        listOfNotNull(why, localizedString("mobile.settings_places_failed")).joinToString("\n")
-    }
+    val line = placeSearchLine(read) ?: return
     Text(
         text = line,
         style = MaterialTheme.typography.bodySmall,
@@ -1271,10 +1254,6 @@ private fun PlaceSearchLine(read: LlmRead<List<LocationResultData>>) {
         )
     )
 }
-
-/** A whole number in groups of three with a space between them: read the same way in every language. */
-internal fun grouped(number: Int): String =
-    number.toString().reversed().chunked(3).joinToString("\u00A0").reversed()
 
 /**
  * Preferences section - Language selection.
@@ -1485,6 +1464,25 @@ private fun ModeOutcomeLine(outcome: ModeOutcome) {
     )
 }
 
+
+/** Where the person says they are, in their own words (asked on first run too). Kept on this device only and sent nowhere. */
+@Composable
+private fun PlaceHere(secureStorage: ai.ciris.mobile.shared.platform.SecureStorage) {
+    val store = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.PlaceHereStore.stored(secureStorage) }
+    // Null until it is read, so an early key press can't take the place of what is kept.
+    var text by remember(store) { mutableStateOf<String?>(null) }
+    LaunchedEffect(store) { text = store.load() }
+    val scope = rememberCoroutineScope()
+    ai.ciris.mobile.shared.ui.primitives.Field(
+        tag = "input_agent_settings_place_here",
+        label = localizedString("mobile.setup_private_place"),
+        value = text.orEmpty(),
+        onValueChange = { v -> text = v; scope.launch { store.set(v) } },
+        enabled = text != null,
+        optional = true,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+}
 
 /**
  * "Local communities": whether the person wants them when they arrive. Shows and changes the answer the first

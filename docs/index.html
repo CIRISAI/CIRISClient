@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "f46431ca31afaaeb630cf0ba426ff1b8ec7bab16",
+  "commit": "db9f0d3116552f218f7233610fc000d9070a30e9",
   "date": "2026-12-28",
   "client_version": "0.8.2"
  },
@@ -270,7 +270,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_draft": 20,
   "cases": 1962,
   "cases_tested": 1409,
-  "gaps": 234,
+  "gaps": 238,
   "cards_with_gaps": 84,
   "flows_running": 10,
   "flows_agent": 3,
@@ -2820,7 +2820,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2575464,
+    "states": 2579304,
     "parts": 0
    },
    "cases": {
@@ -2828,6 +2828,30 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     "tested": 26
    },
    "gaps": [
+    {
+     "id": "location-sharing-not-served",
+     "card": "a yes to \"Share your rough location with local communities?\" shares the rough place with them, and a no or a later no stops it",
+     "code": "the answer is kept on this device (LocalCommunityIntentStore) and sent nowhere: no node serves a route that shares, reads or stops a location (CIRISServer src/location.rs mints a proof and has no route). The words say that nothing is shared yet",
+     "issue": "CIRISServer#852"
+    },
+    {
+     "id": "no-city-search-without-assistant",
+     "card": "\"Where are you?\" is a city picked from a list on every build, so that a rough place can be worked out from it",
+     "code": "the list is the AI assistant's (GET /v1/setup/location-search) and a node serves no location route, so without an assistant a name is typed and kept on this device (PlaceHereStore), with no coordinates",
+     "issue": "CIRISDepot#6"
+    },
+    {
+     "id": "directions-start-off",
+     "card": "Directions starts on, as Weather does: an assistant is useful from its first day, and nothing is sent before a question",
+     "code": "it starts off, while the assistant can only ask OpenStreetMap's public server, whose limit all of its users share, with no other address, no cache and no attribution (§2.7). An assistant that gives its own list says for itself where Directions starts",
+     "issue": "CIRISAgent#1523"
+    },
+    {
+     "id": "free-tools-not-modelled",
+     "card": "every question of a step is one the model follows",
+     "code": "the switches of the free tools are drawn once an assistant is wanted and are not followed, nor is the list of cities under \"Where are you?\": more two-way answers on Your agent do not fit the bound. Your agent as a card of its own would hold them",
+     "issue": "CIRISClient#615"
+    },
     {
      "id": "held-signin-lapse",
      "card": "the model holds no clock: a held sign-in stays held until Apply",

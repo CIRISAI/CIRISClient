@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 2575464 distinct states with this model; TLC
+   The Python explorer reaches 2579304 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -92,7 +92,7 @@ Norm(s) ==
         n10 == IF (n9.l_step = "secure") THEN n9 ELSE Drop_require_signin(n9)
         n11 == IF (n10.l_step = "private") THEN n10 ELSE Drop_private_open(n10)
         n12 == IF (((n11.l_step = "private") /\ (n11.l_private_open = "true")) /\ (n11.r_options = "ok")) THEN n11 ELSE Drop_shaping(n11)
-        n13 == IF ((n12.l_step = "private") /\ (n12.l_private_open = "true")) THEN n12 ELSE Drop_location(n12)
+        n13 == IF (n12.l_step = "private") THEN n12 ELSE Drop_location(n12)
         n14 == IF (((n13.l_step = "private") /\ (n13.l_private_open = "true")) /\ (n13.r_options = "ok")) THEN n13 ELSE Drop_relay(n13)
         n15 == IF (n14.l_traces = "yes") THEN n14 ELSE Drop_scored(n14)
         n16 == IF (n15.l_step \in {"agent", "review"}) THEN n15 ELSE Drop_want(n15)
@@ -264,7 +264,7 @@ Pick_private_shaping ==
 
 Pick_private_location ==
     /\ st.sheet = "none"
-    /\ ((st.l_step = "private") /\ (st.l_private_open = "true"))
+    /\ (st.l_step = "private")
     /\ TRUE
     /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_location} :
          st' \in {Norm(t) : t \in {[st EXCEPT !.l_location = v]}}

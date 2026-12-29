@@ -35,7 +35,10 @@ exit: "Open once every item has settled (or by itself when every item is done); 
 
 What the person can do here:
 
-* **Before Apply.** Read each answer and press Change to go back to its step, or Back. If they
+* **Before Apply.** Read each answer and press Change to go back to its step, or Back. The place and whether it is
+  shared with local communities are two lines (`place`, `share_place`), and with an assistant wanted each of its free
+  tools that was drawn is one more, yes or no (`weather`, `navigation`, `web_search`). A place nobody gave and a question nobody
+  answered read "Not answered", and none is worked out from another (CSD-083 §2.7). If they
   ticked "Use a hardware key or load an existing identity from storage" on Secure, the hardware
   controls are here and only here: the key backend, a hardware second factor, an existing key to
   link, and a folder to load an identity from, which they can look in first (a read). Under "When
@@ -666,7 +669,8 @@ with Try again. It isn't sent again by itself: each one signs a statement more.
   draws it for every approval in flight or ended. The full digest and its copy button come with a tap on
   `review_anchor_digest_show`; the model draws them wherever the line is.
 * `PRIVACY` is listed on every run; the code lists it only when there is
-  something to send or keep (the node's options, rough location, a device name).
+  something to send or keep (the node's options, the answer about sharing a rough location, a typed place on a device
+  with no assistant, a device name).
 * The hardware controls' values are not followed after Apply; the CIRIS ID item uses them.
 * The add-a-device path's request and its match code are CSD-093's, drawn in step 1's section, where
   the request is normally sent; here the join is one write with one outcome (it sends the request only
@@ -785,7 +789,7 @@ block says `confirm: step` with the signing act `run_anchor` and the item's line
 | the router question, before the app opens | `GET /v1/self/network/port-mapping`, `PUT /v1/self/network/port-mapping` `{enabled}` | CIRISServer `src/self_network.rs` | CSD-150's; cited |
 | be scored | `POST` / `GET /v1/self/consent/capacity-analysis` | CIRISServer `src/capacity_consent.rs` | live on 0.6; withdrawing is CSD-039's |
 | share traces | `PUT /v1/config/traces.capture`, read back with `GET` | CIRISServer | live; the full contract is CSD-039's |
-| the assistant's setup | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
+| the assistant's setup, with the picked place (`location_city`, `location_region`, `location_country`, `location_latitude`, `location_longitude`, `timezone`) and in `enabled_adapters` the free tools that were drawn and are on (CSD-083 §2.7) | `POST /v1/setup/complete`, `GET /v1/setup/status` | CIRISAgent | live, not idempotent (CIRISAgent#1193); 0.6 answers 409 `owner_not_verifiable` until the owner binding is verifiable (unverified, CIRISAgent, provisional) |
 | the base link | `GET /v1/wa/deferrals`, `POST /v1/wa/deferrals/{id}/resolve` | CIRISAgent `routes/wa.py` | live |
 
 **Visible to the network is an authorize, and whether it should be a supersede is open.** The

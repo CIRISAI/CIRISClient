@@ -212,6 +212,10 @@ data class ApplyState(
         get() = outcome(ApplyItem.CLAIM) is ItemOutcome.Done || outcome(ApplyItem.JOIN) is ItemOutcome.Done
 }
 
+/** The place this device keeps itself: the typed one, where no AI assistant is there to be given a picked one. */
+fun placeKeptHere(build: SetupBuild, changes: SetupChanges): String? =
+    changes.place.text.trim().takeIf { !build.hasAgent && it.isNotEmpty() }
+
 /** The items [changes] produce on this build. [privacyOptions] is the node's options as read (null = nothing to send). */
 fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOptions?): List<ApplyItem> = buildList {
     val joining = changes.path == IdentityPath.EXISTING
@@ -230,7 +234,8 @@ fun applyItems(build: SetupBuild, changes: SetupChanges, privacyOptions: SetupOp
     if (!joining && changes.age == AgeAnswer.ADULT) add(ApplyItem.AGE)
     if (changes.visibility == Visibility.VISIBLE) add(ApplyItem.VISIBILITY)
     if (changes.privacyBody(privacyOptions, adult = !joining && changes.age == AgeAnswer.ADULT) != null ||
-        changes.privacy.localCommunity != LocalCommunityIntent.UNANSWERED || changes.deviceName.isNotBlank()
+        changes.privacy.localCommunity != LocalCommunityIntent.UNANSWERED || changes.deviceName.isNotBlank() ||
+        placeKeptHere(build, changes) != null
     ) add(ApplyItem.PRIVACY)
     // Without an assistant there is one key here, and a key never scores itself: the device refuses every grant (`consent.single_key_node`).
     if (changes.traces.scored && build.hasAgent) add(ApplyItem.SCORING)

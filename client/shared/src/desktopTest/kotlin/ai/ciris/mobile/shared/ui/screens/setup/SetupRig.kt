@@ -32,6 +32,10 @@ internal class SetupRig(
     before: ai.ciris.mobile.shared.auth.PreviousNameStore? = null,
     /** Whose sign-ins may be offered. A test of a Mac's page names it, or it is true on a Mac alone. */
     on: ai.ciris.mobile.shared.viewmodels.SignInPlatform = currentSignInPlatform(),
+    /** What the AI assistant's city list finds for a text. */
+    cities: (String) -> List<ai.ciris.mobile.shared.api.LocationResultData> = { emptyList() },
+    /** What the AI assistant answers about its free tools; by itself, that it names none. */
+    freeTools: suspend () -> ai.ciris.mobile.shared.viewmodels.FreeToolList = { ai.ciris.mobile.shared.viewmodels.toolsOfAnAssistantThatNamesNone() },
 ) : AutoCloseable {
     val options = RecordingOptions(SetupOptions.fromBody(Json.parseToJsonElement(OPTIONS)))
     val join = RecordingAddDevice()
@@ -42,7 +46,7 @@ internal class SetupRig(
     var finishedCalls = 0
 
     val vm = SetupViewModel(
-        FakeCIRISApiClientForBilling(),
+        FakeCIRISApiClientForBilling(cities = cities),
         hasAgent = hasAgent,
         nodeOverride = node,
         addDeviceApiOverride = join,
@@ -73,6 +77,7 @@ internal class SetupRig(
                 CommunicationAdapter("home_assistant", "Home Assistant", "Your home", enabled_by_default = true),
             )
         },
+        freeTools = freeTools,
         portMapping = readRouter,
         putPortMapping = writeRouter,
     )

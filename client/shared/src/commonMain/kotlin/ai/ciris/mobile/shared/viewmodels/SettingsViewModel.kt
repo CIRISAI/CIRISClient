@@ -16,7 +16,6 @@ import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizKeeper
@@ -25,7 +24,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,10 +57,6 @@ class SettingsViewModel(
          * `.env` value on the agent.
          */
         const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
-
-        /** The AI assistant's place search takes 2 to 100 characters (`routes/setup/location.py`). */
-        private const val MIN_PLACE_QUERY = 2
-        private const val MAX_PLACE_QUERY = 100
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -218,17 +212,10 @@ class SettingsViewModel(
     val place: StateFlow<LlmRead<KeptPlace>> = _place.asStateFlow()
     private var askingPlace: Job? = null
 
-    // Location search state
-    private val _locationSearchQuery = MutableStateFlow("")
-    val locationSearchQuery: StateFlow<String> = _locationSearchQuery.asStateFlow()
-
-    /** What the search found for the text as it stands; an edit lets the old answer go. */
-    private val _places = MutableStateFlow<LlmRead<List<LocationResultData>>>(LlmRead.Idle)
-    val places: StateFlow<LlmRead<List<LocationResultData>>> = _places.asStateFlow()
-
-    /** Whether the search's answer is drawn under the field: an edit opens it, a pick and Clear close it. */
-    private val _placesOpen = MutableStateFlow(false)
-    val placesOpen: StateFlow<Boolean> = _placesOpen.asStateFlow()
+    private val placeFinder = PlaceFinder(viewModelScope)
+    val locationSearchQuery: StateFlow<String> = placeFinder.query
+    val places: StateFlow<LlmRead<List<LocationResultData>>> = placeFinder.found
+    val placesOpen: StateFlow<Boolean> = placeFinder.open
 
     /** A pick is on its way. One at a time. */
     private val _savingPlace = MutableStateFlow(false)
@@ -236,8 +223,6 @@ class SettingsViewModel(
 
     private val _placeNotSaved = MutableStateFlow<PlaceNotSaved?>(null)
     val placeNotSaved: StateFlow<PlaceNotSaved?> = _placeNotSaved.asStateFlow()
-
-    private var locationSearchJob: Job? = null
 
     // Available LLM providers for BYOK mode.
     //
@@ -506,19 +491,8 @@ class SettingsViewModel(
         readPlace()
     }
 
-    /**
-     * What [read] was answered, or why there is no answer. Let go by the next question it ends without a word; a time limit
-     * inside the call is a cancellation too, and is no answer. No log carries the message: a place search's names the place.
-     */
-    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> = try {
-        LlmRead.Ok(read())
-    } catch (e: CancellationException) {
-        if (!currentCoroutineContext().isActive) throw e
-        LlmRead.Failed(ReadFailure.Failed(null))
-    } catch (e: Exception) {
-        logWarn("answerOf", "$what was not answered: ${e::class.simpleName}")
-        LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
-    }
+    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> =
+        llmAnswerOf({ logWarn("answerOf", "$what was not answered: $it") }, read)
 
     /** Ask which network mode the AI assistant is set to. */
     fun readMode() {
@@ -1168,27 +1142,9 @@ class SettingsViewModel(
 
     // ========== Location Settings ==========
 
-    /**
-     * Search for locations matching the query.
-     * Debounces input with 300ms delay.
-     */
-    fun searchLocations(query: String) {
-        _locationSearchQuery.value = query
-
-        // An edit lets the old answer go. Fewer than two characters are never asked.
-        locationSearchJob?.cancel()
-        _places.value = LlmRead.Idle
-        _placesOpen.value = query.length >= MIN_PLACE_QUERY
-        if (query.length < MIN_PLACE_QUERY) return
-
-        locationSearchJob = viewModelScope.launch {
-            delay(300) // Debounce
-            _places.value = LlmRead.Loading
-            // The AI assistant takes no longer search, and no city has a longer name.
-            _places.value = answerOf("the place search") {
-                apiClient.searchLocations(query = query.take(MAX_PLACE_QUERY), limit = 10).results
-            }
-        }
+    /** The search's text changed ([PlaceFinder]). */
+    fun searchLocations(query: String) = placeFinder.type(query) { text ->
+        answerOf("the place search") { apiClient.searchLocations(query = text, limit = PlaceFinder.LIMIT).results }
     }
 
     /**
@@ -1197,11 +1153,9 @@ class SettingsViewModel(
      */
     fun selectLocation(location: LocationResultData) {
         if (_savingPlace.value) return
-        locationSearchJob?.cancel()
+        placeFinder.picked(location.displayName)
         _savingPlace.value = true
         _placeNotSaved.value = null
-        _placesOpen.value = false
-        _locationSearchQuery.value = location.displayName
 
         viewModelScope.launch {
             _placeNotSaved.value = try {
@@ -1220,10 +1174,5 @@ class SettingsViewModel(
     /**
      * Clear the location search: the text and what it found.
      */
-    fun clearLocationSearch() {
-        locationSearchJob?.cancel()
-        _locationSearchQuery.value = ""
-        _places.value = LlmRead.Idle
-        _placesOpen.value = false
-    }
+    fun clearLocationSearch() = placeFinder.clear()
 }
