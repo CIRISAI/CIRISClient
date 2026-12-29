@@ -37,7 +37,7 @@ jobs:
           python testing/gate/trial_speaker.py
           python -m venv "$RUNNER_TEMP/agent"
           mkdir "$RUNNER_TEMP/wheel"
-          gh run download 52437676629 -R CIRISAI/CIRISAgent -n wheel-manylinux2014_x86_64 -D "$RUNNER_TEMP/wheel"
+          gh run download 52441138567 -R CIRISAI/CIRISAgent -n wheel-manylinux2014_x86_64 -D "$RUNNER_TEMP/wheel"
           sha256sum "$RUNNER_TEMP"/wheel/*.whl
           "$RUNNER_TEMP/agent/bin/pip" install --quiet "$RUNNER_TEMP"/wheel/ciris_agent-3.1.5-*.whl
           "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris

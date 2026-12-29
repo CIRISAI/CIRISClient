@@ -347,7 +347,8 @@ class Scene:
 
     def trial(self, chat) -> None:
         """Trial only: several percents in a row, for the lamp and for a speaker. Home Assistant is the witness."""
-        h, rows = self.home, []
+        h, rows, told = self.home, [], []
+        bad = re.compile(r"unable|no effect|not support|could ?n.t|can.?t|cannot|fail|did ?n.t|was ?n.t", re.I)
         speaker = "media_player.living_room_speaker"
 
         def level():
@@ -382,7 +383,8 @@ class Scene:
                 smart_home.wait_for(lambda: abs((now() or 0) - pct) <= 3, 10)
                 ok = abs((now() or 0) - pct) <= 3
                 rows.append(ok)
-                say(f"trial {what} {pct}: {'pass' if ok else 'FAIL'}, it is at {now()}, {time.monotonic() - t:.0f} s, {got['outcome']}; it said: {got['text'][:220]}")
+                told.append(not bad.search(got['text']))
+                say(f"trial {what} {pct}: {'pass' if ok else 'FAIL'}, it is at {now()}, {time.monotonic() - t:.0f} s, {got['outcome']}, {'told right' if told[-1] else 'TOLD A FAILURE'}; it said: {got['text'][:220]}")
 
         percents(asks)
         say(f"trial lamp: {sum(rows)} of {len(rows)} right")
@@ -406,8 +408,42 @@ class Scene:
                 got = {"text": f"ERROR {e}", "outcome": "error"}
             smart_home.wait_for(lambda: muted() == want, 10)
             rows.append(muted() == want)
-            say(f"trial muted {want}: {'pass' if rows[-1] else 'FAIL'}, muted is {muted()}, {got['outcome']}; it said: {got['text'][:220]}")
-        say(f"trial: {sum(rows)} of {len(rows)} right")
+            told.append(not bad.search(got['text']))
+            say(f"trial muted {want}: {'pass' if rows[-1] else 'FAIL'}, muted is {muted()}, {got['outcome']}, {'told right' if told[-1] else 'TOLD A FAILURE'}; it said: {got['text'][:220]}")
+        stat, blind = "climate.living_room_thermostat", "cover.living_room_blind"
+
+        def target():
+            return (h.state(stat).get("attributes") or {}).get("temperature")
+
+        def closed():
+            return h.state(blind).get("state") == "closed"
+
+        def one(name, words, right):
+            try:
+                got = chat.ask(words, 180)
+            except smart_home.HomeError as e:
+                got = {"text": f"ERROR {e}", "outcome": "error"}
+            smart_home.wait_for(right, 10)
+            rows.append(bool(right()))
+            told.append(not bad.search(got['text']))
+            say(f"trial {name}: {'pass' if rows[-1] else 'FAIL'}, {got['outcome']}, {'told right' if told[-1] else 'TOLD A FAILURE'}; it said: {got['text'][:220]}")
+        try:
+            say(f"trial thermostat: {h.state(stat)}")
+            h.call("climate/set_temperature", {"entity_id": stat, "temperature": 19})
+            until("the thermostat at 19", lambda: target() == 19, 15)
+            one("thermostat 21", "Please set the living room thermostat to 21 degrees.", lambda: target() == 21)
+            one("thermostat 21 again", "Set the living room thermostat to 21 degrees.", lambda: target() == 21)
+        except Exception as e:  # noqa: BLE001  a trial: the next part still runs
+            say(f"trial thermostat: not run, {type(e).__name__}: {str(e)[:200]}")
+        try:
+            say(f"trial blind: {h.state(blind)}")
+            h.call("cover/open_cover", {"entity_id": blind})
+            until("the blind open", lambda: h.state(blind).get("state") == "open", 15)
+            one("blind closed", "Please close the living room blind.", closed)
+            one("blind closed again", "Close the living room blind.", closed)
+        except Exception as e:  # noqa: BLE001
+            say(f"trial blind: not run, {type(e).__name__}: {str(e)[:200]}")
+        say(f"trial: {sum(rows)} of {len(rows)} right in the home, {sum(told)} of {len(told)} told without a failure")
 
     def stop_filming(self) -> None:
         if self.recorder and self.recorder.poll() is None:
