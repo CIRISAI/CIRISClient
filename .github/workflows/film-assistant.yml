@@ -1,5 +1,8 @@
 # Films the AI assistant with Home Assistant (testing/gate/film_assistant.py, docs/marketing-clips.md): the released
-# assistant and app, and Home Assistant in a container with one simulated lamp. A push to a `film-assistant/` branch
+# assistant, THIS TREE'S app, and Home Assistant in a container with one simulated lamp. The app is built here and not
+# taken from the assistant's wheel, because first run is planned from this tree's cards: a card that is ahead of the
+# released app (a new question in first run) fails the released app at that step, as it did on 6fbdc89d9. A clip of a
+# released app is filmed from a branch cut at that release's tag. A push to a `film-assistant/` branch
 # rehearses it on the assistant's test model, which needs no key; one to `film-assistant/live-…` films it with a real one.
 name: film-assistant
 
@@ -20,7 +23,7 @@ concurrency:
 jobs:
   film:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -30,7 +33,17 @@ jobs:
         with: {distribution: temurin, java-version: "17"}
       - uses: ./.github/actions/apt
         with: {packages: "xvfb xdotool ffmpeg libgl1 fonts-noto-core fonts-noto-color-emoji"}
-      - name: The released assistant and app, and a browser
+      # As build.yml's `gradle` job: :shared applies the Android library plugin, so the SDK is needed to configure.
+      - uses: android-actions/setup-android@v3
+        with: {packages: platform-tools}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {cache-read-only: true}
+      - name: This tree's app
+        working-directory: client
+        run: |
+          ./gradlew --no-daemon :desktopApp:packageUberJarForCurrentOS
+          ls -la desktopApp/build/compose/jars/
+      - name: The released assistant, and a browser
         run: |
           python -m pip install --quiet -r testing/requirements.txt playwright
           python -m venv "$RUNNER_TEMP/agent"
@@ -42,7 +55,7 @@ jobs:
           MODEL: ${{ startsWith(github.ref, 'refs/heads/film-assistant/live-') && 'openrouter:qwen/qwen3.6-35b-a3b' || 'mock:llm' }}
           OPENROUTER_API_KEY: ${{ startsWith(github.ref, 'refs/heads/film-assistant/live-') && secrets.OPENROUTER_API_KEY || '' }}
         run: |
-          JAR=$(ls "$RUNNER_TEMP"/agent/lib/python3.12/site-packages/ciris_client/_artifacts/*.jar | head -1)
+          JAR=$(ls "$PWD"/client/desktopApp/build/compose/jars/*.jar | head -1)
           python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --model "$MODEL" --out film
       - if: always()
         uses: actions/upload-artifact@v4

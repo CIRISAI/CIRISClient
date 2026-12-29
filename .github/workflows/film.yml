@@ -4,6 +4,8 @@
 #
 # Android and the first run with the AI assistant are filmed by harness-five-platform.yml, which has the emulator and
 # the assistant. A push to a `film/` branch films every scene, so a new scene can be looked at before it is merged.
+# The app here is the RELEASED one, and first run is planned from this tree's cards. So a card ahead of the released
+# app fails it: film a released app from a branch cut at its tag (film-assistant.yml builds the tree's app instead).
 name: film
 
 on:
