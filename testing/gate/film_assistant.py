@@ -264,13 +264,26 @@ class Scene:
         self.drv.click(tag)
         return tag
 
+    def wheel_to(self, tag: str) -> None:
+        """Down a list with the mouse's wheel, as a person does: a row is drawn only once it is near. The list has another
+        order at every start. The pointer is out of the picture again before anything is pressed."""
+        subprocess.run(["xdotool", "mousemove", str(APP_W // 2), str(SCREEN[1] // 2)], check=True)
+        for _ in range(80):
+            row = self.has(tag)
+            if row and row[0].y * APP_SCALE < SCREEN[1] * 0.7:
+                break
+            subprocess.run(["xdotool", "click", "5"], check=True)
+            time.sleep(0.25)
+        self.still("list")
+        subprocess.run(["xdotool", "mousemove", str(SCREEN[0] - 1), str(SCREEN[1] - 1)], check=True)
+
     def connect(self) -> None:
         self.mark("connect")
         for t in ("destination_more", "nav_more_agent", "nav_epistemic_adapters", "btn_add_menu", "btn_add_adapter"):
             self.tap(t)
         until("the list of what can be added", lambda: self.has("state_adapters_types__populated"), 60)
         time.sleep(1.5)
-        self.drv.scroll_to("item_adapter_type_home_assistant")
+        self.wheel_to("item_adapter_type_home_assistant")
         self.tap("item_adapter_type_home_assistant")
         # Found on the network by itself, or typed.
         until("the wizard's first step", lambda: self.has(r"item_discovered_.+") or self.has("input_manual_url"), 60)
