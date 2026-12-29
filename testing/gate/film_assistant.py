@@ -74,8 +74,9 @@ def until(what: str, ask: Callable, wait: float, every: float = 0.5):
 
 
 class Scene:
-    def __init__(self, python: Path, jar: Path, out: Path, model: str):
+    def __init__(self, python: Path, jar: Path, out: Path, model: str, fresh: float = smart_home.FRESH_S):
         self.python, self.jar, self.out, self.model = python, jar, out.resolve(), model
+        self.fresh = fresh
         # Outside what is uploaded: the assistant keeps its AI provider's key in its home.
         self.work = Path(tempfile.mkdtemp(prefix="film-assistant-"))
         self.procs: list = []
@@ -336,7 +337,7 @@ class Scene:
     def check(self) -> None:
         """The harness's own check, off camera and over the assistant's API."""
         chat = smart_home.Assistant(AGENT, OWNER, self.password)
-        rec = smart_home.check(self.home, chat, mock=self.model.startswith("mock"))
+        rec = smart_home.check(self.home, chat, mock=self.model.startswith("mock"), fresh=self.fresh)
         (self.out / "smart-home.json").write_text(json.dumps(rec, indent=1))
         for row in rec["asks"]:
             say(f"check {row['ask']}: {row['verdict']}, {row['detail']}; it said: {row['said'][:200]}")
@@ -385,11 +386,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--jar", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--model", default="mock:llm")
+    ap.add_argument("--fresh", type=float, default=smart_home.FRESH_S, help="the check: how old, in seconds, an answer may be")
     args = ap.parse_args(argv)
     if not sys.platform.startswith("linux"):
         ap.error("Linux only: the screen is Xvfb's, and Home Assistant is a container on the host's network")
     args.out.mkdir(parents=True, exist_ok=True)
-    scene = Scene(args.agent_python, args.jar, args.out, args.model)
+    scene = Scene(args.agent_python, args.jar, args.out, args.model, args.fresh)
     rc = 0
     try:
         scene.run()

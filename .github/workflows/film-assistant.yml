@@ -33,8 +33,6 @@ jobs:
       - name: The released assistant and app, and a browser
         run: |
           python -m pip install --quiet -r testing/requirements.txt playwright
-          # TRIAL: the harness branch that brings smart-home, until its tag is pinned
-          python -m pip install --quiet --force-reinstall --no-deps "ciris-harness @ git+https://github.com/CIRISAI/CIRISHarness@a07ffe1c67a32dc6e25098f261dad8f63c62b1dc"
           python -m venv "$RUNNER_TEMP/agent"
           "$RUNNER_TEMP/agent/bin/pip" install --quiet "ciris-agent==${{ inputs.agent || '3.1.4' }}"
           "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris
