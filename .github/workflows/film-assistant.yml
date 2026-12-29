@@ -34,6 +34,7 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           python -m pip install --quiet -r testing/requirements.txt playwright
+          python testing/gate/trial_speaker.py
           python -m venv "$RUNNER_TEMP/agent"
           mkdir "$RUNNER_TEMP/wheel"
           gh run download 52430533305 -R CIRISAI/CIRISAgent -n wheel-manylinux2014_x86_64 -D "$RUNNER_TEMP/wheel"

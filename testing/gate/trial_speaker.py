@@ -1,0 +1,27 @@
+"""Trial only, never merged: a speaker in the harness's simulated home."""
+from pathlib import Path
+
+from ciris_harness import smart_home
+
+p = smart_home.FILES / "configuration.yaml"
+s = p.read_text(encoding="utf-8")
+a = "  temperature: {name: Thermometer"
+assert s.count(a) == 1
+s = s.replace(a, "  speaker_level: {name: Speaker level, min: 0, max: 1, step: 0.01, initial: 0.8}\n" + a)
+b = "input_boolean:\n"
+assert s.count(b) == 1
+s = s.replace(b, b + "  speaker_on: {name: Speaker switch, initial: true}\n")
+s += """media_player:
+  - platform: universal
+    name: Living room speaker
+    unique_id: living_room_speaker
+    commands:
+      turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.speaker_on}}
+      turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.speaker_on}}
+      volume_set: {action: input_number.set_value, target: {entity_id: input_number.speaker_level}, data: {value: "{{ volume_level }}"}}
+    attributes:
+      state: input_boolean.speaker_on
+      volume_level: input_number.speaker_level
+"""
+p.write_text(s, encoding="utf-8")
+print(Path(p))
