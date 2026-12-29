@@ -34,10 +34,10 @@ reaches any of them:
   nothing, and the Local community hub gets a row once a node serves one.
   Until then this card says what the two hold and claims no way in to them.
   Nothing sets `currentScreen` to `LayerAgent`. The one assignment of
-  `LayerLocalCommunity` is Environment's own back arrow (`onNavigateBack = {
+  `LayerLocalCommunity` is Around you's own back arrow (`onNavigateBack = {
   currentScreen = Screen.LayerLocalCommunity }`), passed as `ScreenTopBar`'s
   `navigationIcon`, which `ScreenTopBar` drops inside the shell, where the
-  shell owns back; and Environment is only ever shown inside the shell (its
+  shell owns back; and Around you is only ever shown inside the shell (its
   back, the shell's and the system's, is `destinationsBack`: More's rows).
 * **Family, Communities and affiliations.** `destinationOf` files all three
   under People (CSD-149 §2.7: the group's page), but no row of People opens
@@ -65,7 +65,7 @@ pages it holds, is open (CIRISClient#733), and the owner decides.
 | circle | screen | what the hub reads | the card that owns it |
 |---|---|---|---|
 | Family | `LayerFamily` | the household — `GET /v1/families` and its acts, at the node URL — then the delegations card | CSD-100 (`familyContent`); its roster is CSD-101 |
-| Local community | `LayerLocalCommunity` | **not available yet** (CSD-102 §1). The hub draws what the tier is (place-bound: the people near you, for a person who opted in to share their rough location and is sharing it now), that it is coming soon, and that chats and rooms are in Communities; then the Environment card (only where an AI assistant is attached). CSD-102 §1 also asks for the person's held intent here; the code holds none (CSD-102 gap `local-community-availability-not-read`). **No founding, no rooms, no chats and no local roster; People holds only the person's own Contacts, as in every circle.** Whether this node carries geographic communities is the `communities.geographic` member of `GET /v1/federation/identity` capabilities, **0.6: pending (CIRISServer)**; nothing location is served on 0.6 (CIRISServer e06b8e71) and the client invents no route | CSD-102 |
+| Local community | `LayerLocalCommunity` | **not available yet** (CSD-102 §1). The hub draws what the tier is (place-bound: the people near you, for a person who opted in to share their rough location and is sharing it now), that it is coming soon, and that chats and rooms are in Communities; then the card that opens Around you (CSD-002; only where an AI assistant is attached). CSD-102 §1 also asks for the person's held intent here; the code holds none (CSD-102 gap `local-community-availability-not-read`). **No founding, no rooms, no chats and no local roster; People holds only the person's own Contacts, as in every circle.** Whether this node carries geographic communities is the `communities.geographic` member of `GET /v1/federation/identity` capabilities, **0.6: pending (CIRISServer)**; nothing location is served on 0.6 (CIRISServer e06b8e71) and the client invents no route | CSD-102 |
 | Communities and affiliations | `LayerGlobalCommunities`, `LayerAffiliations` | the community section at `tier: community`, and on its sibling card at `tier: affiliations` — `GET /v1/communities`, `GET /v1/communities/{id}` and its acts, at the node URL | CSD-102 (`communities`) |
 | Just me | `LayerAgent` | **nothing.** Three sections, Identities, Trust and Trust policies, each saying "This isn't available on this device yet.": no route serves their rows | this CSD |
 
@@ -264,7 +264,7 @@ acts:
 sections with nothing in them, and each says that it isn't available on this
 device yet. Family has the household and, under it, a card that opens
 Delegations. Local community says what it is and that it is coming soon; with an
-AI assistant a card under it opens the Environment page. Communities and
+AI assistant a card under it opens Around you (CSD-002). Communities and
 affiliations has the community section and nothing of this page's own. The page
 changes nothing: each of its two presses opens another page.
 
@@ -290,7 +290,7 @@ The tags, as CSD/5 derives them (`check_csd5.py --tags CSD-050` prints the same)
 | `btn_layer_hub_open_environment` | `btn_open_environment` |
 | `card_layer_hub_delegations`, `btn_layer_hub_open_delegations` | the same, on Family |
 
-The two of the Environment card keep their old names, which CSD-002 §4 has as what
+The two of the Around you card keep their old names, which CSD-002 §4 has as what
 CIRISAgent's flow `environment_card.yaml` waits for and presses.
 
 ## 3. Contracts (who)

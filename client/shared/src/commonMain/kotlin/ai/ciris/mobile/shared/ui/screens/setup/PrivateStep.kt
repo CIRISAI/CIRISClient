@@ -13,27 +13,14 @@ import ai.ciris.mobile.shared.viewmodels.PrivacyRead
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.TraceAnswers
 import ai.ciris.mobile.shared.viewmodels.Visibility
-import ai.ciris.mobile.shared.viewmodels.LlmRead
 import ai.ciris.mobile.shared.viewmodels.answer
 import ai.ciris.mobile.shared.platform.testable
-import ai.ciris.mobile.shared.platform.testableClickable
-import ai.ciris.mobile.shared.ui.components.FoundPlace
-import ai.ciris.mobile.shared.ui.components.placeSearchLine
-import ai.ciris.mobile.shared.ui.primitives.Field
+import ai.ciris.mobile.shared.ui.components.WhereAreYou
 import ai.ciris.mobile.shared.ui.primitives.Text
-import ai.ciris.mobile.shared.ui.theme.CirisShape
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 
 /**
  * Step 3, Private: who can find and reach you, where you are, and whether local communities may know it. Visible is on
@@ -70,7 +57,7 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
                 onSelect = { k -> vm.edit { it.copy(visibility = if (k == "visible") Visibility.VISIBLE else Visibility.NOT_VISIBLE) } },
             )
         }
-        WhereAreYou(s, env)
+        PlaceQuestion(s, env)
         ChoiceYesNo(
             tag = SetupTags.LOCATION,
             question = localizedString("mobile.setup_private_location"),
@@ -108,45 +95,27 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
  * place counts once it is picked; with none there is no list, and what is typed is kept here.
  */
 @Composable
-private fun WhereAreYou(s: SetupUiState, env: SetupEnv) {
+private fun PlaceQuestion(s: SetupUiState, env: SetupEnv) {
     val vm = env.vm
     val place = s.changes.place
     val searches = s.build.hasAgent
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Field(
-            tag = SetupTags.PLACE,
-            label = localizedString("mobile.setup_private_place"),
-            value = place.text,
-            onValueChange = vm::typePlace,
-            placeholder = localizedString("mobile.settings_search_city"),
-            hint = localizedString(if (searches) "mobile.setup_private_place_detail" else "mobile.setup_private_place_detail_here"),
-            optional = true,
-        )
-        if (!searches) return@Column
-        place.found?.let {
-            val line = localizedString("mobile.setup_private_place_picked", mapOf("place" to it.displayName))
-            Text(line, style = CirisTheme.type.body, color = CirisTheme.tokens.ok, modifier = Modifier.testable(SetupTags.PLACE_PICKED, line))
-        }
-        val open by vm.placeFinder.open.collectAsState()
-        val read by vm.placeFinder.found.collectAsState()
-        if (!open || place.found != null) return@Column
-        val found = read.answer().orEmpty()
-        val line = when {
-            read == LlmRead.Loading -> localizedString("mobile.state_loading")
-            found.isNotEmpty() -> localizedString("mobile.setup_private_place_pick")
-            else -> placeSearchLine(read)
-        }
-        if (line != null) StepNote(line, Modifier.testable(SetupTags.PLACE_SEARCH, line))
-        found.forEach { result ->
-            // A found place has no id, and two can share a name: where it is names it.
-            val at = "${result.latitude}_${result.longitude}"
-            Box(
-                Modifier.fillMaxWidth().clip(CirisShape.input)
-                    .testableClickable(SetupTags.placeFound(at), result.displayName) { vm.pickPlace(result) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) { FoundPlace(result) }
-        }
-    }
+    WhereAreYou(
+        tag = SetupTags.PLACE,
+        value = place.text,
+        onValueChange = vm::typePlace,
+        finder = vm.placeFinder.takeIf { searches },
+        onPick = vm::pickPlace,
+        foundTag = SetupTags::placeFound,
+        searchLine = { _, line -> Modifier.testable(SetupTags.PLACE_SEARCH, line) },
+        hint = localizedString(if (searches) "mobile.setup_private_place_detail" else "mobile.setup_private_place_detail_here"),
+        optional = true,
+        picked = place.found?.let {
+            {
+                val line = localizedString("mobile.setup_private_place_picked", mapOf("place" to it.displayName))
+                Text(line, style = CirisTheme.type.body, color = CirisTheme.tokens.ok, modifier = Modifier.testable(SetupTags.PLACE_PICKED, line))
+            }
+        },
+    )
 }
 
 /** "Hide when I'm active": the node's positions for this device, its suggestion marked. Nothing is drawn as an answer the node did not send. */

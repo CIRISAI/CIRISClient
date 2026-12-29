@@ -14071,9 +14071,9 @@ class CIRISApiClient internal constructor(
 
     // ===== Environment API =====
 
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse {
+    override suspend fun getContextEnrichment(refresh: Boolean): ContextEnrichmentResponse {
         val method = "getContextEnrichment"
-        logInfo(method, "Fetching context enrichment cache")
+        logInfo(method, "Fetching context enrichment, refresh=$refresh")
 
         return try {
             val client = agentHttpClient {
@@ -14082,7 +14082,7 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=true") {
+            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=$refresh") {
                 authHeader()?.let { header("Authorization", it) }
             }
 
@@ -14110,18 +14110,8 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            // Parse stats
-            val statsObj = data["stats"]?.jsonObject
-            val stats = EnrichmentCacheStatsData(
-                entries = statsObj?.get("entry_count")?.jsonPrimitive?.intOrNull,
-                hits = statsObj?.get("hits")?.jsonPrimitive?.intOrNull,
-                misses = statsObj?.get("misses")?.jsonPrimitive?.intOrNull,
-                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.doubleOrNull,
-                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.booleanOrNull
-            )
-
-            logInfo(method, "Context enrichment fetched: ${entries.size} entries, hitRate=${stats.hitRatePct}%")
-            ContextEnrichmentResponse(entries = entries, stats = stats)
+            logInfo(method, "Context enrichment fetched: ${entries.size} entries")
+            ContextEnrichmentResponse(entries = entries)
         } catch (e: Exception) {
             logException(method, e)
             throw e

@@ -42,7 +42,7 @@ question 1; the client lead decides).
 | plane | sections | works without an agent? |
 |---|---|---|
 | **the PERSON's, on this device** | language, theme, brightness, live background, classic-viz, the Visualization entry | yes — all local (`SecureStorage`) |
-| **the PERSON's, on the node** | ground (location), sign out, data management, consent | sign out yes; **ground no** |
+| **the PERSON's, on the node** | sign out, data management, consent, and one row that says where the person is and opens Around you (CSD-002) | yes |
 | **the AGENT's** | AI configuration → LLM, agent mode, attestation, set up the AI assistant again | no |
 
 **Set up the AI assistant again** changes how the AI assistant is set up and keeps
@@ -60,12 +60,13 @@ starts anew. One mark kept on this device (`AssistantSetupDue`, a yes and nothin
 opens the steps once the person is signed in; it goes when they finish or leave.
 
 The screen gates the agent's plane — agent mode, AI
-configuration, the Interface entry, setting up the AI assistant again — and the ground search on the probed
-`ClientMode` (`SettingsPlanes`, `hasAgent` threaded from `CIRISApp.kt`). On a
-node build the ground section says why it is absent
-(`txt_settings_location_needs_agent`) instead of offering a search its node
-cannot serve, and draws a field for the name the person typed at first run (`input_agent_settings_place_here`, CSD-083
-§2.7): kept on this device only, sent nowhere, and theirs to change or empty. The three planes are one scroll (§6.3).
+configuration, the Interface entry, setting up the AI assistant again — on the probed
+`ClientMode` (`SettingsPlanes`, `hasAgent` threaded from `CIRISApp.kt`). The three planes are one scroll (§6.3).
+
+**The location is not managed here** (CIRISClient#757). One row, "Where you are", says the place in words, or that it is not
+set, or that it could not be read, and opens Around you (CSD-002), the one page where it is searched, changed and taken
+away and where first run's question about local communities is answered again. The row is on every build: with an AI
+assistant it reads what the assistant holds, without one what is kept on this device.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -79,11 +80,11 @@ fields:
     tag: dropdown_language
     blocked_by: CIRISClient#102
   - ceg: x_private:user_location
-    use: read
+    use: display-only
     type: string
     example: "Lagos, Nigeria"
-    renders: "Where you are — searched (`GET /v1/setup/location-search`) and set (`POST /v1/setup/location`). AGENT-ONLY ROUTE (§3)."
-    tag: input_agent_settings_search
+    renders: "Where you are: the place, in words, in the row that opens Around you (CSD-002), where it is changed"
+    tag: txt_agent_settings_where
   - ceg: x_private:brightness_preference
     use: read
     type: "enum[system,light,dark]"
@@ -119,9 +120,9 @@ fields:
 
 ```yaml csd:states
 populated: {tag: settings_loaded, renders: "the page (card_agent_settings_page in the model): every section of this device's own preferences, and, with an AI assistant, its plane and the ground. Each read the assistant answers has its own state block in its section (section 2.1)"}
-empty:     {tag: state_agent_settings_place_state__empty, renders: "not a whole-page state: the device preferences always have values. The one empty is the ground's, an assistant that answered and holds no place (mobile.settings_place_none), and the search's, no place found (state_agent_settings_places_state__empty)"}
-loading:   {tag: settings_loading, renders: "mobile.settings_loading_config while the AI configuration is read, in the AI configuration section only, with every other section drawn, sign out included. The mode (state_agent_settings_mode_state__loading) and the ground (state_agent_settings_place_state__loading) say it in their own sections"}
-error:     {tag: state_agent_settings_ai_config__error, renders: "a read that got no answer, or an answer with no reason id, said in its own section and never as the values it would have drawn: the AI configuration (state_agent_settings_ai_config__error), the mode (state_agent_settings_mode_state__error, with Retry) and where you are (state_agent_settings_place_state__error, with Retry)"}
+empty:     {tag: state_agent_settings_place_state, renders: "not a whole-page state: the device preferences always have values. The one empty is the row Where you are, by its value `empty`: 'Not set' (mobile.settings_not_set)"}
+loading:   {tag: settings_loading, renders: "mobile.settings_loading_config while the AI configuration is read, in the AI configuration section only, with every other section drawn, sign out included. The mode (state_agent_settings_mode_state__loading) and the row Where you are (state_agent_settings_place_state) say it in their own sections"}
+error:     {tag: state_agent_settings_ai_config__error, renders: "a read that got no answer, or an answer with no reason id, said in its own section and never as the values it would have drawn: the AI configuration (state_agent_settings_ai_config__error), the mode (state_agent_settings_mode_state__error, with Retry) and where you are (the row's value `error`, 'Couldn't read where you are.')"}
 ```
 
 ### 2.1 The screen as a function of its inputs (CSD/5)
@@ -139,7 +140,7 @@ code and this model differ, section 2.2 says so, one gap at a time.
 ```yaml csd:inputs
 # `mode` is the probed ClientMode the shell hands over as `hasAgent` (CIRISApp.kt, the Settings arm): `agent` when
 # an AI assistant answers through this device's node, `node` when none does. The assistant's plane (its mode, its
-# AI configuration, Interface, re-run setup), the ground and Refresh are drawn only with one.
+# AI configuration, Interface, re-run setup) and Refresh are drawn only with one.
 context: [mode]
 local:
   # The language menu is open (PreferencesSection, `languageExpanded`).
@@ -151,15 +152,6 @@ local:
   classic_viz:     {type: bool}
   theme:           {type: enum, values: [scarlet, babydoll, vapor, gold, garden, forest, arctic, lapis, eggplant, lime, grim, elite, contrast]}
   brightness:      {type: enum, values: [system, light, dark]}
-  # Whether the person wants local communities when they come (LocalCommunityIntentStore): kept on this device
-  # only, written nowhere, and never an answer to a location grant (CSD-088).
-  communities:     {type: enum, values: [unanswered, "yes", "no"]}
-  # The place search's text. Blank stands for fewer than two characters, which `searchLocations` never sends.
-  query:           {type: text}
-  # The menu of places under the search is open: an edit opens it; a pick and Clear close it.
-  results_open:    {type: bool}
-  # The last pick of a place: the assistant said it did not save it (a sentence, no id), or no answer came.
-  place_result:    {type: enum, values: [none, not_saved, unknown]}
   # The last switch of the assistant's mode: stored, to take effect when the assistant restarts; declined by the
   # assistant (too little disk for Server, or a sentence with no id); or no answer came.
   mode_result:     {type: enum, values: [none, restart, declined, unknown]}
@@ -213,13 +205,12 @@ reads:
     of: []
     carries:
       configured: {type: bool, facet: data}
-  # GET /v1/setup/location-search?q=&limit=10 on the assistant (location.py `search_locations`, no session), taken
-  # over the typed text after a 300 ms pause (SettingsViewModel `searchLocations`). `any`: it named a place.
-  places:
-    via: {verb: GET, path: /v1/setup/location-search}
-    of: [query]
+  # The place of a device with no AI assistant: the person's own words, kept on this device (PlaceHereStore, CSD-002).
+  place_kept:
+    via: local
+    of: []
     carries:
-      any: {type: bool, facet: data}
+      named: {type: bool, facet: data}
 writes:
   # PUT /v1/system/agent-mode (agent_mode.py `put_agent_mode`, SYSTEM_ADMIN). It signs no row, and switching back
   # undoes it, so it takes one step (L6). A 200 always says requires_restart: the assistant runs in the new mode
@@ -231,15 +222,6 @@ writes:
     row: null
     confirm: false
     observed_by: agent_mode
-  # POST /v1/setup/location (location.py `update_user_location`, no session): writes the place into the assistant's
-  # .env. It signs no row and another pick undoes it, so one step. A 200 with success false (a sentence, no id) and
-  # a 422 are its no. The place sent is the row picked, drawn by that row.
-  set_place:
-    via: {verb: POST, path: /v1/setup/location}
-    sends: []
-    row: null
-    confirm: false
-    observed_by: place
   # Set up the AI assistant again (the code: rerun setup). Neither Start over nor Erase everything (CSD-039 section 1.1): it
   # keeps all data and the key. It deletes this device's .env (EnvFileUpdater.deleteEnvFile) and restarts the app into the wizard
   # (AppRestarter.restartApp; gap rerun-closes-on-desktop). No route. The configuration it
@@ -253,8 +235,6 @@ writes:
 defs:
   mode_read:   "mode = agent and agent_mode = ok"
   config_read: "mode = agent and config = ok"
-  searching:   "mode = agent and results_open and query != blank and places in [pending, failed, ok]"
-  has_places:  "mode = agent and results_open and places = ok and places.any"
 ```
 
 ```yaml csd:view
@@ -294,10 +274,8 @@ instances:
   - {id: mode_restart, primitive: FieldRow, present: "mode = agent and mode_result = restart"}
   - {id: mode_declined, primitive: FieldRow, present: "mode = agent and mode_result = declined"}
   - {id: mode_unknown, primitive: FieldRow, present: "mode = agent and mode_result = unknown"}
-  # Where you are (LocationSection). With no assistant, the one line that says why it cannot be set.
-  - {id: place_needs_agent, primitive: FieldRow, present: "mode = node", was: txt_settings_location_needs_agent}
-  # The typed place of a device with no assistant (`PlaceHereStore`). No guard reads it, so the model does not follow it.
-  - {id: place_here, primitive: Field, untracked: true, present: "mode = node"}
+  # Where you are, in one row (WhereRow): how the assistant's read stands, and the place in words. Without an assistant
+  # the words are this device's own. The row opens Around you (act `where`).
   - id: place_state
     primitive: StateBlock
     of: place
@@ -308,23 +286,7 @@ instances:
       error:     "place = failed"
       empty:     "place = ok and not place.configured"
       populated: "place = ok and place.configured"
-  # The search: an edit lets the old answer go and opens the menu; the search is asked after the pause (csd:acts).
-  - {id: search, primitive: Field, var: query, present: "mode = agent", on_change: [{drop: [places]}, {set: {results_open: true}}]}
-  - id: places_state
-    primitive: StateBlock
-    of: places
-    present: searching
-    states:
-      loading:   "places = pending"
-      error:     "places = failed"
-      empty:     "places = ok and not places.any"
-      populated: "places = ok and places.any"
-  - {id: place_not_saved, primitive: FieldRow, present: "mode = agent and place_result = not_saved"}
-  - {id: place_unknown, primitive: FieldRow, present: "mode = agent and place_result = unknown"}
-  # Local communities (LocalCommunitiesSection): kept on this device only.
-  - {id: communities_card, primitive: CardShell, slots: [title], was: {title: txt_settings_local_communities_title}}
-  - {id: communities, primitive: Choice, var: communities, was: "opt_settings_local_communities.${tagKey.first}"}
-  - {id: communities_unanswered, primitive: FieldRow, present: "communities = unanswered", was: txt_settings_local_communities_unanswered}
+  - {id: where_text, primitive: FieldRow, was: txt_agent_settings_where}
   # Display (DisplaySettingsSection). Classic visualization is offered only over the live background. The palettes and the
   # brightnesses are drawn by their names in the person's language (mobile.settings_palette_*, mobile.settings_brightness_*)
   # and kept by their ids.
@@ -370,7 +332,9 @@ acts:
   - {id: refresh, present: "mode = agent", enabled: "config != pending", reason: mobile.state_loading, effect: [{ask: config}], slots: [reason], was: {root: btn_refresh, reason: btn_refresh__reason}}
   # A failed read of the mode or of where you are is offered again, under its error.
   - {id: mode_retry, present: "mode = agent and agent_mode = failed", effect: [{ask: agent_mode}]}
-  - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
+  - {id: read_kept_place, present: "mode = node and place_kept = idle", effect: [{ask: place_kept}]}
+  # To Around you (CSD-002), where the place is changed.
+  - {id: where, effect: [{leave: true}]}
   # The way into the wizard on a device with no configured assistant (CIRISAgent#1075): the assistant's own steps
   # (CSD-083 section 2.6). Not drawn with another device's CIRIS open nor in a browser (`SettingsPlanes.offersSetUp`).
   - {id: set_up_agent, present: "mode = node and setup = ok and setup.unconfigured", effect: [{leave: true}], was: btn_set_up_agent}
@@ -418,22 +382,6 @@ acts:
   # Language: the field opens the menu of the bundles the app shipped with; a pick sets the app's language on this device.
   - {id: language, effect: [{toggle: language_open}], was: dropdown_language}
   - {id: pick_language, prefix: mi, per: language, present: language_open, effect: [{set: {language_open: false}}], was: "language_${language.code}"}
-  # The search, asked after the pause in typing (not a control).
-  - {id: search_now, present: "mode = agent and query != blank and places = idle", effect: [{ask: places}]}
-  # A place in the menu: sends it, closes the menu, and reads where you are again.
-  - id: pick_place
-    prefix: mi
-    per: place
-    present: has_places
-    effect:
-      - {set: {results_open: false, place_result: none}}
-      - issue: set_place
-        on_ok: [{ask: place}]
-        on_refused: [{set: {place_result: not_saved}}, {ask: place}]
-        on_fail: [{set: {place_result: unknown}}, {ask: place}]
-    was: "mi_agent_settings_pick_place.${result.latitude}_${result.longitude}"
-  # Clear the search (the field's trailing button, and a tap outside the menu).
-  - {id: clear_search, present: "mode = agent and query != blank and not (places = pending)", effect: [{set: {query: blank, results_open: false}}, {drop: [places]}]}
   # Interface (CSD-026), the assistant's renderer.
   - {id: viz_settings, present: "mode = agent", effect: [{leave: true}], was: btn_viz_settings}
   # Sign out hands to the shell's sign-out, as CSD-037's does (CSD-149; CSD-037 section 2.5).
@@ -448,7 +396,7 @@ acts:
 ```
 
 The three planes of section 2.0.1 share nothing but `mode`, so the card is explored as three parts
-(CSD5.md, `csd:parts`): the assistant's plane, the ground, and this device's own preferences with the
+(CSD5.md, `csd:parts`): the assistant's plane, the row Where you are, and this device's own preferences with the
 doors out. `--parts CSD-022` derived the same three components; the names and the grouping are the
 planes'.
 
@@ -460,13 +408,12 @@ parts:
     instances: [read_setup, set_up_agent, ai_config, ai_route, read_config, refresh, llm_settings, mode_state, modes,
       mode_now, mode_restart, mode_declined, mode_unknown, read_mode, mode_retry, to_client, to_proxy, to_server,
       viz_settings, rerun, rerun_confirm, reset_not_done, app_mode]
-  ground:
-    inputs: [mode, place, places, query, results_open, place_result, set_place]
-    instances: [place_needs_agent, place_here, place_state, read_place, place_retry, search, search_now, places_state, pick_place,
-      clear_search, place_not_saved, place_unknown]
+  where:
+    inputs: [mode, place, place_kept]
+    instances: [place_state, where_text, read_place, read_kept_place, where]
   device:
-    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, kept, communities]
-    instances: [page, language, pick_language, communities_card, communities, communities_unanswered,
+    inputs: [mode, language_open, live_background, classic_viz, theme, brightness, kept]
+    instances: [page, language, pick_language,
       live_background, live_background_unsaved, classic_viz, classic_viz_unsaved, theme, theme_unsaved, brightness,
       brightness_unsaved, sign_out, data_management, consent, app_info, app_version]
 ```
@@ -475,9 +422,9 @@ parts:
 
 The model above is the screen as it should be drawn. The code draws most of it, under its old tags (the
 the `was:` entries). Where it does something else, the difference is one entry below, and
-`packaging/check_csd_code_gaps.py` proves each entry against the tree. Four are left. Two wait for the
-owner: a switch of the mode is confirmed, and the answer about local communities can't be taken back. The third:
-on a computer, setting up the AI assistant again closes the app and nothing starts it again. The fourth: on a device
+`packaging/check_csd_code_gaps.py` proves each entry against the tree. Three are left. One waits for the
+owner: a switch of the mode is confirmed. The second:
+on a computer, setting up the AI assistant again closes the app and nothing starts it again. The third: on a device
 that has an owner the wizard sets up no AI assistant. After the settings were cleared there the person would sign in
 to an app without one, and only Start over, which clears the data, would bring one back. So setting it up again
 isn't offered there, and the door for an AI assistant that isn't set up yet leads to the owner's sign-in.
@@ -491,13 +438,6 @@ isn't offered there, and the door for an AI assistant that isn't set up yet lead
   open_while: 'dialog_mode_confirm'
   blocked_on: 'the open question in section 7: is a switch that takes effect only when the assistant restarts confirmed, like a stop (CSD-145), or one step'
   decides: 'CIRISConstitution (the rule), Eric (the screen)'
-- id: communities-no-unanswer
-  card: 'the answer is a Choice over its three values (opt_agent_settings_communities): unanswered, yes and no, so an answer can be taken back'
-  code: 'LocalCommunitiesSection offers yes and no only; once answered, the question cannot be put back to unanswered on this screen'
-  issue: 'CIRISClient#703'
-  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/SettingsScreen.kt
-  open_until: 'LocalCommunityIntent\.UNANSWERED to \(|opt_agent_settings_communities\.unanswered'
-  decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: rerun-closes-on-desktop
   card: 'once setting up the AI assistant again is confirmed the app goes on into the wizard, on a computer as on a phone'
   code: 'on a computer the app ends itself and nothing starts it again (AppRestarter.desktop.kt); the question says so (mobile.settings_ai_setup_again_closes), and setup opens when the person has started CIRIS again and signed in'
@@ -560,9 +500,7 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 | value | endpoint | owner | state |
 |---|---|---|---|
 | sign out | `POST /v1/auth/logout` | **CIRISServer** | live (`src/auth/session.rs` `logout`: 204, or 401 `auth.session.missing_bearer` with no bearer and `auth.session.invalid_token` with a dead one). The node serves it itself, so the assistant's own logout is never reached from the app. **This screen does not send it**: `btn_logout` hands to the shell's sign-out (`CIRISApp.kt`, the Settings arm, `signOut.ask()` under the destinations shell), whose confirm sends it (CSD-149; CSD-037 section 2.5) |
-| search a place | `GET /v1/setup/location-search?q=&limit=10` | CIRISAgent | live (`routes/setup/location.py` `search_locations`, no session; `q` of 2 to 100 characters) — `CIRISApiClient.searchLocations` from `SettingsViewModel.searchLocations`, after a 300 ms pause. Not offered on a node build (`SettingsPlanes`) |
-| set your ground | `POST /v1/setup/location` | CIRISAgent | live (`location.py` `update_user_location`, no session): 200 `{success, message, location_display}`, and `success: false` with a sentence and no id is its no — `CIRISApiClient.updateUserLocation` from `SettingsViewModel.selectLocation`, which reads where you are again whatever came back. Not offered on a node build |
-| read your ground | `GET /v1/setup/location` | CIRISAgent | live (`location.py` `get_current_location`, no session) — `CIRISApiClient.getCurrentLocation` from `SettingsViewModel.readPlace`. Asked only with an assistant: a node does not serve it and has nobody to forward it to |
+| where you are | `GET /v1/setup/location` | CIRISAgent | live (`location.py` `get_current_location`, no session) — `CIRISApiClient.getCurrentLocation` from `SettingsViewModel.readPlace`. Asked only with an assistant: a node does not serve it and has nobody to forward it to |
 | the country list | `GET /v1/setup/countries` | CIRISAgent (`setup/location.py:237`) | live, **wired and unreached, deliberately**. It returns every country it knows, with its currency code. The place picker is search-only (`location-search` already returns the country of each hit), so it does not need it, and no CC clause asks for a country list. The display-currency dropdown that once sat beside it is gone: its one reader was the wallet, removed on 2026-12-13. Wiring it would be a second source for a value that already has one (AGENTS.md). Candidate for removal from `CIRISApiClientProtocol` |
 | the agent's mode (client / proxy / server) | `GET` · `PUT /v1/system/agent-mode` | **CIRISAgent** (`routes/system/agent_mode.py`: `get_agent_mode` is OBSERVER, `put_agent_mode` SYSTEM_ADMIN) | live — `AgentModeSection`, agent builds only. GET answers `{data: AgentModeStatus}`. PUT answers 200 `{data, requires_restart: true}` (always true: it stores the mode and restarts nothing), 400 `{"error": "INSUFFICIENT_DISK", available_bytes, required_bytes}`, a 401 or 403 that is a sentence with no id (`dependencies/auth.py`), and a 500 that is a sentence. One step on this card (L6); the code confirms first (gap `mode-switch-confirmed`). **This card owns it** (route map duplicate pair 9): it is the agent's configuration, like the AI configuration beside it, and nothing a node serves. Two other screens read the mode and set nothing: the Network hub (`NetworkViewModel.loadAgentMode`, CSD-051) and Storage (`StorageScreen`, CSD-036) |
 | the LLM config read-back | `GET /v1/setup/config` | CIRISAgent | live (`routes/setup/config.py` `get_current_config`; once configured it needs a session, and its 401 is the sentence `Authentication required`) — `CIRISApiClient.getLlmConfig`, which skips it under `nodeSkip` and returns an empty configuration; then `GET /v1/system/llm/ciris-services/status` (`routes/system/llm_routes.py`): with a CIRIS address and no answer to that one, who serves the requests isn't known, and the read is a failed one (`LlmConfigData.proxyKnown`) |
@@ -576,13 +514,10 @@ the folded assistant only what the node does not serve), CIRISAgent v3.0.13 (`ci
 <!-- generated: python3 packaging/check_csd_routes.py --print CSD-022 (screen Settings; heuristic) -->
 | value | endpoint | owner | state |
 |---|---|---|---|
-| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:364` |
-| `getCurrentLocation` | `GET /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:487` |
-| `updateUserLocation` | `POST /v1/setup/location` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1193` |
-| `searchLocations` | `GET /v1/setup/location-search` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:1174` |
-| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:478` |
-| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:503` |
-| `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:364` |
+| `getLlmConfig` | `GET /v1/setup/config` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:368` |
+| `getAgentMode` | `GET /v1/system/agent-mode` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:486` |
+| `setAgentMode` | `PUT /v1/system/agent-mode` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:508` |
+| `getLlmConfig` | `GET /v1/system/llm/ciris-services/status` | CIRISAgent (front door) | called — `viewmodels/SettingsViewModel.kt:368` |
 
 Opening this page sends no key and asks for no list of models (`TypedSecretsStayPutTest.openingSettingsSendsNoStoredKey`):
 `SettingsViewModel.fetchModelsForProvider` is called only from the old provider form, which nothing draws.
@@ -650,18 +585,13 @@ the verified rung is a device test.
    (`btn_back`, to `homeTarget`) is never drawn: the screen is drawn only inside
    the shell, whose `ScreenTopBar` drops a screen's `navigationIcon` (section 2.2,
    the draft fence); the shell's back leaves.
-2. **Ground is agent-only.** Where you are is kept by the assistant, in its
-   .env file, behind three `/v1/setup/location*` routes the node does not
-   serve itself. This is the card the Locked Spec calls "ground" — it
-   belongs to the PERSON and should work on every build. **Ask (CIRISServer):
-   serve `/v1/setup/location`, or move the person's ground off the agent.**
-   The client half is closed: a node build neither offers the search nor
-   asks where the person is, and says why
-   (`txt_settings_location_needs_agent`); it keeps a typed name on this device instead, with no coordinates. The server half is CIRISServer#668, which
-   also asks for the agent mode as a node fact; when a node answers it,
-   `SettingsPlanes` widens to offer both on a node build.
+2. **Where you are is changed on Around you** (CSD-002, CIRISClient#757), on every
+   build. This screen reads it for its one row. The AI assistant keeps it in its
+   .env file behind three `/v1/setup/location*` routes; a node serves none of
+   them (CIRISServer#668), so without an assistant it is the person's own words,
+   kept on this device.
 3. **The three planes are one scroll.** A person cannot tell that language is
-   theirs, ground is the node's, and AI configuration is the brain's. The
+   theirs, and AI configuration is the brain's. The
    `## 2.0.1` table is the split the screen should render as three cards with
    three headings.
 4. **CC:** `attestation:self_verify` and `hardware_custody:{platform}` are the
@@ -715,9 +645,8 @@ the verified rung is a device test.
    shell's, which confirms it. The question is CSD-037's section 7, question 3:
    Eric for the screen, CIRISConstitution for the rule, and whether its gated
    home is CSD-149.
-5. **Can the local-communities answer be taken back?** The card's Choice
-   offers unanswered again; the code offers yes and no only once answered.
-   Eric decides (gap `communities-no-unanswer`).
+5. **Can the local-communities answer be taken back?** Moved with the question to
+   CSD-002 (gap `communities-no-unanswer` there).
 6. **Does this card become two?** Its agent half is placed under More › the
    agent and the rest under Me › preferences. CSD-149 section 2.8, still
    open, question 1: the client lead decides, in the PR that re-places it.

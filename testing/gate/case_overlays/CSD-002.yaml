@@ -1,12 +1,29 @@
 # CSD-002, the things around one's circle: the members the prototype proposes; nothing the card says is changed.
 # `items` is a POST on the wire, so none of its nine cases has a trigger. Left out: `remove` = refused; the assistant's no is a
 # sentence of its own (403) or a word inside a 200, and the card's own line stands in its place, so neither is on the screen.
+# The place search (`places`, and `set_place`, whose rows are its answer) is asked only after somebody typed.
 given:
   item: env_item
   /v1/memory/{node_id}: env_item
 merge:
   inputs:
     reads:
+      place:
+        only_with: agent
+        answers:
+          empty:     {absent: place, carries: {configured: false}}
+          # routes/setup/location.py:291 (CurrentLocationResponse), :470; a city of the assistant's own list
+          populated: {status: 200, carries: {configured: true},
+                      body: {configured: true, city: Paris, region: Île-de-France, country: France, latitude: 48.85341, longitude: 2.3488,
+                             timezone: Europe/Paris, display_name: "Paris, Île-de-France, France"}}
+      places: {only_with: agent}
+      tools:
+        only_with: agent
+        answers:
+          # routes/system/adapters.py (list_adapters): the adapters that are loaded; the weather's is there while it is on
+          populated: {status: 200, carries: {weather: true, directions: false},
+                      body: {data: {adapters: [{adapter_id: weather, adapter_type: weather, is_running: true, services_registered: []}],
+                                    total_count: 1, running_count: 1}}}
       enrichment:
         only_with: agent
         answers:
@@ -20,4 +37,5 @@ merge:
           stopped:   {status: 423, carries: {answer: refused, entries: false},
                       body: {detail: {kind: stopped_by_owner, message: "This agent was stopped by its owner and stays stopped until the owner resumes it", since: "2026-12-24T07:00:00Z"}}}
     writes:
+      set_place: {only_with: agent}
       remove: {only_with: agent}

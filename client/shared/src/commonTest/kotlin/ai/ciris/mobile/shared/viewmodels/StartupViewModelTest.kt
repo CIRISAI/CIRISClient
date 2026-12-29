@@ -504,17 +504,7 @@ class FakeCIRISApiClient : CIRISApiClientProtocol {
         )
     }
 
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse =
-        ContextEnrichmentResponse(
-            entries = emptyMap(),
-            stats = EnrichmentCacheStatsData(
-                entries = 0,
-                hits = 0,
-                misses = 0,
-                hitRatePct = 0.0,
-                startupPopulated = false,
-            ),
-        )
+    override suspend fun getContextEnrichment(refresh: Boolean) = ContextEnrichmentResponse(entries = emptyMap())
 
     override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
 

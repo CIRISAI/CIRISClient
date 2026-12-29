@@ -90,9 +90,9 @@ Absent means not available.
   stays and new admissions stop (CC 4.4.3.3 Policy M; CC 4.5.9.3 "forward
   visibility"). A seat ends only by `membership:removal` cosigned under the
   room's protocol or the member's own resignation (CC 3.1.3.2).
-* **Where the person changes it.** Settings, the location row, shows the intent
-  and lets it be changed or cleared. The row is **needed**: Settings location
-  today is agent-only (`mobile.settings_location_needs_agent`).
+* **Where the person changes it.** Around you, under Where you are (CSD-002,
+  CIRISClient#757): it shows the answer first run took and lets it be changed, on
+  every build.
 * A geographic room a node one day sends is `tier: community` and is listed
   under Communities like any other. 0.6 is a clean mesh, so no room from an
   earlier mesh needs migrating.

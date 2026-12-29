@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "db9f0d3116552f218f7233610fc000d9070a30e9",
+  "commit": "5b0495b2e6512c11f0831e3c1c750fd88c1fb1e2",
   "date": "2026-12-28",
   "client_version": "0.8.2"
  },
@@ -110,11 +110,11 @@
   },
   "model_checked": 88,
   "model_draft": 20,
-  "cases": 1962,
-  "cases_tested": 1409,
-  "gaps": 238,
+  "cases": 1971,
+  "cases_tested": 1418,
+  "gaps": 241,
   "cards_with_gaps": 84,
-  "flows_running": 10,
+  "flows_running": 11,
   "flows_agent": 3,
   "flows_draft": 35,
   "passed_somewhere": 0,
@@ -310,21 +310,45 @@
  "cards": [
   {
    "id": "CSD-002",
-   "title": "Environment graph (what this circle has, wants and can lend)",
+   "title": "Around you (where you are, what is around you now, and what is here)",
    "file": "FSD/CSD/CSD-002-environment-card.md",
    "group": "more",
-   "where": "More › decisions",
+   "where": "More › around you",
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 603204,
-    "parts": 0
+    "states": 19086,
+    "parts": 5
    },
    "cases": {
-    "total": 19,
-    "tested": 19
+    "total": 33,
+    "tested": 33
    },
    "gaps": [
+    {
+     "id": "place-stays-with-the-assistant",
+     "card": "a place that is held can be taken away again, with an AI assistant as without one",
+     "code": "Remove is drawn only without an AI assistant: with one the place can be changed and not removed, because no route clears it",
+     "issue": "CIRISAgent#1525"
+    },
+    {
+     "id": "now-needs-an-assistant",
+     "card": "Now shows the weather on every device",
+     "code": "without an AI assistant Now is one line that says it needs one: the node runs no tool that looks up the present",
+     "issue": "CIRISServer#1162"
+    },
+    {
+     "id": "no-city-list-without-an-assistant",
+     "card": "a person picks their city from a list on every device",
+     "code": "without an AI assistant there is no list of cities: the person's own words are kept, with no position",
+     "issue": "CIRISDepot#6"
+    },
+    {
+     "id": "communities-no-unanswer",
+     "card": "the answer is a Choice over its three values (opt_environment_graph_communities): unanswered, yes and no, so an answer can be taken back",
+     "code": "the page offers yes and no only; once answered, the question cannot be put back to unanswered",
+     "issue": "CIRISClient#703"
+    },
     {
      "id": "item-origin-not-drawn",
      "card": "an item marked as made by the AI assistant draws the AI mark on its row (chip_environment_graph_item_origin; CC 3.4.14 R1, R2), and an unmarked one draws none and never \"Not AI\"",
@@ -332,7 +356,13 @@
      "issue": "CIRISClient#741"
     }
    ],
-   "flows": [],
+   "flows": [
+    {
+     "name": "around_you",
+     "path": "testing/flows/around_you.yaml",
+     "runs": "every leg"
+    }
+   ],
    "proof": {
     "linux": null,
     "windows": null,
@@ -897,12 +927,12 @@
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 34213,
+    "states": 11647,
     "parts": 3
    },
    "cases": {
-    "total": 26,
-    "tested": 21
+    "total": 21,
+    "tested": 16
    },
    "gaps": [
     {
@@ -910,12 +940,6 @@
      "card": "a switch is one step (L6): PUT /v1/system/agent-mode signs no row and switching back undoes it, so the model has no confirm; the code's confirm is written under the draft fence below",
      "code": "a press opens dialog_mode_confirm, which names the mode and says when it takes effect (mobile.settings_agent_mode_confirm), and only its btn_mode_confirm, labelled Save, sends the PUT; btn_mode_cancel sends nothing",
      "issue": "CIRISClient#728"
-    },
-    {
-     "id": "communities-no-unanswer",
-     "card": "the answer is a Choice over its three values (opt_agent_settings_communities): unanswered, yes and no, so an answer can be taken back",
-     "code": "LocalCommunitiesSection offers yes and no only; once answered, the question cannot be put back to unanswered on this screen",
-     "issue": "CIRISClient#703"
     },
     {
      "id": "rerun-closes-on-desktop",

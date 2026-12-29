@@ -224,7 +224,8 @@ interface CIRISApiClientProtocol {
     /**
      * Get context enrichment cache data from adapters
      */
-    suspend fun getContextEnrichment(): ContextEnrichmentResponse
+    /** With [refresh] the AI assistant runs its tools again; without it, it answers from what it holds. */
+    suspend fun getContextEnrichment(refresh: Boolean = false): ContextEnrichmentResponse
 
     /**
      * Query environment graph nodes (items in ENVIRONMENT scope)
@@ -350,22 +351,6 @@ data class ServicesResponse(
  */
 data class ContextEnrichmentResponse(
     val entries: Map<String, Any>,
-    val stats: EnrichmentCacheStatsData
-)
-
-/**
- * User location information from setup
- */
-data class LocationInfoData(
-    val location: String?,
-    val latitude: Double?,
-    val longitude: Double?,
-    val timezone: String?,
-    val country: String?,
-    val region: String?,
-    val city: String?,
-    val iso6709: String?,
-    val hasCoordinates: Boolean
 )
 
 /** The categories an item is filed under. A node of the environment scope with none of them is not an item (CSD-002). */
@@ -416,17 +401,6 @@ enum class ItemCondition(val displayName: String) {
     POOR("Poor"),
     BROKEN("Broken")
 }
-
-/**
- * Context enrichment cache statistics. Null is a count the answer did not carry.
- */
-data class EnrichmentCacheStatsData(
-    val entries: Int?,
-    val hits: Int?,
-    val misses: Int?,
-    val hitRatePct: Double?,
-    val startupPopulated: Boolean?
-)
 
 /**
  * Service provider data

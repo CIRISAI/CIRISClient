@@ -7,11 +7,54 @@
  "card": "CSD-002",
  "surface": "environment_graph",
  "registry_draft": 7,
- "distinct_states": 603204,
+ "sum_of_part_states": 19086,
+ "distinct_states": null,
+ "parts": {
+  "again": 5796,
+  "form": 5014,
+  "here": 1752,
+  "now": 98,
+  "where": 6426
+ },
+ "crossings": [
+  "adding",
+  "enrichment",
+  "items",
+  "mode",
+  "remove_result",
+  "tools"
+ ],
  "context": [
   "mode"
  ],
  "locals": {
+  "changing": {
+   "type": "bool",
+   "lives_while": null
+  },
+  "query": {
+   "type": "text",
+   "lives_while": null
+  },
+  "place_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "moved",
+    "not_saved",
+    "unknown"
+   ],
+   "lives_while": null
+  },
+  "communities": {
+   "type": "enum",
+   "values": [
+    "unanswered",
+    "yes",
+    "no"
+   ],
+   "lives_while": null
+  },
   "adding": {
    "type": "bool",
    "lives_while": null
@@ -80,6 +123,65 @@
   }
  },
  "reads": {
+  "place": {
+   "of": [],
+   "carries": {
+    "configured": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/location"
+   }
+  },
+  "place_kept": {
+   "of": [],
+   "carries": {
+    "named": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": "local"
+  },
+  "places": {
+   "of": [
+    "query"
+   ],
+   "carries": {
+    "any": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/setup/location-search"
+   }
+  },
+  "tools": {
+   "of": [],
+   "carries": {
+    "weather": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "directions": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/system/adapters"
+   }
+  },
   "items": {
    "of": [],
    "carries": {
@@ -153,10 +255,44 @@
   "listed": "items = ok and items.answer = listed",
   "has_rows": "items = ok and items.answer = listed and items.rows",
   "can_remove": "mode = agent and items = ok and items.answer = listed and items.rows",
-  "stats_in": "enrichment = ok and enrichment.answer = listed",
+  "place_held": "(mode = agent and place = ok and place.configured) or (mode = node and place_kept = ok and place_kept.named)",
+  "place_none": "(mode = agent and place = ok and not place.configured) or (mode = node and place_kept = ok and not place_kept.named)",
+  "asking": "(mode = agent and place = ok and (changing or not place.configured)) or (mode = node and place_kept = ok and (changing or not place_kept.named))",
+  "directions_on": "mode = agent and tools = ok and tools.directions",
+  "weather_off": "mode = agent and tools = ok and not tools.weather",
   "enriched": "enrichment = ok and enrichment.answer = listed and enrichment.entries"
  },
  "writes": {
+  "set_place": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "pick_place",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_environment_graph_pick_place.<place>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "mode = agent and asking and query != blank and places = ok and places.any",
+     "enabled": null,
+     "per": "place"
+    }
+   ],
+   "observed_by": "place",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/setup/location"
+   }
+  },
   "add": {
    "family": null,
    "verb": null,
@@ -247,6 +383,210 @@
    "present": null,
    "tags": {
     "root": "card_environment_graph_page"
+   }
+  },
+  {
+   "id": "where",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_environment_graph_where"
+   }
+  },
+  {
+   "id": "place_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "place"
+   },
+   "per": null,
+   "present": "mode = agent",
+   "tags": {
+    "root": "state_environment_graph_place_state",
+    "idle": "state_environment_graph_place_state__idle",
+    "loading": "state_environment_graph_place_state__loading",
+    "error": "state_environment_graph_place_state__error",
+    "empty": "state_environment_graph_place_state__empty",
+    "populated": "state_environment_graph_place_state__populated"
+   },
+   "states": {
+    "idle": "place = idle",
+    "loading": "place = pending",
+    "error": "place = failed",
+    "empty": "place = ok and not place.configured",
+    "populated": "place = ok and place.configured"
+   }
+  },
+  {
+   "id": "place_here_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node and place_kept = failed",
+   "tags": {
+    "root": "txt_environment_graph_place_here_unread"
+   }
+  },
+  {
+   "id": "place",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "place_held",
+   "tags": {
+    "root": "txt_environment_graph_place"
+   }
+  },
+  {
+   "id": "search",
+   "primitive": "Field",
+   "bound_to": {
+    "local": "query"
+   },
+   "per": null,
+   "present": "asking",
+   "tags": {
+    "root": "input_environment_graph_search"
+   }
+  },
+  {
+   "id": "places_state",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "places"
+   },
+   "per": null,
+   "present": "mode = agent and asking and query != blank and places in [pending, failed, ok]",
+   "tags": {
+    "root": "state_environment_graph_places_state",
+    "loading": "state_environment_graph_places_state__loading",
+    "error": "state_environment_graph_places_state__error",
+    "empty": "state_environment_graph_places_state__empty",
+    "populated": "state_environment_graph_places_state__populated"
+   },
+   "states": {
+    "loading": "places = pending",
+    "error": "places = failed",
+    "empty": "places = ok and not places.any",
+    "populated": "places = ok and places.any"
+   }
+  },
+  {
+   "id": "place_moved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and place_result = moved",
+   "tags": {
+    "root": "txt_environment_graph_place_moved"
+   }
+  },
+  {
+   "id": "place_not_saved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and place_result = not_saved",
+   "tags": {
+    "root": "txt_environment_graph_place_not_saved"
+   }
+  },
+  {
+   "id": "place_unknown",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and place_result = unknown",
+   "tags": {
+    "root": "txt_environment_graph_place_unknown"
+   }
+  },
+  {
+   "id": "place_note",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "txt_environment_graph_place_note"
+   }
+  },
+  {
+   "id": "communities",
+   "primitive": "Choice",
+   "bound_to": {
+    "local": "communities"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "opt_environment_graph_communities.no"
+   }
+  },
+  {
+   "id": "now",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_environment_graph_now"
+   }
+  },
+  {
+   "id": "now_needs_assistant",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = node",
+   "tags": {
+    "root": "txt_environment_graph_now_needs_assistant"
+   }
+  },
+  {
+   "id": "weather_off",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "weather_off",
+   "tags": {
+    "root": "txt_environment_graph_weather_off"
+   }
+  },
+  {
+   "id": "directions",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "tools"
+   },
+   "per": null,
+   "present": "directions_on",
+   "tags": {
+    "root": "txt_environment_graph_directions"
+   }
+  },
+  {
+   "id": "tools_unread",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "mode = agent and tools = failed",
+   "tags": {
+    "root": "txt_environment_graph_tools_unread"
+   }
+  },
+  {
+   "id": "here",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_environment_graph_here"
    }
   },
   {
@@ -478,62 +818,6 @@
    "tags": {
     "root": "txt_environment_graph_source_report.<source>"
    }
-  },
-  {
-   "id": "cache_entries",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "enrichment"
-   },
-   "per": null,
-   "present": "stats_in",
-   "tags": {
-    "root": "stat_environment_graph_cache_entries"
-   },
-   "shown": "stats_in",
-   "sent": null
-  },
-  {
-   "id": "cache_hits",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "enrichment"
-   },
-   "per": null,
-   "present": "stats_in",
-   "tags": {
-    "root": "stat_environment_graph_cache_hits"
-   },
-   "shown": "stats_in",
-   "sent": null
-  },
-  {
-   "id": "cache_misses",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "enrichment"
-   },
-   "per": null,
-   "present": "stats_in",
-   "tags": {
-    "root": "stat_environment_graph_cache_misses"
-   },
-   "shown": "stats_in",
-   "sent": null
-  },
-  {
-   "id": "cache_hit_rate",
-   "primitive": "Metric",
-   "bound_to": {
-    "read": "enrichment"
-   },
-   "per": null,
-   "present": "stats_in",
-   "tags": {
-    "root": "stat_environment_graph_cache_hit_rate"
-   },
-   "shown": "stats_in",
-   "sent": null
   },
   {
    "id": "add_form",

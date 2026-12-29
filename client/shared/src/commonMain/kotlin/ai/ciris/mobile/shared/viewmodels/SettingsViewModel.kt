@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.auth.asSessionStore
 import ai.ciris.mobile.shared.auth.clearSession
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.models.AgentMode
@@ -211,18 +210,6 @@ class SettingsViewModel(
     private val _place = MutableStateFlow<LlmRead<KeptPlace>>(LlmRead.Idle)
     val place: StateFlow<LlmRead<KeptPlace>> = _place.asStateFlow()
     private var askingPlace: Job? = null
-
-    private val placeFinder = PlaceFinder(viewModelScope)
-    val locationSearchQuery: StateFlow<String> = placeFinder.query
-    val places: StateFlow<LlmRead<List<LocationResultData>>> = placeFinder.found
-    val placesOpen: StateFlow<Boolean> = placeFinder.open
-
-    /** A pick is on its way. One at a time. */
-    private val _savingPlace = MutableStateFlow(false)
-    val savingPlace: StateFlow<Boolean> = _savingPlace.asStateFlow()
-
-    private val _placeNotSaved = MutableStateFlow<PlaceNotSaved?>(null)
-    val placeNotSaved: StateFlow<PlaceNotSaved?> = _placeNotSaved.asStateFlow()
 
     // Available LLM providers for BYOK mode.
     //
@@ -474,13 +461,11 @@ class SettingsViewModel(
     // ========== One visit of the settings page (CSD-022) ==========
 
     /**
-     * The settings page opens (CIRISClient#701): nothing typed, nothing found and no outcome of the last visit. A switch, a
-     * pick or a clearing that is still out goes on, and says what it came to when it ends.
+     * The settings page opens (CIRISClient#701): no outcome of the last visit. A switch or a
+     * clearing that is still out goes on, and says what it came to when it ends.
      */
     fun enter() {
-        clearLocationSearch()
         _modeOutcome.value = null
-        _placeNotSaved.value = null
         _resetFailed.value = false
     }
 
@@ -506,10 +491,7 @@ class SettingsViewModel(
         askingPlace?.cancel()
         _place.value = LlmRead.Loading
         askingPlace = viewModelScope.launch {
-            _place.value = answerOf("the place") {
-                val held = apiClient.getCurrentLocation()
-                KeptPlace((held.displayName ?: held.city)?.takeIf { held.configured && it.isNotBlank() })
-            }
+            _place.value = answerOf("the place") { placeHeldByAssistant(apiClient) }
         }
     }
 
@@ -1139,40 +1121,4 @@ class SettingsViewModel(
         _brightnessPreference.value = brightness
         lookKeeper.keep(LookChoice.BRIGHTNESS, brightness.name)
     }
-
-    // ========== Location Settings ==========
-
-    /** The search's text changed ([PlaceFinder]). */
-    fun searchLocations(query: String) = placeFinder.type(query) { text ->
-        answerOf("the place search") { apiClient.searchLocations(query = text, limit = PlaceFinder.LIMIT).results }
-    }
-
-    /**
-     * Save the place that was picked, once for one press. What the AI assistant holds then is read again whatever came back:
-     * no answer is not its no, and its yes is not drawn as a reading.
-     */
-    fun selectLocation(location: LocationResultData) {
-        if (_savingPlace.value) return
-        placeFinder.picked(location.displayName)
-        _savingPlace.value = true
-        _placeNotSaved.value = null
-
-        viewModelScope.launch {
-            _placeNotSaved.value = try {
-                if (apiClient.updateUserLocation(location).success) null else PlaceNotSaved(location.displayName, known = true)
-            } catch (e: CancellationException) {
-                if (!currentCoroutineContext().isActive) throw e
-                PlaceNotSaved(location.displayName, known = false)
-            } catch (e: Exception) {
-                PlaceNotSaved(location.displayName, known = AssistantSaid.of(e) is AssistantSaid.Declined)
-            }
-            _savingPlace.value = false
-            readPlace()
-        }
-    }
-
-    /**
-     * Clear the location search: the text and what it found.
-     */
-    fun clearLocationSearch() = placeFinder.clear()
 }

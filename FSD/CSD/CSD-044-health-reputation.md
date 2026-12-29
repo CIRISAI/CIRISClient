@@ -42,7 +42,7 @@ screen: HealthReputation
 ```
 
 Every person's app draws CSD-149's destinations shell (0.6.16 and later), where
-this page is a row of More › Decisions, beside Environment Graph, Commons and,
+this page is a row of More › Decisions, beside Commons and,
 with an AI assistant, Wise Authority (`ShellDestination.kt`, `MORE_DECISIONS`
 and `ShellEntry.cards`); the page is offered with or without one. `nav_map` derives
 `destination_more -> nav_more_decisions -> nav_epistemic_health_reputation`. It

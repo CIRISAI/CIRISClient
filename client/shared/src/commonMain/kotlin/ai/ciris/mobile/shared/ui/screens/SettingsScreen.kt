@@ -2,13 +2,10 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.ui.primitives.readOr
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.backend.Ownership
 import ai.ciris.mobile.shared.backend.ownershipOf
 import ai.ciris.mobile.shared.models.AgentMode
 import ai.ciris.mobile.shared.models.CLIENT_VERSION
-import ai.ciris.mobile.shared.ui.components.FoundPlace
-import ai.ciris.mobile.shared.ui.components.placeSearchLine
 import ai.ciris.mobile.shared.ui.components.AgentModeSelector
 import ai.ciris.mobile.shared.ui.components.NotAnsweredBlock
 import ai.ciris.mobile.shared.ui.components.agentModeName
@@ -55,7 +52,6 @@ import ai.ciris.mobile.shared.ui.nav.LocalIsCompactWindow
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
-import ai.ciris.mobile.shared.ui.primitives.rememberTextInputDriver
 import ai.ciris.mobile.shared.ui.primitives.wholeWords
 import ai.ciris.mobile.shared.ui.primitives.OutlinedTextField
 import ai.ciris.mobile.shared.ui.primitives.Text
@@ -72,8 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.ui.shell.ScreenTopBar
 
@@ -102,6 +96,7 @@ fun SettingsScreen(
     onNavigateToLLMSettings: () -> Unit = {},  // Navigate to LLM Settings screen
     onNavigateToVizSettings: () -> Unit = {},  // Navigate to Visualization Settings screen
     onNavigateToConsent: () -> Unit = {},  // Navigate to Consent management screen
+    onOpenAroundYou: () -> Unit = {},  // To Around you, where the place is changed (CSD-002)
     // The brain has no config, so the app is running in ClientMode.NODE. Offers the
     // ONE way out: enter the setup wizard directly (CIRISAgent#1075).
     brainUnconfigured: Boolean = false,
@@ -292,26 +287,8 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
-            // Location Section: its three routes are CIRISAgent's
-            // (`/v1/setup/location*`); a node serves none of them, so a
-            // node build is told so instead of offered a search that
-            // cannot succeed. Ask: CIRISServer to serve the person's ground.
-            if (SettingsPlanes.showsGroundSearch(hasAgent)) {
-                LocationSection(viewModel = viewModel)
-            } else {
-                Text(
-                    text = localizedString("mobile.settings_location_needs_agent"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testable("txt_settings_location_needs_agent"),
-                )
-                PlaceHere(secureStorage = secureStorage)
-            }
-
-            HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
-
-            // Local communities: an answer kept on this device only (asked on first run, changed here).
-            LocalCommunitiesSection(secureStorage = secureStorage)
+            // Where you are, in one row: it is managed on Around you (CSD-002), which the row opens.
+            WhereRow(viewModel = viewModel, secureStorage = secureStorage, hasAgent = hasAgent, onOpen = onOpenAroundYou)
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
 
@@ -1056,203 +1033,46 @@ private fun ColorThemeChip(
     }
 }
 
-/** What the place's own tag says: how its read stands, by CSD-022's names. An answer that holds no place is `empty`. */
-private fun placeState(read: LlmRead<KeptPlace>): String =
-    if (read.answer()?.let { it.name == null } == true) "empty" else read.stateWord()
-
 /**
- * Location section - where the AI assistant holds that the person is, a search for another place, and what the last pick
- * came to. A read that is out, one that failed and a place that was never set are three things to see (CSD-022).
+ * Where the person is, in words, and the way to Around you, the one place where it is changed (CSD-002). With an AI
+ * assistant it is what the assistant holds, without one what is kept on this device.
  */
 @Composable
-private fun LocationSection(viewModel: SettingsViewModel) {
-    val place by viewModel.place.collectAsState()
-    val notSaved by viewModel.placeNotSaved.collectAsState()
-
-    Text(
-        text = localizedString("mobile.settings_location"),
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.primary
-    )
-
+private fun WhereRow(viewModel: SettingsViewModel, secureStorage: ai.ciris.mobile.shared.platform.SecureStorage, hasAgent: Boolean, onOpen: () -> Unit) {
+    val asked by viewModel.place.collectAsState()
+    var here by remember(secureStorage) { mutableStateOf<LlmRead<KeptPlace>>(LlmRead.Loading) }
+    LaunchedEffect(secureStorage, hasAgent) {
+        if (!hasAgent) here = ai.ciris.mobile.shared.viewmodels.llmAnswerOf({}) { ai.ciris.mobile.shared.viewmodels.PlaceHereStore.stored(secureStorage).held() }
+    }
+    val read = if (hasAgent) asked else here
+    val state = if (read.answer()?.let { it.name == null } == true) "empty" else read.stateWord()
+    val said = when (read) {
+        is LlmRead.Ok -> read.value.name ?: localizedString("mobile.settings_not_set")
+        is LlmRead.Failed -> localizedString("mobile.settings_place_unread")
+        else -> localizedString("mobile.state_loading")
+    }
     Card(
-        modifier = Modifier.fillMaxWidth().testable("state_agent_settings_place_state", placeState(place)),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        modifier = Modifier.fillMaxWidth().testableClickable("btn_agent_settings_where") { onOpen() }
+            .then(if (hasAgent) Modifier.testable("state_agent_settings_place_state", state) else Modifier),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = localizedString("mobile.settings_location_desc"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            when (val read = place) {
-                LlmRead.Idle -> Unit
-                LlmRead.Loading -> ReadingLine(localizedString("mobile.state_loading"), tag = "state_agent_settings_place_state__loading")
-                is LlmRead.Failed -> AskAgainBlock(
-                    read.failure,
-                    missing = localizedString("mobile.settings_place_unread"),
-                    tag = "state_agent_settings_place_state__error",
-                    retryTag = "btn_agent_settings_place_retry",
-                    onRetry = viewModel::readPlace
-                )
-                is LlmRead.Ok -> HeldPlace(read.value.name)
-            }
-
-            PlaceSearch(viewModel = viewModel)
-
-            notSaved?.let { pick ->
-                val line = localizedString(
-                    if (pick.known) "mobile.settings_place_not_saved" else "mobile.settings_place_unknown",
-                    mapOf("place" to pick.place)
-                )
-                Text(
-                    text = line,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testable(
-                        if (pick.known) "txt_agent_settings_place_not_saved" else "txt_agent_settings_place_unknown", line
-                    )
-                )
-            }
-        }
-    }
-}
-
-/** The place that was answered, or that none is set. */
-@Composable
-private fun HeldPlace(name: String?) {
-    if (name == null) {
-        val none = localizedString("mobile.settings_place_none")
-        Text(
-            text = none,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.testable("state_agent_settings_place_state__empty", none)
-        )
-        return
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                shape = RoundedCornerShape(8.dp)
-            )
-            .testable("state_agent_settings_place_state__populated", name)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = CIRISIcons.check,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-/**
- * The place search: the field, how the search stands (out, failed, nothing found), and the places it found, in a menu. The
- * menu waits while a pick is being saved, so a second one can't be sent beside it.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PlaceSearch(viewModel: SettingsViewModel) {
-    val query by viewModel.locationSearchQuery.collectAsState()
-    val read by viewModel.places.collectAsState()
-    val open by viewModel.placesOpen.collectAsState()
-    val saving by viewModel.savingPlace.collectAsState()
-    val found = read.answer().orEmpty().takeIf { open && !saving }.orEmpty()
-
-    rememberTextInputDriver("input_agent_settings_search", query) { viewModel.searchLocations(it) }
-    Column(
-        modifier = if (open && read != LlmRead.Idle) {
-            Modifier.fillMaxWidth().testable("state_agent_settings_places_state", read.stateWord())
-        } else Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ExposedDropdownMenuBox(
-            expanded = found.isNotEmpty(),
-            onExpandedChange = { /* Controlled by search results */ }
+        Row(
+            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { viewModel.searchLocations(it) },
-                label = { Text(localizedString("mobile.settings_search_city")) },
-                placeholder = { Text(localizedString("mobile.settings_search_city_hint")) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor()
-                    .testable("input_agent_settings_search", query),
-                singleLine = true,
-                trailingIcon = {
-                    if (open && read == LlmRead.Loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp).testable("state_agent_settings_places_state__loading"),
-                            strokeWidth = 2.dp
-                        )
-                    } else if (query.isNotEmpty()) {
-                        IconButton(
-                            onClick = { viewModel.clearLocationSearch() },
-                            modifier = Modifier.testableWithHandler("btn_agent_settings_clear_search") { viewModel.clearLocationSearch() }
-                        ) {
-                            Icon(
-                                imageVector = CIRISIcons.arrowBack,
-                                contentDescription = localizedString("mobile.interact_clear")
-                            )
-                        }
-                    }
-                }
-            )
-
-            ExposedDropdownMenu(
-                expanded = found.isNotEmpty(),
-                onDismissRequest = { viewModel.clearLocationSearch() }
-            ) {
-                found.forEach { result ->
-                    DropdownMenuItem(
-                        text = { FoundPlace(result) },
-                        onClick = { viewModel.selectLocation(result) },
-                        // A found place has no id, and two can share a name: where it is names it.
-                        modifier = Modifier.testableWithHandler(
-                            "mi_agent_settings_pick_place.${result.latitude}_${result.longitude}"
-                        ) { viewModel.selectLocation(result) }
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = localizedString("mobile.setup_review_place"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = said,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (read is LlmRead.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testable("txt_agent_settings_where", said)
+                )
             }
+            Icon(imageVector = CIRISIcons.location, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         }
-        if (saving) {
-            Text(
-                text = localizedString("mobile.settings_saving"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        if (open) PlaceSearchLine(read)
     }
-}
-
-/** Why the search has no place to offer: it failed, or it found none. */
-@Composable
-private fun PlaceSearchLine(read: LlmRead<List<LocationResultData>>) {
-    val failed = read as? LlmRead.Failed
-    val line = placeSearchLine(read) ?: return
-    Text(
-        text = line,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (failed != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.testable(
-            if (failed != null) "state_agent_settings_places_state__error" else "state_agent_settings_places_state__empty", line
-        )
-    )
 }
 
 /**
@@ -1354,13 +1174,10 @@ private fun PreferencesSection() {
 /**
  * Which planes of Settings a build offers (CSD-022 §2.0.1). The person's
  * device plane (language, theme, sign out) is every build's; the agent's plane
- * (AI configuration, agent mode, the Interface entry) and the ground search,
- * whose `/v1/setup/location*` routes only CIRISAgent serves, are the agent
- * build's. `internal` so SettingsPlanesTest pins it.
+ * (AI configuration, agent mode, the Interface entry) is the agent build's. `internal` so SettingsPlanesTest pins it.
  */
 internal object SettingsPlanes {
     fun showsAgentPlane(hasAgent: Boolean): Boolean = hasAgent
-    fun showsGroundSearch(hasAgent: Boolean): Boolean = hasAgent
 
     /**
      * Whether the AI assistant can be set up from here, for the first time or again. Its settings are a file in this
@@ -1462,75 +1279,4 @@ private fun ModeOutcomeLine(outcome: ModeOutcome) {
         style = MaterialTheme.typography.bodySmall,
         color = if (outcome is ModeOutcome.Saved) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
     )
-}
-
-
-/** Where the person says they are, in their own words (asked on first run too). Kept on this device only and sent nowhere. */
-@Composable
-private fun PlaceHere(secureStorage: ai.ciris.mobile.shared.platform.SecureStorage) {
-    val store = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.PlaceHereStore.stored(secureStorage) }
-    // Null until it is read, so an early key press can't take the place of what is kept.
-    var text by remember(store) { mutableStateOf<String?>(null) }
-    LaunchedEffect(store) { text = store.load() }
-    val scope = rememberCoroutineScope()
-    ai.ciris.mobile.shared.ui.primitives.Field(
-        tag = "input_agent_settings_place_here",
-        label = localizedString("mobile.setup_private_place"),
-        value = text.orEmpty(),
-        onValueChange = { v -> text = v; scope.launch { store.set(v) } },
-        enabled = text != null,
-        optional = true,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-}
-
-/**
- * "Local communities": whether the person wants them when they arrive. Shows and changes the answer the first
- * run asked (`mobile.setup_place_*`). It is kept on this device only and sent nowhere; it is not an answer to any
- * location grant, and the person is asked again before anything about where they are is shared.
- * Tags: `opt_settings_local_communities.yes`, `opt_settings_local_communities.no`.
- */
-@Composable
-private fun LocalCommunitiesSection(secureStorage: ai.ciris.mobile.shared.platform.SecureStorage) {
-    val store = remember(secureStorage) { ai.ciris.mobile.shared.viewmodels.LocalCommunityIntentStore.stored(secureStorage) }
-    LaunchedEffect(store) { store.load() }
-    val answer by store.intent.collectAsState()
-    val scope = rememberCoroutineScope()
-    Column(modifier = Modifier.fillMaxWidth().testable("card_agent_settings_communities_card")) {
-        Text(
-            text = localizedString("mobile.settings_local_communities_title"),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.testable("txt_settings_local_communities_title"),
-        )
-        Text(
-            text = localizedString("mobile.settings_local_communities_body"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(
-                ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.YES to ("yes" to "mobile.setup_place_yes"),
-                ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.NO to ("no" to "mobile.setup_place_no"),
-            ).forEach { (value, tagKey) ->
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.testableClickable("opt_settings_local_communities.${tagKey.first}") {
-                        scope.launch { store.set(value) }
-                    },
-                ) {
-                    RadioButton(selected = answer == value, onClick = null)
-                    Text(localizedString(tagKey.second), modifier = Modifier.padding(start = 4.dp))
-                }
-            }
-        }
-        if (answer == ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent.UNANSWERED) {
-            Text(
-                text = localizedString("mobile.setup_place_unanswered"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testable("txt_settings_local_communities_unanswered"),
-            )
-        }
-    }
 }

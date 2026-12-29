@@ -971,6 +971,8 @@ this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 
 * **The place is one answer and sharing it is another.** Giving a place says nothing about sharing it, and a yes to sharing
   names no place. Review has a line for each (`place`, `share_place`).
+* **Both are changed later on Around you**, More's first row (CSD-002, CIRISClient#757), which asks with the same component
+  (`WhereAreYou.kt`). Settings has a row that opens it.
 * **Only a picked city goes to the assistant**, with its region, country, coordinates and time zone: a typed name could be
   any of several cities. No log carries what is typed, found or picked.
 * **The free tools are a list, never fixed rows.** `GET /v1/setup/free-tools`, open during setup and after it, without a
@@ -989,13 +991,15 @@ this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
   doesn't know keeps the names, makes no claim about what is sent, and starts off.
 * **Only a tool that is drawn and on is sent.** The assistant's list of features may name the same adapters: they are never
   drawn there as well, and never sent from there. Without an assistant none is sent.
-* **No contact address is handed over.** With `PUBLIC_API_CONTACT_EMAIL` set, an address would ride in every request to the
-  outside services, so the setup never names it.
 * **Directions starts off in the built-in list**, because today's assistant asks OpenStreetMap's public server, whose limit of
   one request a second is shared by everybody who uses CIRIS, and it can't yet be given another address, keep answers or show
   who made the map. An assistant that asks other services, or CIRIS's own, says so in its list, and nothing here changes.
-* **Next:** after setup the same switches are the adapter routes that exist (`/v1/system/adapters`, with `persist`). They are not
-  built here.
+* **Next, not built here:** the same switches after setup. Pending (CIRISAgent, `free-tools/1`; stated by the Agent session
+  2026-12-29, in no released assistant), and gated on the answer, never on a version. On is `POST /v1/system/adapters/{id}`
+  with `{"config": {"adapter_type": "{id}", "enabled": true}, "auto_start": true, "persist": true}`, `persist` beside
+  `config` and not in it. Off is `DELETE /v1/system/adapters/{adapter_id}`, the id read from `GET /v1/system/adapters` by its
+  `adapter_type`, because it changes with a restart (`weather_bootstrap`, then `weather` or `weather_<8 hex>`).
+* **No switch for what is always on:** reminders, timers and reading a web page.
 
 **Open, and who decides.** The list of free tools: the Agent session (CIRISAgent). It stays open until a released assistant has
 answered it as stated above.

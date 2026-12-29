@@ -59,10 +59,22 @@ class DestinationsShellTest {
     fun anEntryThatHoldsNoCardOnThisBuildIsNotDrawn() {
         assertFalse(ShellEntry.MORE_AGENT in ShellEntry.of(ShellDestination.MORE, hasAgent = false), "More's agent row needs an AI assistant")
         assertTrue(ShellEntry.MORE_AGENT in ShellEntry.of(ShellDestination.MORE, hasAgent = true))
-        assertEquals(6, ShellEntry.of(ShellDestination.MORE, hasAgent = true).size, "More is six rows (§2.2)")
+        assertEquals(7, ShellEntry.of(ShellDestination.MORE, hasAgent = true).size, "More is seven rows (§2.2)")
         // "sign-in and lock" holds no card (§2.7), so it is no entry at all (the client lead, 2026-12-19).
         assertTrue(ShellEntry.entries.none { it.tag == "nav_me_sign_in" })
         assertEquals(8, ShellEntry.of(ShellDestination.ME, hasAgent = true).size)
+    }
+
+    /** It was the second row of Decisions, and called a graph: nobody found it (CIRISClient#757). */
+    @Test
+    fun aroundYouIsMoresFirstRowOnEveryBuildAndOnePressOpensIt() {
+        for (hasAgent in listOf(true, false)) {
+            val first = ShellEntry.of(ShellDestination.MORE, hasAgent).first()
+            assertEquals("nav_more_around", first.tag)
+            assertEquals(Screen.EnvironmentInfo, openEntry(first, hasAgent))
+            assertEquals(Screen.MorePage(), destinationsBack(Screen.EnvironmentInfo, hasAgent))
+        }
+        assertFalse(NavSurface.EnvironmentGraph in ShellEntry.MORE_DECISIONS.surfaces)
     }
 
     @Test
@@ -132,7 +144,7 @@ class DestinationsShellTest {
             for (edition in listOf(NodeEdition.EDITION_2, NodeEdition.UNKNOWN)) {
                 val rows = drawn(ShellEntry.MORE_DECISIONS, edition, hasAgent).keys
                 assertFalse("nav_epistemic_commons" in rows, "$edition: $rows")
-                assertTrue("nav_epistemic_health_reputation" in rows && "nav_epistemic_environment_graph" in rows, "$edition: $rows")
+                assertTrue("nav_epistemic_health_reputation" in rows, "$edition: $rows")
             }
         }
         // Untold, the list takes the device for one that serves none, so the app has to say which it is.

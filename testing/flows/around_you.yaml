@@ -1,0 +1,51 @@
+csd: CSD-002
+flow: around_you
+title: Around you is More's first row, and a place is given and taken away on it
+description: >-
+  CSD-002's page on a device with no AI assistant (CIRISClient#757): the hop is
+  CSD-149's (More, then its first row). A place is typed, kept in the person's
+  own words, seen, and taken away again; Now says what it needs, and the list of
+  things is drawn with it.
+  NOT driven: the search for a city, a pick and the boxes of Now, which an AI
+  assistant answers (CSD-002's cases drive them); and a page that already holds
+  a place, because this walk's first run gives none.
+# Floor: every tag is a `testable` literal in ui/screens/AroundYouPage.kt or ui/screens/EnvironmentInfoScreen.kt from the
+# release after 0.8.2 on. 0.8.2 drew this page as "Environment Graph", under Decisions.
+client: ">0.8.2"
+cleanup:
+  - click: btn_environment_graph_remove_place
+    when: btn_environment_graph_remove_place
+
+steps:
+  - step_id: the_page
+    title: The page is drawn, and Now says that it needs an AI assistant
+    requires:
+      screen: EnvironmentInfo
+    do:
+      - wait: input_environment_graph_search
+        wait_ms: 5000
+    expect:
+      visible: [card_environment_graph_where, input_environment_graph_search, txt_environment_graph_now_needs_assistant]
+      absent: [btn_add_item, state_environment_graph_enrichment, btn_environment_graph_remove_place]
+
+  - step_id: a_place_is_kept
+    title: What is typed is kept by Save, and stands in words
+    do:
+      - input: {input_environment_graph_search: "Flowtown"}
+      - click: btn_environment_graph_save_place
+      - wait: txt_environment_graph_place
+        wait_ms: 3000
+    expect:
+      text: {txt_environment_graph_place: "Flowtown"}
+      visible: [btn_environment_graph_change_place, btn_environment_graph_remove_place]
+      absent: [input_environment_graph_search]
+
+  - step_id: the_place_is_taken_away
+    title: Remove forgets it, and the question is back
+    do:
+      - click: btn_environment_graph_remove_place
+      - wait: input_environment_graph_search
+        wait_ms: 3000
+    expect:
+      visible: [input_environment_graph_search]
+      absent: [txt_environment_graph_place, btn_environment_graph_remove_place]

@@ -69,6 +69,12 @@ Press_assistant ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
+Press_more_around ==
+    /\ st.sheet = "none"
+    /\ (st.l_destination = "more")
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_more_agent ==
     /\ st.sheet = "none"
     /\ ((st.l_destination = "more") /\ (st.x_mode = "agent"))
@@ -112,6 +118,7 @@ Next ==
     \/ Press_load
     \/ Press_open_entry
     \/ Press_assistant
+    \/ Press_more_around
     \/ Press_more_agent
     \/ Press_more_device
     \/ Press_more_rules

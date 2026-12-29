@@ -605,14 +605,7 @@ class FakeCIRISApiClientForBilling(
         RuntimeControlResponse(processorState = "RUNNING", message = "ok")
     override suspend fun singleStepProcessor(): SingleStepResponse =
         SingleStepResponse(stepPoint = "test", message = "ok", processingTimeMs = 0L, tokensUsed = 0)
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse =
-        ContextEnrichmentResponse(
-            entries = emptyMap(),
-            stats = EnrichmentCacheStatsData(
-                entries = 0, hits = 0, misses = 0,
-                hitRatePct = 0.0, startupPopulated = false,
-            ),
-        )
+    override suspend fun getContextEnrichment(refresh: Boolean) = ContextEnrichmentResponse(entries = emptyMap())
     override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
     override suspend fun createEnvironmentItem(
         name: String,

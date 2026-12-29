@@ -76,8 +76,12 @@ class PlaceFinder(
 class PlaceHereStore(
     private val read: suspend () -> String?,
     private val write: suspend (String) -> Unit,
+    private val readOrThrow: suspend () -> String? = read,
 ) {
     suspend fun load(): String = read().orEmpty()
+
+    /** The same, where a device that could not read its own store is not one that holds no place: it throws. */
+    suspend fun held(): KeptPlace = KeptPlace(readOrThrow().orEmpty().ifBlank { null })
     suspend fun set(place: String) = write(place.trim())
 
     companion object {
@@ -85,6 +89,7 @@ class PlaceHereStore(
         fun stored(storage: ai.ciris.mobile.shared.platform.SecureStorage) = PlaceHereStore(
             read = { storage.get(STORAGE_KEY).getOrNull() },
             write = { storage.save(STORAGE_KEY, it) },
+            readOrThrow = { storage.get(STORAGE_KEY).getOrThrow() },
         )
     }
 }

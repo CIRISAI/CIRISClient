@@ -64,8 +64,10 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     Screen.GraphMemory, Screen.NodeSelfStanding,
     // More, rules.
     Screen.Accord, Screen.TrustRoot, Screen.Constitutional,
+    // More, around you.
+    Screen.EnvironmentInfo,
     // More, decisions; the record; help.
-    Screen.HealthReputation, Screen.EnvironmentInfo, Screen.Commons, Screen.WiseAuthority,
+    Screen.HealthReputation, Screen.Commons, Screen.WiseAuthority,
     Screen.Audit, Screen.Help,
     // More's own rows and a row's list (CIRISClient#543).
     is Screen.MorePage,
@@ -109,6 +111,8 @@ internal enum class ShellEntry(
     ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
     ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
     ME_PREFERENCES(ShellDestination.ME, "nav_me_preferences", "mobile.settings_preferences", listOf(NavSurface.AgentSettings, NavSurface.ClientInterface), agentOnly = setOf(NavSurface.ClientInterface)),
+    /** Where the person is and what is around them (CSD-002, CIRISClient#757): the first row, and one press opens the page. */
+    MORE_AROUND(ShellDestination.MORE, "nav_more_around", "mobile.around_title", listOf(NavSurface.EnvironmentGraph)),
     MORE_AGENT(
         ShellDestination.MORE, "nav_more_agent", "nav.instrument.this_agent",
         listOf(NavSurface.LLMSettings, NavSurface.Adapters, NavSurface.Services, NavSurface.Telemetry, NavSurface.Runtime, NavSurface.Sessions, NavSurface.Tickets, NavSurface.Scheduler, NavSurface.Tools, NavSurface.Skills),
@@ -122,7 +126,7 @@ internal enum class ShellEntry(
         ),
     ),
     MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.Constitutional)),
-    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
+    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
     MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
     MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
 

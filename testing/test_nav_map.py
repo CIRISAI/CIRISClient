@@ -48,6 +48,7 @@ def test_a_destination_s_first_page_is_one_press_and_ends_on_the_destination(hop
     assert hops["Contacts"] == ["destination_people"]
     assert nav_map.expected_tail("contacts") == "destination_people"
     assert hops["Constitutional"] == ["destination_more", "nav_more_rules", "nav_epistemic_constitutional"]
+    assert hops["EnvironmentInfo"] == ["destination_more", "nav_more_around"]          # one press (CIRISClient#757)
     assert nav_map.expected_tail("constitutional") == "nav_epistemic_constitutional"
     assert nav_map.expected_tail("identity-management") == "nav_me_id"
 
