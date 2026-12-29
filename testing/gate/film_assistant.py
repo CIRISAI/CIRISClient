@@ -43,6 +43,7 @@ SCREEN, APP_W, APP_SCALE, PAGE_SCALE = (3200, 1800), 2000, 2, 2
 OWNER = "maya"
 #: What is asked: (name, the words a person types, what the test model is told, what the lamp must then say).
 ASKS = [
+    ("warm", "How warm is it in the living room?", "$tool ha_sensor_query entity_id=sensor.living_room_temperature", lambda s: True),
     ("on", "Please turn on the living room lamp.",
      f"$tool ha_device_control entity_id={LAMP} action=turn_on", lambda s: s["state"] == "on"),
     ("dim", "Can you dim it to about 30 percent?",
@@ -358,6 +359,8 @@ class Scene:
         try:        # the test model always answers with the same words, so there is nothing new to wait for
             got = until("the answer", lambda: [t for t in answers().values() if t not in said], 10 if self.model.startswith("mock") else 240)
             self.mark(f"answer {name}", text=got[-1][:600])
+            if name == "warm" and not self.model.startswith("mock") and "20.5" not in got[-1]:
+                raise FilmFailed("the assistant did not say what the thermometer says")
         except FilmFailed:
             self.mark(f"no answer seen {name}")
         (self.out / f"tree-{name}.json").write_text(json.dumps([{"tag": e.test_tag, "text": e.text} for e in self.drv.tree()], indent=1))

@@ -30,6 +30,10 @@ template:
         unit_of_measurement: "°C"
         device_class: temperature
         state: "20.5"
+      - name: Living room light
+        unique_id: living_room_light
+        state: >-
+          {% if not is_state('input_boolean.lamp_on', 'on') %}Off{% elif states('input_number.lamp_level') | int(200) < 128 %}Dimmed{% else %}On{% endif %}
 lovelace:
   dashboards:
     our-home: {mode: yaml, title: Home, icon: "mdi:home", show_in_sidebar: true, filename: home.yaml}

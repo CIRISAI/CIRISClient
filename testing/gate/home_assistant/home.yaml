@@ -7,10 +7,10 @@ views:
       - type: vertical-stack
         cards:
           - type: picture-entity
-            entity: light.living_room_lamp
+            entity: sensor.living_room_light
             name: Living room lamp
             show_state: true
-            state_image: {"on": /local/lamp_on.svg, "off": /local/lamp_off.svg}
+            state_image: {"On": /local/lamp_on.svg, "Dimmed": /local/lamp_dimmed.svg, "Off": /local/lamp_off.svg}
           - type: tile
             entity: light.living_room_lamp
             features: [{type: light-brightness}]
