@@ -3,12 +3,13 @@
 
     python3 -m testing.gate.film_assistant --agent-python <venv>/bin/python --jar <the jar> --out film [--model openrouter:<id>]
 
-Linux, on a machine of its own (a CI runner): Home Assistant in a container (testing/gate/home_assistant, one simulated
-lamp), the released assistant with its own node, the released app, and a browser beside it. The whole screen is filmed, so
+Linux, on a machine of its own (a CI runner): the simulated home of `ciris-harness smart-home` (Home Assistant in a
+container, one lamp), the released assistant with its own node, the released app, and a browser beside it. The whole screen is filmed, so
 a viewer sees the question and the lamp in one picture.
 
 What a person does is done in the app and on Home Assistant's own sign-in page: nothing is connected behind the scenes.
-Every request to the lamp is read back from Home Assistant itself, and a run whose lamp did not do it fails.
+Every request to the lamp is read back from Home Assistant itself, and a run whose lamp did not do it fails. When the
+camera is off, the harness's own check asks the same assistant again (`smart-home.json`).
 
 `--model mock:llm` (the default) rehearses with the assistant's test model, which is told the tool to use. Its answers are
 scripted, so its clip is a rehearsal and never marketing. A provider's model reads its key from the environment
@@ -28,29 +29,27 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import Callable, Optional, Sequence
 
+from ciris_harness import smart_home
+from ciris_harness.smart_home import LAMP, http
+
 ROOT = Path(__file__).resolve().parents[2]
-HA_IMAGE = "ghcr.io/home-assistant/home-assistant:stable"
 HA, NODE, AGENT = "http://127.0.0.1:8123", "http://127.0.0.1:4243", "http://127.0.0.1:8080"
 APP_PORT = 9091
-LAMP = "light.living_room_lamp"
 SCREEN, APP_W, APP_SCALE, PAGE_SCALE = (3200, 1800), 2000, 2, 2
 OWNER = "maya"
 #: What is asked: (name, the words a person types, what the test model is told, what the lamp must then say).
 ASKS = [
-    ("warm", "How warm is it in the living room?", "$tool ha_sensor_query entity_id=sensor.living_room_temperature", lambda s: True),
+    ("warm", "How warm is it in the living room?", "$tool ha_sensor_query entity_id=sensor.living_room_temperature", lambda x: True),
     ("on", "Please turn on the living room lamp.",
-     f"$tool ha_device_control entity_id={LAMP} action=turn_on", lambda s: s["state"] == "on"),
+     f"$tool ha_device_control entity_id={LAMP} action=turn_on", lambda x: x["on"]),
     ("dim", "Can you dim it to about 30 percent?",
      f"$tool ha_device_control entity_id={LAMP} action=turn_on brightness=76",
-     lambda s: s["state"] == "on" and 50 <= (s["attributes"].get("brightness") or 0) <= 100),
+     lambda x: x["on"] and smart_home.about(x["brightness"], 30)),
     ("off", "Thank you. You can turn it off now.",
-     f"$tool ha_device_control entity_id={LAMP} action=turn_off", lambda s: s["state"] == "off"),
+     f"$tool ha_device_control entity_id={LAMP} action=turn_off", lambda x: not x["on"]),
 ]
 
 
@@ -73,60 +72,6 @@ def until(what: str, ask: Callable, wait: float, every: float = 0.5):
         time.sleep(every)
 
 
-def http(method: str, url: str, body=None, token: str = "", form: bool = False, timeout: float = 15.0) -> tuple[int, dict]:
-    data, headers = None, {}
-    if body is not None:
-        data = (urllib.parse.urlencode(body) if form else json.dumps(body)).encode()
-        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=timeout) as r:  # noqa: S310
-            raw, status = r.read(), r.status
-    except urllib.error.HTTPError as e:
-        raw, status = e.read(), e.code
-    except OSError:
-        return 0, {}
-    try:
-        got = json.loads(raw)
-    except ValueError:
-        got = {}
-    return status, got if isinstance(got, (dict, list)) else {}
-
-
-class Home:
-    """Home Assistant in a container, set up for one invented person, with a password made for this run."""
-
-    def __init__(self, work: Path):
-        self.config, self.password, self.tokens = work / "home-assistant", secrets.token_urlsafe(9), {}
-
-    def up(self) -> None:
-        shutil.copytree(ROOT / "testing" / "gate" / "home_assistant", self.config)
-        subprocess.run(["docker", "run", "-d", "--name", "film-home", "--network", "host",
-                        "-v", f"{self.config}:/config", HA_IMAGE], check=True, stdout=subprocess.DEVNULL)
-        until("Home Assistant", lambda: http("GET", f"{HA}/api/onboarding")[0] == 200, 240, 2)
-        me = f"{HA}/"
-        status, got = http("POST", f"{HA}/api/onboarding/users",
-                           {"client_id": me, "name": "Maya", "username": OWNER, "password": self.password, "language": "en"})
-        if status != 200:
-            raise FilmFailed(f"Home Assistant made no user: {status}")
-        status, self.tokens = http("POST", f"{HA}/auth/token", {"grant_type": "authorization_code", "code": got["auth_code"],
-                                                                "client_id": me}, form=True)
-        for step, body in (("core_config", {}), ("analytics", {}), ("integration", {"client_id": me, "redirect_uri": me})):
-            http("POST", f"{HA}/api/onboarding/{step}", body, self.tokens["access_token"])
-        until("the lamp", self.lamp, 60)
-        say(f"Home Assistant is up; the lamp is {self.lamp()['state']}")
-
-    def lamp(self) -> dict:
-        status, got = http("GET", f"{HA}/api/states/{LAMP}", token=self.tokens["access_token"])
-        return got if status == 200 else {}
-
-    def log(self) -> str:
-        return subprocess.run(["docker", "logs", "film-home"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout[-20000:]
-
-    def down(self) -> None:
-        subprocess.run(["docker", "rm", "-f", "film-home"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
 
 class Scene:
     def __init__(self, python: Path, jar: Path, out: Path, model: str):
@@ -134,7 +79,7 @@ class Scene:
         # Outside what is uploaded: the assistant keeps its AI provider's key in its home.
         self.work = Path(tempfile.mkdtemp(prefix="film-assistant-"))
         self.procs: list = []
-        self.home, self.page, self.play, self.context, self.recorder = Home(self.work), None, None, None, None
+        self.home, self.page, self.play, self.context, self.recorder = smart_home.Home(self.work), None, None, None, None
         self.marks: list = []
         self.asked = self.work / "asked-to-open"
         self.password = secrets.token_urlsafe(12) + "aA1!"
@@ -196,7 +141,7 @@ class Scene:
                 "--record", str(self.out / "first-run.json")]
         with (self.out / "first-run.log").open("wb") as fh:
             rc = subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, timeout=900,
-                                env={**os.environ, "HARNESS_MODEL": self.model, "PYTHONPATH": str(ROOT)}).returncode
+                                env={**os.environ, "HARNESS_MODEL": self.model, "HARNESS_CARD_MODE": "agent", "PYTHONPATH": str(ROOT)}).returncode
         if rc:
             raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace')[-1500:]}")
         if self.has("btn_direct_connect_not_now"):
@@ -352,10 +297,9 @@ class Scene:
         time.sleep(1.5)
         self.mark(f"ask {name}")
         self.drv.click("btn_send")
-        until(f"the lamp after '{words}'", lambda: done(self.home.lamp()), 300)
+        until(f"the lamp after '{words}'", lambda: (lamp := self.home.lamp()) and done(lamp), 300)
         lamp = self.home.lamp()
-        self.mark(f"lamp {name}", state=lamp["state"], brightness=lamp["attributes"].get("brightness"))
-
+        self.mark(f"lamp {name}", **lamp)
         try:        # the test model always answers with the same words, so there is nothing new to wait for
             got = until("the answer", lambda: [t for t in answers().values() if t not in said], 10 if self.model.startswith("mock") else 240)
             self.mark(f"answer {name}", text=got[-1][:600])
@@ -369,6 +313,7 @@ class Scene:
     def run(self) -> None:
         self.screen_up()
         self.home.up()
+        say(f"Home Assistant is up; the lamp is {self.home.lamp()}")
         self.assistant_up()
         self.app_up()
         self.first_run()
@@ -385,14 +330,29 @@ class Scene:
             self.ask(*a)
         self.mark("end")
         time.sleep(3)
+        self.stop_filming()
+        self.check()
 
-    def down(self) -> None:
+    def check(self) -> None:
+        """The harness's own check, off camera and over the assistant's API."""
+        chat = smart_home.Assistant(AGENT, OWNER, self.password)
+        rec = smart_home.check(self.home, chat, mock=self.model.startswith("mock"))
+        (self.out / "smart-home.json").write_text(json.dumps(rec, indent=1))
+        for row in rec["asks"]:
+            say(f"check {row['ask']}: {row['verdict']}, {row['detail']}; it said: {row['said'][:200]}")
+        if rec["verdict"] != "pass":
+            raise FilmFailed(f"the clip is filmed, and the harness's check says {rec['verdict']}")
+
+    def stop_filming(self) -> None:
         if self.recorder and self.recorder.poll() is None:
             self.recorder.send_signal(signal.SIGINT)
             try:
                 self.recorder.wait(30)
             except subprocess.TimeoutExpired:
                 pass
+
+    def down(self) -> None:
+        self.stop_filming()
         (self.out / "marks.json").write_text(json.dumps({"model": self.model, "marks": self.marks}, indent=1))
         (self.out / "home-assistant.log").write_text(self.home.log())
         for close in (self.context and self.context.close, self.play and self.play.stop, self.home.down):
@@ -411,7 +371,7 @@ class Scene:
             if not logs.is_symlink():
                 shutil.copy(logs, self.out / f"agent-{logs.name}")
         shutil.rmtree(self.work, ignore_errors=True)
-        hide = [v for k, v in os.environ.items() if k.endswith("_API_KEY") and v] + [self.password, self.home.password, *map(str, (self.home.tokens.get("access_token"), self.home.tokens.get("refresh_token")))]
+        hide = [v for k, v in os.environ.items() if k.endswith("_API_KEY") and v] + [self.password, *self.home.secrets()]
         for f in [*self.out.glob("*.log"), *self.out.glob("*.json")]:
             text = f.read_text(errors="replace")
             for v in hide:

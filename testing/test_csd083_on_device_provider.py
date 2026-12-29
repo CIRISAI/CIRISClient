@@ -212,6 +212,15 @@ def test_a_node_run_is_unchanged_by_the_model(journey, monkeypatch):
     assert host_adapters.facts("app", _App({"onDeviceModel": False, "clientMode": "unset"})) == {"device.on_device": False}
 
 
+def test_an_app_that_still_says_node_does_not_lose_the_providers_answer(monkeypatch):
+    """An app that has only just started can say NODE beside an assistant. The leg knows better: without its word the
+    plan lost the provider and chose a server of the person's own (the film of the assistant, 2026-12-28)."""
+    from testing.gate import host_adapters
+    monkeypatch.setenv("HARNESS_MODEL", "openrouter:qwen/qwen3.6-35b-a3b")
+    monkeypatch.setenv("HARNESS_CARD_MODE", "agent")
+    assert host_adapters.facts("app", _App({"clientMode": "NODE"})) == {"provider": "other_provider"}
+
+
 @pytest.mark.parametrize("model,want", [
     ("mock", {}), ("mock:llm", {}), ("", {}),
     ("openrouter:qwen/qwen3.6-35b-a3b", {"provider": "other_provider"}),
