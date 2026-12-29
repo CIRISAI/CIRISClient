@@ -31,10 +31,14 @@ jobs:
       - uses: ./.github/actions/apt
         with: {packages: "xvfb xdotool ffmpeg libgl1 fonts-noto-core fonts-noto-color-emoji"}
       - name: The released assistant and app, and a browser
+        env: {GH_TOKEN: "${{ github.token }}"}
         run: |
           python -m pip install --quiet -r testing/requirements.txt playwright
           python -m venv "$RUNNER_TEMP/agent"
-          "$RUNNER_TEMP/agent/bin/pip" install --quiet "ciris-agent==${{ inputs.agent || '3.1.4' }}"
+          mkdir "$RUNNER_TEMP/wheel"
+          gh run download 52430533305 -R CIRISAI/CIRISAgent -n wheel-manylinux2014_x86_64 -D "$RUNNER_TEMP/wheel"
+          sha256sum "$RUNNER_TEMP"/wheel/*.whl
+          "$RUNNER_TEMP/agent/bin/pip" install --quiet "$RUNNER_TEMP"/wheel/ciris_agent-3.1.5-*.whl
           "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris
           docker pull --quiet ghcr.io/home-assistant/home-assistant:stable
       - name: Film
@@ -43,7 +47,7 @@ jobs:
           OPENROUTER_API_KEY: ${{ startsWith(github.ref, 'refs/heads/film-assistant/live-') && secrets.OPENROUTER_API_KEY || '' }}
         run: |
           JAR=$(ls "$RUNNER_TEMP"/agent/lib/python3.12/site-packages/ciris_client/_artifacts/*.jar | head -1)
-          python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --model "$MODEL" --out film
+          python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --model "$MODEL" --fresh 0 --out film
       - if: always()
         uses: actions/upload-artifact@v4
         with: {name: film-assistant, path: film/, retention-days: 14, if-no-files-found: ignore}
