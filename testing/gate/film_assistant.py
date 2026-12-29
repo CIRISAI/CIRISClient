@@ -1,0 +1,425 @@
+#!/usr/bin/env python3
+"""The marketing scene of the AI assistant at home: it is connected to Home Assistant, and then asked for the lamp.
+
+    python3 -m testing.gate.film_assistant --agent-python <venv>/bin/python --jar <the jar> --out film [--model openrouter:<id>]
+
+Linux, on a machine of its own (a CI runner): Home Assistant in a container (testing/gate/home_assistant, one simulated
+lamp), the released assistant with its own node, the released app, and a browser beside it. The whole screen is filmed, so
+a viewer sees the question and the lamp in one picture.
+
+What a person does is done in the app and on Home Assistant's own sign-in page: nothing is connected behind the scenes.
+Every request to the lamp is read back from Home Assistant itself, and a run whose lamp did not do it fails.
+
+`--model mock:llm` (the default) rehearses with the assistant's test model, which is told the tool to use. Its answers are
+scripted, so its clip is a rehearsal and never marketing. A provider's model reads its key from the environment
+(ciris-harness with_ai.PROVIDER_SECRETS).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Callable, Optional, Sequence
+
+ROOT = Path(__file__).resolve().parents[2]
+HA_IMAGE = "ghcr.io/home-assistant/home-assistant:stable"
+HA, NODE, AGENT = "http://127.0.0.1:8123", "http://127.0.0.1:4243", "http://127.0.0.1:8080"
+APP_PORT = 9091
+LAMP = "light.living_room_lamp"
+SCREEN, APP_W, APP_SCALE, PAGE_SCALE = (2560, 1440), 1560, 1.3, 1.5
+OWNER = "maya"
+#: What is asked: (name, the words a person types, what the test model is told, what the lamp must then say).
+ASKS = [
+    ("on", "Please turn on the living room lamp.",
+     f"$tool ha_device_control entity_id={LAMP} action=turn_on", lambda s: s["state"] == "on"),
+    ("dim", "Can you dim it to about 30 percent?",
+     f"$tool ha_device_control entity_id={LAMP} action=turn_on brightness=76",
+     lambda s: s["state"] == "on" and 50 <= (s["attributes"].get("brightness") or 0) <= 100),
+    ("off", "Thank you. You can turn it off now.",
+     f"$tool ha_device_control entity_id={LAMP} action=turn_off", lambda s: s["state"] == "off"),
+]
+
+
+class FilmFailed(RuntimeError):
+    pass
+
+
+def say(text: str) -> None:
+    print(f"film: {text}", flush=True)
+
+
+def until(what: str, ask: Callable, wait: float, every: float = 0.5):
+    end = time.monotonic() + wait
+    while True:
+        got = ask()
+        if got:
+            return got
+        if time.monotonic() >= end:
+            raise FilmFailed(f"{what}: not after {wait:.0f} s")
+        time.sleep(every)
+
+
+def http(method: str, url: str, body=None, token: str = "", form: bool = False, timeout: float = 15.0) -> tuple[int, dict]:
+    data, headers = None, {}
+    if body is not None:
+        data = (urllib.parse.urlencode(body) if form else json.dumps(body)).encode()
+        headers["Content-Type"] = "application/x-www-form-urlencoded" if form else "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=headers), timeout=timeout) as r:  # noqa: S310
+            raw, status = r.read(), r.status
+    except urllib.error.HTTPError as e:
+        raw, status = e.read(), e.code
+    except OSError:
+        return 0, {}
+    try:
+        got = json.loads(raw)
+    except ValueError:
+        got = {}
+    return status, got if isinstance(got, (dict, list)) else {}
+
+
+class Home:
+    """Home Assistant in a container, set up for one invented person, with a password made for this run."""
+
+    def __init__(self, work: Path):
+        self.config, self.password, self.tokens = work / "home-assistant", secrets.token_urlsafe(9), {}
+
+    def up(self) -> None:
+        shutil.copytree(ROOT / "testing" / "gate" / "home_assistant", self.config)
+        subprocess.run(["docker", "run", "-d", "--name", "film-home", "--network", "host",
+                        "-v", f"{self.config}:/config", HA_IMAGE], check=True, stdout=subprocess.DEVNULL)
+        until("Home Assistant", lambda: http("GET", f"{HA}/api/onboarding")[0] == 200, 240, 2)
+        me = f"{HA}/"
+        status, got = http("POST", f"{HA}/api/onboarding/users",
+                           {"client_id": me, "name": "Maya", "username": OWNER, "password": self.password, "language": "en"})
+        if status != 200:
+            raise FilmFailed(f"Home Assistant made no user: {status}")
+        status, self.tokens = http("POST", f"{HA}/auth/token", {"grant_type": "authorization_code", "code": got["auth_code"],
+                                                                "client_id": me}, form=True)
+        for step, body in (("core_config", {}), ("analytics", {}), ("integration", {"client_id": me, "redirect_uri": me})):
+            http("POST", f"{HA}/api/onboarding/{step}", body, self.tokens["access_token"])
+        until("the lamp", self.lamp, 60)
+        say(f"Home Assistant is up; the lamp is {self.lamp()['state']}")
+
+    def lamp(self) -> dict:
+        status, got = http("GET", f"{HA}/api/states/{LAMP}", token=self.tokens["access_token"])
+        return got if status == 200 else {}
+
+    def log(self) -> str:
+        return subprocess.run(["docker", "logs", "film-home"], capture_output=True, text=True).stdout[-20000:]
+
+    def down(self) -> None:
+        subprocess.run(["docker", "rm", "-f", "film-home"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Scene:
+    def __init__(self, python: Path, jar: Path, out: Path, model: str):
+        self.python, self.jar, self.out, self.model = python, jar, out.resolve(), model
+        self.work = self.out / "work"
+        self.procs: list = []
+        self.home, self.page, self.play, self.context, self.recorder = Home(self.work), None, None, None, None
+        self.marks: list = []
+        self.asked = self.work / "asked-to-open"
+        self.password = secrets.token_urlsafe(12) + "aA1!"
+
+    # ── the stage ──
+    def start(self, name: str, argv: list, env: Optional[dict] = None) -> subprocess.Popen:
+        fh = (self.out / f"{name}.log").open("wb")
+        p = subprocess.Popen([str(a) for a in argv], stdout=fh, stderr=subprocess.STDOUT, env=env or dict(os.environ), start_new_session=True)
+        self.procs.append((name, p))
+        return p
+
+    def screen_up(self) -> None:
+        self.start("xvfb", ["Xvfb", ":77", "-screen", "0", f"{SCREEN[0]}x{SCREEN[1]}x24", "-nolisten", "tcp"])
+        os.environ["DISPLAY"] = ":77"
+        until("the screen", lambda: Path("/tmp/.X11-unix/X77").exists(), 20)
+        # The app asks the system to open the sign-in page. Here that is this scene's own browser window.
+        shims = self.work / "bin"
+        shims.mkdir(parents=True)
+        (shims / "xdg-open").write_text(f'#!/bin/sh\nprintf "%s" "$1" > "{self.asked}.new" && mv "{self.asked}.new" "{self.asked}"\n')
+        (shims / "xdg-open").chmod(0o755)
+        apps = Path.home() / ".local/share/applications"
+        apps.mkdir(parents=True, exist_ok=True)
+        (apps / "film-browser.desktop").write_text(f"[Desktop Entry]\nType=Application\nName=Film\nExec={shims}/xdg-open %u\n"
+                                                   "MimeType=x-scheme-handler/http;x-scheme-handler/https;\n")
+        (apps / "mimeapps.list").write_text("[Default Applications]\nx-scheme-handler/http=film-browser.desktop\n"
+                                            "x-scheme-handler/https=film-browser.desktop\n")
+        os.environ["PATH"] = f"{shims}{os.pathsep}{os.environ['PATH']}"
+
+    def assistant_up(self) -> None:
+        mock = self.model.startswith("mock")
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}      # the key is typed in the app, by a person
+        env.update(CIRIS_HOME=str(self.work / "home"), CIRIS_DEVICE_CLASS="laptop", CIRIS_TRACE_RUN_KIND="qa",
+                   CIRIS_NODE_IDENTITY_TTL_S="7200", PYTHONUNBUFFERED="1", **({"CIRIS_MOCK_LLM": "true"} if mock else {}))
+        (self.work / "home").mkdir(parents=True)
+        self.start("agent", [self.python, "-m", "ciris_engine.cli", "--adapter", "api", "--port", "8080", *(["--mock-llm"] if mock else [])], env)
+
+        def ready():
+            d = http("GET", f"{AGENT}/v1/system/health")[1]
+            return (d.get("data") or d).get("initialization_complete")
+        until("the assistant", ready, 300, 2)
+        until("its node", lambda: http("GET", f"{NODE}/health")[0] == 200, 60, 1)
+
+    def app_up(self) -> None:
+        from testing.driver import TestAutomationServer  # noqa: PLC0415
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY")}
+        env.update(CIRIS_HOME=str(self.work / "home"), CIRIS_TEST_MODE="true", CIRIS_TEST_PORT=str(APP_PORT), CIRIS_DEVICE_CLASS="laptop")
+        self.start("app", ["java", f"-Duser.home={self.work / 'java-home'}", "-Duser.language=en",
+                           f"-Dsun.java2d.uiScale={APP_SCALE}", "-jar", self.jar], env)
+        self.drv = TestAutomationServer(base_url=f"http://127.0.0.1:{APP_PORT}", timeout=20.0)
+        self.drv.wait_for_server(150)
+        self.drv.wait_for_ui(150)
+
+    def first_run(self) -> None:
+        """Setup, as a person does it, unfilmed: `marketing_first_run` films it."""
+        from ciris_harness import with_ai  # noqa: PLC0415
+        argv = [shutil.which("ciris-harness") or "ciris-harness", "run", "new_id_with_agent", "--mode", "agent",
+                "--test-url", f"http://127.0.0.1:{APP_PORT}", "--node-url", NODE, "--agent-url", AGENT, "--username", OWNER,
+                "--password", self.password, *with_ai.text_argv(self.model), "--timeout", "150", "--no-display-name",
+                "--record", str(self.out / "first-run.json")]
+        with (self.out / "first-run.log").open("wb") as fh:
+            rc = subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, timeout=900,
+                                env={**os.environ, "HARNESS_MODEL": self.model, "PYTHONPATH": str(ROOT)}).returncode
+        if rc:
+            raise FilmFailed(f"the first run ended {rc}: {(self.out / 'first-run.log').read_text(errors='replace')[-1500:]}")
+        if self.has("btn_direct_connect_not_now"):
+            self.drv.click("btn_direct_connect_not_now")
+        until("the app after setup", lambda: self.has("destination_more"), 90)
+        self.drv.set_display_name("Maya Chen")
+        say("the first run is done")
+
+    def browser_up(self) -> None:
+        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+        self.play = sync_playwright().start()
+        w = SCREEN[0] - APP_W
+        self.context = self.play.chromium.launch_persistent_context(
+            str(self.work / "browser"), headless=False, no_viewport=True, color_scheme="light", ignore_default_args=["--enable-automation"],
+            args=[f"--app={HA}/manifest.json", f"--window-position={int(APP_W / PAGE_SCALE)},0",
+                  f"--window-size={int(w / PAGE_SCALE)},{int(SCREEN[1] / PAGE_SCALE)}", f"--force-device-scale-factor={PAGE_SCALE}",
+                  "--disable-features=Translate", "--password-store=basic"])
+        self.page = self.context.pages[0]
+        t = self.home.tokens
+        self.page.evaluate("t => localStorage.setItem('hassTokens', JSON.stringify(t))",
+                           {**t, "hassUrl": HA, "clientId": f"{HA}/", "expires": int((time.time() + t["expires_in"]) * 1000)})
+        self.show_home()
+
+    def show_home(self) -> None:
+        self.page.goto(f"{HA}/lovelace/living-room?kiosk")
+        self.page.get_by_text("Living room lamp").first.wait_for(timeout=60000)
+
+    def lay_out(self) -> None:
+        """The app on the left, the browser on the right, edge to edge."""
+        for p in self.procs:
+            if p[0] == "app":
+                pid = p[1].pid
+        ids = until("the app's window", lambda: subprocess.run(["xdotool", "search", "--onlyvisible", "--pid", str(pid)],
+                                                               capture_output=True, text=True).stdout.split(), 30)
+        sizes = {}
+        for i in ids:
+            g = dict(x.split("=", 1) for x in subprocess.run(["xdotool", "getwindowgeometry", "--shell", i], capture_output=True, text=True).stdout.split() if "=" in x)
+            sizes[i] = int(g.get("WIDTH", 0)) * int(g.get("HEIGHT", 0))
+        i = max(sizes, key=sizes.get)
+        subprocess.run(["xdotool", "windowmove", i, "0", "0", "windowsize", i, str(APP_W), str(SCREEN[1])], check=True)
+        time.sleep(3)
+
+    # ── the camera ──
+    def film(self) -> None:
+        self.recorder = self.start("ffmpeg", ["ffmpeg", "-y", "-f", "x11grab", "-draw_mouse", "0", "-framerate", "15", "-video_size",
+                                              f"{SCREEN[0]}x{SCREEN[1]}", "-i", ":77", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
+                                              "-pix_fmt", "yuv420p", self.out / "assistant-lamp.mkv"])
+        self.began = time.monotonic()
+        time.sleep(2)
+
+    def mark(self, name: str, **more) -> None:
+        at = round(time.monotonic() - getattr(self, "began", time.monotonic()), 1)
+        self.marks.append({"at": at, "mark": name, **more})
+        say(f"{at:6.1f} s {name} {more or ''}")
+
+    def still(self, name: str) -> None:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "x11grab", "-video_size", f"{SCREEN[0]}x{SCREEN[1]}", "-i", ":77",
+                        "-frames:v", "1", str(self.out / f"{name}.png")], check=False)
+
+    # ── the hands ──
+    def has(self, pattern: str) -> list:
+        return [e for e in self.drv.tree() if re.fullmatch(pattern, e.test_tag)]
+
+    def tap(self, pattern: str, wait: float = 60, hold: float = 1.3) -> str:
+        tag = until(f"{pattern} in the app", lambda: self.has(pattern), wait)[0].test_tag
+        time.sleep(hold)
+        self.drv.click(tag)
+        return tag
+
+    def connect(self) -> None:
+        self.mark("connect")
+        for t in ("destination_more", "nav_more_agent", "nav_epistemic_adapters", "btn_add_menu", "btn_add_adapter"):
+            self.tap(t)
+        self.tap("item_adapter_type_home_assistant")
+        # Found on the network by itself, or typed.
+        until("the wizard's first step", lambda: self.has(r"item_discovered_.+") or self.has("input_manual_url"), 60)
+        time.sleep(3)
+        found = self.has(r"item_discovered_.+")
+        self.mark("found", by_itself=bool(found))
+        if found:
+            self.tap(re.escape(found[0].test_tag))
+        else:
+            self.drv.input("input_manual_url", HA)
+            self.tap("btn_submit_manual_url")
+        self.asked.unlink(missing_ok=True)
+        self.tap("btn_oauth_sign_in")
+        url = until("the sign-in page asked for", lambda: self.asked.exists() and self.asked.read_text(), 60)
+        self.mark("sign in")
+        self.sign_in(url)
+        time.sleep(2.5)
+        self.show_home()
+        self.steps()
+        self.mark("connected")
+        until("the adapter in the list", lambda: self.has(r"chip_adapters_adapter_state\.home_assistant.*"), 60)
+        time.sleep(4)
+
+    def sign_in(self, url: str) -> None:
+        """Home Assistant's own page, by hand: the name, the password, Log in."""
+        self.page.goto(url)
+        name = self.page.locator('input[name="username"]')
+        name.wait_for(timeout=60000)
+        time.sleep(2)
+        name.press_sequentially(OWNER, delay=110)
+        self.page.locator('input[name="password"]').press_sequentially(self.home.password, delay=70)
+        time.sleep(0.8)
+        self.page.locator('input[name="password"]').press("Enter")
+        self.page.get_by_text("Connected!").wait_for(timeout=60000)
+        self.mark("signed in")
+
+    def steps(self) -> None:
+        """The wizard's later steps, whatever they are, until it is finished."""
+        end = time.monotonic() + 180
+        while time.monotonic() < end:
+            for t in ("btn_adapters_finish", "btn_wizard_confirm", "btn_adapters_choose_next", "btn_adapters_submit_form"):
+                if any(getattr(e, "enabled", True) is not False for e in self.has(t)):
+                    time.sleep(2)
+                    self.drv.click(t)
+                    self.mark("step", pressed=t)
+                    time.sleep(2)
+                    break
+            else:
+                if not self.has("card_adapters_wizard"):
+                    return
+                time.sleep(0.5)
+        raise FilmFailed("the wizard never finished")
+
+    def ask(self, name: str, words: str, told: str, done: Callable) -> None:
+        said = {(e.text or "") for e in self.drv.tree()}
+        self.drv.input("input_message", told if self.model.startswith("mock") else words)
+        time.sleep(1.5)
+        self.mark(f"ask {name}")
+        self.drv.click("btn_send")
+        until(f"the lamp after '{words}'", lambda: done(self.home.lamp()), 300)
+        lamp = self.home.lamp()
+        self.mark(f"lamp {name}", state=lamp["state"], brightness=lamp["attributes"].get("brightness"))
+
+        def answered():
+            return [e.text for e in self.drv.tree() if e.text and len(e.text) > 8 and e.text not in said and words not in e.text
+                    and "$tool" not in e.text and e.test_tag.startswith(("txt_", "msg", "row_", "item_", "bubble"))]
+        try:
+            self.mark(f"answer {name}", text=until("the answer", answered, 120)[-1][:300])
+        except FilmFailed:
+            self.mark(f"no answer seen {name}")
+        (self.out / f"tree-{name}.json").write_text(json.dumps([{"tag": e.test_tag, "text": e.text} for e in self.drv.tree()], indent=1))
+        time.sleep(5)
+
+    def run(self) -> None:
+        self.work.mkdir(parents=True)
+        self.screen_up()
+        self.home.up()
+        self.assistant_up()
+        self.app_up()
+        self.first_run()
+        self.browser_up()
+        self.lay_out()
+        self.still("before")
+        self.film()
+        self.connect()
+        self.tap("destination_chats")
+        self.tap(r"btn_community_chats_open_agent.*")
+        until("the chat with the assistant", lambda: self.has("input_message"), 60)
+        time.sleep(2)
+        for a in ASKS:
+            self.ask(*a)
+        self.mark("end")
+        time.sleep(3)
+
+    def down(self) -> None:
+        if self.recorder and self.recorder.poll() is None:
+            self.recorder.send_signal(signal.SIGINT)
+            try:
+                self.recorder.wait(30)
+            except subprocess.TimeoutExpired:
+                pass
+        (self.out / "marks.json").write_text(json.dumps({"model": self.model, "marks": self.marks}, indent=1))
+        (self.out / "home-assistant.log").write_text(self.home.log())
+        for close in (self.context and self.context.close, self.play and self.play.stop, self.home.down):
+            try:
+                close and close()
+            except Exception as e:  # noqa: BLE001 — a teardown never hides the scene's own failure
+                say(f"teardown: {type(e).__name__}")
+        for _, p in reversed(self.procs):
+            if p.poll() is None:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                    p.wait(20)
+                except (OSError, subprocess.TimeoutExpired):
+                    p.kill()
+        for logs in (self.work / "home").glob("logs/*.log"):
+            if not logs.is_symlink():
+                shutil.copy(logs, self.out / f"agent-{logs.name}")
+        shutil.rmtree(self.work, ignore_errors=True)
+        hide = [v for k, v in os.environ.items() if k.endswith("_API_KEY") and v] + [self.password, self.home.password, *map(str, (self.home.tokens.get("access_token"), self.home.tokens.get("refresh_token")))]
+        for f in [*self.out.glob("*.log"), *self.out.glob("*.json")]:
+            text = f.read_text(errors="replace")
+            for v in hide:
+                text = text.replace(v, "[redacted]")
+            f.write_text(text)
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--agent-python", type=Path, required=True, help="the python ciris-agent is installed for")
+    ap.add_argument("--jar", type=Path, required=True)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--model", default="mock:llm")
+    args = ap.parse_args(argv)
+    if not sys.platform.startswith("linux"):
+        ap.error("Linux only: the screen is Xvfb's, and Home Assistant is a container on the host's network")
+    args.out.mkdir(parents=True, exist_ok=True)
+    scene = Scene(args.agent_python, args.jar, args.out, args.model)
+    rc = 0
+    try:
+        scene.run()
+    except Exception as e:  # noqa: BLE001 — said, with a picture, and the run is red
+        say(f"FAILED: {type(e).__name__}: {e}")
+        scene.still("failed")
+        try:
+            say("the app had: " + " ".join(sorted(x.test_tag for x in scene.drv.tree()))[:3000])
+        except Exception:  # noqa: BLE001
+            pass
+        rc = 1
+    finally:
+        scene.down()
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

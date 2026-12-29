@@ -1,0 +1,47 @@
+# Films the AI assistant with Home Assistant (testing/gate/film_assistant.py, docs/marketing-clips.md): the released
+# assistant and app, and Home Assistant in a container with one simulated lamp. A push to a `film-assistant/` branch
+# rehearses it on the assistant's test model, which needs no key.
+name: film-assistant
+
+on:
+  push:
+    branches: ["film-assistant/**"]
+  workflow_dispatch:
+    inputs:
+      agent: {description: "ciris-agent on PyPI", default: "3.1.4"}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: film-assistant-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "17"}
+      - uses: ./.github/actions/apt
+        with: {packages: "xvfb xdotool ffmpeg libgl1 fonts-noto-core fonts-noto-color-emoji"}
+      - name: The released assistant and app, and a browser
+        run: |
+          python -m pip install --quiet -r testing/requirements.txt playwright==1.56.0
+          python -m playwright install --with-deps chromium
+          python -m venv "$RUNNER_TEMP/agent"
+          "$RUNNER_TEMP/agent/bin/pip" install --quiet "ciris-agent==${{ inputs.agent || '3.1.4' }}"
+          "$RUNNER_TEMP/agent/bin/pip" list | grep -i ciris
+          docker pull --quiet ghcr.io/home-assistant/home-assistant:stable
+      - name: Film
+        run: |
+          JAR=$(ls "$RUNNER_TEMP"/agent/lib/python3.12/site-packages/ciris_client/_artifacts/*.jar | head -1)
+          python -m testing.gate.film_assistant --agent-python "$RUNNER_TEMP/agent/bin/python" --jar "$JAR" --out film
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: film-assistant, path: film/, retention-days: 14, if-no-files-found: ignore}
