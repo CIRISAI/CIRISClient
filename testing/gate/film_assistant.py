@@ -83,7 +83,7 @@ class Scene:
         self.home, self.page, self.play, self.context, self.recorder = smart_home.Home(self.work), None, None, None, None
         self.marks: list = []
         self.asked = self.work / "asked-to-open"
-        self.password = secrets.token_urlsafe(12) + "aA1!"
+        self.password = "aA1!" + secrets.token_urlsafe(12)      # never a dash first: a command line would read an option
 
     # ── the stage ──
     def start(self, name: str, argv: list, env: Optional[dict] = None) -> subprocess.Popen:
