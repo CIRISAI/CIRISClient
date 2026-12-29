@@ -11,7 +11,12 @@ s = s.replace(a, "  speaker_level: {name: Speaker level, min: 0, max: 1, step: 0
 b = "input_boolean:\n"
 assert s.count(b) == 1
 s = s.replace(b, b + "  speaker_on: {name: Speaker switch, initial: true}\n  speaker_muted: {name: Speaker muted, initial: false}\n")
-s += """media_player:
+s += """script:
+  speaker_mute:
+    sequence:
+      - action: "input_boolean.turn_{{ 'on' if muted | bool else 'off' }}"
+        target: {entity_id: input_boolean.speaker_muted}
+media_player:
   - platform: universal
     name: Living room speaker
     unique_id: living_room_speaker
@@ -19,9 +24,7 @@ s += """media_player:
       turn_on: {action: input_boolean.turn_on, target: {entity_id: input_boolean.speaker_on}}
       turn_off: {action: input_boolean.turn_off, target: {entity_id: input_boolean.speaker_on}}
       volume_set: {action: input_number.set_value, target: {entity_id: input_number.speaker_level}, data: {value: "{{ volume_level }}"}}
-      volume_mute:
-        - action: "input_boolean.turn_{{ 'on' if is_volume_muted else 'off' }}"
-          target: {entity_id: input_boolean.speaker_muted}
+      volume_mute: {action: script.speaker_mute, data: {muted: "{{ is_volume_muted }}"}}
     attributes:
       is_volume_muted: input_boolean.speaker_muted
       state: input_boolean.speaker_on

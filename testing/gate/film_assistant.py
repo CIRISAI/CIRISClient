@@ -360,6 +360,32 @@ class Scene:
 
         def loud(x):
             h.call("media_player/volume_set", {"entity_id": speaker, "volume_level": x})
+        asks = [] if self.model.startswith("mock") else [("lamp", 30, "Can you dim the living room lamp to about 30 percent?"),
+                ("lamp", 45, "Set the living room lamp to 45 percent, please."),
+                ("lamp", 20, "The lamp is too bright. 20 percent, please."),
+                ("lamp", 65, "Please set the living room lamp to 65 percent brightness."),
+                ("lamp", 30, "Can you dim it to about 30 percent?"),
+                ("lamp", 10, "Dim the living room lamp to 10 percent.")]
+        speaker_asks = [
+                ("speaker", 35, "Please set the volume of the living room speaker to 35 percent."),
+                ("speaker", 15, "Can you turn the living room speaker down to 15 percent?")]
+        def percents(asks):
+            for what, pct, words in asks:
+                now = lamp if what == "lamp" else level
+                h.set_lamp(200) if what == "lamp" else loud(0.8)
+                until("the start", lambda: now() in (78, 80), 15)
+                t = time.monotonic()
+                try:
+                    got = chat.ask(words, 180)
+                except smart_home.HomeError as e:
+                    got = {"text": f"ERROR {e}", "outcome": "error"}
+                smart_home.wait_for(lambda: abs((now() or 0) - pct) <= 3, 10)
+                ok = abs((now() or 0) - pct) <= 3
+                rows.append(ok)
+                say(f"trial {what} {pct}: {'pass' if ok else 'FAIL'}, it is at {now()}, {time.monotonic() - t:.0f} s, {got['outcome']}; it said: {got['text'][:220]}")
+
+        percents(asks)
+        say(f"trial lamp: {sum(rows)} of {len(rows)} right")
         say(f"trial speaker: {h.state(speaker)}")
         loud(0.6)
         until("the speaker at 60", lambda: level() == 60, 15)
@@ -370,27 +396,7 @@ class Scene:
             until(f"the speaker muted: {want}", lambda: (h.state(speaker).get("attributes") or {}).get("is_volume_muted") is want, 15)
         if self.model.startswith("mock"):
             return
-        asks = [("lamp", 30, "Can you dim the living room lamp to about 30 percent?"),
-                ("lamp", 45, "Set the living room lamp to 45 percent, please."),
-                ("lamp", 20, "The lamp is too bright. 20 percent, please."),
-                ("lamp", 65, "Please set the living room lamp to 65 percent brightness."),
-                ("lamp", 30, "Can you dim it to about 30 percent?"),
-                ("lamp", 10, "Dim the living room lamp to 10 percent."),
-                ("speaker", 35, "Please set the volume of the living room speaker to 35 percent."),
-                ("speaker", 15, "Can you turn the living room speaker down to 15 percent?")]
-        for what, pct, words in asks:
-            now = lamp if what == "lamp" else level
-            h.set_lamp(200) if what == "lamp" else loud(0.8)
-            until("the start", lambda: now() in (78, 80), 15)
-            t = time.monotonic()
-            try:
-                got = chat.ask(words, 180)
-            except smart_home.HomeError as e:
-                got = {"text": f"ERROR {e}", "outcome": "error"}
-            smart_home.wait_for(lambda: abs((now() or 0) - pct) <= 3, 10)
-            ok = abs((now() or 0) - pct) <= 3
-            rows.append(ok)
-            say(f"trial {what} {pct}: {'pass' if ok else 'FAIL'}, it is at {now()}, {time.monotonic() - t:.0f} s, {got['outcome']}; it said: {got['text'][:220]}")
+        percents(speaker_asks)
         for want, words in ((True, "Please mute the living room speaker."), (False, "You can unmute the living room speaker again.")):
             def muted():
                 return bool((h.state(speaker).get("attributes") or {}).get("is_volume_muted"))
