@@ -41,6 +41,8 @@ data class IncomingRing(
     val byPerson: String?,
     val video: Boolean,
     val sinceMs: Long?,
+    /** What this ring does here, as the device decided it from the person's settings (CSD-155); null from a device that sends none. */
+    val tell: Tell? = null,
 ) {
     companion object {
         fun parse(o: JsonObject): IncomingRing? {
@@ -57,6 +59,7 @@ data class IncomingRing(
                 byPerson = byStr("person"),
                 video = (o["video"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: false,
                 sinceMs = (o["since_ms"] as? JsonPrimitive)?.takeIf { !it.isString }?.longOrNull,
+                tell = Tell.parse(o["tell"] as? JsonObject),
             )
         }
 

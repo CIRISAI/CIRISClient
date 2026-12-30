@@ -103,7 +103,7 @@ fun IncomingCallBanner(
     val videoLine = localizedString("mobile.call_incoming_video")
     val rings = shown.map { ring ->
         val who = nameOf(ring.byPerson, ring.room) ?: someone
-        RingNotice(ring.room, (if (ring.video) videoLine else voiceLine).replace("{who}", who), noticeText)
+        RingNotice(ring.room, (if (ring.video) videoLine else voiceLine).replace("{who}", who), noticeText, ring.tell)
     }
     LaunchedEffect(rings, inCallRoom) { ringAlerts.update(rings, inCall = inCallRoom != null) }
     DisposableEffect(ringAlerts) { onDispose { ringAlerts.stop() } }
