@@ -17218,6 +17218,42 @@ class CIRISApiClient internal constructor(
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
     }
 
+    /**
+     * `GET /v1/contacts/requests?limit=` (and `&ignored=true`): the last [limit] to arrive, with the number of those
+     * that wait and of the ignored ones. Only for a device that names `contacts:requests_paged`: an older one answers
+     * the query with its whole list.
+     */
+    suspend fun pageContactRequests(limit: Int, ignored: Boolean, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestList {
+        val query = buildMap { put("limit", limit.coerceIn(1, 200).toString()); if (ignored) put("ignored", "true") }
+        val raw = familyCall("pageContactRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/requests", query = query)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
+    }
+
+    /** `POST /v1/contacts/requests/ignore-all {up_to}`: every request up to that one is put away, privately. */
+    suspend fun ignoreAllContactRequests(upTo: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+        val raw = familyCall("ignoreAllContactRequests", HttpMethod.Post, nodeUrl, "/v1/contacts/requests/ignore-all", buildJsonObject { put("up_to", upTo) })
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestsForAll.serializer(), raw)
+    }
+
+    /** `DELETE /v1/contacts/requests/ignore-all`: they come back. Who was ignored by itself stays so. */
+    suspend fun unignoreAllContactRequests(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+        val raw = familyCall("unignoreAllContactRequests", HttpMethod.Delete, nodeUrl, "/v1/contacts/requests/ignore-all")
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestsForAll.serializer(), raw)
+    }
+
+    private fun whoMayAskOf(raw: String): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        ai.ciris.mobile.shared.models.federation.WhoMayAsk.of(
+            ((runCatching { jsonConfig.parseToJsonElement(raw) }.getOrNull() as? JsonObject)?.get("who_may_ask") as? JsonPrimitive)?.contentOrNull,
+        )
+
+    /** `GET /v1/contacts/requests/settings` → `{who_may_ask}`, for this device. */
+    suspend fun getWhoMayAsk(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        whoMayAskOf(familyCall("getWhoMayAsk", HttpMethod.Get, nodeUrl, "/v1/contacts/requests/settings"))
+
+    /** `PUT /v1/contacts/requests/settings {who_may_ask}`: answers what the device holds. */
+    suspend fun putWhoMayAsk(who: ai.ciris.mobile.shared.models.federation.WhoMayAsk, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        whoMayAskOf(familyCall("putWhoMayAsk", HttpMethod.Put, nodeUrl, "/v1/contacts/requests/settings", buildJsonObject { put("who_may_ask", who.wire) }))
+
     /** `POST /v1/contacts/requests/{grant_attestation_id}/ignore` — private: the requester is never told. */
     suspend fun ignoreContactRequest(grantAttestationId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
         val raw = familyCall(

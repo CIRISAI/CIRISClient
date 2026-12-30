@@ -935,6 +935,87 @@ class PeopleScreenDrawnTest {
         }
     }
 
+    /** A device with pages (`contacts:requests_paged`): the numbers are its own, and it answers for all of them. */
+    private class Flood(var waiting: Int) : ContactRequestsApi {
+        var away = 0
+        var who = ai.ciris.mobile.shared.models.federation.WhoMayAsk.ANYONE
+        val sent = mutableListOf<String>()
+        private fun one(n: Int, ignored: Boolean) = ContactRequest(
+            grantAttestationId = (if (ignored) "i" else "g") + n, requesterKeyId = "k$n", requestedAt = "2026-12-20T10:00:00Z", cursor = n.toString(),
+            ignore = RequestRoute("POST", "/v1/contacts/requests/g$n/ignore"),
+        )
+        private val shown get() = if (who == ai.ciris.mobile.shared.models.federation.WhoMayAsk.NOBODY) 0 else waiting
+        override suspend fun list(nodeUrl: String): ContactRequestList = error("asked for a page")
+        override suspend fun page(nodeUrl: String, limit: Int, ignored: Boolean) = ContactRequestList(
+            requests = if (ignored) emptyList() else (shown downTo maxOf(shown - limit + 1, 1)).map { one(it, false) }, total = shown,
+            ignored = if (ignored) (away downTo maxOf(away - limit + 1, 1)).map { one(it, true) } else emptyList(), ignoredTotal = away,
+        )
+        override suspend fun ignoreAll(nodeUrl: String, upTo: String): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+            sent += "ignore-all $upTo"; val n = waiting; away += n; waiting = 0
+            return ai.ciris.mobile.shared.models.federation.ContactRequestsForAll(ignored = n, total = 0, ignoredTotal = away)
+        }
+        override suspend fun unignoreAll(nodeUrl: String): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+            sent += "bring-back"; val n = away; waiting += n; away = 0
+            return ai.ciris.mobile.shared.models.federation.ContactRequestsForAll(unignored = n, total = waiting, ignoredTotal = 0)
+        }
+        override suspend fun whoMayAsk(nodeUrl: String) = who
+        override suspend fun setWhoMayAsk(nodeUrl: String, who: ai.ciris.mobile.shared.models.federation.WhoMayAsk) = who.also { sent += "who ${it.wire}"; this.who = it }
+        override suspend fun accept(nodeUrl: String, request: ContactRequest): AddContactResponse = error("not here")
+        override suspend fun ignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer = error("not here")
+        override suspend fun unignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer = error("not here")
+    }
+
+    private fun floodOf(api: Flood) = ContactRequestsViewModel(api, { NODE }, wait = { awaitCancellation() }, paged = { true }).also { made += it }
+
+    /** "just a number and some options to address": the options, on a device that gives them. */
+    @Test
+    fun aFloodIsIgnoredAtOnceAndBroughtBackFromIgnored() {
+        val api = Flood(40_000)
+        val (vm, _) = model(Node())
+        people(vm, floodOf(api)) {
+            assertEquals("Want to connect: 40000. Shown here: the newest 3.", drawn[ContactRequestTags.COUNT])
+            press(ContactRequestTags.IGNORE_ALL)
+            assertEquals(listOf("ignore-all 40000"), api.sent, "up to the newest the page holds")
+            assertEquals("Ignored: 40000. Nobody is told. You can bring them back under Ignored.", drawn[ContactRequestTags.NOTICE])
+            assertTrue(ContactRequestTags.COUNT !in drawn && ContactRequestTags.IGNORE_ALL !in drawn, "${drawn.keys}")
+            assertTrue(ContactRequestTags.IGNORED_TOGGLE in drawn, "the ignored are a number on their toggle, and no rows until it is pressed: ${drawn.keys}")
+            assertEquals(0, drawn.keys.count { it.startsWith("row_contact_request_ignored_") })
+            press(ContactRequestTags.IGNORED_TOGGLE)
+            assertEquals(ContactRequestsViewModel.MORE, drawn.keys.count { it.startsWith("row_contact_request_ignored_") })
+            assertEquals("Brings back everybody you ignored with \"Ignore all\".", drawn[ContactRequestTags.BRING_BACK_HINT])
+            press(ContactRequestTags.BRING_BACK)
+            assertEquals("Brought back: 40000.", drawn[ContactRequestTags.NOTICE])
+            assertEquals("Want to connect: 40000. Shown here: the newest 3.", drawn[ContactRequestTags.COUNT])
+        }
+    }
+
+    @Test
+    fun takingNoRequestsForNowIsSaidWithTheWayBack() {
+        val api = Flood(9)
+        val (vm, _) = model(Node())
+        people(vm, floodOf(api)) {
+            assertTrue(ContactRequestTags.WHO_NOBODY_NOW !in drawn)
+            press(ContactRequestTags.WHO_SET_NOBODY)
+            assertEquals(listOf("who nobody"), api.sent)
+            assertEquals("You've set this device to take no requests. Whoever asks isn't told.", drawn[ContactRequestTags.WHO_NOBODY_NOW])
+            assertEquals(0, drawn.keys.count { it.startsWith("row_contact_request_g") }, "none is shown")
+            assertTrue(ContactRequestTags.WHO_SET_NOBODY !in drawn)
+            press(ContactRequestTags.WHO_SET_ANYONE)
+            assertTrue(ContactRequestTags.WHO_NOBODY_NOW !in drawn, "${drawn.keys}")
+            assertEquals(ContactRequestsViewModel.SHOWN, drawn.keys.count { it.startsWith("row_contact_request_g") })
+        }
+    }
+
+    @Test
+    fun aDeviceThatAnswersOneAtATimeOffersNoAnswerForAll() {
+        val api = Asks().apply { listed = (1..500).map { asks("g$it", ignorable = true) } }
+        val (vm, _) = model(Node())
+        people(vm, requestsOf(api)) {
+            assertTrue(ContactRequestTags.COUNT in drawn)
+            assertTrue(ContactRequestTags.IGNORE_ALL !in drawn && ContactRequestTags.WHO_SET_NOBODY !in drawn && ContactRequestTags.WHO_NOBODY_NOW !in drawn, "${drawn.keys}")
+        }
+    }
+
     @Test
     fun aFewRequestsHaveNoNumberAndNoMore() {
         val api = Asks().apply { listed = (1..3).map { asks("g$it", ignorable = true) } }

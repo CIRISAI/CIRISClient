@@ -158,8 +158,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "99154a2106e5df6c45839c64ca87973c6174d901",
-  "date": "2026-12-28",
+  "commit": "374bd5745620cd887589f06eeeeee808d57e326c",
+  "date": "2026-12-30",
   "client_version": "0.8.2"
  },
  "schema": "ciris-client-status/1",
@@ -268,9 +268,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 88,
   "model_draft": 20,
-  "cases": 1962,
-  "cases_tested": 1409,
-  "gaps": 235,
+  "cases": 1977,
+  "cases_tested": 1424,
+  "gaps": 234,
   "cards_with_gaps": 84,
   "flows_running": 10,
   "flows_agent": 3,
@@ -3810,12 +3810,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2415,
+    "states": 21713,
     "parts": 0
    },
    "cases": {
-    "total": 37,
-    "tested": 37
+    "total": 52,
+    "tested": 52
    },
    "gaps": [
     {
@@ -3823,12 +3823,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "the 15 s read is an `ask`, and the model's `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes",
      "code": "ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)",
      "issue": "CIRISClient#735"
-    },
-    {
-     "id": "requests-answers-for-all",
-     "card": "where many wait the page offers answers for all of them (section 2.3): \"Ignore all\", with \"Bring them back\", and \"Who can ask\" (anybody with my code, or nobody for now, on this device); and it reads the requests a page at a time, with the number the device counts",
-     "code": "the page reads the whole list the device sends and offers Accept, Ignore and Block one request at a time. No released device serves the rest: `?limit=&before=` with `total` and `ignored_total`, `POST` and `DELETE /v1/contacts/requests/ignore-all`, `GET` and `PUT /v1/contacts/requests/settings`, and the feature word `contacts:requests_paged` are agreed with CIRISServer (2026-12-30) and not built",
-     "issue": "CIRISClient#761"
     },
     {
      "id": "requests-name-not-sent",

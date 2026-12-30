@@ -9,6 +9,7 @@ import ai.ciris.mobile.shared.ui.screens.isInviteRouteMissing
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,8 @@ sealed interface ContactRequestsRead {
         val ignored: List<ContactRequest>,
         val total: Int = requests.size,
         val ignoredTotal: Int = ignored.size,
+        /** The device answers for all of them at once (`contacts:requests_paged`): "Ignore all", and bringing them back. */
+        val answersForAll: Boolean = false,
     ) : ContactRequestsRead
     data class Failed(val refusal: NodeRefusal?, val detail: String?) : ContactRequestsRead
 }
@@ -46,6 +49,9 @@ enum class ContactRequestNotice {
     /** An unproven invitation: accepted behind its own confirm, declined in one step. */
     UNPROVEN_ACCEPTED,
     UNPROVEN_DECLINED,
+    /** "Ignore all", and its way back: how many is [ContactRequestsViewModel.forAll]. */
+    IGNORED_ALL,
+    BROUGHT_BACK,
 }
 
 /**
@@ -71,6 +77,11 @@ class ContactRequestsViewModel(
     private val opens: ContactOpens? = null,
     /** What a read of this page brought: who wants to connect is known on every page ([WaitingRequestsViewModel]). */
     private val onListed: (List<ContactRequest>, List<ai.ciris.mobile.shared.models.federation.InboxInvite>, Int) -> Unit = { _, _, _ -> },
+    /**
+     * The device names `contacts:requests_paged`, read at each ask: then the page asks for as many as it draws, and
+     * offers the answers for all of them (CSD-109 section 2.3). Elsewhere it reads the whole list, as before.
+     */
+    private val paged: () -> Boolean = { false },
 ) : ViewModel() {
 
     companion object {
@@ -113,9 +124,42 @@ class ContactRequestsViewModel(
     /** The same for the ignored ones, once their section is opened. */
     val ignoredShown: StateFlow<Int> = _ignoredShown.asStateFlow()
 
-    fun showMore() { _shown.value = minOf(_shown.value + MORE, KEEP) }
+    /** Ten more rows. A device that sends a page at a time is asked for them; elsewhere they are held already. */
+    fun showMore() {
+        _shown.value = minOf(_shown.value + MORE, KEEP)
+        if (paged()) load()
+    }
 
-    fun showMoreIgnored() { _ignoredShown.value = minOf(_ignoredShown.value + MORE, KEEP) }
+    fun showMoreIgnored() {
+        _ignoredShown.value = minOf(_ignoredShown.value + MORE, KEEP)
+        if (paged()) load()
+    }
+
+    private val _ignoredOpen = MutableStateFlow(false)
+    /** The ignored ones are drawn. A device that sends a page at a time is asked for them only while they are. */
+    val ignoredOpen: StateFlow<Boolean> = _ignoredOpen.asStateFlow()
+
+    fun openIgnored(open: Boolean) {
+        _ignoredOpen.value = open
+        if (open && paged()) load()
+    }
+
+    private val _who = MutableStateFlow<ai.ciris.mobile.shared.models.federation.WhoMayAsk?>(null)
+    /** Who can ask to be a contact, on this device. Null where the device has no such setting, or has not said. */
+    val who: StateFlow<ai.ciris.mobile.shared.models.federation.WhoMayAsk?> = _who.asStateFlow()
+
+    private val _forAll = MutableStateFlow(0)
+    /** How many the last "Ignore all", or its way back, moved: the number its line says. */
+    val forAll: StateFlow<Int> = _forAll.asStateFlow()
+
+    private suspend fun readWho(mine: () -> Boolean) {
+        val who = try { api.whoMayAsk(nodeUrl()) } catch (x: Exception) {
+            if (x is kotlinx.coroutines.CancellationException) throw x
+            PlatformLogger.w(TAG, "[who] not read: ${(x as? NodeRefusal)?.reasonId ?: x::class.simpleName}")
+            return
+        }
+        if (mine()) _who.value = who
+    }
 
     private val _unproven = MutableStateFlow<List<ai.ciris.mobile.shared.models.federation.InboxInvite>>(emptyList())
 
@@ -229,6 +273,8 @@ class ContactRequestsViewModel(
         _read.value = ContactRequestsRead.NotAsked
         _shown.value = SHOWN
         _ignoredShown.value = MORE
+        _ignoredOpen.value = false
+        _who.value = null
         _unproven.value = emptyList()
         _confirming.value = null
         _askingUnproven.value = null
@@ -249,8 +295,10 @@ class ContactRequestsViewModel(
         // Both are asked at once: whoever asks to connect does not wait for the invitations' answer.
         coroutineScope {
             val invitations = launch { readUnproven(::mine) }
+            val setting = if (paged()) launch { readWho(::mine) } else null
             val listed = readRequests(before, ::mine)
             invitations.join()
+            setting?.join()
             if (listed != null && mine()) onListed(listed.requests, _unproven.value, listed.total)
         }
     }
@@ -259,12 +307,21 @@ class ContactRequestsViewModel(
     private suspend fun readRequests(before: ContactRequestsRead, mine: () -> Boolean): ContactRequestsRead.Loaded? {
         val asked = kotlin.time.TimeSource.Monotonic.markNow()
         val next = try {
-            val list = api.list(nodeUrl())
+            val url = nodeUrl()
+            val pages = paged()
+            // A device that sends a page at a time is asked for the rows the page draws and the ten after them, and for
+            // the ignored ones only while they are open: however many wait, that is all that is read and held.
+            val list = if (!pages) api.list(url) else coroutineScope {
+                val away = if (_ignoredOpen.value) async { api.page(url, minOf(_ignoredShown.value + MORE, KEEP), ignored = true).ignored } else null
+                api.page(url, minOf(_shown.value + MORE, KEEP)).let { it.copy(ignored = away?.await().orEmpty()) }
+            }
             // The device's number where it says more than it sent, and never fewer than it sent.
             val total = maxOf(list.total, list.requests.size)
             val ignoredTotal = maxOf(list.ignoredTotal ?: 0, list.ignored.size)
             answered("requests=$total ignored=$ignoredTotal", asked)
-            ContactRequestsRead.Loaded(newest(list.requests), newest(list.ignored), total, ignoredTotal)
+            // Such a device lists them as they came to it, the last first, whatever date a sender states: that order is kept.
+            if (pages) ContactRequestsRead.Loaded(list.requests.take(KEEP), list.ignored.take(KEEP), total, ignoredTotal, answersForAll = true)
+            else ContactRequestsRead.Loaded(newest(list.requests), newest(list.ignored), total, ignoredTotal)
         } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
             PlatformLogger.w(TAG, "[load] ${errorForLog(x)}")
@@ -341,7 +398,40 @@ class ContactRequestsViewModel(
         }
     }
 
-    private fun answer(what: String, act: suspend () -> ContactRequestNotice) {
+    /**
+     * **Ignore all**: every request up to the newest one this page holds, so that one arriving meanwhile is not ignored
+     * unseen. Private like [ignore], and undone by [bringBack]. One step, no confirm. Invitations are not among them.
+     */
+    fun ignoreAll() {
+        val upTo = (_read.value as? ContactRequestsRead.Loaded)?.takeIf { it.answersForAll }?.requests?.firstOrNull()?.cursor ?: return
+        answer("ignoreAll") {
+            _forAll.value = api.ignoreAll(nodeUrl(), upTo).ignored
+            ContactRequestNotice.IGNORED_ALL
+        }
+    }
+
+    /** Everybody "Ignore all" put away waits again. Who was ignored one at a time stays ignored. */
+    fun bringBack() {
+        if ((_read.value as? ContactRequestsRead.Loaded)?.answersForAll != true) return
+        answer("bringBack") {
+            _forAll.value = api.unignoreAll(nodeUrl()).unignored
+            ContactRequestNotice.BROUGHT_BACK
+        }
+    }
+
+    /**
+     * Who can ask, on this device. With nobody, no request is shown or told and whoever asks learns nothing; the page
+     * says so with the way back. What is drawn is what the device answers it holds.
+     */
+    fun setWhoMayAsk(who: ai.ciris.mobile.shared.models.federation.WhoMayAsk) {
+        if (_who.value == null || _who.value == who) return
+        answer("whoMayAsk") {
+            _who.value = api.setWhoMayAsk(nodeUrl(), who)
+            null
+        }
+    }
+
+    private fun answer(what: String, act: suspend () -> ContactRequestNotice?) {
         if (_busy.value) return
         _busy.value = true
         clearMessages()

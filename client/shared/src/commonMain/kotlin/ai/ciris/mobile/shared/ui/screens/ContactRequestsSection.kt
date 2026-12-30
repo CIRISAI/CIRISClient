@@ -41,7 +41,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -68,6 +67,14 @@ object ContactRequestTags {
     /** More rows of those that wait, and of the ignored ones. */
     const val MORE = "btn_contacts_request_more"
     const val IGNORED_MORE = "btn_contacts_request_ignored_more"
+    /** The answers for all of them, on a device that gives them (CSD-109 section 2.3). */
+    const val IGNORE_ALL = "btn_contacts_request_ignore_all"
+    const val BRING_BACK = "btn_contacts_request_bring_back"
+    const val BRING_BACK_HINT = "txt_contacts_request_bring_back_hint"
+    /** Who can ask, on this device: the line that says nobody can, and the two presses. */
+    const val WHO_NOBODY_NOW = "txt_contacts_request_nobody_now"
+    const val WHO_SET_NOBODY = "btn_contacts_request_who_nobody"
+    const val WHO_SET_ANYONE = "btn_contacts_request_who_anyone"
     const val IGNORED_TOGGLE = "contact_requests_ignored_toggle"
     const val IGNORED_LIST = "contact_requests_ignored_list"
     const val ACCEPT_CONFIRM_PREFIX = "contact_request_accept"
@@ -177,6 +184,7 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
     val notice by viewModel.notice.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
     val notKnown by viewModel.notKnown.collectAsState()
+    val forAll by viewModel.forAll.collectAsState()
     val allUnproven by viewModel.unproven.collectAsState()
     val heldUnproven = allUnproven.filter { letIn == null || it.proposalId in letIn }
     val loaded = read as? ContactRequestsRead.Loaded
@@ -202,6 +210,8 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
                 ContactRequestNotice.UNIGNORED -> localizedString("mobile.contact_requests_unignored_notice")
                 ContactRequestNotice.UNPROVEN_ACCEPTED -> localizedString("mobile.invites_notice_accepted")
                 ContactRequestNotice.UNPROVEN_DECLINED -> localizedString("mobile.invites_notice_declined")
+                ContactRequestNotice.IGNORED_ALL -> localizedString("mobile.contact_requests_ignored_all_notice", "count", forAll.toString())
+                ContactRequestNotice.BROUGHT_BACK -> localizedString("mobile.contact_requests_brought_back_notice", "count", forAll.toString())
             }
             Text(text, style = type.body, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.NOTICE, text))
         }
@@ -220,6 +230,10 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
         if (total > drawn) {
             val many = localizedString("mobile.contact_requests_many", mapOf("count" to total.toString(), "shown" to drawn.toString()))
             Text(many, style = type.label, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.COUNT, many))
+            // Beside the number, and only there: a few requests are answered one at a time.
+            if (loaded?.answersForAll == true && held.firstOrNull()?.cursor != null) {
+                CirisTextButton(localizedString("mobile.contact_requests_ignore_all"), tag = ContactRequestTags.IGNORE_ALL, enabled = !busy, onClick = viewModel::ignoreAll)
+            }
         }
         val stand = rowsStand(above, notice, notKnown, refusal, unproven.map { it.proposalId })
         unproven.forEach { inv -> UnprovenRow(inv, busy, stand, viewModel) }
@@ -231,7 +245,7 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
             if (total <= drawn) Text(localizedString("mobile.contact_requests_heading"), style = type.label, color = t.tone(Tone.DIM))
             requests.forEach { req -> RequestRow(req, busy, viewModel) }
         }
-        if (heldUnproven.size + held.size > drawn) {
+        if (heldUnproven.size + held.size > drawn || (loaded?.answersForAll == true && total > drawn && drawn < ContactRequestsViewModel.KEEP)) {
             CirisTextButton(localizedString("mobile.contact_requests_more"), tag = ContactRequestTags.MORE, onClick = viewModel::showMore)
         }
     }
@@ -245,8 +259,10 @@ internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
     val read by viewModel.read.collectAsState()
     val busy by viewModel.busy.collectAsState()
     val ignoredShown by viewModel.ignoredShown.collectAsState()
-    // Saveable: this section is one row of the page's lazy list, and a row that is scrolled out of sight forgets the rest.
-    var showIgnored by rememberSaveable { mutableStateOf(false) }
+    // The model's, not this row's: the section is one row of the page's lazy list, and a row that is scrolled out of
+    // sight forgets the rest. A device that sends a page at a time is asked for the ignored ones only while they are open.
+    val showIgnored by viewModel.ignoredOpen.collectAsState()
+    val who by viewModel.who.collectAsState()
     Column(
         modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.STATE, contactRequestsState(read)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -264,20 +280,38 @@ internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
                 if (r.requests.isEmpty()) {
                     Box(Modifier.height(0.dp).testable(ContactRequestTags.EMPTY))
                 }
-                if (r.ignored.isNotEmpty()) {
+                // Who can ask, on this device. Nobody: said wherever the page is drawn, with the way back, so that an
+                // empty list is not read as nobody having asked. Anybody: the press is offered once somebody has asked.
+                if (who == ai.ciris.mobile.shared.models.federation.WhoMayAsk.NOBODY) {
+                    val text = localizedString("mobile.contact_requests_who_nobody_now")
+                    Text(text, style = type.body, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.WHO_NOBODY_NOW, text))
+                    CirisTextButton(localizedString("mobile.contact_requests_who_anyone_set"), tag = ContactRequestTags.WHO_SET_ANYONE, enabled = !busy, onClick = {
+                        viewModel.setWhoMayAsk(ai.ciris.mobile.shared.models.federation.WhoMayAsk.ANYONE)
+                    })
+                } else if (who == ai.ciris.mobile.shared.models.federation.WhoMayAsk.ANYONE && (r.total > 0 || r.ignoredTotal > 0)) {
+                    CirisTextButton(localizedString("mobile.contact_requests_who_nobody_set"), tag = ContactRequestTags.WHO_SET_NOBODY, enabled = !busy, onClick = {
+                        viewModel.setWhoMayAsk(ai.ciris.mobile.shared.models.federation.WhoMayAsk.NOBODY)
+                    })
+                }
+                if (r.ignoredTotal > 0) {
                     CirisTextButton(
                         if (showIgnored) localizedString("mobile.contact_requests_ignored_hide")
                         else localizedString("mobile.contact_requests_ignored_show", "count", r.ignoredTotal.toString()),
                         tag = ContactRequestTags.IGNORED_TOGGLE,
-                        onClick = { showIgnored = !showIgnored },
+                        onClick = { viewModel.openIgnored(!showIgnored) },
                     )
                     if (showIgnored) {
                         Column(
                             modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.IGNORED_LIST),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            if (r.answersForAll) {
+                                val hint = localizedString("mobile.contact_requests_bring_back_hint")
+                                Text(hint, style = type.body, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.BRING_BACK_HINT, hint))
+                                CirisTextButton(localizedString("mobile.contact_requests_bring_back"), tag = ContactRequestTags.BRING_BACK, enabled = !busy, onClick = viewModel::bringBack)
+                            }
                             r.ignored.take(ignoredShown).forEach { req -> IgnoredRow(req, busy, viewModel) }
-                            if (r.ignored.size > ignoredShown) {
+                            if (r.ignored.size > ignoredShown || (r.answersForAll && r.ignoredTotal > ignoredShown && ignoredShown < ContactRequestsViewModel.KEEP)) {
                                 CirisTextButton(localizedString("mobile.contact_requests_more"), tag = ContactRequestTags.IGNORED_MORE, onClick = viewModel::showMoreIgnored)
                             }
                         }

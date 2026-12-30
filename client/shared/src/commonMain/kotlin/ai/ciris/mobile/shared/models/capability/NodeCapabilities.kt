@@ -171,6 +171,13 @@ object Capability {
     const val PEER_BLOCK = "peer:block"
 
     /**
+     * However many ask to be a contact (CSD-109 section 2.3): `GET /v1/contacts/requests?limit=` with the true numbers,
+     * `POST` and `DELETE /v1/contacts/requests/ignore-all`, and `GET` and `PUT /v1/contacts/requests/settings`, always
+     * together. A FEATURE, as [CHAT_CALL]. Without it the page reads the device's whole list and answers one at a time.
+     */
+    const val CONTACTS_REQUESTS_PAGED = "contacts:requests_paged"
+
+    /**
      * The owner's own sign-ins: the list of them, removing one, and ending the others (CSD-154), always together. The one place this
      * word stands: it was agreed on 2026-12-26, before a server had it.
      */

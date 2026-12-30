@@ -2761,6 +2761,9 @@ mobile.contact_requests_accept_pending	client	client	literal	-	-	-	-
 mobile.contact_requests_accept_title	client	client	literal	-	-	-	-
 mobile.contact_requests_accepted	client	client	literal	-	-	-	-
 mobile.contact_requests_asked	client	client	literal	-	-	-	-
+mobile.contact_requests_bring_back	client	client	literal	-	-	-	-
+mobile.contact_requests_bring_back_hint	client	client	literal	-	-	-	-
+mobile.contact_requests_brought_back_notice	client	client	literal	-	-	-	-
 mobile.contact_requests_error	client	client	literal	-	-	-	-
 mobile.contact_requests_fact_means	client	client	literal	-	-	-	fact
 mobile.contact_requests_fact_means_value	client	client	literal	-	-	-	fact
@@ -2769,6 +2772,8 @@ mobile.contact_requests_fact_what_value	client	client	literal	-	-	-	fact
 mobile.contact_requests_fact_who	client	client	literal	-	-	-	fact
 mobile.contact_requests_heading	client	client	literal	-	-	-	-
 mobile.contact_requests_ignore	client	client	literal	-	-	-	-
+mobile.contact_requests_ignore_all	client	client	literal	-	-	-	-
+mobile.contact_requests_ignored_all_notice	client	client	literal	-	-	-	-
 mobile.contact_requests_ignored_hide	client	client	literal	-	-	-	-
 mobile.contact_requests_ignored_notice	client	client	literal	-	224	differs:18	-
 mobile.contact_requests_ignored_secondary	client	client	literal	-	224	differs:18	-
@@ -2781,6 +2786,9 @@ mobile.contact_requests_title_named	client	client	literal	-	-	-	-
 mobile.contact_requests_title_someone	client	client	literal	-	-	-	-
 mobile.contact_requests_unignore	client	client	literal	-	-	-	-
 mobile.contact_requests_unignored_notice	client	client	literal	-	-	-	-
+mobile.contact_requests_who_anyone_set	client	client	literal	-	-	-	-
+mobile.contact_requests_who_nobody_now	client	client	literal	-	-	-	-
+mobile.contact_requests_who_nobody_set	client	client	literal	-	-	-	-
 mobile.contact_source_code	client	client	literal	-	-	-	-
 mobile.contact_source_device	client	client	literal	-	-	-	-
 mobile.contact_source_group	client	client	literal	-	-	-	-

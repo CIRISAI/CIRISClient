@@ -27,7 +27,7 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 | `CSD081.tla` | CSD-081 Login (the one door, and which one it is) | 22,768 | 22,768, no error | 3 |
 | `CSD084.tla` | CSD-084 Server connection (which node this client is talking to) | 594 | 594, no error | 5 |
 | `CSD101.tla` | CSD-101 Household members (the roster) | 9,372 | 9,372, no error | 10 |
-| `CSD109.tla` | CSD-109 Contact requests | 2,415 | 2,415, no error | 4 |
+| `CSD109.tla` | CSD-109 Contact requests | 21,713 | 21,713, no error | 4 |
 | `CSD150.tla` | CSD-150 Direct connections (setup's last question and the router switch) | 489 | not run yet (CI's `csd5 (TLC)`) | 2 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write

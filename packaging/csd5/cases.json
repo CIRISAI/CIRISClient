@@ -77,7 +77,7 @@
   "CSD-105": 23,
   "CSD-106": 30,
   "CSD-107": 7,
-  "CSD-109": 37,
+  "CSD-109": 52,
   "CSD-110": 27,
   "CSD-132": 14,
   "CSD-133": 4,
@@ -15059,6 +15059,50 @@
    ]
   },
   {
+   "id": "CSD-109 result=ignored_all",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "ignored_all",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_notice"
+   ]
+  },
+  {
+   "id": "CSD-109 result=brought_back",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "brought_back",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_notice"
+   ]
+  },
+  {
+   "id": "CSD-109 result=all_refused",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "all_refused",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_refusal"
+   ]
+  },
+  {
+   "id": "CSD-109 result=all_failed",
+   "card": "CSD-109",
+   "member": "result",
+   "kind": "write",
+   "outcome": "all_failed",
+   "confirm_before": null,
+   "view_tags": [
+    "txt_contacts_request_not_known"
+   ]
+  },
+  {
    "id": "CSD-109 requests=ok",
    "card": "CSD-109",
    "member": "requests",
@@ -15093,6 +15137,24 @@
    "id": "CSD-109 unproven=failed",
    "card": "CSD-109",
    "member": "unproven",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 who=ok",
+   "card": "CSD-109",
+   "member": "who",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 who=failed",
+   "card": "CSD-109",
+   "member": "who",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,
@@ -15264,6 +15326,87 @@
    "id": "CSD-109 unignore=failed",
    "card": "CSD-109",
    "member": "unignore",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 ignore_all=done",
+   "card": "CSD-109",
+   "member": "ignore_all",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 ignore_all=refused",
+   "card": "CSD-109",
+   "member": "ignore_all",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 ignore_all=failed",
+   "card": "CSD-109",
+   "member": "ignore_all",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 bring_back=done",
+   "card": "CSD-109",
+   "member": "bring_back",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 bring_back=refused",
+   "card": "CSD-109",
+   "member": "bring_back",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 bring_back=failed",
+   "card": "CSD-109",
+   "member": "bring_back",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 who_set=done",
+   "card": "CSD-109",
+   "member": "who_set",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 who_set=refused",
+   "card": "CSD-109",
+   "member": "who_set",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-109 who_set=failed",
+   "card": "CSD-109",
+   "member": "who_set",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

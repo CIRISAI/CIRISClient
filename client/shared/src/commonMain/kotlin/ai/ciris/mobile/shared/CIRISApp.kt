@@ -1749,6 +1749,7 @@ private fun CIRISAppSession(
             onAccepted = { contactsViewModel.refreshContacts() },
             opens = contactOpens,
             onListed = waitingRequestsViewModel::observed,
+            paged = { capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CONTACTS_REQUESTS_PAGED) },
         )
     }
     // B3: one Files view model per cohort — a self, a family and a community
