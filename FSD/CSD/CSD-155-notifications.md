@@ -401,6 +401,11 @@ Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who dec
    otherwise, and it never wakes a closed phone. An invitation to a room is treated
    the same. **Decided: the owner, 2026-12-30** ("contact requests are shown
    silently").
+   They are also what a stranger can send in any number (the owner, the same day:
+   "no freezing just a number and some options to address"), so there is one
+   notification for all of them, which names nobody and is not sent again while
+   it stands; the page's side is CSD-109 §2.3, and on the stream a `request` and
+   an `invitation` come at most every 5 seconds, with the number that waits.
 4. **The sounds.** Proposed names: for calls `default` (today's two tones), `bell`,
    `pulse`, `soft`; for messages `default`, `chime`, `tick`, `soft`; `none` for
    vibration only. Made from numbers, so no file comes from anywhere else. Decides:
