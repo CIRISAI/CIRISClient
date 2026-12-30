@@ -2,7 +2,7 @@
 
 **CSD**: CSD-155 · **Standard**: CSD/3 (`CSD.md`); a CSD5 draft in §2.1, walked by `check_csd5_drafts.py` · **Origin**: the owner's order of 2026-12-30, given in the CIRISServer session and passed on: "align on a notifications setting screen and build it out"; CIRISClient#759
 **Reads with**: CSD-134 (Calls: the ring this page sets the sound of), CSD-091 (a chat, whose menu opens this page for that chat), CSD-005 (People, where a contact request stands and a person's page opens this page for that person), CSD-152 (blocking, which comes before every setting here), CSD-150 (the switch this page's switches copy), CSD-149 (the shell, which places the page), and CIRISServer `FSD/NOTIFICATIONS.md`
-**Sources read**: CIRISServer `feat/notifications` @ `941af18dc` (`FSD/NOTIFICATIONS.md`, a draft: sections 1 to 3 and 6 to 8; nothing of it is served); this repo at v0.8.2 (`calls/RingAlerts.kt`, `calls/RingAlerts.android.kt`, `platform/ScheduledTaskNotifications*.kt`, `platform/NotificationTaps.ios.kt`, `iosApp/Info.plist`, `iosApp/iosApp.entitlements`, `androidApp/src/main/AndroidManifest.xml`); CIRISConstitution at this repo's pin for the row a setting is (CC's cell `config:{scope}` attest)
+**Sources read**: CIRISServer `feat/notifications` @ `941af18dc` (`FSD/NOTIFICATIONS.md`, a draft: sections 1 to 3 and 6 to 8; nothing of it is served); this repo at v0.8.2 (`calls/RingAlerts.kt`, `calls/RingAlerts.android.kt`, `platform/ScheduledTaskNotifications*.kt`, `platform/NotificationTaps.ios.kt`, `iosApp/Info.plist`, `iosApp/iosApp.entitlements`, `androidApp/src/main/AndroidManifest.xml`)
 **Flow**: unwritten. No screen draws this card, the client makes none of its calls, and no node serves them (§3)
 
 ```yaml csd:stage
@@ -80,10 +80,10 @@ where it means its own and names the phone's own setting where it means that.
 | Row | What it sets | Field of the device's document |
 |---|---|---|
 | Notifications on this device | everything, on or off. Off: nothing is shown outside CIRIS, whoever and whatever else is set | `on` (a document without it counts as on) |
-| the phone's own settings say no | a sentence and a way to the system's settings; drawn only then | the system, not the document |
+| what the phone allows | beside the switch, while the phone has not been asked or says no: a sentence, and the button that asks or the way to the system's settings. The switch is on unless turned off, so without this line it would say "on" on a phone that shows nothing | the system, not the document |
 | Messages | ring or sound / silent / off; which sound; vibration | `messages` |
 | Calls | ring / silent / off; which ring; vibration | `calls` |
-| Requests from people you don't know yet | shown with a sound / shown silently / not shown | `requests` (silent unless set) |
+| Requests from people you don't know yet, and invitations to a room | shown with a sound / shown silently / not shown | `requests` (silent unless set) |
 | Do not disturb in CIRIS, now | for an hour, until tomorrow morning, until I turn it off | `dnd.now` |
 | Do not disturb in CIRIS, at set times | days, from, to | `dnd.schedule`, `dnd.utc_offset_min` |
 | Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` |
@@ -94,11 +94,11 @@ where it means its own and names the phone's own setting where it means that.
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
 fields:
-  - ceg: config:{scope}
+  - ceg: x_private:notifications_on
     use: display-only
     type: bool
     example: "true"
-    renders: "the stored document (GET /v1/self/notifications), which the device writes and the client never does. Its first row is the switch 'Notifications on this device'"
+    renders: "the switch 'Notifications on this device', the first field of the document this device keeps (GET /v1/self/notifications). The document is no row: it lies in the device's sealed store and goes nowhere else"
     tag: "proposed:btn_notifications_turn_on"
   - ceg: x_private:notifications_mode
     use: display-only
@@ -158,7 +158,7 @@ fields:
     use: display-only
     type: "enum[allowed,refused,not_asked]"
     example: "refused"
-    renders: "while the phone's own settings refuse CIRIS's notifications: 'This phone's settings don't let CIRIS show notifications', with a way to those settings. Read from the system, never from the device's document"
+    renders: "beside the switch, on a phone: the switch says what this device holds (on, unless turned off), and this line says what the phone allows. Not asked yet: 'This phone hasn't been asked yet', with the button that asks. Refused: 'This phone's settings don't let CIRIS show notifications', with a way to those settings. Read from the system, never from the device's document"
     tag: "proposed:txt_notifications_system_off"
   - ceg: x_private:notifications_closed
     use: display-only
@@ -211,7 +211,7 @@ cases. The blocks move into gated fences when the screen is built.
   knows a row is there and that changing it is a write, not what was chosen.
   `change` stands for every such press.
 * *The phone's own permission.* It is the system's question and the system's answer,
-  asked when the switch is first turned on (§6, 2). The model has no system.
+  asked from this page and never at the first start (§6, 2). The model has no system.
 * *A person's and a chat's page.* The same rows with "Like everything else"; they
   are modelled when the two doors are (§6, 5).
 * *"Also when CIRIS is closed".* Step 2. Until the route exists the row is one
@@ -260,18 +260,16 @@ reads:
       - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.own)"
 writes:
   # PROPOSED: PUT /v1/self/notifications, the whole document with the `revision` that was read (pending (CIRISServer)),
-  # so the write names no route. The device stores it as its own config row at `self`, signed by the node on the owner's
-  # session, as the port-mapping switch is (CSD-150). The first is an attest; CC's cell (config:{scope} attest) confirms
-  # it only if it widens, and a row at self entered at self does not. A later one replaces the node's own row, a
-  # supersede; the gate reads a supersede by its boolean (CSD5.md section 4, a known over-confirmation), so the write is
-  # written as the attest it is the first time, as CSD-150 and CSD-151 write theirs.
+  # so the write names no route. NO ROW: the settings are one document in the node's sealed store on this device
+  # (`notify/{owner}`), like the names a person gives their contacts. Nothing is signed, nothing enters the log of rows
+  # and nothing of it goes to another device, on purpose: a row would record whom somebody has muted (CIRISServer,
+  # 2026-12-30). So this is not the port-mapping switch's write (CSD-150), which is a config row.
   #   ok: 200, the same body as the read. Refused, by its reason id: 401 / 403 / 503 auth.owner_gate.*; 409 with the present
   #   document when the revision is no longer the newest; 400 naming a field the node does not know. Unknown: any 5xx, or
   #   silence; the settings are read again.
   save:
     sends: []
-    row: {family: "config:{scope}", verb: attest, scope: self}
-    entered_at: self
+    row: null
     confirm: false
     in_flight: true
     observed_by: settings
@@ -359,9 +357,9 @@ acts:
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| this device's notification settings | `GET` / `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2) | CIRISServer | **draft**; not served. Gap `notifications-settings-not-built` |
+| this device's notification settings | `GET` / `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device | CIRISServer | **draft**; not served. Gap `notifications-settings-not-built` |
 | what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | **draft**; the rule is written and tested on its own |
-| a new message, a new contact request | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, tell}`, `resync {}` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter; the app shows one notification per chat and replaces it | CIRISServer | **draft**, agreed 2026-12-30 |
+| a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, tell}`, `invitation {room, person, tell}` (under the setting for requests; `person` is null until it is proven who invites, and then the notification says "Somebody invites you" and takes no name from what the invitation claims), `resync {}` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter; the app shows one notification per chat and replaces it | CIRISServer | **draft**, agreed 2026-12-30 |
 | is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | **draft** |
 | the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | **to build** (step 1) |
 | showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built; message and request: **not built** (CIRISClient#675, #676) |
@@ -392,11 +390,12 @@ Until a node serves the settings, the draft of §2.1 is walked by
 
 Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who decides:
 
-1. **An invitation to a room.** It has no event yet. Proposed: one, under the same
-   setting as a request and silent like it. Decides: CIRISServer, asked 2026-12-30.
-2. **When the phone's own permission is asked.** Proposed: when the switch is first
-   turned on, and never at the first start of the app, where a person cannot yet
-   know what for. Decides: the client lead.
+1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
+   the store both empty, so they should. Decides: CIRISServer, which tests it before
+   it says so.
+2. **When the phone's own permission is asked.** From this page, by the button
+   beside the switch, and never at the first start of the app, where a person cannot
+   yet know what for. CIRISServer reads it the same way. Decided: the client lead.
 3. **A contact request.** It comes from somebody who is neither a contact nor a
    room-mate. Read with the owner's earlier word that a request shows up as a
    notification and stands at the top of People: while CIRIS runs it is shown,
@@ -412,7 +411,7 @@ Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who dec
 
 Asks, one repo each:
 
-* **CIRISServer**: the event of question 1; then step 1 of its draft.
+* **CIRISServer**: the answer to question 1; then step 1 of its draft.
 * **CIRISAgent**: when step 2 is near, the parts only an app project can hold: the
   iPhone extension's target, the push entitlement and the shared container, Google's
   library and its config file (CIRISAgent#1495).
