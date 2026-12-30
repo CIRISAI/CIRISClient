@@ -56,6 +56,8 @@ class WaitingRequestsViewModelTest {
         var takenBack = 0
         var front = false
         var allowed = true
+        /** The person's setting for requests, which the device keeps (CSD-155): "Off" is false. */
+        var requestsShown = true
         val sink = object : ApprovalNotificationSink {
             override fun hasPermission() = allowed
             override suspend fun requestPermission() = error("nobody is asked")
@@ -66,7 +68,7 @@ class WaitingRequestsViewModelTest {
     private val ticks = Channel<Unit>(Channel.UNLIMITED)
     private fun app(node: Node, on: Device = Device()) = WaitingRequestsViewModel(
         node, { "http://node.test" }, PutAway(on.away), ApprovalNotifier(on.sink, on.told, burstThreshold = 0, summaryId = WaitingRequestsViewModel.NOTIFICATION_ID),
-        inFront = { on.front }, takeBack = { on.takenBack++ }, wait = { ticks.receive() },
+        inFront = { on.front }, takeBack = { on.takenBack++ }, shows = { on.requestsShown }, wait = { ticks.receive() },
     ).also { made += it }
 
     /** What the line would say: those not put away. */
@@ -87,6 +89,35 @@ class WaitingRequestsViewModelTest {
         assertEquals(2, on.shown.size)
         assertTrue(on.shown.all { it.startsWith(WaitingRequestsViewModel.NOTIFICATION_ID) }, "one place for all of them")
         assertTrue(on.shown.none { "Cleo" in it }, "a stranger's name on a locked screen: ${on.shown}")
+    }
+
+    /** CSD-155: requests set to "Off" are counted in the app and shown nowhere else, and are not told later when that is changed. */
+    @Test
+    fun whereRequestsAreOffTheyCountAndAreNotToldNorLater() = runTest {
+        val node = Node(listOf(asks("a"))); val on = Device().apply { requestsShown = false }
+        val vm = app(node, on); vm.start()
+        assertEquals(1, vm.count.value)
+        assertTrue(on.shown.isEmpty(), "${on.shown}")
+        on.requestsShown = true
+        ticks.send(Unit)
+        assertTrue(on.shown.isEmpty(), "what came while it was off is old")
+        node.requests += asks("b", at = "2026-12-26T11:00:00Z")
+        ticks.send(Unit)
+        assertEquals(1, on.shown.size)
+    }
+
+    /** CSD-155: the device said somebody asks, so the list is read at once and not at the next turn. */
+    @Test
+    fun toldByTheDeviceThatSomebodyAsksItReadsAtOnce() = runTest {
+        val node = Node(); val on = Device()
+        val vm = app(node, on)
+        vm.readNow()
+        assertEquals(0, node.reads, "nobody is signed in: nothing is read")
+        vm.start()
+        assertEquals(1, node.reads)
+        node.requests += asks("a")
+        vm.readNow()
+        assertEquals(2, node.reads); assertEquals(1, vm.count.value); assertEquals(1, on.shown.size)
     }
 
     /** Eric, 2026-12-30: requests are "the one surface for spam", so "no freezing just a number". */

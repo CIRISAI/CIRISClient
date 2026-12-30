@@ -1169,6 +1169,7 @@
     "notifications_repeat_calls_help": "మీరు నిశ్శబ్దం లేదా ఆఫ్‌గా పెట్టిన వారి కాల్ రింగ్ కాదు.",
     "notifications_closed": "CIRIS మూసి ఉన్నప్పుడు, ఈ పరికరంలో కొత్తది ఏదీ చూపబడదు, వినిపించదు.",
     "notifications_closed_iphone": "iPhoneలో CIRIS స్క్రీన్‌పై తెరిచి ఉండాలి.",
+    "notifications_something_new": "CIRISలో కొత్తది ఉంది",
     "contact_requests_ignored_secondary": "విస్మరించారు. వారికి తెలియజేయబడదు.",
     "contact_requests_error": "మీ అభ్యర్థనలను చదవలేకపోయాం. {why}",
     "final_genesis_amend_title": "నమ్మక మూలాన్ని రీ-స్క్రబ్ చేయండి",

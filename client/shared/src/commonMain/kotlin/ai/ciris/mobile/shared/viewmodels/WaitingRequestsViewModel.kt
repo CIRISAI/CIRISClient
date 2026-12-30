@@ -66,6 +66,11 @@ class WaitingRequestsViewModel(
     private val inFront: () -> Boolean = { true },
     /** Nobody waits any more: a notification that still stands is taken back. */
     private val takeBack: () -> Unit = {},
+    /**
+     * Whether this device shows a request outside the app at all (CSD-155: the person's setting for requests, which the
+     * device keeps). Asked only when there is one to tell. One that came while the answer was no is not told later.
+     */
+    private val shows: suspend () -> Boolean = { true },
     private val everyMs: Long = EVERY_MS,
     private val wait: suspend (ms: Long) -> Unit = { delay(it) },
 ) : ViewModel() {
@@ -107,6 +112,12 @@ class WaitingRequestsViewModel(
                 pace.pause(everyMs, wait)
             }
         }
+    }
+
+    /** The device said somebody asks (CSD-155, the stream of what comes in): read now, not at the next turn. */
+    fun readNow() {
+        if (job?.isActive != true) return
+        viewModelScope.launch { try { read() } catch (e: CancellationException) { throw e } catch (e: Exception) { PlatformLogger.w(TAG, "[read] ${errorForLog(e)}") } }
     }
 
     /** Signed out: nothing of this person's stays. What was told and put away stays on the device, by id alone. */
@@ -179,6 +190,7 @@ class WaitingRequestsViewModel(
                     // One notification stands and says what there is to say: however many more come, it is not sent again
                     // (CSD-109 section 2.3). They are not told later either.
                     told && (toldSeveral || !several) -> n.alreadyKnown(now.map { it.id })
+                    !shows() -> n.alreadyKnown(now.map { it.id })
                     // Never who: what a stranger calls themselves is not for a locked screen.
                     else -> if (n.observe(now.map { WaitingThing(it.id, { "" }, { "" }) }) { words(several) }.isNotEmpty()) { told = true; toldSeveral = several }
                 }

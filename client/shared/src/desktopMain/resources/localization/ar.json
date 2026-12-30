@@ -1169,6 +1169,7 @@
     "notifications_repeat_calls_help": "أما من جعلته صامتًا أو متوقفًا فلا.",
     "notifications_closed": "ما دام CIRIS مغلقًا، لا يُعرض ولا يُسمع أي جديد على هذا الجهاز.",
     "notifications_closed_iphone": "على iPhone يجب أن يكون CIRIS مفتوحًا على الشاشة.",
+    "notifications_something_new": "هناك جديد في CIRIS",
     "contact_requests_ignored_secondary": "تم التجاهل. لن يُخبَروا بذلك.",
     "contact_requests_error": "تعذّرت قراءة طلباتك. {why}",
     "contacts_reach_sent": "تم الإرسال: في انتظار ردهم",

@@ -1742,13 +1742,20 @@ private fun CIRISAppSession(
             nodeUrl = { apiClient.baseUrl },
             putAway = ai.ciris.mobile.shared.viewmodels.PutAway(ai.ciris.mobile.shared.approvals.SecureStorageNotifiedApprovalStore(secureStorage, of.STORE_PUT_AWAY)),
             notifier = if (ai.ciris.mobile.shared.platform.TestAutomation.isEnabled()) null else ai.ciris.mobile.shared.approvals.ApprovalNotifier(
-                sink = ai.ciris.mobile.shared.approvals.PlatformNotificationSink(ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE),
+                // Shown silently (the owner's ruling, CSD-155): a sound for a request is the app's to play, where the person set one.
+                sink = ai.ciris.mobile.shared.approvals.PlatformNotificationSink(ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE, quiet = true),
                 store = ai.ciris.mobile.shared.approvals.SecureStorageNotifiedApprovalStore(secureStorage, of.STORE_ANNOUNCED),
                 // One notification for all of them, whatever their number.
                 burstThreshold = 0, summaryId = of.NOTIFICATION_ID,
             ),
             inFront = { ai.ciris.mobile.shared.calls.platformAppInFront() },
             takeBack = { ai.ciris.mobile.shared.platform.ScheduledTaskNotifications.cancelNotification(of.NOTIFICATION_ID) },
+            // "Off" for requests on the notifications page (CSD-155) is kept by the device: asked there, when there is one to tell.
+            shows = {
+                !capsNow.value.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.SELF_NOTIFICATIONS) ||
+                    runCatching { ai.ciris.mobile.shared.api.ClientNotificationsApi(apiClient).read(apiClient.baseUrl).settings }
+                        .map { it.on && it.requests != ai.ciris.mobile.shared.models.notifications.NotifyMode.OFF }.getOrDefault(true)
+            },
         )
     }
     // Contact requests (CSD-109): who added this owner and has not been added
@@ -2989,6 +2996,16 @@ private fun CIRISAppSession(
                     onDispose { lifecycle.removeObserver(observer) }
                 }
             }
+            // What comes in besides a ring (CSD-155): a new message, a request, an invitation, told as the device says.
+            ai.ciris.mobile.shared.notifications.IncomingHost(
+                apiClient = apiClient, nodeUrl = inUse,
+                served = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.SELF_NOTIFICATIONS),
+                signedIn = showSidebar,
+                openRoom = { (currentScreen as? Screen.UserChat)?.communityId },
+                busy = { activeCalls.active.value != null || ringWatcher.ringing.value.isNotEmpty() },
+                onMessage = { chatsViewModel.poll() },
+                onAsked = { waitingRequestsViewModel.readNow() },
+            )
             // A call in another room asks first; nothing is left until the person answers.
             var secondCall by remember { mutableStateOf<Screen.Call?>(null) }
             // The held call's room as it was opened (a pair's contact, a room's count), to go back to it.
@@ -6273,9 +6290,11 @@ private fun CIRISAppSession(
             LaunchedEffect(pressedNotice, showSidebar, clientMode) {
                 val to = pressedNotice?.takeIf { showSidebar } ?: return@LaunchedEffect
                 // The other two are the AI assistant's, and whether there is one isn't known yet at a start.
-                if (to != ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE && clientMode == null) return@LaunchedEffect
+                val ofAssistant = to == ai.ciris.mobile.shared.platform.NotificationTarget.DECISIONS || to == ai.ciris.mobile.shared.platform.NotificationTarget.SCHEDULER
+                if (ofAssistant && clientMode == null) return@LaunchedEffect
                 when (to) {
                     ai.ciris.mobile.shared.platform.NotificationTarget.PEOPLE -> { contactsPickerSourceScreen = null; currentScreen = Screen.Contacts }
+                    ai.ciris.mobile.shared.platform.NotificationTarget.CHATS -> currentScreen = Screen.CommunityChats
                     ai.ciris.mobile.shared.platform.NotificationTarget.DECISIONS -> if (hasAgentNow) currentScreen = Screen.WiseAuthority
                     ai.ciris.mobile.shared.platform.NotificationTarget.SCHEDULER -> if (hasAgentNow) currentScreen = Screen.Scheduler
                 }

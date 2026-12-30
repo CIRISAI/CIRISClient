@@ -227,11 +227,11 @@ actual object ScheduledTaskNotifications {
         // TODO: Cancel BGTaskScheduler task when implemented
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget, quiet: Boolean) {
         val content = UNMutableNotificationContent().apply {
             setTitle(title)
             setBody(message)
-            setSound(UNNotificationSound.defaultSound())
+            if (!quiet) setSound(UNNotificationSound.defaultSound())
             taskId?.let {
                 setUserInfo(mapOf("task_id" to it, NotificationTarget.KEY to opens.id))
             }

@@ -1165,6 +1165,7 @@
     "notifications_repeat_calls_help": "যাঁকে আপনি নীরব বা বন্ধ করে রেখেছেন, তাঁর হয় না।",
     "notifications_closed": "CIRIS বন্ধ থাকলে এই ডিভাইসে নতুন কিছু দেখানো বা শোনানো হয় না।",
     "notifications_closed_iphone": "iPhone-এ CIRIS স্ক্রিনে খোলা থাকতে হবে।",
+    "notifications_something_new": "CIRIS-এ নতুন কিছু এসেছে",
     "contact_requests_ignored_secondary": "উপেক্ষিত। তাঁদের জানানো হয় না।",
     "contact_requests_error": "আপনার অনুরোধগুলো পড়া যায়নি। {why}",
     "contacts_remove_stays_value": "আপনি যেসব চ্যাট ও গ্রুপ শেয়ার করেন তা থেকে যায়, এবং আপনারা উভয়েই সেখানে এখনও লিখতে পারেন।",

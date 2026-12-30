@@ -2588,49 +2588,65 @@ class CIRISApiClient internal constructor(
      */
     fun ringTransport(nodeUrl: String): ai.ciris.mobile.shared.calls.RingTransport = NodeRingTransport(nodeUrl)
 
-    private inner class NodeRingTransport(private val nodeUrl: String) : ai.ciris.mobile.shared.calls.RingTransport {
-        override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.calls.RingEvent) -> Unit) {
-            // Open-ended: the stream lives as long as the session. A socket quiet for
-            // RING_STREAM_QUIET_MS is reopened, and its opening frame says what is ringing.
-            val client = federationHttpClient(requestTimeoutMillis = Long.MAX_VALUE)
-            try {
-                client.prepareGet("$nodeUrl/v1/calls/events") {
-                    authHeader()?.let { header("Authorization", it) }
-                    header("Accept", "text/event-stream")
-                    timeout { socketTimeoutMillis = RING_STREAM_QUIET_MS }
-                }.execute { response ->
-                    if (!response.status.isSuccess()) {
-                        // 404: a node before 0.5.255 has no ring stream. Retried slowly by the watcher.
-                        throw IllegalStateException("ring stream HTTP ${response.status.value}")
-                    }
-                    logInfo("ringStream", "open on $nodeUrl")
-                    val body = response.bodyAsChannel()
-                    var event: String? = null
-                    val data = StringBuilder()
-                    while (!body.isClosedForRead) {
-                        val line = body.readUTF8Line() ?: break
-                        when {
-                            line.isEmpty() -> {
-                                if (data.isNotEmpty()) {
-                                    val o = runCatching { jsonConfig.parseToJsonElement(data.toString()) as? JsonObject }.getOrNull()
-                                    o?.let { ai.ciris.mobile.shared.calls.RingEvent.parse(event, it) }?.let { onEvent(it) }
-                                }
-                                event = null
-                                data.clear()
+    /**
+     * One of the device's event streams (SSE), for as long as it lasts: each frame's event name and its data as an
+     * object go to [onFrame]. Open-ended: the stream lives as long as the session. A socket quiet for
+     * RING_STREAM_QUIET_MS is given up (the device says a comment every 15 seconds), and whoever reads opens it again.
+     * A device that does not have the stream answers no 2xx, and that is thrown: the reader tries again slowly.
+     */
+    private suspend fun eventStream(url: String, what: String, onFrame: suspend (event: String?, data: JsonObject) -> Unit) {
+        val client = federationHttpClient(requestTimeoutMillis = Long.MAX_VALUE)
+        try {
+            client.prepareGet(url) {
+                authHeader()?.let { header("Authorization", it) }
+                header("Accept", "text/event-stream")
+                timeout { socketTimeoutMillis = RING_STREAM_QUIET_MS }
+            }.execute { response ->
+                if (!response.status.isSuccess()) throw IllegalStateException("$what stream HTTP ${response.status.value}")
+                logInfo("${what}Stream", "open on ${url.substringBefore("/v1/")}")
+                val body = response.bodyAsChannel()
+                var event: String? = null
+                val data = StringBuilder()
+                while (!body.isClosedForRead) {
+                    val line = body.readUTF8Line() ?: break
+                    when {
+                        line.isEmpty() -> {
+                            if (data.isNotEmpty()) {
+                                val o = runCatching { jsonConfig.parseToJsonElement(data.toString()) as? JsonObject }.getOrNull()
+                                if (o != null) onFrame(event, o)
                             }
-                            line.startsWith(":") -> Unit
-                            line.startsWith("event:") -> event = line.substring(6).trim()
-                            line.startsWith("data:") -> {
-                                if (data.isNotEmpty()) data.append('\n')
-                                data.append(line.substring(5).trim())
-                            }
+                            event = null
+                            data.clear()
+                        }
+                        line.startsWith(":") -> Unit
+                        line.startsWith("event:") -> event = line.substring(6).trim()
+                        line.startsWith("data:") -> {
+                            if (data.isNotEmpty()) data.append('\n')
+                            data.append(line.substring(5).trim())
                         }
                     }
                 }
-            } finally {
-                client.close()
             }
+        } finally {
+            client.close()
         }
+    }
+
+    /** What comes in on [nodeUrl] (CSD-155): `GET /v1/self/notifications/events`, the owner's session. */
+    fun incomingTransport(nodeUrl: String): ai.ciris.mobile.shared.notifications.IncomingTransport =
+        object : ai.ciris.mobile.shared.notifications.IncomingTransport {
+            override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.models.notifications.IncomingEvent) -> Unit) =
+                eventStream("$nodeUrl/v1/self/notifications/events", "incoming") { event, o ->
+                    ai.ciris.mobile.shared.models.notifications.IncomingEvent.parse(event, o)?.let { onEvent(it) }
+                }
+        }
+
+    private inner class NodeRingTransport(private val nodeUrl: String) : ai.ciris.mobile.shared.calls.RingTransport {
+        // Its opening frame says what is ringing. 404: a node before 0.5.255 has no ring stream.
+        override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.calls.RingEvent) -> Unit) =
+            eventStream("$nodeUrl/v1/calls/events", "ring") { event, o ->
+                ai.ciris.mobile.shared.calls.RingEvent.parse(event, o)?.let { onEvent(it) }
+            }
 
         // Each room's `call` on the room list (CIRISServer 0.7.1). A node that lists none answers
         // an empty list here, which is the truth as far as it says.

@@ -1427,6 +1427,7 @@
     "notifications_repeat_calls_help": "Uliyemweka kimya au imezimwa, yake hailii.",
     "notifications_closed": "CIRIS ikiwa imefungwa, hakuna jipya linaloonyeshwa wala kusikika kwenye kifaa hiki.",
     "notifications_closed_iphone": "Kwenye iPhone, CIRIS lazima iwe wazi kwenye skrini.",
+    "notifications_something_new": "Kuna jambo jipya katika CIRIS",
     "contact_requests_ignored_secondary": "Imepuuzwa. Hawaambiwi.",
     "contact_requests_error": "Imeshindikana kusoma maombi yako. {why}",
     "contacts_reach_waiting": "Inasubiri kuwafikia",

@@ -2119,6 +2119,7 @@
     "notifications_repeat_calls_help": "ज्याला तुम्ही शांत किंवा बंद ठेवले आहे, त्याची नाही.",
     "notifications_closed": "CIRIS बंद असताना या डिव्हाइसवर काहीही नवीन दाखवले किंवा ऐकवले जात नाही.",
     "notifications_closed_iphone": "iPhone वर CIRIS स्क्रीनवर उघडे असणे आवश्यक आहे.",
+    "notifications_something_new": "CIRIS मध्ये काहीतरी नवीन आहे",
     "contact_requests_ignored_secondary": "दुर्लक्षित केले. त्यांना हे सांगितले जात नाही.",
     "contact_requests_error": "तुमच्या विनंत्या वाचता आल्या नाहीत. {why}",
     "final_genesis_amend_title": "विश्वास रूट पुन्हा-स्क्रब करा",

@@ -1818,6 +1818,7 @@
     "notifications_repeat_calls_help": "Orang yang Anda atur ke senyap atau mati tidak.",
     "notifications_closed": "Selama CIRIS ditutup, tidak ada hal baru yang ditampilkan atau dibunyikan di perangkat ini.",
     "notifications_closed_iphone": "Di iPhone, CIRIS harus terbuka di layar.",
+    "notifications_something_new": "Ada yang baru di CIRIS",
     "contact_requests_ignored_secondary": "Diabaikan. Mereka tidak diberi tahu.",
     "contact_requests_error": "Tidak dapat membaca permintaan Anda. {why}",
     "final_genesis_amend_title": "Scrub ulang akar kepercayaan",

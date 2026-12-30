@@ -1905,6 +1905,7 @@
     "notifications_repeat_calls_help": "Тот, для кого вы выбрали «Без звука» или «Выключено», — нет.",
     "notifications_closed": "Пока CIRIS закрыт, на этом устройстве ничего нового не показывается и не звучит.",
     "notifications_closed_iphone": "На iPhone приложение CIRIS должно быть открыто на экране.",
+    "notifications_something_new": "В CIRIS есть новое",
     "contact_requests_ignored_secondary": "Игнорируется. Им об этом не сообщают.",
     "contact_requests_error": "Не удалось прочитать ваши запросы. {why}",
     "contact_requests_heading": "Хочет связаться",

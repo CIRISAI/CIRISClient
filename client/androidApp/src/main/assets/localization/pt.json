@@ -1169,6 +1169,7 @@
     "notifications_repeat_calls_help": "Quem você deixou em silencioso ou desativado, não.",
     "notifications_closed": "Enquanto o CIRIS está fechado, nada de novo é mostrado nem tocado neste dispositivo.",
     "notifications_closed_iphone": "Em um iPhone, o CIRIS precisa estar aberto na tela.",
+    "notifications_something_new": "Há algo novo no CIRIS",
     "contact_requests_ignored_secondary": "Ignorado. A pessoa não é informada.",
     "contact_requests_error": "Não foi possível ler suas solicitações. {why}",
     "final_genesis_amend_title": "Repetir o scrub da raiz de confiança",

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "8715966c74e7ba789075c19fa6bf50d070c1216b",
+  "commit": "9be067dd2917c979449da4bb199c4ab30202f3f9",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -112,7 +112,7 @@
   "model_draft": 20,
   "cases": 1987,
   "cases_tested": 1434,
-  "gaps": 242,
+  "gaps": 240,
   "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
@@ -4831,18 +4831,6 @@
      "id": "notifications-vibration-not-built",
      "card": "\"Vibrate\" for messages and for calls on a device that can, and the sound `none` for vibration only",
      "code": "no control sets `vibrate`, `none` is not offered, and no platform vibrates on `tell.vibrate` (calls/Tell.kt reads it)",
-     "issue": "CIRISClient#759"
-    },
-    {
-     "id": "notifications-ring-on-phones-is-one-sound",
-     "card": "a ring plays the sound the device names in `tell.sound`, on every platform",
-     "code": "the desktop does (RingAlerts.desktop.kt). An iPhone and an Android phone play today's one ring whatever is named: their players do not take a sound, so the choice is saved and heard on a computer only",
-     "issue": "CIRISClient#759"
-    },
-    {
-     "id": "notifications-messages-and-requests-not-told",
-     "card": "a new message, a contact request and an invitation are shown and sounded as the device says (`tell` on GET /v1/self/notifications/events)",
-     "code": "the client does not read the stream: a ring does what the device says, and a new message or a request makes no notification at all, whatever the page is set to",
      "issue": "CIRISClient#759"
     },
     {

@@ -1170,6 +1170,7 @@
     "notifications_repeat_calls_help": "サイレントまたはオフに設定した人は鳴りません。",
     "notifications_closed": "CIRIS を閉じている間、このデバイスでは新しいことは表示されず、音も鳴りません。",
     "notifications_closed_iphone": "iPhone では、CIRIS を画面に開いておく必要があります。",
+    "notifications_something_new": "CIRIS に新着があります",
     "contact_requests_ignored_secondary": "無視しました。相手には伝えられません。",
     "contact_requests_error": "リクエストを読み込めませんでした。{why}",
     "data_over_erased_title": "CIRISデータが消去されました",

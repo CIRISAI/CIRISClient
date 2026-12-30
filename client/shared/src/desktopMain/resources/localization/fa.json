@@ -1207,6 +1207,7 @@
     "notifications_repeat_calls_help": "کسی که او را بی‌صدا یا خاموش کرده‌اید، نه.",
     "notifications_closed": "تا وقتی CIRIS بسته است، در این دستگاه هیچ چیز تازه‌ای نشان داده یا شنیده نمی‌شود.",
     "notifications_closed_iphone": "در iPhone باید CIRIS روی صفحه باز باشد.",
+    "notifications_something_new": "چیز تازه‌ای در CIRIS هست",
     "contact_requests_ignored_secondary": "نادیده گرفته شد. به آن‌ها گفته نمی‌شود.",
     "contact_requests_error": "درخواست‌های شما خوانده نشد. {why}",
     "final_genesis_amend_title": "ریشهٔ اعتماد را دوباره اسکراب کنید",

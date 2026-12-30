@@ -1160,6 +1160,7 @@
     "notifications_repeat_calls_help": "Người bạn đã đặt im lặng hoặc tắt thì không.",
     "notifications_closed": "Khi CIRIS đang đóng, không có gì mới được hiển thị hay phát ra trên thiết bị này.",
     "notifications_closed_iphone": "Trên iPhone, CIRIS phải đang mở trên màn hình.",
+    "notifications_something_new": "Có nội dung mới trong CIRIS",
     "contact_requests_ignored_secondary": "Đã bỏ qua. Họ không được thông báo.",
     "contact_requests_error": "Không thể đọc các yêu cầu của bạn. {why}",
     "contact_requests_heading": "Muốn kết nối",

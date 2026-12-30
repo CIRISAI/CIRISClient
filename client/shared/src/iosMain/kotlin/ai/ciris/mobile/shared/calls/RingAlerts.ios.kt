@@ -53,11 +53,25 @@ internal object IosRingSound : RingSound {
 
     private val wav: NSData by lazy {
         val count = RingPattern.SAMPLE_RATE * RingPattern.CYCLE_MS / 1000
-        val bytes = RingPattern.wav(count)
-        bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
+        data(RingPattern.wav(count))
     }
 
-    override fun start() = turn.start()
+    private fun data(bytes: ByteArray): NSData = bytes.usePinned { NSData.create(bytes = it.addressOf(0), length = bytes.size.toULong()) }
+
+    /** The ring the person chose (CSD-155), for the ring that opens next: one cycle of it, looped as today's is. Null is today's. */
+    private var chosen: NSData? = null
+
+    override fun start() {
+        IosCallAudioEngine.inTurn { chosen = null }
+        turn.start()
+    }
+
+    override fun start(sound: ai.ciris.mobile.shared.sounds.Sound) {
+        // Made here, and set in turn before the ring opens: both go through the engine's queue, in this order.
+        val made = runCatching { data(sound.wav()) }.getOrNull()
+        IosCallAudioEngine.inTurn { chosen = made }
+        turn.start()
+    }
     override fun stop() = turn.stop()
 
     /** The call's engine has let the sound go: a ring that waited for that is heard now. */
@@ -77,7 +91,7 @@ internal object IosRingSound : RingSound {
         // The call's own sound does not follow the switch. iOS does not tell the app where the switch stands.
         tried("the category") { session.setCategory(AVAudioSessionCategorySoloAmbient, AVAudioSessionModeDefault, 0uL, it) }
         if (!tried("the session") { session.setActive(true, it) }) return
-        val p = memScoped { val error = alloc<ObjCObjectVar<NSError?>>(); AVAudioPlayer(wav, error.ptr).also { error.value?.let { e -> PlatformLogger.w(TAG, "[ring] the player: ${e.domain} ${e.code}") } } }
+        val p = memScoped { val error = alloc<ObjCObjectVar<NSError?>>(); AVAudioPlayer(chosen ?: wav, error.ptr).also { error.value?.let { e -> PlatformLogger.w(TAG, "[ring] the player: ${e.domain} ${e.code}") } } }
         p.numberOfLoops = -1
         p.meteringEnabled = true
         player = p

@@ -1211,6 +1211,7 @@
     "notifications_repeat_calls_help": "သင် တိတ်ဆိတ် သို့မဟုတ် ပိတ် ဟု သတ်မှတ်ထားသူ၏ ခေါ်ဆိုမှုမူ မမြည်ပါ။",
     "notifications_closed": "CIRIS ပိတ်ထားစဉ် ဤစက်ပေါ်တွင် အသစ်ဘာမျှ မပြ၊ မမြည်ပါ။",
     "notifications_closed_iphone": "iPhone တွင် CIRIS ကို မျက်နှာပြင်ပေါ်၌ ဖွင့်ထားရမည်။",
+    "notifications_something_new": "CIRIS တွင် အသစ်တစ်ခု ရှိသည်",
     "contact_requests_ignored_secondary": "လျစ်လျူရှုထားသည်။ ၎င်းတို့ကို အသိမပေးပါ။",
     "contact_requests_error": "သင့် တောင်းဆိုချက်များကို ဖတ်၍မရပါ။ {why}",
     "final_genesis_amend_title": "ယုံကြည်မှု root ကို ထပ်မံ scrub လုပ်ပါ",

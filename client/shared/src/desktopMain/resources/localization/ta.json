@@ -1865,6 +1865,7 @@
     "notifications_repeat_calls_help": "நீங்கள் அமைதி அல்லது முடக்கம் என அமைத்தவரின் அழைப்பு ஒலிக்காது.",
     "notifications_closed": "CIRIS மூடப்பட்டிருக்கும்போது, இந்தச் சாதனத்தில் புதிதாக எதுவும் காட்டப்படாது, ஒலிக்காது.",
     "notifications_closed_iphone": "iPhone-இல் CIRIS திரையில் திறந்திருக்க வேண்டும்.",
+    "notifications_something_new": "CIRIS-இல் புதியது ஒன்று உள்ளது",
     "contact_requests_ignored_secondary": "புறக்கணிக்கப்பட்டது. அவர்களுக்குத் தெரிவிக்கப்படாது.",
     "contact_requests_error": "உங்கள் கோரிக்கைகளைப் படிக்க முடியவில்லை. {why}",
     "final_genesis_amend_title": "நம்பிக்கை ரூட்டை மீண்டும் ஸ்க்ரப் செய்",

@@ -1238,6 +1238,7 @@
     "notifications_repeat_calls_help": "जिसे आपने मौन या बंद पर रखा है, उसकी नहीं।",
     "notifications_closed": "जब तक CIRIS बंद है, इस डिवाइस पर कुछ भी नया न दिखाया जाता है, न सुनाई देता है।",
     "notifications_closed_iphone": "iPhone पर CIRIS का स्क्रीन पर खुला होना ज़रूरी है।",
+    "notifications_something_new": "CIRIS में कुछ नया है",
     "contact_requests_ignored_secondary": "अनदेखा किया गया। उन्हें यह नहीं बताया जाता।",
     "contact_requests_error": "आपके अनुरोध नहीं पढ़े जा सके। {why}",
     "contacts_reach_sent": "भेजा गया: उनके उत्तर की प्रतीक्षा है",

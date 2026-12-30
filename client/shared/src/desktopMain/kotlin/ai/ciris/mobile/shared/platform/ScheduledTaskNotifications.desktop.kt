@@ -231,7 +231,7 @@ actual object ScheduledTaskNotifications {
         cancelNotification(taskId)
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget, quiet: Boolean) {
         if (!isInitialized) initialize()
         sayOnTray(
             onEventThread = { EventQueue.invokeLater(it) },

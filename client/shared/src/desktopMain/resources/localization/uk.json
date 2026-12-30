@@ -1598,6 +1598,7 @@
     "notifications_repeat_calls_help": "Той, для кого ви вибрали «Без звуку» або «Вимкнено», — ні.",
     "notifications_closed": "Поки CIRIS закрито, на цьому пристрої нічого нового не показується і не звучить.",
     "notifications_closed_iphone": "На iPhone застосунок CIRIS має бути відкритий на екрані.",
+    "notifications_something_new": "У CIRIS є нове",
     "contact_requests_ignored_secondary": "Проігноровано. Їм про це не повідомляють.",
     "contact_requests_error": "Не вдалося прочитати ваші запити. {why}",
     "final_genesis_amend_title": "Повторно скраб-підписати корінь довіри",

@@ -87,6 +87,7 @@ ALLOWED: dict[tuple[str, str], str] = {
     ), "a call's own awaited posts and reads: a real-time path, unchanged"),
     **dict.fromkeys((
         ("Ringing.kt", "delay(wait)"),
+        ("IncomingWatcher.kt", "wait(pause)"),
         ("InteractViewModel.kt", "delay(sseReconnectDelay)"),
     ), "a stream opened again: awaited while it is open, with its own back-off"),
     **dict.fromkeys((

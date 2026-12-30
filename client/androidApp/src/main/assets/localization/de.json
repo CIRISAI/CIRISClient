@@ -1866,6 +1866,7 @@
     "notifications_repeat_calls_help": "Wen Sie auf lautlos oder aus gestellt haben, der nicht.",
     "notifications_closed": "Solange CIRIS geschlossen ist, wird auf diesem Gerät nichts Neues angezeigt oder abgespielt.",
     "notifications_closed_iphone": "Auf einem iPhone muss CIRIS auf dem Bildschirm geöffnet sein.",
+    "notifications_something_new": "Etwas Neues in CIRIS",
     "contact_requests_ignored_secondary": "Ignoriert. Die Person erfährt es nicht.",
     "contact_requests_error": "Ihre Anfragen konnten nicht gelesen werden. {why}",
     "contact_requests_heading": "Möchte sich verbinden",

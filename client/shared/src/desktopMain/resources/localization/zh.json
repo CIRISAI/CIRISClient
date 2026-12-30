@@ -1149,6 +1149,7 @@
     "notifications_repeat_calls_help": "被您设为静音或关闭的人则不行。",
     "notifications_closed": "CIRIS 关闭期间，此设备不会显示或播放任何新内容。",
     "notifications_closed_iphone": "在 iPhone 上，CIRIS 必须在屏幕上打开。",
+    "notifications_something_new": "CIRIS 中有新内容",
     "contact_requests_ignored_secondary": "已忽略。对方不会被告知。",
     "contact_requests_error": "无法读取您的请求。{why}",
     "final_genesis_amend_title": "重新刷签信任根",

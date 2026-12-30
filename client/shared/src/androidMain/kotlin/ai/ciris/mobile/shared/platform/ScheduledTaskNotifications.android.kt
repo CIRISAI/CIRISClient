@@ -32,6 +32,9 @@ actual object ScheduledTaskNotifications {
 
     private const val IMMEDIATE_CHANNEL_ID = "ciris_task_updates"
     private val immediateChannelName: String get() = channelWords("mobile.notify_channel_notices", "Approvals and notices")
+    /** Shown like the others and silent: the app plays the sound the person chose itself, or none (CSD-155). */
+    private const val QUIET_CHANNEL_ID = "ciris_something_new"
+    private val quietChannelName: String get() = channelWords("mobile.notifications_something_new", "Something new in CIRIS")
 
     /** A channel's name stands in the phone's own settings: in the person's language, or [otherwise] while no words are loaded. */
     internal fun channelWords(key: String, otherwise: String): String =
@@ -82,6 +85,13 @@ actual object ScheduledTaskNotifications {
                 enableVibration(true)
             }
             notificationManager.createNotificationChannel(immediateChannel)
+
+            notificationManager.createNotificationChannel(
+                NotificationChannel(QUIET_CHANNEL_ID, quietChannelName, NotificationManager.IMPORTANCE_HIGH).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
+            )
         }
     }
 
@@ -464,7 +474,7 @@ actual object ScheduledTaskNotifications {
         }
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget, quiet: Boolean) {
         val context = applicationContext ?: return
 
         if (!hasNotificationPermission()) return
@@ -490,13 +500,15 @@ actual object ScheduledTaskNotifications {
             )
         }
 
-        val builder = NotificationCompat.Builder(context, IMMEDIATE_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, if (quiet) QUIET_CHANNEL_ID else IMMEDIATE_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle(title)
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
+        // Before Android 8 there are no channels: the notice itself says that it is silent.
+        if (quiet) builder.setSilent(true)
 
         try {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())

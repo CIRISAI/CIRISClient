@@ -1235,6 +1235,7 @@
     "notifications_repeat_calls_help": "Somebody you set to silent or off does not.",
     "notifications_closed": "While CIRIS is closed, nothing new is shown or heard on this device.",
     "notifications_closed_iphone": "On an iPhone, CIRIS has to be open on the screen.",
+    "notifications_something_new": "Something new in CIRIS",
     "contact_requests_ignored_secondary": "Ignored. They aren't told.",
     "contact_requests_error": "Couldn't read your requests. {why}",
     "accord_new_rescrub_trust_root": "Re-scrub the trust root (2-of-3 amend)",

@@ -4571,6 +4571,7 @@ mobile.notifications_repeat_calls_help	client	client	literal	-	-	-	-
 mobile.notifications_requests	client	client	literal	-	-	-	-
 mobile.notifications_requests_help	client	client	literal	-	-	-	-
 mobile.notifications_ring	client	client	literal	-	-	-	-
+mobile.notifications_something_new	client	client	literal	-	-	-	-
 mobile.notifications_sound_bell	client	client	dynamic	-	-	-	-
 mobile.notifications_sound_chime	client	client	dynamic	-	-	-	-
 mobile.notifications_sound_default	client	client	dynamic	-	288	differs:15	-

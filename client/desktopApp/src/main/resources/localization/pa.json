@@ -1493,6 +1493,7 @@
     "notifications_repeat_calls_help": "ਜਿਸਨੂੰ ਤੁਸੀਂ ਚੁੱਪ ਜਾਂ ਬੰਦ 'ਤੇ ਰੱਖਿਆ ਹੈ, ਉਸਦੀ ਨਹੀਂ।",
     "notifications_closed": "ਜਦੋਂ ਤੱਕ CIRIS ਬੰਦ ਹੈ, ਇਸ ਡਿਵਾਈਸ 'ਤੇ ਕੁਝ ਵੀ ਨਵਾਂ ਨਾ ਦਿਖਾਇਆ ਜਾਂਦਾ ਹੈ, ਨਾ ਸੁਣਾਈ ਦਿੰਦਾ ਹੈ।",
     "notifications_closed_iphone": "iPhone 'ਤੇ CIRIS ਦਾ ਸਕਰੀਨ 'ਤੇ ਖੁੱਲ੍ਹਾ ਹੋਣਾ ਜ਼ਰੂਰੀ ਹੈ।",
+    "notifications_something_new": "CIRIS ਵਿੱਚ ਕੁਝ ਨਵਾਂ ਹੈ",
     "contact_requests_ignored_secondary": "ਅਣਡਿੱਠ ਕੀਤਾ ਗਿਆ। ਉਹਨਾਂ ਨੂੰ ਨਹੀਂ ਦੱਸਿਆ ਜਾਂਦਾ।",
     "contact_requests_error": "ਤੁਹਾਡੀਆਂ ਬੇਨਤੀਆਂ ਪੜ੍ਹੀਆਂ ਨਹੀਂ ਜਾ ਸਕੀਆਂ। {why}",
     "final_genesis_amend_title": "ਭਰੋਸਾ ਰੂਟ ਨੂੰ ਮੁੜ-ਸਕ੍ਰਬ ਕਰੋ",

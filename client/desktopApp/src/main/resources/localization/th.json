@@ -1169,6 +1169,7 @@
     "notifications_repeat_calls_help": "คนที่คุณตั้งเป็นเงียบหรือปิดจะไม่มี",
     "notifications_closed": "ขณะที่ CIRIS ปิดอยู่ จะไม่มีสิ่งใหม่แสดงหรือส่งเสียงบนอุปกรณ์นี้",
     "notifications_closed_iphone": "บน iPhone ต้องเปิด CIRIS ไว้บนหน้าจอ",
+    "notifications_something_new": "มีสิ่งใหม่ใน CIRIS",
     "contact_requests_ignored_secondary": "เพิกเฉยแล้ว พวกเขาจะไม่ได้รับแจ้ง",
     "contact_requests_error": "ไม่สามารถอ่านคำขอของคุณได้ {why}",
     "final_genesis_amend_title": "สครับรากความเชื่อถือใหม่",

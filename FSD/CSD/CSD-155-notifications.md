@@ -92,6 +92,31 @@ draws today; each row that is not has its gap in §2.1.
 | People and chats with settings of their own | a list; each opens that person's or chat's page | `people`, `rooms` | no |
 | Also when CIRIS is closed | on or off, with who learns what (step 2); until then a sentence that a closed phone is not woken | `push.on` | the sentence |
 
+**What the app does when something comes in** (`notifications/IncomingAlerts.kt`,
+fed by the device's stream for as long as somebody is signed in). The same on
+every platform, and the app's own part only takes away:
+
+* no `tell`, or one that says "not shown": nothing. The chat and the count have it;
+* a message in the chat that is open and in front: nothing, it arrives before the
+  person's eyes;
+* the sound the device named, once, played by the app itself: not while this device
+  is in a call or something rings here, and never more often than every two
+  seconds, so many messages at once are one sound. On a phone it is played as a
+  notification: at that volume, and not at all where the phone is set to silent;
+* where the app is not in front, one notice of the system's: "Something new in
+  CIRIS". One for everything, replaced and not stacked, with no name and no word of
+  what came; a press opens Chats, and for an invitation People. The system adds no
+  sound of its own to it. It is taken back when the person has the app in front
+  again;
+* a contact request keeps the one notice People has for it (CSD-109 §2.3), now
+  silent as the owner ruled; here it is only the sound, where the person set one.
+  With requests set to "Off" it is counted in the app and shown nowhere else, and
+  is not told later when that is changed.
+
+A stream that drops is opened again, and what came meanwhile is read from the
+lists and not told. A phone's app that iOS has stopped hears nothing: that is
+step 2.
+
 **What the page keeps of a document it does not draw.** A change replaces one member
 and sends the rest as it was read (`NotificationSettings`), so a person's own
 settings made elsewhere, the times of day and a member a newer device added all
@@ -260,18 +285,6 @@ the gaps below, each followed by CIRISClient#759.
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'btn_notifications_vibrate'
-- id: notifications-ring-on-phones-is-one-sound
-  card: 'a ring plays the sound the device names in `tell.sound`, on every platform'
-  code: 'the desktop does (RingAlerts.desktop.kt). An iPhone and an Android phone play today''s one ring whatever is named: their players do not take a sound, so the choice is saved and heard on a computer only'
-  issue: 'CIRISClient#759'
-  where: client/shared/src/iosMain/kotlin/ai/ciris/mobile/shared/calls/RingAlerts.ios.kt
-  open_until: 'override fun start\(sound'
-- id: notifications-messages-and-requests-not-told
-  card: 'a new message, a contact request and an invitation are shown and sounded as the device says (`tell` on GET /v1/self/notifications/events)'
-  code: 'the client does not read the stream: a ring does what the device says, and a new message or a request makes no notification at all, whatever the page is set to'
-  issue: 'CIRISClient#759'
-  where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'self/notifications/events'
 - id: notifications-closed-phone-not-woken
   card: '"Also when CIRIS is closed": a closed phone is woken with "Something new in CIRIS" (step 2), with the switch `push.on` and what it tells whom'
   code: 'the page says that a closed phone is not told (`txt_notifications_closed`) and the client registers no push token'
@@ -513,11 +526,11 @@ acts:
 | value | endpoint | owner | state |
 |---|---|---|---|
 | this device's notification settings | `GET /v1/self/notifications` and `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device. A stale revision is 409 `notifications.changed_meanwhile` with the present document; a member the device does not know is 400 `notifications.not_settings` | CIRISServer | built on `feat/notifications` @ `e4c218e24`, **in no release**; seen on a scratch node of that build 2026-12-30 (§5). Gap `notifications-not-served-by-a-release` |
-| what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | built on the same branch, in no release. The client does it for a ring (`calls/Tell.kt`, `RingAlerts`); for a message and a request not yet (gap `notifications-messages-and-requests-not-told`) |
-| a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, tell}`, `invitation {room, person, tell}` (under the setting for requests; `person` is null until it is proven who invites, and then the notification says "Somebody invites you" and takes no name from what the invitation claims), `resync {}` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter; the app shows one notification per chat and replaces it | CIRISServer | built on the same branch, in no release; not read by the client yet |
+| what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | built on the same branch, in no release. The client does it for a ring (`calls/Tell.kt`, `RingAlerts`) and for a message, a request and an invitation (`notifications/IncomingAlerts.kt`) |
+| a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, waiting, tell}`, `invitation {room, person, waiting, tell}` (under the setting for requests; `person` is null until it is proven who invites; `waiting` is how many wait, and each comes at most every 5 seconds), `resync` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter. An event with no `tell` is one the device shows nothing for | CIRISServer | built on the same branch (the stream as it is at `ea86ad57d`), in no release; read by the client (`notifications/IncomingWatcher.kt`), so far against a stand-in for the device |
 | is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | built on the same branch, in no release; `ShellEntry.feature` reads it |
 | the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | built: `sounds/Sounds.kt`, four rings and four message sounds, each made from numbers. The files a phone's system needs are not written yet (step 3) |
-| showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, and on a computer it plays the chosen sound (gap `notifications-ring-on-phones-is-one-sound`); message and request: **not built** (CIRISClient#675, #676) |
+| showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, with the chosen ring on a computer, an Android phone and an iPhone (the two phones' players compile and have not been heard on a phone yet). Message, request and invitation: built (`IncomingAlerts`, below); vibration is not (gap `notifications-vibration-not-built`) |
 | waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of the draft) | CIRISServer; the apps' half CIRISClient and CIRISAgent | **draft**, step 2 |
 
 An app acts on `tell` where it is there and does what it does today where it is
@@ -555,10 +568,22 @@ said so in the device's words and drew the present settings; everything turned
 off and on again. By a script kept outside the repository, not by a flow: the
 gap `notifications-not-served-by-a-release` is why.
 
+**A message between two apps** (two desktop apps, each on a scratch device of that
+build, and a relay, joined only to each other, 2026-12-30). One wrote, and what the
+other's app did was read from its own log, since a test run makes no sound and
+tells the system nothing: the stream opened; a message made the device's sound
+once and the notice; after another sound was chosen, that one; with messages set
+to silent, no sound and the notice; with do not disturb in CIRIS, the same; with
+notifications off, nothing at all. The stream there was the one of `e4c218e24`,
+whose `message` is the same as today's.
+
 **Read from source or from tests here**: every `where:` of §2.1; the page itself,
 drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest`,
 `NotificationSettingsViewModelTest`, `NotificationSettingsTest`); the ring doing
-what `tell` says (`RingAlertsTest`).
+what `tell` says (`RingAlertsTest`); what comes in, as the device frames it, and what
+the app then does (`IncomingAlertsTest`, `IncomingWatcherTest`); the desktop's sound
+written once and whole to a recorder in place of the loudspeaker
+(`DesktopOnceSoundTest`); requests set to "Off" (`WaitingRequestsViewModelTest`).
 
 **Not done.** A ring between two devices with the machine as the ear (a test must
 hear what the loudspeaker plays). Then:
@@ -567,11 +592,16 @@ hear what the loudspeaker plays). Then:
   shows nothing; the caller's screen is the same each time;
 * do not disturb in CIRIS: a first call is silent, a second within three minutes
   rings; a person set to silent stays silent on the second call;
-* a person's own sound in a chat of two and in a group that makes a sound.
+* a person's own sound in a chat of two and in a group that makes a sound;
+* a message with the app in front: nothing in the open chat, the sound alone on
+  another page (in tests here; a run cannot say which window a desk has in front);
+  a muted chat; a request and an invitation on the candidate's stream, with `waiting`;
+* the sound out of a loudspeaker, by a machine that hears it;
+* the chosen ring and a message's sound on an Android phone and on an iPhone, heard.
 
 ## 6. Status and asks
 
-Building: the general page is drawn and modelled (§2.1), on a device that serves it; eight gaps say what is not (CIRISClient#759). Open, each with who decides:
+Building: the general page is drawn and modelled (§2.1), on a device that serves it; what comes in is told while CIRIS runs; six gaps say what is not built (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before

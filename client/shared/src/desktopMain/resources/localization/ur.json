@@ -1188,6 +1188,7 @@
     "notifications_repeat_calls_help": "جسے آپ نے خاموش یا بند پر رکھا ہے، اس کی نہیں۔",
     "notifications_closed": "جب تک CIRIS بند ہے، اس ڈیوائس پر کوئی نئی چیز نہ دکھائی جاتی ہے نہ سنائی دیتی ہے۔",
     "notifications_closed_iphone": "iPhone پر CIRIS کا اسکرین پر کھلا ہونا ضروری ہے۔",
+    "notifications_something_new": "CIRIS میں کچھ نیا ہے",
     "contact_requests_ignored_secondary": "نظر انداز کر دیا۔ انہیں نہیں بتایا جاتا۔",
     "contact_requests_error": "آپ کی درخواستیں پڑھی نہیں جا سکیں۔ {why}",
     "final_genesis_amend_title": "اعتماد کے روٹ کو دوبارہ اسکرب کریں",

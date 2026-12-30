@@ -1735,6 +1735,7 @@
     "notifications_repeat_calls_help": "Sessize aldığınız veya kapattığınız kişi çaldırmaz.",
     "notifications_closed": "CIRIS kapalıyken bu cihazda yeni hiçbir şey gösterilmez ve duyulmaz.",
     "notifications_closed_iphone": "iPhone'da CIRIS'in ekranda açık olması gerekir.",
+    "notifications_something_new": "CIRIS'te yeni bir şey var",
     "contact_requests_ignored_secondary": "Yoksayıldı. Onlara bildirilmez.",
     "contact_requests_error": "İstekleriniz okunamadı. {why}",
     "contact_requests_heading": "Bağlanmak istiyor",

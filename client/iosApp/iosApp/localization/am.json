@@ -1983,6 +1983,7 @@
     "notifications_repeat_calls_help": "ጸጥ ያለ ወይም ጠፍቷል ያደረጉት ሰው ግን አይደውልም።",
     "notifications_closed": "CIRIS ተዘግቶ እያለ በዚህ መሣሪያ ላይ ምንም አዲስ ነገር አይታይም፣ አይሰማም።",
     "notifications_closed_iphone": "በiPhone ላይ CIRIS በማያ ገጹ ላይ ክፍት መሆን አለበት።",
+    "notifications_something_new": "በCIRIS ውስጥ አዲስ ነገር አለ",
     "contact_requests_ignored_secondary": "ችላ ተብሏል። ለእነሱ አይነገራቸውም።",
     "contact_requests_error": "የእርስዎን ጥያቄዎች ማንበብ አልተቻለም። {why}",
     "files_act_ruled": "ውሳኔዎ ተመዝግቧል።",
