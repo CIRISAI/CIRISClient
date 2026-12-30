@@ -6,6 +6,9 @@ import ai.ciris.mobile.shared.calls.RingSound
 import ai.ciris.mobile.shared.models.notifications.NotificationSettings
 import ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer
 import ai.ciris.mobile.shared.models.notifications.NotifyMode
+import ai.ciris.mobile.shared.platform.SystemNotices
+import ai.ciris.mobile.shared.platform.SystemNoticesAccess
+import ai.ciris.mobile.shared.platform.systemNoticesOf
 import ai.ciris.mobile.shared.sounds.Sound
 import ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.stopViewModels
@@ -47,6 +50,15 @@ private class NotifyDevice(start: String = """{"v": 1, "revision": 1, "on": true
     }
 }
 
+/** A phone's own system: what it says, what its question is answered with, and what the page asked of it. */
+private class Phone(var says: SystemNotices, private val answers: SystemNotices = SystemNotices.ALLOWED) : SystemNoticesAccess {
+    var asked = 0
+    var opened = 0
+    override suspend fun state() = says
+    override suspend fun ask(): SystemNotices { asked++; says = answers; return says }
+    override fun openSettings() { opened++ }
+}
+
 /** What the page asked the loudspeaker for. */
 private class Heard : RingSound {
     val played = mutableListOf<String>()
@@ -68,9 +80,86 @@ class NotificationsPageDrawnTest {
     /** 2026-12-30 16:30 in Chicago. */
     private val now = Instant.parse("2026-12-30T22:30:00Z")
 
-    private fun <T> page(device: NotifyDevice, heard: Heard? = Heard(), words: Boolean = true, iPhone: Boolean = false, read: TaggedPage.() -> T): T {
+    private fun <T> page(
+        device: NotifyDevice, heard: Heard? = Heard(), words: Boolean = true, iPhone: Boolean = false,
+        system: SystemNoticesAccess = SystemNoticesAccess.Allowed, read: TaggedPage.() -> T,
+    ): T {
         val vm = NotificationSettingsViewModel(device, { "http://node.test" }, { -360 }).also { made += it }
-        return TaggedPage.of(words = words, content = { NotificationsScreen(vm, preview = heard, now = { now }, zone = zone, iPhone = iPhone) }, read = read)
+        return TaggedPage.of(words = words, content = { NotificationsScreen(vm, preview = heard, now = { now }, zone = zone, iPhone = iPhone, system = system) }, read = read)
+    }
+
+    // ── what the phone itself allows ──
+
+    private val systemTags = listOf(NotificationsTags.SYSTEM, NotificationsTags.SYSTEM_ASK, NotificationsTags.SYSTEM_SETTINGS)
+
+    // csd-case: CSD-155 system=ok
+    @Test fun whereTheSystemAllowsItThePageSaysNothingOfIt() {
+        page(NotifyDevice(), system = Phone(SystemNotices.ALLOWED)) { for (tag in systemTags) assertFalse(tag in this, tag) }
+    }
+
+    @Test fun aPhoneThatWasNotAskedYetSaysSoUnderTheSwitchAndThePressAsksIt() {
+        val phone = Phone(SystemNotices.NOT_ASKED, answers = SystemNotices.ALLOWED)
+        val device = NotifyDevice()
+        page(device, system = phone) {
+            assertEquals(
+                "This device has not been asked yet whether CIRIS may show notifications. Until it allows them, nothing is shown outside CIRIS.",
+                tags[NotificationsTags.SYSTEM],
+            )
+            assertTrue(canPress(NotificationsTags.SYSTEM_ASK)); assertFalse(NotificationsTags.SYSTEM_SETTINGS in this)
+            // The switch still reads as the device holds it: the line is why it is not the whole truth.
+            assertTrue(canPress(NotificationsTags.TURN_OFF))
+            press(NotificationsTags.SYSTEM_ASK)
+            assertEquals(1, phone.asked)
+            for (tag in systemTags) assertFalse(tag in this, "$tag after a yes")
+        }
+        assertTrue(device.writes.isEmpty(), "the phone's answer is the phone's: nothing is saved on the device")
+    }
+
+    @Test fun aNoToThePhonesQuestionLeavesTheWayToItsSettings() {
+        val phone = Phone(SystemNotices.NOT_ASKED, answers = SystemNotices.REFUSED)
+        page(NotifyDevice(), system = phone) {
+            press(NotificationsTags.SYSTEM_ASK)
+            assertEquals(
+                "This device's own settings do not let CIRIS show notifications. Nothing is shown outside CIRIS until that is changed there.",
+                tags[NotificationsTags.SYSTEM],
+            )
+            assertFalse(NotificationsTags.SYSTEM_ASK in this, "a phone asks once")
+            press(NotificationsTags.SYSTEM_SETTINGS)
+            assertEquals(1, phone.opened); assertEquals(1, phone.asked)
+        }
+    }
+
+    // csd-case: CSD-155 system=failed
+    @Test fun aPhoneThatDoesNotAnswerIsNotSaidToRefuse() {
+        val silent = object : SystemNoticesAccess {
+            override suspend fun state(): SystemNotices = throw IllegalStateException("no answer")
+            override suspend fun ask(): SystemNotices = throw IllegalStateException("no answer")
+            override fun openSettings() = Unit
+        }
+        page(NotifyDevice(), system = silent) {
+            assertEquals("populated", tags[NotificationsTags.STATE])
+            for (tag in systemTags) assertFalse(tag in this, tag)
+        }
+    }
+
+    @Test fun withNotificationsOffInCirisThePhonesAnswerIsNotTheReasonAndIsNotDrawn() {
+        page(NotifyDevice("""{"v": 1, "revision": 2, "on": false}"""), system = Phone(SystemNotices.REFUSED)) {
+            assertTrue(NotificationsTags.NOTHING_SHOWN in this)
+            for (tag in systemTags) assertFalse(tag in this, tag)
+        }
+    }
+
+    @Test fun whatAndroidSaysBecomesOneOfThree() {
+        // Android 13 and later: a question, then the system's settings.
+        assertEquals(SystemNotices.NOT_ASKED, systemNoticesOf(asksFirst = true, granted = false, turnedOn = false, saidNo = false))
+        assertEquals(SystemNotices.REFUSED, systemNoticesOf(asksFirst = true, granted = false, turnedOn = false, saidNo = true))
+        assertEquals(SystemNotices.ALLOWED, systemNoticesOf(asksFirst = true, granted = true, turnedOn = true, saidNo = false))
+        // Yes once, and turned on again in the settings after a no: what the system says now is what holds.
+        assertEquals(SystemNotices.ALLOWED, systemNoticesOf(asksFirst = true, granted = true, turnedOn = true, saidNo = true))
+        assertEquals(SystemNotices.REFUSED, systemNoticesOf(asksFirst = true, granted = true, turnedOn = false, saidNo = false))
+        // Before 13 there is no question: on, or off in the settings.
+        assertEquals(SystemNotices.ALLOWED, systemNoticesOf(asksFirst = false, granted = true, turnedOn = true, saidNo = false))
+        assertEquals(SystemNotices.REFUSED, systemNoticesOf(asksFirst = false, granted = true, turnedOn = false, saidNo = false))
     }
 
     // csd-case: CSD-155 settings=ok

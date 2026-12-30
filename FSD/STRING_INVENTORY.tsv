@@ -4578,6 +4578,10 @@ mobile.notifications_sound_default	client	client	dynamic	-	288	differs:15	-
 mobile.notifications_sound_pulse	client	client	dynamic	-	-	-	-
 mobile.notifications_sound_soft	client	client	dynamic	-	-	-	-
 mobile.notifications_sound_tick	client	client	dynamic	-	-	-	-
+mobile.notifications_system_ask	client	client	literal	-	-	-	-
+mobile.notifications_system_not_asked	client	client	literal	-	-	-	-
+mobile.notifications_system_refused	client	client	literal	-	-	-	-
+mobile.notifications_system_settings	client	client	literal	-	-	-	-
 mobile.notify_channel_notices	client	client	literal	-	-	-	-
 mobile.on_device_not_yet	client	client	literal	-	-	-	-
 mobile.own_id_add_name	client	client	literal	-	-	-	-

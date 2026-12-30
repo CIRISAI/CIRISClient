@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "9be067dd2917c979449da4bb199c4ab30202f3f9",
+  "commit": "b3b122276ac036a5706670ae1f813978330f3e16",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -268,9 +268,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 89,
   "model_draft": 20,
-  "cases": 1987,
-  "cases_tested": 1434,
-  "gaps": 240,
+  "cases": 1989,
+  "cases_tested": 1436,
+  "gaps": 239,
   "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
@@ -4953,12 +4953,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 465,
+    "states": 2321,
     "parts": 0
    },
    "cases": {
-    "total": 10,
-    "tested": 10
+    "total": 12,
+    "tested": 12
    },
    "gaps": [
     {
@@ -4977,12 +4977,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "notifications-quiet-times-not-built",
      "card": "Do not disturb in CIRIS at set times: one row per span with its days, from and to, on this device's clock, added, changed and removed",
      "code": "the page says that do not disturb is on now by its set times (`txt_notifications_quiet_now`) and offers no way to set them. The view model sends the times with this device's zone (`changeTimes`), and no control calls it",
-     "issue": "CIRISClient#759"
-    },
-    {
-     "id": "notifications-system-permission-not-drawn",
-     "card": "beside the switch, on a phone: what the phone itself allows, with the button that asks or the way to the system's settings",
-     "code": "the page draws the switch as the device holds it and says nothing of the phone's own permission, so on a phone that refuses notifications the switch reads on",
      "issue": "CIRISClient#759"
     },
     {

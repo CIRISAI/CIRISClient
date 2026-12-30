@@ -81,7 +81,7 @@ draws today; each row that is not has its gap in §2.1.
 | Row | What it sets | Field of the device's document | Built |
 |---|---|---|---|
 | Notifications on this device | everything, on or off. Off: nothing is shown outside CIRIS, whoever and whatever else is set | `on` (a document without it counts as on) | yes |
-| what the phone allows | beside the switch, while the phone has not been asked or says no: a sentence, and the button that asks or the way to the system's settings. The switch is on unless turned off, so without this line it would say "on" on a phone that shows nothing | the system, not the document | no |
+| what the phone allows | beside the switch, while the phone has not been asked or says no: a sentence, and the button that asks or the way to the system's settings. The switch is on unless turned off, so without this line it would say "on" on a phone that shows nothing | the system, not the document | yes: an iPhone and an Android phone; a computer has nothing to ask, and a browser's question is not built |
 | Messages | with a sound / silent / off; which sound, heard when it is chosen | `messages.mode`, `messages.sound` | yes; vibration no |
 | Calls | ring / silent / off; which ring, heard when it is chosen | `calls.mode`, `calls.sound` | yes; vibration no |
 | Requests from people you don't know yet, and invitations to a chat | with a sound / silent / off | `requests.mode` (silent unless set) | yes |
@@ -241,6 +241,13 @@ the gaps below, each followed by CIRISClient#759.
   hand or by its set times. Begun by hand and not run out, the page offers to end
   it; else it offers the three ways to begin it.
 
+* **What the phone allows** is asked of the phone, when the page opens and whenever
+  the app is in front again. While CIRIS is set to show and the phone is not, a
+  sentence under the switch says so, with the phone's own question where it was
+  never put, and the way to the phone's settings after a no. The phone's answer
+  is saved nowhere: turning the switch off in CIRIS and a phone that refuses are
+  two things, and the page says which one it is.
+
 **Not in the model, and why.**
 
 * *The values themselves.* Which of three modes, which sound: the walk knows a row
@@ -273,12 +280,6 @@ the gaps below, each followed by CIRISClient#759.
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'row_notifications_quiet_span'
-- id: notifications-system-permission-not-drawn
-  card: 'beside the switch, on a phone: what the phone itself allows, with the button that asks or the way to the system''s settings'
-  code: 'the page draws the switch as the device holds it and says nothing of the phone''s own permission, so on a phone that refuses notifications the switch reads on'
-  issue: 'CIRISClient#759'
-  where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'txt_notifications_system'
 - id: notifications-vibration-not-built
   card: '"Vibrate" for messages and for calls on a device that can, and the sound `none` for vibration only'
   code: 'no control sets `vibrate`, `none` is not offered, and no platform vibrates on `tell.vibrate` (calls/Tell.kt reads it)'
@@ -329,6 +330,14 @@ reads:
       repeat: {type: bool, facet: data}
     where:
       - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.by_hand and not settings.messages_sound and not settings.calls_ring and not settings.repeat)"
+  # Not the device's settings and not a route: what the system of this phone lets the app show (platform/SystemNotices.kt).
+  # An iPhone and Android 13 or later ask their owner once (`not_asked` until then); after a no, and on an older Android
+  # with the switch off, only the system's own settings change it (`said_no`). A computer has nothing to ask (`allowed`).
+  system:
+    via: local
+    of: []
+    carries:
+      allows: {type: enum, values: [allowed, not_asked, said_no]}
 writes:
   # PUT /v1/self/notifications, the whole document with the `revision` that was read (src/notifications.rs). NO ROW: the
   # settings are one document in the node's sealed store on this device (`notify/{owner}`), like the names a person
@@ -349,6 +358,8 @@ defs:
   served: "settings = ok and settings.kind = served"
   showing: "settings = ok and settings.kind = served and settings.shown"
   saving: "save = pending"
+  # The phone itself shows nothing of CIRIS, while CIRIS is set to show.
+  held_back: "settings = ok and settings.kind = served and settings.shown and system = ok and system.allows != allowed"
 ```
 
 ```yaml csd:view
@@ -369,6 +380,8 @@ instances:
       populated:        served
   # While the switch is off: nothing is shown outside CIRIS on this device.
   - {id: nothing_shown, primitive: FieldRow, of: settings, present: "served and not settings.shown"}
+  # What the phone allows, while that is not everything: the switch above reads "on" and the phone shows nothing.
+  - {id: system, primitive: FieldRow, of: system, present: held_back}
   # Messages, calls, requests: the answer the device holds for each, marked among its three. The sound lists only where
   # it sounds. Each is a line of the read and no Choice: the page keeps no value of its own.
   - {id: messages, primitive: FieldRow, of: settings, present: showing}
@@ -389,7 +402,14 @@ instances:
 ```yaml csd:acts
 acts:
   # Not a press: the page asks when it opens.
-  - {id: load, present: "settings = idle", effect: [{ask: settings}]}
+  - {id: load, present: "settings = idle", effect: [{ask: settings}, {ask: system}]}
+  # Not a press either: the phone is asked again whenever the app is in front again, since the person may come back
+  # from the system's settings.
+  - {id: system_look, present: "system = ok or system = failed", effect: [{ask: system}]}
+  # The phone's own question, which it puts once. Its answer is the read, asked again.
+  - {id: system_ask, present: "held_back and system.allows = not_asked", effect: [{ask: system}]}
+  # After a no: the app's page in the phone's settings. It leaves CIRIS and changes nothing here.
+  - {id: system_settings, present: "held_back and system.allows = said_no", effect: []}
   # Ask again, where the page could not read.
   - {id: retry, present: "settings = failed", effect: [{ask: settings}]}
   # The switch above everything: `turn_on` while the device says off, `turn_off` while it says on.
@@ -583,7 +603,9 @@ drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest
 what `tell` says (`RingAlertsTest`); what comes in, as the device frames it, and what
 the app then does (`IncomingAlertsTest`, `IncomingWatcherTest`); the desktop's sound
 written once and whole to a recorder in place of the loudspeaker
-(`DesktopOnceSoundTest`); requests set to "Off" (`WaitingRequestsViewModelTest`).
+(`DesktopOnceSoundTest`); requests set to "Off" (`WaitingRequestsViewModelTest`);
+the line for what the phone allows against a stand-in for the phone, and Android's
+rule for which of the three it says (`NotificationsPageDrawnTest`).
 
 **Not done.** A ring between two devices with the machine as the ear (a test must
 hear what the loudspeaker plays). Then:
@@ -597,11 +619,14 @@ hear what the loudspeaker plays). Then:
   another page (in tests here; a run cannot say which window a desk has in front);
   a muted chat; a request and an invitation on the candidate's stream, with `waiting`;
 * the sound out of a loudspeaker, by a machine that hears it;
-* the chosen ring and a message's sound on an Android phone and on an iPhone, heard.
+* the chosen ring and a message's sound on an Android phone and on an iPhone, heard;
+* the phone's own question and the way to its settings on an Android phone and on an
+  iPhone: both compile, and neither was pressed on a phone. The question is the
+  system's, so a person answers it and no test does.
 
 ## 6. Status and asks
 
-Building: the general page is drawn and modelled (§2.1), on a device that serves it; what comes in is told while CIRIS runs; six gaps say what is not built (CIRISClient#759). Open, each with who decides:
+Building: the general page is drawn and modelled (§2.1), on a device that serves it; what comes in is told while CIRIS runs; five gaps say what is not built (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before
@@ -609,6 +634,10 @@ Building: the general page is drawn and modelled (§2.1), on a device that serve
 2. **When the phone's own permission is asked.** From this page, by the button
    beside the switch, and never at the first start of the app, where a person cannot
    yet know what for. CIRISServer reads it the same way. Decided: the client lead.
+   Built so (`btn_notifications_system_ask`). After a no the button is the way to the
+   phone's settings and not the question again: Android would put its question a
+   second time, and a button that reads as the first would be the one that ends it
+   for good.
 3. **A contact request.** It comes from somebody who is neither a contact nor a
    room-mate. While CIRIS runs it is shown, silently unless the person sets
    otherwise, and it never wakes a closed phone. An invitation to a room is treated

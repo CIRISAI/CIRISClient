@@ -7,7 +7,7 @@
  "card": "CSD-155",
  "surface": "notifications",
  "registry_draft": 7,
- "distinct_states": 465,
+ "distinct_states": 2321,
  "context": [],
  "locals": {
   "write_result": {
@@ -65,13 +65,29 @@
     "verb": "GET",
     "path": "/v1/self/notifications"
    }
+  },
+  "system": {
+   "of": [],
+   "carries": {
+    "allows": {
+     "type": "enum",
+     "values": [
+      "allowed",
+      "not_asked",
+      "said_no"
+     ]
+    }
+   },
+   "where": [],
+   "via": "local"
   }
  },
  "previews": {},
  "defs": {
   "served": "settings = ok and settings.kind = served",
   "showing": "settings = ok and settings.kind = served and settings.shown",
-  "saving": "save = pending"
+  "saving": "save = pending",
+  "held_back": "settings = ok and settings.kind = served and settings.shown and system = ok and system.allows != allowed"
  },
  "writes": {
   "save": {
@@ -297,6 +313,18 @@
    "present": "served and not settings.shown",
    "tags": {
     "root": "txt_notifications_nothing_shown"
+   }
+  },
+  {
+   "id": "system",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "system"
+   },
+   "per": null,
+   "present": "held_back",
+   "tags": {
+    "root": "txt_notifications_system"
    }
   },
   {

@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 465 distinct states with this model; TLC
+   The Python explorer reaches 2321 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -16,11 +16,13 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_settings(s) == [s EXCEPT !.r_settings = "pending", !.c_settings_kind = "-", !.c_settings_shown = "-", !.c_settings_quiet = "-", !.c_settings_by_hand = "-", !.c_settings_messages_sound = "-", !.c_settings_calls_ring = "-", !.c_settings_repeat = "-"]
+Ask_system(s) == [s EXCEPT !.r_system = "pending", !.c_system_allows = "-"]
 Set_write_result_none(s) == [s EXCEPT !.l_write_result = "none"]
 Set_write_result_not_known(s) == [s EXCEPT !.l_write_result = "not_known"]
 Set_write_result_refused(s) == [s EXCEPT !.l_write_result = "refused"]
 Start_save(s) == [s EXCEPT !.w_save = "pending"]
 Match_settings(s) == TRUE
+Match_system(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -36,6 +38,8 @@ Init == st =
          c_settings_messages_sound |-> "-",
          c_settings_calls_ring |-> "-",
          c_settings_repeat |-> "-",
+         r_system |-> "idle",
+         c_system_allows |-> "-",
          w_save |-> "idle",
          sheet |-> "none"]
 
@@ -46,6 +50,13 @@ Answer_settings ==
     /\ \/ st' = Norm([st EXCEPT !.r_settings = "failed"])
        \/ \E a \in Answers_settings : st' = Norm([st EXCEPT !.r_settings = "ok", !.c_settings_kind = a.kind, !.c_settings_shown = a.shown, !.c_settings_quiet = a.quiet, !.c_settings_by_hand = a.by_hand, !.c_settings_messages_sound = a.messages_sound, !.c_settings_calls_ring = a.calls_ring, !.c_settings_repeat = a.repeat])
 
+Answers_system == {a \in [allows : {"allowed", "not_asked", "said_no"}] : TRUE}
+
+Answer_system ==
+    /\ st.r_system = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_system = "failed"])
+       \/ \E a \in Answers_system : st' = Norm([st EXCEPT !.r_system = "ok", !.c_system_allows = a.allows])
+
 Outcome_save ==
     /\ st.w_save = "pending"
     /\ st' \in {Norm(t) : t \in ({Ask_settings(Set_write_result_not_known([st EXCEPT !.w_save = "failed"]))} \cup {Ask_settings(Set_write_result_none([st EXCEPT !.w_save = "done"]))} \cup {Ask_settings(Set_write_result_refused([st EXCEPT !.w_save = "done"]))})}
@@ -54,7 +65,25 @@ Press_load ==
     /\ st.sheet = "none"
     /\ (st.r_settings = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_settings(st)}}
+    /\ st' \in {Norm(t) : t \in {Ask_system(Ask_settings(st))}}
+
+Press_system_look ==
+    /\ st.sheet = "none"
+    /\ ((st.r_system = "ok") \/ (st.r_system = "failed"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_system(st)}}
+
+Press_system_ask ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_allows # "allowed")) /\ (st.c_system_allows = "not_asked"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_system(st)}}
+
+Press_system_settings ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_allows # "allowed")) /\ (st.c_system_allows = "said_no"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
 
 Press_retry ==
     /\ st.sheet = "none"
@@ -142,8 +171,12 @@ Press_repeat_calls_turn_off ==
 
 Next ==
     \/ Answer_settings
+    \/ Answer_system
     \/ Outcome_save
     \/ Press_load
+    \/ Press_system_look
+    \/ Press_system_ask
+    \/ Press_system_settings
     \/ Press_retry
     \/ Press_turn_on
     \/ Press_turn_off
@@ -162,6 +195,7 @@ Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_settings # "idle" => Match_settings(st))
+    /\ (st.r_system # "idle" => Match_system(st))
 Inv_L2_settings_exactly_one_state ==
     TRUE =>
     /\ ((st.r_settings = "idle") \/ (st.r_settings = "pending") \/ (st.r_settings = "failed") \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "refused")) \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "not_served")) \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "served")))
@@ -190,6 +224,7 @@ Inv_L3_settings_honest_zero ==
     /\ (((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) => st.r_settings = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (~(st.c_settings_shown = "true"))) => st.r_settings = "ok")
+    /\ ((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_allows # "allowed")) => st.r_system = "ok")
     /\ ((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) => st.r_settings = "ok")
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.c_settings_messages_sound = "true")) => st.r_settings = "ok")
     /\ ((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) => st.r_settings = "ok")

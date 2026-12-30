@@ -6,8 +6,12 @@ import ai.ciris.mobile.shared.models.notifications.NotificationSettings
 import ai.ciris.mobile.shared.models.notifications.NotifyMode
 import ai.ciris.mobile.shared.models.notifications.Quiet
 import ai.ciris.mobile.shared.models.notifications.Told
+import ai.ciris.mobile.shared.platform.AppVisibility
 import ai.ciris.mobile.shared.platform.Platform
+import ai.ciris.mobile.shared.platform.SystemNotices
+import ai.ciris.mobile.shared.platform.SystemNoticesAccess
 import ai.ciris.mobile.shared.platform.getPlatform
+import ai.ciris.mobile.shared.platform.rememberSystemNotices
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
@@ -40,6 +44,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +79,10 @@ object NotificationsTags {
     const val TURN_ON = "btn_notifications_turn_on"
     const val TURN_OFF = "btn_notifications_turn_off"
     const val NOTHING_SHOWN = "txt_notifications_nothing_shown"
+    /** What this device's own system allows, while that is not everything: the sentence, and the question or the way to the system's settings. */
+    const val SYSTEM = "txt_notifications_system"
+    const val SYSTEM_ASK = "btn_notifications_system_ask"
+    const val SYSTEM_SETTINGS = "btn_notifications_system_settings"
     // What the device holds for each question: the answer that is marked. Its text is the answer's label.
     const val MESSAGES = "txt_notifications_messages"
     const val MESSAGE_SOUND = "txt_notifications_message_sound"
@@ -137,6 +148,8 @@ fun NotificationsScreen(
     zone: TimeZone = TimeZone.currentSystemDefault(),
     /** An iPhone stops an app that is not in front, so there the page says more than "while CIRIS is closed". */
     iPhone: Boolean = getPlatform() == Platform.IOS,
+    /** What the system of this device lets the app show: a phone's own question and its own settings. */
+    system: SystemNoticesAccess = rememberSystemNotices(),
 ) {
     LaunchedEffect(viewModel) { viewModel.open() }
     val read by viewModel.read.collectAsState()
@@ -146,7 +159,11 @@ fun NotificationsScreen(
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val scope = rememberCoroutineScope()
-    val hearing = androidx.compose.runtime.remember { arrayOfNulls<Job>(1) }
+    val hearing = remember { arrayOfNulls<Job>(1) }
+    // Asked when the page opens and each time the app is in front again: the person may come back from the system's settings.
+    var allows by remember(system) { mutableStateOf<SystemNotices?>(null) }
+    val visibility by AppVisibility.state.collectAsState()
+    LaunchedEffect(system, visibility.visible) { if (visibility.visible) allows = runCatching { system.state() }.getOrNull() }
     DisposableEffect(preview) { onDispose { hearing[0]?.cancel(); runCatching { preview?.stop() } } }
     /** The chosen sound, once: a ring for as long as one round of it, a message sound to its end. */
     fun hear(sound: Sound?) {
@@ -199,6 +216,7 @@ fun NotificationsScreen(
                     Text(text, style = type.body, color = t.dim, modifier = Modifier.testable(NotificationsTags.NOTHING_SHOWN, text))
                     return@Column
                 }
+                SystemLine(allows, onAsk = { scope.launch { allows = runCatching { system.ask() }.getOrNull() } }, onSettings = system::openSettings)
 
                 // ── Messages, calls, people you don't know yet ──
                 val messageMode = s.messages.mode ?: NotifyMode.SOUND
@@ -289,6 +307,22 @@ fun NotificationsScreen(
             else -> Text(" ", style = type.body, color = t.dim)
         }
       }
+    }
+}
+
+/** Under the switch, while this device's own system shows nothing of CIRIS: the switch would otherwise read "on" on a phone that is silent. */
+@Composable
+private fun SystemLine(allows: SystemNotices?, onAsk: () -> Unit, onSettings: () -> Unit) {
+    if (allows == null || allows == SystemNotices.ALLOWED) return
+    val refused = allows == SystemNotices.REFUSED
+    val text = localizedString(if (refused) "mobile.notifications_system_refused" else "mobile.notifications_system_not_asked")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(text, style = CirisTheme.type.body, color = CirisTheme.tokens.ink, modifier = Modifier.testable(NotificationsTags.SYSTEM, text))
+        if (refused) {
+            CirisTextButton(localizedString("mobile.notifications_system_settings"), tag = NotificationsTags.SYSTEM_SETTINGS, onClick = onSettings)
+        } else {
+            CirisTextButton(localizedString("mobile.notifications_system_ask"), tag = NotificationsTags.SYSTEM_ASK, onClick = onAsk)
+        }
     }
 }
 
