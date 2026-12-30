@@ -1114,6 +1114,8 @@
     "contact_requests_unignored_notice": "Đã trở lại trong các yêu cầu của bạn.",
     "contact_requests_ignored_show": "Đã bỏ qua ({count})",
     "contact_requests_ignored_hide": "Ẩn các mục đã bỏ qua",
+    "contact_requests_many": "Muốn kết nối: {count}. Đang hiển thị ở đây: {shown} yêu cầu mới nhất.",
+    "contact_requests_more": "Hiện thêm",
     "contact_requests_ignored_secondary": "Đã bỏ qua. Họ không được thông báo.",
     "contact_requests_error": "Không thể đọc các yêu cầu của bạn. {why}",
     "contact_requests_heading": "Muốn kết nối",

@@ -1552,6 +1552,8 @@
     "contact_requests_unignored_notice": "Знову у ваших запитах.",
     "contact_requests_ignored_show": "Проігноровано ({count})",
     "contact_requests_ignored_hide": "Приховати ігноровані",
+    "contact_requests_many": "Хочуть зв'язатися: {count}. Тут показано найновіші: {shown}.",
+    "contact_requests_more": "Показати ще",
     "contact_requests_ignored_secondary": "Проігноровано. Їм про це не повідомляють.",
     "contact_requests_error": "Не вдалося прочитати ваші запити. {why}",
     "final_genesis_amend_title": "Повторно скраб-підписати корінь довіри",

@@ -1103,6 +1103,8 @@
     "contact_requests_unignored_notice": "已重新出现在您的请求列表中。",
     "contact_requests_ignored_show": "已忽略（{count}）",
     "contact_requests_ignored_hide": "隐藏已忽略",
+    "contact_requests_many": "希望添加您为联系人：{count} 人。此处显示最新的 {shown} 人。",
+    "contact_requests_more": "显示更多",
     "contact_requests_ignored_secondary": "已忽略。对方不会被告知。",
     "contact_requests_error": "无法读取您的请求。{why}",
     "final_genesis_amend_title": "重新刷签信任根",

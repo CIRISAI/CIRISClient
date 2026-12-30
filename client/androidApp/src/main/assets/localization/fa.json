@@ -1161,6 +1161,8 @@
     "contact_requests_unignored_notice": "دوباره در درخواست‌های شما قرار گرفت.",
     "contact_requests_ignored_show": "نادیده‌گرفته‌شده‌ها ({count})",
     "contact_requests_ignored_hide": "پنهان کردن نادیده‌گرفته‌شده‌ها",
+    "contact_requests_many": "می‌خواهند ارتباط برقرار کنند: {count}. در اینجا نشان داده می‌شود: {shown} مورد جدیدتر.",
+    "contact_requests_more": "نمایش بیشتر",
     "contact_requests_ignored_secondary": "نادیده گرفته شد. به آن‌ها گفته نمی‌شود.",
     "contact_requests_error": "درخواست‌های شما خوانده نشد. {why}",
     "final_genesis_amend_title": "ریشهٔ اعتماد را دوباره اسکراب کنید",

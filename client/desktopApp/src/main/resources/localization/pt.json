@@ -1123,6 +1123,8 @@
     "contact_requests_unignored_notice": "De volta às suas solicitações.",
     "contact_requests_ignored_show": "Ignorados ({count})",
     "contact_requests_ignored_hide": "Ocultar ignorados",
+    "contact_requests_many": "Querem se conectar: {count}. Mostrados aqui: os {shown} mais recentes.",
+    "contact_requests_more": "Mostrar mais",
     "contact_requests_ignored_secondary": "Ignorado. A pessoa não é informada.",
     "contact_requests_error": "Não foi possível ler suas solicitações. {why}",
     "final_genesis_amend_title": "Repetir o scrub da raiz de confiança",

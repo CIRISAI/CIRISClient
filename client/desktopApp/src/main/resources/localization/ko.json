@@ -1981,6 +1981,8 @@
     "contact_requests_unignored_notice": "다시 요청 목록에 표시됩니다.",
     "contact_requests_ignored_show": "무시됨 ({count})",
     "contact_requests_ignored_hide": "무시한 요청 숨기기",
+    "contact_requests_many": "연결을 원함: {count}명. 여기에는 최근 {shown}명만 표시됩니다.",
+    "contact_requests_more": "더 보기",
     "contact_requests_ignored_secondary": "무시했습니다. 상대방에게 알리지 않습니다.",
     "contact_requests_error": "요청을 읽을 수 없습니다. {why}",
     "final_genesis_amend_title": "신뢰 루트 재스크럽",

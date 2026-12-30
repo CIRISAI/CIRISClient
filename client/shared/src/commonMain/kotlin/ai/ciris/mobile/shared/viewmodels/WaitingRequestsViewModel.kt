@@ -79,14 +79,23 @@ class WaitingRequestsViewModel(
     }
 
     private var requests: List<ContactRequest> = emptyList()
+    /** How many requests wait on the device, which may be more than [requests] holds. */
+    private var total = 0
     private var invites: List<InboxInvite> = emptyList()
     private var asks = 0L
     private var job: Job? = null
+    /** A notification of this run stands, as far as is known: until the person has had the app in front again. */
     private var told = false
+    /** That notification says "several". */
+    private var toldSeveral = false
 
     private val _waiting = MutableStateFlow<List<WaitingRequest>>(emptyList())
-    /** All who wait, the newest first: what the count says. */
+    /** Who waits, the newest first, [ContactRequestsViewModel.KEEP] at most: whom the line can be about. */
     val waiting: StateFlow<List<WaitingRequest>> = _waiting.asStateFlow()
+
+    private val _count = MutableStateFlow(0)
+    /** How many wait: the device's number, which a flood makes larger than [waiting]. What the count on People says. */
+    val count: StateFlow<Int> = _count.asStateFlow()
 
     fun start() {
         if (job?.isActive == true) return
@@ -115,32 +124,34 @@ class WaitingRequestsViewModel(
 
     private fun forget() {
         asks += 1
-        requests = emptyList(); invites = emptyList()
+        requests = emptyList(); invites = emptyList(); total = 0
         fold()
     }
 
     private suspend fun read() {
         val ask = ++asks
         val url = nodeUrl()
-        val listed = try { api.list(url).requests } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        val answer = try { api.list(url) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             // A device without the route has none; no answer says nothing, and what was known stays.
-            if (isInviteRouteMissing(e)) emptyList() else null
+            if (isInviteRouteMissing(e)) ai.ciris.mobile.shared.models.federation.ContactRequestList() else null
         }
+        val listed = answer?.requests?.let(ContactRequestsViewModel::newest)
+        val many = answer?.let { maxOf(it.total, it.requests.size) }
         // Counted as soon as it is known: an answer about the invitations that is long in coming doesn't hold it up.
-        if (ask == asks && listed != null) { requests = listed; fold() }
+        if (ask == asks && listed != null && many != null) { requests = listed; total = many; fold() }
         val unproven = try { api.unproven(url) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
-        if (ask == asks) take(listed, unproven)
+        if (ask == asks) take(listed, unproven, many)
     }
 
-    /** What the open People page was told, which is newer than anything still out here. */
-    fun observed(requests: List<ContactRequest>, unproven: List<InboxInvite>) {
+    /** What the open People page was told, which is newer than anything still out here. [many]: how many the device says wait. */
+    fun observed(requests: List<ContactRequest>, unproven: List<InboxInvite>, many: Int = requests.size) {
         asks += 1
-        take(requests, unproven)
+        take(requests, unproven, many)
     }
 
-    private fun take(listed: List<ContactRequest>?, unproven: List<InboxInvite>?) {
-        listed?.let { requests = it }
-        unproven?.let { invites = it }
+    private fun take(listed: List<ContactRequest>?, unproven: List<InboxInvite>?, many: Int?) {
+        listed?.let { requests = it.take(ContactRequestsViewModel.KEEP); total = maxOf(many ?: 0, it.size) }
+        unproven?.let { invites = it.take(ContactRequestsViewModel.KEEP) }
         fold()
         tell()
     }
@@ -151,6 +162,8 @@ class WaitingRequestsViewModel(
                 // The device gives a new invitation into the same room the id of the last one: with its time it is another.
                 invites.map { it.proposedAt.orEmpty() to WaitingRequest("${it.proposalId} ${it.proposedAt.orEmpty()}") }
             ).sortedByDescending { it.first }.map { it.second }.distinctBy { it.id }
+        // Those the device counts and did not send are counted with the ones it sent.
+        _count.value = _waiting.value.size + maxOf(total - requests.size, 0)
     }
 
     private fun tell() {
@@ -158,19 +171,23 @@ class WaitingRequestsViewModel(
         val now = _waiting.value
         viewModelScope.launch {
             try {
+                val several = _count.value > 1
                 when {
-                    now.isEmpty() -> if (told) { told = false; takeBack() }
+                    now.isEmpty() -> { if (told) takeBack(); told = false; toldSeveral = false }
                     // The line and the count say it to whoever is looking at the app.
-                    inFront() -> n.alreadyKnown(now.map { it.id })
+                    inFront() -> { told = false; toldSeveral = false; n.alreadyKnown(now.map { it.id }) }
+                    // One notification stands and says what there is to say: however many more come, it is not sent again
+                    // (CSD-109 section 2.3). They are not told later either.
+                    told && (toldSeveral || !several) -> n.alreadyKnown(now.map { it.id })
                     // Never who: what a stranger calls themselves is not for a locked screen.
-                    else -> if (n.observe(now.map { WaitingThing(it.id, { "" }, { "" }) }) { words(now.size) }.isNotEmpty()) told = true
+                    else -> if (n.observe(now.map { WaitingThing(it.id, { "" }, { "" }) }) { words(several) }.isNotEmpty()) { told = true; toldSeveral = several }
                 }
             } catch (e: CancellationException) { throw e } catch (e: Exception) { PlatformLogger.w(TAG, "[tell] ${errorForLog(e)}") }
         }
     }
 
-    private fun words(count: Int): Pair<String, String> =
-        LocalizationHelper.getString(if (count > 1) "mobile.contact_requests_several" else "mobile.contact_requests_title_someone") to
+    private fun words(several: Boolean): Pair<String, String> =
+        LocalizationHelper.getString(if (several) "mobile.contact_requests_several" else "mobile.contact_requests_title_someone") to
             LocalizationHelper.getString("mobile.contact_requests_open_to_answer")
 
     /** Put away, opened, or seen on People: the line doesn't come back for these. They still wait, and still count. */

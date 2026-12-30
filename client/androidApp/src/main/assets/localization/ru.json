@@ -1859,6 +1859,8 @@
     "contact_requests_unignored_notice": "Снова в ваших запросах.",
     "contact_requests_ignored_show": "Игнорируемые ({count})",
     "contact_requests_ignored_hide": "Скрыть игнорируемые",
+    "contact_requests_many": "Хотят связаться: {count}. Здесь показаны последние: {shown}.",
+    "contact_requests_more": "Показать ещё",
     "contact_requests_ignored_secondary": "Игнорируется. Им об этом не сообщают.",
     "contact_requests_error": "Не удалось прочитать ваши запросы. {why}",
     "contact_requests_heading": "Хочет связаться",

@@ -1189,6 +1189,8 @@
     "contact_requests_unignored_notice": "Back in your requests.",
     "contact_requests_ignored_show": "Ignored ({count})",
     "contact_requests_ignored_hide": "Hide ignored",
+    "contact_requests_many": "Want to connect: {count}. Shown here: the newest {shown}.",
+    "contact_requests_more": "Show more",
     "contact_requests_ignored_secondary": "Ignored. They aren't told.",
     "contact_requests_error": "Couldn't read your requests. {why}",
     "accord_new_rescrub_trust_root": "Re-scrub the trust root (2-of-3 amend)",

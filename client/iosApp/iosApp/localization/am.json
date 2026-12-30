@@ -1937,6 +1937,8 @@
     "contact_requests_unignored_notice": "ወደ ጥያቄዎችዎ ተመልሷል።",
     "contact_requests_ignored_show": "የተቸሉ ({count})",
     "contact_requests_ignored_hide": "የተቸሉትን ይደብቁ",
+    "contact_requests_many": "መገናኘት የሚፈልጉ፦ {count}። እዚህ የሚታዩት፦ አዲሶቹ {shown}።",
+    "contact_requests_more": "ተጨማሪ አሳይ",
     "contact_requests_ignored_secondary": "ችላ ተብሏል። ለእነሱ አይነገራቸውም።",
     "contact_requests_error": "የእርስዎን ጥያቄዎች ማንበብ አልተቻለም። {why}",
     "files_act_ruled": "ውሳኔዎ ተመዝግቧል።",

@@ -1119,6 +1119,8 @@
     "contact_requests_unignored_notice": "আপনার অনুরোধ তালিকায় ফিরে এসেছে।",
     "contact_requests_ignored_show": "উপেক্ষিত ({count})",
     "contact_requests_ignored_hide": "উপেক্ষিতগুলো লুকান",
+    "contact_requests_many": "যুক্ত হতে চান: {count}। এখানে দেখানো হচ্ছে: সবচেয়ে নতুন {shown}।",
+    "contact_requests_more": "আরও দেখান",
     "contact_requests_ignored_secondary": "উপেক্ষিত। তাঁদের জানানো হয় না।",
     "contact_requests_error": "আপনার অনুরোধগুলো পড়া যায়নি। {why}",
     "contacts_remove_stays_value": "আপনি যেসব চ্যাট ও গ্রুপ শেয়ার করেন তা থেকে যায়, এবং আপনারা উভয়েই সেখানে এখনও লিখতে পারেন।",

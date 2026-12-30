@@ -7,7 +7,7 @@
  "card": "CSD-109",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 1253,
+ "distinct_states": 2415,
  "context": [],
  "locals": {
   "show_ignored": {
@@ -61,12 +61,22 @@
     "ignorable": {
      "type": "bool",
      "facet": "data"
+    },
+    "many": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ignored_many": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "requests.kind = listed or not requests.waiting",
     "requests.kind = listed or not requests.ignored",
-    "requests.waiting or not requests.ignorable"
+    "requests.waiting or not requests.ignorable",
+    "requests.waiting or not requests.many",
+    "requests.ignored or not requests.ignored_many"
    ],
    "via": {
     "verb": "GET",
@@ -320,6 +330,18 @@
    "present": "has_waiting",
    "tags": {
     "root": "row_contacts_request.<request>"
+   }
+  },
+  {
+   "id": "request_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": "has_waiting and requests.many",
+   "tags": {
+    "root": "txt_contacts_request_count"
    }
   },
   {

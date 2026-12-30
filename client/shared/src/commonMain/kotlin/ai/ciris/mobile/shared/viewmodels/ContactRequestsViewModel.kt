@@ -22,7 +22,16 @@ sealed interface ContactRequestsRead {
     data object Loading : ContactRequestsRead
     /** A bare 404: a node older than 0.5.237. Nothing is drawn; never "no requests". */
     data object NotOnThisNode : ContactRequestsRead
-    data class Loaded(val requests: List<ContactRequest>, val ignored: List<ContactRequest>) : ContactRequestsRead
+    /**
+     * [requests] and [ignored] are the newest this page keeps, at most [ContactRequestsViewModel.KEEP] of each. [total]
+     * and [ignoredTotal] are how many there are, which is what the page says where it draws fewer (CSD-109 section 2.3).
+     */
+    data class Loaded(
+        val requests: List<ContactRequest>,
+        val ignored: List<ContactRequest>,
+        val total: Int = requests.size,
+        val ignoredTotal: Int = ignored.size,
+    ) : ContactRequestsRead
     data class Failed(val refusal: NodeRefusal?, val detail: String?) : ContactRequestsRead
 }
 
@@ -61,12 +70,23 @@ class ContactRequestsViewModel(
     /** The app's one open per contact: accepting sends or joins the request to chat, as an add does (CIRISClient#646). */
     private val opens: ContactOpens? = null,
     /** What a read of this page brought: who wants to connect is known on every page ([WaitingRequestsViewModel]). */
-    private val onListed: (List<ContactRequest>, List<ai.ciris.mobile.shared.models.federation.InboxInvite>) -> Unit = { _, _ -> },
+    private val onListed: (List<ContactRequest>, List<ai.ciris.mobile.shared.models.federation.InboxInvite>, Int) -> Unit = { _, _, _ -> },
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "ContactRequestsVM"
         const val POLL_MS = 15_000L
+        /**
+         * Somebody who is no contact can only ask, so a request is what a stranger can send in any number (Eric,
+         * 2026-12-30: "no freezing just a number and some options to address"). The page draws [SHOWN] rows, [MORE] more
+         * at a press, and keeps [KEEP] at most, however many wait: the rest is a number.
+         */
+        const val SHOWN = 3
+        const val MORE = 10
+        const val KEEP = 200
+
+        /** The newest [KEEP] of [all]. */
+        internal fun newest(all: List<ContactRequest>): List<ContactRequest> = all.sortedByDescending { it.requestedAt.orEmpty() }.take(KEEP)
         private const val SLOW_MS = 5_000L
 
         /** "That change was not made.": what is said where the node gave no reason of its own. */
@@ -84,6 +104,18 @@ class ContactRequestsViewModel(
 
     private val _read = MutableStateFlow<ContactRequestsRead>(ContactRequestsRead.NotAsked)
     val read: StateFlow<ContactRequestsRead> = _read.asStateFlow()
+
+    private val _shown = MutableStateFlow(SHOWN)
+    /** How many of the waiting requests are drawn as rows: [SHOWN] when People opens, [MORE] more at each [showMore]. */
+    val shown: StateFlow<Int> = _shown.asStateFlow()
+
+    private val _ignoredShown = MutableStateFlow(MORE)
+    /** The same for the ignored ones, once their section is opened. */
+    val ignoredShown: StateFlow<Int> = _ignoredShown.asStateFlow()
+
+    fun showMore() { _shown.value = minOf(_shown.value + MORE, KEEP) }
+
+    fun showMoreIgnored() { _ignoredShown.value = minOf(_ignoredShown.value + MORE, KEEP) }
 
     private val _unproven = MutableStateFlow<List<ai.ciris.mobile.shared.models.federation.InboxInvite>>(emptyList())
 
@@ -115,7 +147,8 @@ class ContactRequestsViewModel(
         }
         if (!mine()) return
         answered("unproven=${listed.size}", asked)
-        _unproven.value = listed
+        // The same bound as the requests: an invitation nobody proved is also what a stranger can send in any number.
+        _unproven.value = listed.take(KEEP)
         // The sheet is about an invitation that waits. One that is gone, or has been proven since, closes it.
         if (_askingUnproven.value?.let { a -> listed.none { it.proposalId == a.proposalId } } == true) _askingUnproven.value = null
     }
@@ -194,6 +227,8 @@ class ContactRequestsViewModel(
     private fun beginVisit() {
         visit += 1
         _read.value = ContactRequestsRead.NotAsked
+        _shown.value = SHOWN
+        _ignoredShown.value = MORE
         _unproven.value = emptyList()
         _confirming.value = null
         _askingUnproven.value = null
@@ -216,7 +251,7 @@ class ContactRequestsViewModel(
             val invitations = launch { readUnproven(::mine) }
             val listed = readRequests(before, ::mine)
             invitations.join()
-            if (listed != null && mine()) onListed(listed.requests, _unproven.value)
+            if (listed != null && mine()) onListed(listed.requests, _unproven.value, listed.total)
         }
     }
 
@@ -225,11 +260,11 @@ class ContactRequestsViewModel(
         val asked = kotlin.time.TimeSource.Monotonic.markNow()
         val next = try {
             val list = api.list(nodeUrl())
-            answered("requests=${list.requests.size} ignored=${list.ignored.size}", asked)
-            ContactRequestsRead.Loaded(
-                list.requests.sortedByDescending { it.requestedAt.orEmpty() },
-                list.ignored.sortedByDescending { it.requestedAt.orEmpty() },
-            )
+            // The device's number where it says more than it sent, and never fewer than it sent.
+            val total = maxOf(list.total, list.requests.size)
+            val ignoredTotal = maxOf(list.ignoredTotal ?: 0, list.ignored.size)
+            answered("requests=$total ignored=$ignoredTotal", asked)
+            ContactRequestsRead.Loaded(newest(list.requests), newest(list.ignored), total, ignoredTotal)
         } catch (x: Exception) {
             if (x is kotlinx.coroutines.CancellationException) throw x
             PlatformLogger.w(TAG, "[load] ${errorForLog(x)}")

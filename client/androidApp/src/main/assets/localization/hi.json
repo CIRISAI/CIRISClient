@@ -1192,6 +1192,8 @@
     "contact_requests_unignored_notice": "आपके अनुरोधों में वापस आ गया।",
     "contact_requests_ignored_show": "अनदेखा किए गए ({count})",
     "contact_requests_ignored_hide": "अनदेखा किए गए छुपाएँ",
+    "contact_requests_many": "जुड़ना चाहते हैं: {count}। यहाँ दिखाए गए: सबसे नए {shown}।",
+    "contact_requests_more": "और दिखाएँ",
     "contact_requests_ignored_secondary": "अनदेखा किया गया। उन्हें यह नहीं बताया जाता।",
     "contact_requests_error": "आपके अनुरोध नहीं पढ़े जा सके। {why}",
     "contacts_reach_sent": "भेजा गया: उनके उत्तर की प्रतीक्षा है",

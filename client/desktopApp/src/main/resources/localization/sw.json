@@ -1381,6 +1381,8 @@
     "contact_requests_unignored_notice": "Imerejea kwenye maombi yako.",
     "contact_requests_ignored_show": "Zilizopuuzwa ({count})",
     "contact_requests_ignored_hide": "Ficha zilizopuuzwa",
+    "contact_requests_many": "Wanaotaka kuungana: {count}. Wanaoonyeshwa hapa: wapya zaidi {shown}.",
+    "contact_requests_more": "Onyesha zaidi",
     "contact_requests_ignored_secondary": "Imepuuzwa. Hawaambiwi.",
     "contact_requests_error": "Imeshindikana kusoma maombi yako. {why}",
     "contacts_reach_waiting": "Inasubiri kuwafikia",

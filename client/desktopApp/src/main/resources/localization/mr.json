@@ -2073,6 +2073,8 @@
     "contact_requests_unignored_notice": "पुन्हा तुमच्या विनंत्यांमध्ये.",
     "contact_requests_ignored_show": "दुर्लक्षित ({count})",
     "contact_requests_ignored_hide": "दुर्लक्षित केलेले लपवा",
+    "contact_requests_many": "जोडले जाऊ इच्छितात: {count}. येथे दाखवले आहेत: सर्वात नवीन {shown}.",
+    "contact_requests_more": "आणखी दाखवा",
     "contact_requests_ignored_secondary": "दुर्लक्षित केले. त्यांना हे सांगितले जात नाही.",
     "contact_requests_error": "तुमच्या विनंत्या वाचता आल्या नाहीत. {why}",
     "final_genesis_amend_title": "विश्वास रूट पुन्हा-स्क्रब करा",

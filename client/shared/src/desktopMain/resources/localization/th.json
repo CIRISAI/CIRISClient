@@ -1123,6 +1123,8 @@
     "contact_requests_unignored_notice": "กลับมาอยู่ในคำขอของคุณแล้ว",
     "contact_requests_ignored_show": "เพิกเฉยแล้ว ({count})",
     "contact_requests_ignored_hide": "ซ่อนรายการที่เพิกเฉย",
+    "contact_requests_many": "ต้องการเชื่อมต่อ: {count} ที่แสดงตรงนี้: {shown} รายการล่าสุด",
+    "contact_requests_more": "แสดงเพิ่มเติม",
     "contact_requests_ignored_secondary": "เพิกเฉยแล้ว พวกเขาจะไม่ได้รับแจ้ง",
     "contact_requests_error": "ไม่สามารถอ่านคำขอของคุณได้ {why}",
     "final_genesis_amend_title": "สครับรากความเชื่อถือใหม่",

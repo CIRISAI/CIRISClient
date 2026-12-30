@@ -1124,6 +1124,8 @@
     "contact_requests_unignored_notice": "リクエストに戻りました。",
     "contact_requests_ignored_show": "無視済み（{count}）",
     "contact_requests_ignored_hide": "無視済みを非表示",
+    "contact_requests_many": "接続希望：{count}件。ここには最新の{shown}件を表示しています。",
+    "contact_requests_more": "さらに表示",
     "contact_requests_ignored_secondary": "無視しました。相手には伝えられません。",
     "contact_requests_error": "リクエストを読み込めませんでした。{why}",
     "data_over_erased_title": "CIRISデータが消去されました",

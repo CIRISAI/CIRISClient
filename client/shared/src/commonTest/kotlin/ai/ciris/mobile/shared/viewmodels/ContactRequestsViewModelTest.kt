@@ -41,6 +41,8 @@ private class FakeRequests(
     var readError: Exception? = null,
     var answerError: NodeRefusal? = null,
     var acceptReason: String? = null,
+    /** How many the device says wait, where that is more than it sends. */
+    var total: Int? = null,
 ) : ContactRequestsApi {
     val calls = mutableListOf<String>()
     var reads = 0
@@ -55,7 +57,7 @@ private class FakeRequests(
     override suspend fun list(nodeUrl: String): ContactRequestList {
         reads++
         readError?.let { throw it }
-        val listed = ContactRequestList(requests, requests.size, ignored)
+        val listed = ContactRequestList(requests, total ?: requests.size, ignored)
         readGate?.await()
         return listed
     }
@@ -109,6 +111,37 @@ class ContactRequestsViewModelTest {
         assertEquals(listOf("new", "old"), read.requests.map { it.grantAttestationId })
     }
 
+    /** Eric, 2026-12-30: "no freezing just a number and some options to address". */
+    @Test
+    fun manyAreANumberAndAFewRowsHoweverManyWait() {
+        fun day(n: Int) = "2026-12-${(n % 28 + 1).toString().padStart(2, '0')}T10:00:${(n % 60).toString().padStart(2, '0')}Z"
+        val all = (0 until 1_000).map { req("g$it", by = "k$it", at = day(it)) }
+        val api = FakeRequests(requests = all, ignored = (0 until 500).map { req("i$it", by = "j$it", at = day(it)) }, total = 250_000)
+        var counted = -1
+        val vm = ContactRequestsViewModel(api, nodeUrl = { node }, wait = { ticks.receive() }, onListed = { _, _, n -> counted = n }).also { made += it }
+        vm.startPolling()
+        val read = assertIs<ContactRequestsRead.Loaded>(vm.read.value)
+        assertEquals(250_000, read.total, "the device's number, not the length of what it sent")
+        assertEquals(250_000, counted)
+        assertEquals(ContactRequestsViewModel.KEEP, read.requests.size, "what the page keeps has an upper bound")
+        assertEquals(all.maxOf { it.requestedAt!! }, read.requests.first().requestedAt, "and it is the newest")
+        assertEquals(500, read.ignoredTotal); assertEquals(ContactRequestsViewModel.KEEP, read.ignored.size)
+        assertEquals(ContactRequestsViewModel.SHOWN, vm.shown.value)
+        vm.showMore()
+        assertEquals(ContactRequestsViewModel.SHOWN + ContactRequestsViewModel.MORE, vm.shown.value)
+        repeat(100) { vm.showMore(); vm.showMoreIgnored() }
+        assertEquals(ContactRequestsViewModel.KEEP, vm.shown.value, "never more rows than are kept")
+        assertEquals(ContactRequestsViewModel.KEEP, vm.ignoredShown.value)
+        vm.stopPolling(); vm.startPolling()
+        assertEquals(ContactRequestsViewModel.SHOWN, vm.shown.value, "another visit begins with the few")
+    }
+
+    @Test
+    fun aDeviceThatSaysNoNumberIsCountedByWhatItSent() {
+        val api = FakeRequests(requests = listOf(req("a"), req("b")), total = 0)
+        assertEquals(2, assertIs<ContactRequestsRead.Loaded>(loaded(api).read.value).total)
+    }
+
     @Test
     fun whoAsksToConnectDoesNotWaitForTheInvitations() {
         val out = CompletableDeferred<Unit>()
@@ -117,7 +150,7 @@ class ContactRequestsViewModelTest {
             unproven = listOf(ai.ciris.mobile.shared.models.federation.InboxInvite(proposalId = "p1", isPairRoom = true))
         }
         val told = mutableListOf<Pair<Int, Int>>()
-        val vm = ContactRequestsViewModel(api, nodeUrl = { node }, wait = { ticks.receive() }, onListed = { r, i -> told += r.size to i.size }).also { made += it }
+        val vm = ContactRequestsViewModel(api, nodeUrl = { node }, wait = { ticks.receive() }, onListed = { r, i, _ -> told += r.size to i.size }).also { made += it }
         vm.startPolling()
         assertEquals(1, assertIs<ContactRequestsRead.Loaded>(vm.read.value).requests.size)
         assertTrue(told.isEmpty(), "what is not known yet is not told as none: $told")

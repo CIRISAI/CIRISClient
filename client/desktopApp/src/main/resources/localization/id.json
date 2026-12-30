@@ -1772,6 +1772,8 @@
     "contact_requests_unignored_notice": "Kembali ke permintaan Anda.",
     "contact_requests_ignored_show": "Diabaikan ({count})",
     "contact_requests_ignored_hide": "Sembunyikan yang diabaikan",
+    "contact_requests_many": "Ingin terhubung: {count}. Ditampilkan di sini: {shown} yang terbaru.",
+    "contact_requests_more": "Tampilkan lebih banyak",
     "contact_requests_ignored_secondary": "Diabaikan. Mereka tidak diberi tahu.",
     "contact_requests_error": "Tidak dapat membaca permintaan Anda. {why}",
     "final_genesis_amend_title": "Scrub ulang akar kepercayaan",

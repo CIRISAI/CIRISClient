@@ -1165,6 +1165,8 @@
     "contact_requests_unignored_notice": "သင့် တောင်းဆိုချက်များထဲသို့ ပြန်ရောက်သွားသည်။",
     "contact_requests_ignored_show": "လျစ်လျူရှုထားသည် ({count})",
     "contact_requests_ignored_hide": "လျစ်လျူရှုထားသည်များကို ဖျောက်ပါ",
+    "contact_requests_many": "ချိတ်ဆက်လိုသူ: {count}။ ဤနေရာတွင် ပြထားသည်မှာ: အသစ်ဆုံး {shown}။",
+    "contact_requests_more": "ထပ်ပြရန်",
     "contact_requests_ignored_secondary": "လျစ်လျူရှုထားသည်။ ၎င်းတို့ကို အသိမပေးပါ။",
     "contact_requests_error": "သင့် တောင်းဆိုချက်များကို ဖတ်၍မရပါ။ {why}",
     "final_genesis_amend_title": "ယုံကြည်မှု root ကို ထပ်မံ scrub လုပ်ပါ",

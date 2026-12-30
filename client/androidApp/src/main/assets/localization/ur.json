@@ -1142,6 +1142,8 @@
     "contact_requests_unignored_notice": "آپ کی درخواستوں میں واپس آ گیا۔",
     "contact_requests_ignored_show": "نظر انداز شدہ ({count})",
     "contact_requests_ignored_hide": "نظر انداز شدہ چھپائیں",
+    "contact_requests_many": "رابطہ کرنا چاہتے ہیں: {count}۔ یہاں دکھائے گئے: تازہ ترین {shown}۔",
+    "contact_requests_more": "مزید دکھائیں",
     "contact_requests_ignored_secondary": "نظر انداز کر دیا۔ انہیں نہیں بتایا جاتا۔",
     "contact_requests_error": "آپ کی درخواستیں پڑھی نہیں جا سکیں۔ {why}",
     "final_genesis_amend_title": "اعتماد کے روٹ کو دوبارہ اسکرب کریں",

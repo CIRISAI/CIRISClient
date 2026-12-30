@@ -1123,6 +1123,8 @@
     "contact_requests_unignored_notice": "మీ అభ్యర్థనల్లోకి తిరిగి వచ్చింది.",
     "contact_requests_ignored_show": "విస్మరించినవి ({count})",
     "contact_requests_ignored_hide": "విస్మరించినవి దాచండి",
+    "contact_requests_many": "కనెక్ట్ కావాలనుకుంటున్నవారు: {count}. ఇక్కడ చూపినవి: తాజా {shown}.",
+    "contact_requests_more": "మరిన్ని చూపు",
     "contact_requests_ignored_secondary": "విస్మరించారు. వారికి తెలియజేయబడదు.",
     "contact_requests_error": "మీ అభ్యర్థనలను చదవలేకపోయాం. {why}",
     "final_genesis_amend_title": "నమ్మక మూలాన్ని రీ-స్క్రబ్ చేయండి",

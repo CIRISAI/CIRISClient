@@ -63,6 +63,11 @@ object ContactRequestTags {
     const val NOT_KNOWN = "txt_contacts_request_not_known"
     /** The one Close under whichever of the three lines is drawn (`request_result_close`). */
     const val RESULT_CLOSE = "btn_contacts_request_result_close"
+    /** How many wait, where that is more than the rows drawn (CSD-109 section 2.3). Its text is the sentence. */
+    const val COUNT = "txt_contacts_request_count"
+    /** More rows of those that wait, and of the ignored ones. */
+    const val MORE = "btn_contacts_request_more"
+    const val IGNORED_MORE = "btn_contacts_request_ignored_more"
     const val IGNORED_TOGGLE = "contact_requests_ignored_toggle"
     const val IGNORED_LIST = "contact_requests_ignored_list"
     const val ACCEPT_CONFIRM_PREFIX = "contact_request_accept"
@@ -173,8 +178,16 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
     val refusal by viewModel.refusal.collectAsState()
     val notKnown by viewModel.notKnown.collectAsState()
     val allUnproven by viewModel.unproven.collectAsState()
-    val unproven = allUnproven.filter { letIn == null || it.proposalId in letIn }
-    val requests = (read as? ContactRequestsRead.Loaded)?.requests.orEmpty().filter { letIn == null || it.grantAttestationId in letIn }
+    val heldUnproven = allUnproven.filter { letIn == null || it.proposalId in letIn }
+    val loaded = read as? ContactRequestsRead.Loaded
+    val held = loaded?.requests.orEmpty().filter { letIn == null || it.grantAttestationId in letIn }
+    // A few rows, whatever the number that waits: the rest is said as a number (CSD-109 section 2.3). Whoever is no
+    // contact can send either kind in any number, so the invitations and the requests share the rows.
+    val shown by viewModel.shown.collectAsState()
+    val unproven = heldUnproven.take(shown)
+    val requests = held.take(shown - unproven.size)
+    val total = heldUnproven.size + maxOf(loaded?.total ?: 0, held.size)
+    val drawn = unproven.size + requests.size
     LaunchedEffect(requests.map { it.grantAttestationId }, unproven.map { it.proposalId }) { onDrawn() }
 
     Column(
@@ -204,15 +217,22 @@ internal fun ContactRequestsWaiting(viewModel: ContactRequestsViewModel, above: 
             CirisTextButton(localizedString("common_close"), tag = ContactRequestTags.RESULT_CLOSE, onClick = viewModel::clearMessages)
         }
 
+        if (total > drawn) {
+            val many = localizedString("mobile.contact_requests_many", mapOf("count" to total.toString(), "shown" to drawn.toString()))
+            Text(many, style = type.label, color = t.tone(Tone.DIM), modifier = Modifier.testable(ContactRequestTags.COUNT, many))
+        }
         val stand = rowsStand(above, notice, notKnown, refusal, unproven.map { it.proposalId })
         unproven.forEach { inv -> UnprovenRow(inv, busy, stand, viewModel) }
         if (requests.isNotEmpty()) Column(
             modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.LIST),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            val heading = localizedString("mobile.contact_requests_heading")
-            Text(heading, style = type.label, color = t.tone(Tone.DIM))
+            // The number above says it where there are more than these.
+            if (total <= drawn) Text(localizedString("mobile.contact_requests_heading"), style = type.label, color = t.tone(Tone.DIM))
             requests.forEach { req -> RequestRow(req, busy, viewModel) }
+        }
+        if (heldUnproven.size + held.size > drawn) {
+            CirisTextButton(localizedString("mobile.contact_requests_more"), tag = ContactRequestTags.MORE, onClick = viewModel::showMore)
         }
     }
 }
@@ -224,6 +244,7 @@ internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
     val type = CirisTheme.type
     val read by viewModel.read.collectAsState()
     val busy by viewModel.busy.collectAsState()
+    val ignoredShown by viewModel.ignoredShown.collectAsState()
     // Saveable: this section is one row of the page's lazy list, and a row that is scrolled out of sight forgets the rest.
     var showIgnored by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -246,7 +267,7 @@ internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
                 if (r.ignored.isNotEmpty()) {
                     CirisTextButton(
                         if (showIgnored) localizedString("mobile.contact_requests_ignored_hide")
-                        else localizedString("mobile.contact_requests_ignored_show", "count", r.ignored.size.toString()),
+                        else localizedString("mobile.contact_requests_ignored_show", "count", r.ignoredTotal.toString()),
                         tag = ContactRequestTags.IGNORED_TOGGLE,
                         onClick = { showIgnored = !showIgnored },
                     )
@@ -255,7 +276,10 @@ internal fun ContactRequestsRest(viewModel: ContactRequestsViewModel) {
                             modifier = Modifier.fillMaxWidth().testable(ContactRequestTags.IGNORED_LIST),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            r.ignored.forEach { req -> IgnoredRow(req, busy, viewModel) }
+                            r.ignored.take(ignoredShown).forEach { req -> IgnoredRow(req, busy, viewModel) }
+                            if (r.ignored.size > ignoredShown) {
+                                CirisTextButton(localizedString("mobile.contact_requests_more"), tag = ContactRequestTags.IGNORED_MORE, onClick = viewModel::showMoreIgnored)
+                            }
                         }
                     }
                 }

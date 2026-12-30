@@ -906,6 +906,45 @@ class PeopleScreenDrawnTest {
         ignore = if (ignorable) RequestRoute("POST", "/v1/contacts/requests/$id/ignore") else null,
     )
 
+    /** Eric, 2026-12-30: "no freezing just a number and some options to address" (CSD-109 section 2.3). */
+    @Test
+    fun manyRequestsAreANumberAndAFewRows() {
+        val api = Asks().apply { listed = (1..500).map { asks("g$it", ignorable = true) } }
+        val (vm, _) = model(Node())
+        fun rows() = drawn.keys.count { it.startsWith("row_contact_request_g") }
+        people(vm, requestsOf(api)) {
+            assertEquals(ContactRequestsViewModel.SHOWN, rows(), "a few rows, whatever the number")
+            assertEquals("Want to connect: 500. Shown here: the newest 3.", drawn[ContactRequestTags.COUNT])
+            press(ContactRequestTags.MORE)
+            assertEquals(ContactRequestsViewModel.SHOWN + ContactRequestsViewModel.MORE, rows())
+            assertEquals("Want to connect: 500. Shown here: the newest 13.", drawn[ContactRequestTags.COUNT])
+        }
+    }
+
+    @Test
+    fun manyIgnoredAreANumberAndTenRowsAtATime() {
+        val api = Asks().apply { listed = listOf(asks("g1", ignorable = true)); putAway = (1..40).map { asks("i$it", ignorable = true) } }
+        val (vm, _) = model(Node())
+        fun rows() = drawn.keys.count { it.startsWith("row_contact_request_ignored_") }
+        people(vm, requestsOf(api)) {
+            assertTrue(ContactRequestTags.IGNORED_TOGGLE in drawn, "${drawn.keys}")
+            press(ContactRequestTags.IGNORED_TOGGLE)
+            assertEquals(ContactRequestsViewModel.MORE, rows())
+            press(ContactRequestTags.IGNORED_MORE)
+            assertEquals(2 * ContactRequestsViewModel.MORE, rows())
+        }
+    }
+
+    @Test
+    fun aFewRequestsHaveNoNumberAndNoMore() {
+        val api = Asks().apply { listed = (1..3).map { asks("g$it", ignorable = true) } }
+        val (vm, _) = model(Node())
+        people(vm, requestsOf(api)) {
+            assertTrue(ContactRequestTags.accept("g3") in drawn)
+            assertFalse(ContactRequestTags.COUNT in drawn || ContactRequestTags.MORE in drawn, "${drawn.keys}")
+        }
+    }
+
     @Test
     fun ignoreIsOfferedOnlyWhereTheDeviceHasSomewhereToKeepIt() {
         val api = Asks().apply { listed = listOf(asks("g1", ignorable = true), asks("g2", ignorable = false)) }

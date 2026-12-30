@@ -169,6 +169,12 @@ fields:
     example: "ada (they named themselves) wants to connect · 9f3a1c2e · Asked 2026-10-25"
     renders: "one row per pending request: '{requester_label} (they named themselves) wants to connect', or 'Someone wants to connect' when requester_label is null (always, on a v0.7.5 node), then the requester's short key id and 'Asked {date}' from requested_at. From GET /v1/contacts/requests; nothing is inferred from a contact list the requester is not on. The row has no press of its own"
     tag: "row_contact_request_*"
+  - ceg: x_private:contact_request_count
+    use: display-only
+    type: string
+    example: "Want to connect: 412. Shown here: the newest 3."
+    renders: "where more wait than the rows drawn (§2.3): how many wait, as the device counts them, and how many of the newest are drawn, in place of the heading. Under the rows 'Show more' draws ten more of those the page keeps. The ignored ones are counted on their toggle ('Ignored (40)') and drawn ten at a time the same way"
+    tag: "txt_contacts_request_count"
   - ceg: x_private:unproven_invitation
     use: display-only
     type: string
@@ -202,7 +208,7 @@ fields:
 ```
 
 ```yaml csd:states
-populated: {tag: "contact_requests_list", renders: "the 'Wants to connect' heading and one row per pending request, newest first, above the contact list"}
+populated: {tag: "contact_requests_list", renders: "the 'Wants to connect' heading and a row per pending request, newest first, above the contact list: the newest three, with the number that waits in place of the heading where there are more (§2.3)"}
 empty:     {tag: "contact_requests_empty", renders: "nothing visible: no requests is the normal case and People's own list speaks. A zero-height marker carries the tag"}
 loading:   {tag: "contact_requests_loading", renders: "nothing visible on the first read (the contact list's own loading speaks); a zero-height marker carries the tag"}
 error:     {tag: "contact_requests_error", renders: "a first read that got no answer: 'Couldn't read your requests.', above the contact list, which still shows; the section asks again by itself every 15 s. A read the node refused is a different state, drawn under the same tag today: the same sentence, then the node's reason by its id. A node without the route is contact_requests_unsupported: a zero-height marker and no sentence, never 'no requests'"}
@@ -291,6 +297,9 @@ asks for the same list (CIRISClient#647, `SlowNodeReadsTest`).
 * **People's own list.** An accepted request makes People read its contacts
   again (`onAccepted`); that read is CSD-005's.
 * **The poll's period**, and the wording of every line.
+* **How many.** `many` is one answer for two things the page tells apart: the number is said whenever more wait than
+  the rows drawn, and "Show more" is offered only while the page keeps more than it draws (it keeps 200). The
+  unproven invitations share the rows and are counted in the number; the model says `many` of the requests only.
 
 ```yaml csd:inputs
 local:
@@ -318,6 +327,9 @@ reads:
   # entry carries `ignore: {method, path}` (CIRISServer#820, as this card recorded it; not re-read), and so does every
   # waiting entry from v0.7.7 on (`contact_requests_split_of`, v0.7.7 line 548). An entry of v0.7.5 or v0.7.6
   # (`contact_requests_of`, 530-558) carries `accept` and no `ignore`.
+  # `many`: more wait than the rows drawn (section 2.3): the device's `total`, or the list where that is longer, against
+  # the three rows a visit begins with and the ten more of each press. `ignored_many`: the same of the ignored ones,
+  # ten at a time.
   requests:
     via: {verb: GET, path: /v1/contacts/requests}
     of: []
@@ -326,12 +338,17 @@ reads:
       waiting:   {type: bool, facet: data}
       ignored:   {type: bool, facet: data}
       ignorable: {type: bool, facet: data}
+      many:      {type: bool, facet: data}
+      ignored_many: {type: bool, facet: data}
     where:
       # Only a list holds entries.
       - "requests.kind = listed or not requests.waiting"
       - "requests.kind = listed or not requests.ignored"
       # `ignorable` is said of the waiting entries.
       - "requests.waiting or not requests.ignorable"
+      # More than the rows drawn is said of what is listed.
+      - "requests.waiting or not requests.many"
+      - "requests.ignored or not requests.ignored_many"
   # GET /v1/self/invites, the two-person rows with `inviter_proven` null or false only (`InviteInbox.unprovenPairRooms`),
   # read with the requests. A read that failed keeps what was drawn and says nothing: CSD-005 reports the same route.
   unproven:
@@ -401,6 +418,8 @@ instances:
   # One row per waiting request: who asks, as far as the node says, the head of their key, and when they asked.
   # The row has no press of its own (`onClick = null`); its answers are the chips on it.
   - {id: request, primitive: ItemRow, of: requests, per: request, present: has_waiting, was: "row_contact_request_$id"}
+  # How many wait, in place of the heading, where that is more than the rows drawn (section 2.3).
+  - {id: request_count, primitive: FieldRow, of: requests, present: "has_waiting and requests.many"}
   # An invitation whose sender was not proven: a row of its own, never the contact's.
   - {id: unproven, primitive: ItemRow, of: unproven, per: invite, present: has_unproven, was: "row_contacts_unproven.$id"}
   # Decline takes one step, so the row says before it that whoever invited is told.
@@ -469,6 +488,9 @@ acts:
         on_refused: [{set: {result: ignore_refused}}, {ask: requests}]
         on_fail: [{set: {result: ignore_failed}}, {ask: requests}]
     was: "btn_contact_request_ignore_$id"
+  # "Show more": ten more rows of those the page keeps. Which rows are drawn is outside the model, so it changes nothing
+  # the model holds (as CSD-002's `group_toggle`).
+  - {id: request_more, present: "has_waiting and requests.many", effect: []}
   # Block…, the last and quietest of the row's chips, where the device names `peer:block`: CSD-152's panel. It sends nothing.
   - {id: request_block, per: request, present: has_waiting, effect: [{leave: true}], was: "btn_contact_request_block_$id"}
   # "Ignored (n)" and "Hide ignored": opens and closes the Ignored section.
@@ -482,6 +504,8 @@ acts:
         on_refused: [{set: {result: unignore_refused}}, {ask: requests}]
         on_fail: [{set: {result: unignore_failed}}, {ask: requests}]
     was: "btn_contact_request_unignore_$id"
+  # "Show more" under the ignored rows, ten at a time.
+  - {id: request_ignored_more, present: "ignored_open and requests.ignored_many", effect: []}
   # The outcome line's one Close. It puts the line away and changes nothing else.
   - {id: request_result_close, present: "result != none", effect: [{set: {result: none}}]}
 ```
@@ -512,6 +536,13 @@ in the commit that closes it.
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'before is ContactRequestsRead\.Loaded -> before'
   blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+- id: requests-answers-for-all
+  card: 'where many wait the page offers answers for all of them (section 2.3): "Ignore all", with "Bring them back", and "Who can ask" (anybody with my code, or nobody for now, on this device); and it reads the requests a page at a time, with the number the device counts'
+  code: 'the page reads the whole list the device sends and offers Accept, Ignore and Block one request at a time. No released device serves the rest: `?limit=&before=` with `total` and `ignored_total`, `POST` and `DELETE /v1/contacts/requests/ignore-all`, `GET` and `PUT /v1/contacts/requests/settings`, and the feature word `contacts:requests_paged` are agreed with CIRISServer (2026-12-30) and not built'
+  issue: 'CIRISClient#761'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/api/*.kt
+  open_until: 'requests/ignore-all'
+  blocked_on: 'CIRISServer: the paged list, ignore-all, the setting and `contacts:requests_paged`'
 - id: requests-name-not-sent
   card: 'the row and the line name the person as they named themselves, marked as their claim'
   code: 'the device sends `requester_label: null` with every request (0.7.10 too), so both say "Someone wants to connect". A sealed name is planned (`requester_label` with `requester_label_claimed: true`); the words for it are in place'
@@ -540,8 +571,8 @@ the app". Three things, from one read:
   nothing was pressed or scrolled for a second, and what takes its place takes no press for 0.7 s. It is the shell's line
   for what waits (CSD-149 §2.5), which a decision (CSD-041) shares, after the requests. **It is no `notice_*`** (CSD-146):
   the ruling keeps those for standing states and leaves their order and putting away open, and this waits for an answer.
-* **A notification of the system**, while the app is not in front: at most one for each request, also after a restart, and
-  one in place of the last. It is the system the deferrals already had (`ApprovalNotifier`), with a memory of its own. It
+* **A notification of the system**, while the app is not in front: one for all who wait, in place of the last, and no
+  request is told twice, also after a restart. While it stands it is not sent again for those who come after (§2.3). It is the system the deferrals already had (`ApprovalNotifier`), with a memory of its own. It
   says "Someone wants to connect" and "Open CIRIS to answer." and **never who**: what a stranger calls themselves is not
   for a locked screen. A press opens People. When nobody waits any more it is taken back. One that arrives while the app
   is in front is not told later.
@@ -558,6 +589,31 @@ is no push (CIRISClient#675). Phones are not asked for the permission to notify 
 coordinator's yes, 2026-12-26): **open, with #675.** So on Android 13 and later and on an iPhone a notification comes only where
 the permission is there already; the count and the line need none. On a computer Java tells of no press on a notice, so it
 says who waits and leads nowhere. On an iPhone a press that *starts* the app opens its first page, where the line stands.
+
+### 2.3 Many at once (Eric, 2026-12-30)
+
+"Contact requests are shown silently", and they are "the one surface for spam so make sure the client handles thousands
+or millions organically, no freezing just a number and some options to address". A request, and an invitation nobody
+proved, are what somebody who is no contact can send, in any number. So neither is ever drawn, read into memory or
+told one each.
+
+* **A few rows and a number.** A visit draws the newest three, the invitations first. Where more wait, the heading is
+  the number: "Want to connect: 412. Shown here: the newest 3." "Show more" draws ten more. The page keeps the newest
+  200 of each kind and no more; who is answered or ignored leaves, and the next come with the read after it. The number
+  is the device's own count (`total`), which may be more than it sends.
+* **The ignored ones the same**: the number on the toggle, ten rows, "Show more".
+* **The count on People** is that number, drawn as "99+" above 99 (the shell's rule for every count).
+* **One notification, sent once.** While it stands it is not sent again, however many more come; it is sent once more
+  when "someone" has become "several", and again only after the person has had the app in front. It names nobody, and
+  what it remembers as told has an upper bound.
+* **Answers for all of them** (not built: gap `requests-answers-for-all`). Beside the number: **"Ignore all"**, which
+  ignores every request up to the newest one the page holds, so that one arriving meanwhile is not ignored unseen; it
+  says how many, tells nobody, and "Bring them back" undoes it. And **"Who can ask"**: anybody with my code, or nobody
+  for now, on this device. While it is nobody the page says so, with the way back, so that an empty list is not read
+  as nobody having asked.
+
+**What the device does about a flood** is CIRISServer's and CIRISEdge's: how many rows of strangers a device keeps, and
+in which order it lists them. The page is right for any number it is sent.
 
 ## 3. Contracts (who)
 
@@ -584,6 +640,7 @@ section was observed on a running node for this revision.
 | ignore | `POST /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "ignored", grant_attestation_id, ignore_id}` | CIRISServer | **0.5.237** (#820). Private: the requester's node never learns. Reversible. **0.6 up to v0.7.6 (v0.7.5 `ignore_contact_request`, 612-679): refused every time**, 503 `contacts.store_unavailable`, because `contact_requests_split` (517-525) returns `contacts.awaits_persist` unconditionally (a delegated session gets 403 `contacts.delegate_may_not_answer` first). **From v0.7.7 on (618-671): kept**, as a mark on this device that is never signed or sent (CIRISServer#1060); `ignore_id` is the request's own `grant_attestation_id` |
 | un-ignore | `DELETE /v1/contacts/requests/{grant_attestation_id}/ignore` → 200 `{state: "pending", grant_attestation_id, withdrawal_id}` | CIRISServer | **0.5.237** (#820). **0.6 up to v0.7.6 (v0.7.5 `unignore_contact_request`, 683-739)**: 404 `contacts.request_not_ignored`, since nothing can be ignored there; the section that offers it is never drawn, because `ignored` is always empty. **From v0.7.7 on (675-724)**: the mark is dropped and the request waits again; `withdrawal_id` is null, because no row is written |
 | refusals | `contacts.request_not_found` (404: not a pending request), `contacts.request_not_ignored` (404: un-ignore of a request that is not ignored), `contacts.delegate_may_not_answer` (403: a delegate session read the list but may not answer) | CIRISServer | **0.5.237**, and in the English bundle. Rendered by id through `NodeRefusal`. A refusal of an answer re-reads the list (the request was answered elsewhere, or withdrawn). All three are in the 0.6 source too; up to v0.7.6 `contacts.request_not_found` cannot be reached, because the 503 comes first, and from v0.7.7 on all three can |
+| many at once | `GET /v1/contacts/requests?limit=&before=` → the newest `limit`, each with a `cursor`, `total` and `ignored_total` counted, ignored ones only with `?ignored=true`; `POST /v1/contacts/requests/ignore-all {up_to}` → `{ignored, total, ignored_total}` and `DELETE` on the same path → `{unignored, total, ignored_total}`; `GET` / `PUT /v1/contacts/requests/settings {who_may_ask: anyone or nobody}`; on `GET /v1/self/notifications/events`, `request` at most every 5 s with `waiting`. The feature word is `contacts:requests_paged` | CIRISServer | **agreed 2026-12-30, not built.** Until then the client takes `total` where it is larger than the list it was sent, and draws §2.3 from that (gap `requests-answers-for-all`) |
 | push | none | CIRISServer | **not served**, by the server's own account: there is no event stream for invites or requests. The client polls (§2) |
 | decline | `POST /v1/contacts/requests/{grant_attestation_id}/decline` → `{state: "declined", decline_id}` (shape mirrors ignore) | CIRISServer · CIRISPersist | **not available, on purpose**: a decline must be addressed to the requester's node alone (CIRISPersist#1121, after persist v60). No Decline control is drawn until the route answers; the tag is reserved, `btn_contact_request_decline_*` |
 
@@ -642,8 +699,8 @@ node cannot observe either.
 
 **The model (§2.1).** `python3 packaging/check_csd5.py
 FSD/CSD/CSD-109-contact-requests.md` walks every state the three blocks allow
-(1,253) against the registry's laws, and `formal/csd5/CSD109.tla` is generated
-from them. No test claims one of its cases yet.
+(2,415) against the registry's laws, and `formal/csd5/CSD109.tla` is generated
+from them. Its cases and the tests that claim them are in the roster (`FSD/CSD/README.md`).
 
 **Observed on a node, and read from source.** Nothing in this revision was
 observed on a running node. Every `where:` clause, every `row:` and the 0.6

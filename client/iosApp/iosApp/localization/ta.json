@@ -1819,6 +1819,8 @@
     "contact_requests_unignored_notice": "உங்கள் கோரிக்கைகளில் மீண்டும்.",
     "contact_requests_ignored_show": "புறக்கணிக்கப்பட்டவை ({count})",
     "contact_requests_ignored_hide": "புறக்கணிக்கப்பட்டவற்றை மறை",
+    "contact_requests_many": "உங்களுடன் இணைய விரும்புபவர்கள்: {count}. இங்கே காட்டப்படுபவை: மிகப் புதிய {shown}.",
+    "contact_requests_more": "மேலும் காட்டு",
     "contact_requests_ignored_secondary": "புறக்கணிக்கப்பட்டது. அவர்களுக்குத் தெரிவிக்கப்படாது.",
     "contact_requests_error": "உங்கள் கோரிக்கைகளைப் படிக்க முடியவில்லை. {why}",
     "final_genesis_amend_title": "நம்பிக்கை ரூட்டை மீண்டும் ஸ்க்ரப் செய்",

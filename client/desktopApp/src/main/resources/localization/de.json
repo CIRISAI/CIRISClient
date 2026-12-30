@@ -1820,6 +1820,8 @@
     "contact_requests_unignored_notice": "Wieder in Ihren Anfragen.",
     "contact_requests_ignored_show": "Ignoriert ({count})",
     "contact_requests_ignored_hide": "Ignorierte ausblenden",
+    "contact_requests_many": "Möchten sich verbinden: {count}. Hier angezeigt: die neuesten {shown}.",
+    "contact_requests_more": "Mehr anzeigen",
     "contact_requests_ignored_secondary": "Ignoriert. Die Person erfährt es nicht.",
     "contact_requests_error": "Ihre Anfragen konnten nicht gelesen werden. {why}",
     "contact_requests_heading": "Möchte sich verbinden",

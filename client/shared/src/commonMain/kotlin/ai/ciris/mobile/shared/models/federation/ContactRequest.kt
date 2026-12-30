@@ -51,12 +51,16 @@ data class ContactRequest(
     @SerialName("ignore_id") val ignoreId: String? = null,
 )
 
-/** `GET /v1/contacts/requests` → `{requests, total, ignored}`. */
+/**
+ * `GET /v1/contacts/requests` → `{requests, total, ignored}`. [total] is how many wait on the device, which may be more
+ * than [requests] holds: a device may send the newest only. [ignoredTotal] is the same for [ignored], where it is sent.
+ */
 @Serializable
 data class ContactRequestList(
     val requests: List<ContactRequest> = emptyList(),
     val total: Int = 0,
     val ignored: List<ContactRequest> = emptyList(),
+    @SerialName("ignored_total") val ignoredTotal: Int? = null,
 )
 
 /**

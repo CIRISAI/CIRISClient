@@ -1125,6 +1125,8 @@
     "contact_requests_unignored_notice": "Ya koma cikin buƙatunku.",
     "contact_requests_ignored_show": "An yi watsi ({count})",
     "contact_requests_ignored_hide": "Ɓoye waɗanda aka yi watsi da su",
+    "contact_requests_many": "Masu son haɗawa: {count}. An nuna a nan: sababbi {shown}.",
+    "contact_requests_more": "Nuna ƙari",
     "contact_requests_ignored_secondary": "An yi watsi da shi. Ba a gaya musu ba.",
     "contact_requests_error": "An kasa karanta buƙatunku. {why}",
     "contacts_remove_stays_value": "Hirarraki da ƙungiyoyin da kuke raba tare suna wanzuwa, kuma har yanzu dukkanku biyu za ku iya rubutu a can.",

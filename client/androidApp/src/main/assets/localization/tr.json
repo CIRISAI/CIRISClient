@@ -1689,6 +1689,8 @@
     "contact_requests_unignored_notice": "Tekrar isteklerinizde.",
     "contact_requests_ignored_show": "Yoksayılan ({count})",
     "contact_requests_ignored_hide": "Yoksayılanları gizle",
+    "contact_requests_many": "Bağlanmak isteyenler: {count}. Burada gösterilen: en yeni {shown}.",
+    "contact_requests_more": "Daha fazla göster",
     "contact_requests_ignored_secondary": "Yoksayıldı. Onlara bildirilmez.",
     "contact_requests_error": "İstekleriniz okunamadı. {why}",
     "contact_requests_heading": "Bağlanmak istiyor",

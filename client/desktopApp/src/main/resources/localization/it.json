@@ -1697,6 +1697,8 @@
     "contact_requests_unignored_notice": "Di nuovo nelle tue richieste.",
     "contact_requests_ignored_show": "Ignorati ({count})",
     "contact_requests_ignored_hide": "Nascondi ignorati",
+    "contact_requests_many": "Vogliono connettersi: {count}. Mostrate qui: le {shown} più recenti.",
+    "contact_requests_more": "Mostra altre",
     "contact_requests_ignored_secondary": "Ignorato. L'altra persona non viene informata.",
     "contact_requests_error": "Impossibile leggere le tue richieste. {why}",
     "files_pick_hint": "Scegli un file da allegare, o aggiungine prima uno.",

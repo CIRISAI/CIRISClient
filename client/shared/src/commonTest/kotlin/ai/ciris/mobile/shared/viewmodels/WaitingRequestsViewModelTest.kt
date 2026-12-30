@@ -31,13 +31,13 @@ class WaitingRequestsViewModelTest {
 
     private fun asks(id: String, at: String = "2026-12-26T10:00:00Z", label: String? = null) = ContactRequest(grantAttestationId = id, requesterKeyId = "k-$id", requesterLabel = label, requestedAt = at)
 
-    private class Node(var requests: List<ContactRequest> = emptyList(), var ignored: List<ContactRequest> = emptyList(), var unproven: List<InboxInvite> = emptyList()) : ContactRequestsApi {
+    private class Node(var requests: List<ContactRequest> = emptyList(), var ignored: List<ContactRequest> = emptyList(), var unproven: List<InboxInvite> = emptyList(), var total: Int? = null) : ContactRequestsApi {
         var no: Exception? = null
         var gate: CompletableDeferred<Unit>? = null
         var reads = 0
         override suspend fun list(nodeUrl: String): ContactRequestList {
             reads++; no?.let { throw it }
-            val listed = ContactRequestList(requests, requests.size, ignored)
+            val listed = ContactRequestList(requests, total ?: requests.size, ignored)
             gate?.await()
             return listed
         }
@@ -87,6 +87,35 @@ class WaitingRequestsViewModelTest {
         assertEquals(2, on.shown.size)
         assertTrue(on.shown.all { it.startsWith(WaitingRequestsViewModel.NOTIFICATION_ID) }, "one place for all of them")
         assertTrue(on.shown.none { "Cleo" in it }, "a stranger's name on a locked screen: ${on.shown}")
+    }
+
+    /** Eric, 2026-12-30: requests are "the one surface for spam", so "no freezing just a number". */
+    @Test
+    fun aFloodIsOneNumberAndOneNotificationUntilThePersonHasLooked() = runTest {
+        fun flood(from: Int, n: Int) = (from until from + n).map { asks("s$it", at = "2026-12-27T10:${(it / 60 % 60).toString().padStart(2, '0')}:${(it % 60).toString().padStart(2, '0')}Z") }
+        val node = Node(flood(0, 1_000), total = 400_000); val on = Device()
+        val vm = app(node, on); vm.start()
+        assertEquals(400_000, vm.count.value, "the device's number")
+        assertEquals(ContactRequestsViewModel.KEEP, vm.waiting.value.size, "what is kept has an upper bound")
+        assertEquals(1, on.shown.size, "${on.shown}")
+        repeat(5) { round -> node.requests = flood(1_000 * (round + 1), 1_000); node.total = 400_000 + 1_000 * (round + 1); ticks.send(Unit) }
+        assertEquals(405_000, vm.count.value)
+        assertEquals(1, on.shown.size, "more of them while the notification stands: not sent again")
+        assertTrue(on.told.load().size <= 300 + ContactRequestsViewModel.KEEP, "what is remembered as told has an upper bound: ${on.told.load().size}")
+        on.front = true; ticks.send(Unit)
+        on.front = false; node.requests = flood(9_000, 10); ticks.send(Unit)
+        assertEquals(2, on.shown.size, "the person has looked since, so what comes after that is told once more")
+    }
+
+    @Test
+    fun oneThenSeveralIsSaidOnceMoreAndThenNoMore() = runTest {
+        val node = Node(listOf(asks("a"))); val on = Device()
+        app(node, on).start()
+        node.requests += asks("b", at = "2026-12-26T11:00:00Z"); ticks.send(Unit)
+        assertEquals(2, on.shown.size, "it said one, and now says several: ${on.shown}")
+        node.requests += asks("c", at = "2026-12-26T12:00:00Z"); ticks.send(Unit)
+        node.requests += asks("d", at = "2026-12-26T13:00:00Z"); ticks.send(Unit)
+        assertEquals(2, on.shown.size, "several is several: ${on.shown}")
     }
 
     @Test

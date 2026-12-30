@@ -1447,6 +1447,8 @@
     "contact_requests_unignored_notice": "ਤੁਹਾਡੀਆਂ ਬੇਨਤੀਆਂ ਵਿੱਚ ਵਾਪਸ।",
     "contact_requests_ignored_show": "ਅਣਡਿੱਠ ਕੀਤੇ ({count})",
     "contact_requests_ignored_hide": "ਅਣਡਿੱਠ ਕੀਤੇ ਲੁਕਾਓ",
+    "contact_requests_many": "ਜੁੜਨਾ ਚਾਹੁੰਦੇ ਹਨ: {count}। ਇੱਥੇ ਦਿਖਾਏ ਗਏ: ਸਭ ਤੋਂ ਨਵੇਂ {shown}।",
+    "contact_requests_more": "ਹੋਰ ਦਿਖਾਓ",
     "contact_requests_ignored_secondary": "ਅਣਡਿੱਠ ਕੀਤਾ ਗਿਆ। ਉਹਨਾਂ ਨੂੰ ਨਹੀਂ ਦੱਸਿਆ ਜਾਂਦਾ।",
     "contact_requests_error": "ਤੁਹਾਡੀਆਂ ਬੇਨਤੀਆਂ ਪੜ੍ਹੀਆਂ ਨਹੀਂ ਜਾ ਸਕੀਆਂ। {why}",
     "final_genesis_amend_title": "ਭਰੋਸਾ ਰੂਟ ਨੂੰ ਮੁੜ-ਸਕ੍ਰਬ ਕਰੋ",

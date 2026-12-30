@@ -1614,6 +1614,8 @@
     "contact_requests_unignored_notice": "Ó padà sínú àwọn ìbéèrè rẹ.",
     "contact_requests_ignored_show": "Àwọn tí a fojú fo ({count})",
     "contact_requests_ignored_hide": "Fi àwọn tí a fojú fo pamọ́",
+    "contact_requests_many": "Àwọn tó fẹ́ sopọ̀: {count}. Ohun tí a fihàn níbí: {shown} tuntun jù lọ.",
+    "contact_requests_more": "Fi púpọ̀ sí i hàn",
     "contact_requests_ignored_secondary": "A ti fojú fo. A kò sọ fún wọn.",
     "contact_requests_error": "A kò lè ka àwọn ìbéèrè rẹ. {why}",
     "final_genesis_amend_title": "Tún-scrub gbòngbò ìgbẹ́kẹ̀lé náà",

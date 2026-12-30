@@ -1731,6 +1731,8 @@
     "contact_requests_unignored_notice": "De retour dans vos demandes.",
     "contact_requests_ignored_show": "Ignorés ({count})",
     "contact_requests_ignored_hide": "Masquer les ignorés",
+    "contact_requests_many": "Souhaitent se connecter : {count}. Affichées ici : les {shown} plus récentes.",
+    "contact_requests_more": "Afficher plus",
     "contact_requests_ignored_secondary": "Ignorée. Cette personne n'en est pas informée.",
     "contact_requests_error": "Impossible de lire vos demandes. {why}",
     "final_genesis_amend_title": "Relancer le scrub de la racine de confiance",

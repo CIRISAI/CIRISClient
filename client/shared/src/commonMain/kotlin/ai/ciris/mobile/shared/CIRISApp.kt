@@ -6240,6 +6240,7 @@ private fun CIRISAppSession(
             }
             // What waits for an answer (CSD-149 section 2.5). A page that shows the things themselves has no line about them.
             val waitingRequests by waitingRequestsViewModel.waiting.collectAsState()
+            val waitingCount by waitingRequestsViewModel.count.collectAsState()
             val requestsAway by waitingRequestsViewModel.putAway.ids.collectAsState()
             val requestsToSay = if (currentScreen == Screen.Contacts && contactsPickerSourceScreen == null) emptyList()
                 else requestsAway?.let { away -> waitingRequests.filter { it.id !in away } }.orEmpty()
@@ -6292,7 +6293,7 @@ private fun CIRISAppSession(
                             resume = { agent -> apiClient.resumeOwnerStop(agent) },
                         )
                     },
-                    counts = mapOf(ShellDestination.PEOPLE to waitingRequests.size, ShellDestination.MORE to (if (hasAgentNow) pendingApprovalIds.size else 0)),
+                    counts = mapOf(ShellDestination.PEOPLE to waitingCount, ShellDestination.MORE to (if (hasAgentNow) pendingApprovalIds.size else 0)),
                     // CSD-149 section 2.5: a contact request before a decision, each until it is answered, seen or put away.
                     waiting = {
                         ai.ciris.mobile.shared.ui.shell.WaitingLine(
