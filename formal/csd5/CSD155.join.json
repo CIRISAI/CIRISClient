@@ -1,0 +1,415 @@
+{
+ "_meta": {
+  "generated_by": "packaging/check_csd5.py --write-tla",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "format": 1
+ },
+ "card": "CSD-155",
+ "surface": "notifications",
+ "registry_draft": 7,
+ "distinct_states": 465,
+ "context": [],
+ "locals": {
+  "write_result": {
+   "type": "enum",
+   "values": [
+    "none",
+    "refused",
+    "not_known"
+   ],
+   "lives_while": null
+  }
+ },
+ "reads": {
+  "settings": {
+   "of": [],
+   "carries": {
+    "kind": {
+     "type": "enum",
+     "values": [
+      "served",
+      "refused",
+      "not_served"
+     ],
+     "keyed_on": "reason_id"
+    },
+    "shown": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "quiet": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "by_hand": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "messages_sound": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "calls_ring": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "repeat": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [
+    "settings.kind = served or (not settings.shown and not settings.quiet and not settings.by_hand and not settings.messages_sound and not settings.calls_ring and not settings.repeat)"
+   ],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/self/notifications"
+   }
+  }
+ },
+ "previews": {},
+ "defs": {
+  "served": "settings = ok and settings.kind = served",
+  "showing": "settings = ok and settings.kind = served and settings.shown",
+  "saving": "save = pending"
+ },
+ "writes": {
+  "save": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "turn_on",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_turn_on"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "served and not settings.shown",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "turn_off",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_turn_off"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "set_messages",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_set_messages.<mode>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing",
+     "enabled": "not saving",
+     "per": "mode"
+    },
+    {
+     "id": "set_message_sound",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_set_message_sound.<sound>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and settings.messages_sound",
+     "enabled": "not saving",
+     "per": "sound"
+    },
+    {
+     "id": "set_calls",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_set_calls.<mode>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing",
+     "enabled": "not saving",
+     "per": "mode"
+    },
+    {
+     "id": "set_ring",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_set_ring.<sound>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and settings.calls_ring",
+     "enabled": "not saving",
+     "per": "sound"
+    },
+    {
+     "id": "set_requests",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_set_requests.<mode>"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing",
+     "enabled": "not saving",
+     "per": "mode"
+    },
+    {
+     "id": "quiet_hour",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_quiet_hour"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and not settings.by_hand",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "quiet_morning",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_quiet_morning"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and not settings.by_hand",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "quiet_on",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_quiet_on"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and not settings.by_hand",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "quiet_end",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_quiet_end"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and settings.by_hand",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "repeat_calls_turn_on",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_repeat_calls_turn_on"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and not settings.repeat",
+     "enabled": "not saving",
+     "per": null
+    },
+    {
+     "id": "repeat_calls_turn_off",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_notifications_repeat_calls_turn_off"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "showing and settings.repeat",
+     "enabled": "not saving",
+     "per": null
+    }
+   ],
+   "observed_by": "settings",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/self/notifications"
+   },
+   "in_flight": true
+  }
+ },
+ "drawn": [
+  {
+   "id": "page",
+   "primitive": "CardShell",
+   "bound_to": null,
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "card_notifications_page"
+   }
+  },
+  {
+   "id": "settings",
+   "primitive": "StateBlock",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": null,
+   "tags": {
+    "root": "state_notifications_settings",
+    "idle": "state_notifications_settings__idle",
+    "loading": "state_notifications_settings__loading",
+    "error": "state_notifications_settings__error",
+    "refused": "state_notifications_settings__refused",
+    "not_on_this_node": "state_notifications_settings__not_on_this_node",
+    "populated": "state_notifications_settings__populated"
+   },
+   "states": {
+    "idle": "settings = idle",
+    "loading": "settings = pending",
+    "error": "settings = failed",
+    "refused": "settings = ok and settings.kind = refused",
+    "not_on_this_node": "settings = ok and settings.kind = not_served",
+    "populated": "served"
+   }
+  },
+  {
+   "id": "nothing_shown",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "served and not settings.shown",
+   "tags": {
+    "root": "txt_notifications_nothing_shown"
+   }
+  },
+  {
+   "id": "messages",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing",
+   "tags": {
+    "root": "txt_notifications_messages"
+   }
+  },
+  {
+   "id": "message_sound",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing and settings.messages_sound",
+   "tags": {
+    "root": "txt_notifications_message_sound"
+   }
+  },
+  {
+   "id": "calls",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing",
+   "tags": {
+    "root": "txt_notifications_calls"
+   }
+  },
+  {
+   "id": "ring",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing and settings.calls_ring",
+   "tags": {
+    "root": "txt_notifications_ring"
+   }
+  },
+  {
+   "id": "requests",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing",
+   "tags": {
+    "root": "txt_notifications_requests"
+   }
+  },
+  {
+   "id": "quiet_now",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "settings"
+   },
+   "per": null,
+   "present": "showing and (settings.quiet or settings.by_hand)",
+   "tags": {
+    "root": "txt_notifications_quiet_now"
+   }
+  },
+  {
+   "id": "closed",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "showing",
+   "tags": {
+    "root": "txt_notifications_closed"
+   }
+  },
+  {
+   "id": "saving",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and saving",
+   "tags": {
+    "root": "txt_notifications_saving"
+   }
+  },
+  {
+   "id": "not_saved",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and write_result = refused and not saving",
+   "tags": {
+    "root": "txt_notifications_not_saved"
+   }
+  },
+  {
+   "id": "not_known",
+   "primitive": "FieldRow",
+   "bound_to": null,
+   "per": null,
+   "present": "served and write_result = not_known and not saving",
+   "tags": {
+    "root": "txt_notifications_not_known"
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "03420fe6bda9c94677adb5f4c2ce69cbd8f265a4",
+  "commit": "8715966c74e7ba789075c19fa6bf50d070c1216b",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -102,17 +102,17 @@
   "cards": 109,
   "stages": {
    "envisioned": 9,
-   "sketched": 20,
-   "building": 74,
+   "sketched": 19,
+   "building": 75,
    "testable": 6,
    "verified": 0,
    "shipped": 0
   },
-  "model_checked": 88,
-  "model_draft": 21,
-  "cases": 1977,
-  "cases_tested": 1424,
-  "gaps": 235,
+  "model_checked": 89,
+  "model_draft": 20,
+  "cases": 1987,
+  "cases_tested": 1434,
+  "gaps": 242,
   "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
@@ -4790,18 +4790,65 @@
    "id": "CSD-155",
    "title": "Notifications (what makes a sound on this device, for whom, and when it stays quiet)",
    "file": "FSD/CSD/CSD-155-notifications.md",
-   "group": "unplaced",
-   "where": "no screen of its own yet",
-   "stage": "sketched",
+   "group": "me",
+   "where": "Me › notifications",
+   "stage": "building",
    "model": {
-    "kind": "draft"
+    "kind": "checked",
+    "states": 465,
+    "parts": 0
    },
-   "cases": null,
+   "cases": {
+    "total": 10,
+    "tested": 10
+   },
    "gaps": [
     {
-     "id": "notifications-settings-not-built",
-     "card": "Me › Notifications: this device's notification settings read from the device and each change saved to it; the same for one person and for one chat; and the app doing what the device says (`tell`) for a ring, a message and a contact request (the draft's read `settings` and write `save`)",
-     "code": "no screen draws this card and no client call reads or writes the settings. No released node serves them: GET and PUT /v1/self/notifications, `tell` on a ring and the stream GET /v1/self/notifications/events are CIRISServer's draft FSD/NOTIFICATIONS.md on branch feat/notifications, where only the rule is written. Today a ring always sounds (calls/RingAlerts.kt), a new message and a contact request make no notification at all, and what CIRISClient#676 lists is partly still open. So the read `settings` is `via: none` and carries `kind = not_served`",
+     "id": "notifications-not-served-by-a-release",
+     "card": "a device serves its notification settings (the read `settings`, `settings.kind = served`), and names `self:notifications` among its features",
+     "code": "no released node does: on CIRISServer 0.7.11 and older the feature word is absent, the entry under Me is not drawn, and the read `settings` carries `kind = not_served`. The page was run against CIRISServer `feat/notifications` @ e4c218e24 on a scratch node, and no flow drives it on a released one",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-own-settings-not-built",
+     "card": "the same settings for one person, from that person's page on People (CSD-005), and for one chat, from the chat's menu (CSD-091), each with \"Like everything else\"; mute; \"Always gets through\"; and on the general page the list of people and chats with settings of their own",
+     "code": "the page draws none of them and neither door exists. The document's `people` and `rooms` are kept as they were read and sent back with every change (NotificationSettings), so nothing set elsewhere is lost",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-quiet-times-not-built",
+     "card": "Do not disturb in CIRIS at set times: one row per span with its days, from and to, on this device's clock, added, changed and removed",
+     "code": "the page says that do not disturb is on now by its set times (`txt_notifications_quiet_now`) and offers no way to set them. The view model sends the times with this device's zone (`changeTimes`), and no control calls it",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-system-permission-not-drawn",
+     "card": "beside the switch, on a phone: what the phone itself allows, with the button that asks or the way to the system's settings",
+     "code": "the page draws the switch as the device holds it and says nothing of the phone's own permission, so on a phone that refuses notifications the switch reads on",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-vibration-not-built",
+     "card": "\"Vibrate\" for messages and for calls on a device that can, and the sound `none` for vibration only",
+     "code": "no control sets `vibrate`, `none` is not offered, and no platform vibrates on `tell.vibrate` (calls/Tell.kt reads it)",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-ring-on-phones-is-one-sound",
+     "card": "a ring plays the sound the device names in `tell.sound`, on every platform",
+     "code": "the desktop does (RingAlerts.desktop.kt). An iPhone and an Android phone play today's one ring whatever is named: their players do not take a sound, so the choice is saved and heard on a computer only",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-messages-and-requests-not-told",
+     "card": "a new message, a contact request and an invitation are shown and sounded as the device says (`tell` on GET /v1/self/notifications/events)",
+     "code": "the client does not read the stream: a ring does what the device says, and a new message or a request makes no notification at all, whatever the page is set to",
+     "issue": "CIRISClient#759"
+    },
+    {
+     "id": "notifications-closed-phone-not-woken",
+     "card": "\"Also when CIRIS is closed\": a closed phone is woken with \"Something new in CIRIS\" (step 2), with the switch `push.on` and what it tells whom",
+     "code": "the page says that a closed phone is not told (`txt_notifications_closed`) and the client registers no push token",
      "issue": "CIRISClient#759"
     }
    ],

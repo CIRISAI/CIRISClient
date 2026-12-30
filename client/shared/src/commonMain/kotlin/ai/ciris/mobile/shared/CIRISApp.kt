@@ -126,6 +126,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.datetime.offsetAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1615,6 +1616,16 @@ private fun CIRISAppSession(
     }
     val consentObjectsViewModel: ConsentObjectsViewModel = viewModel {
         ConsentObjectsViewModel(apiClient)
+    }
+    // Notifications on this device (CSD-155): the settings the device keeps, read and saved at this device's own node.
+    val notificationSettingsViewModel: ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel = viewModel {
+        ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel(
+            ai.ciris.mobile.shared.api.ClientNotificationsApi(apiClient),
+            nodeUrl = { apiClient.baseUrl },
+            utcOffsetMin = {
+                kotlinx.datetime.TimeZone.currentSystemDefault().offsetAt(kotlinx.datetime.Clock.System.now()).totalSeconds / 60
+            },
+        )
     }
     val delegationsViewModel: ai.ciris.mobile.shared.viewmodels.DelegationsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.DelegationsViewModel(apiClient, edition = { capsNow.value.edition })
@@ -4065,6 +4076,11 @@ private fun CIRISAppSession(
                     )
                 }
             }
+            Screen.Notifications -> {
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    NotificationsPage(notificationSettingsViewModel)
+                }
+            }
             Screen.MyDevices -> {
                 ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
                     ai.ciris.mobile.shared.ui.screens.MyDevicesScreen(
@@ -4222,6 +4238,7 @@ private fun CIRISAppSession(
                     entry = ShellEntry.byId(ShellDestination.ME, (currentScreen as Screen.MePage).entry),
                     hasAgent = clientMode?.isAgent ?: false,
                     onOpen = { target -> currentScreen = target },
+                    serves = { word -> capsNow.value.hasFeature(word) },
                     blockedPeople = {
                         ai.ciris.mobile.shared.ui.components.BlockedPeopleCard()
                         ai.ciris.mobile.shared.ui.components.WaysToSignInCard(
@@ -6981,6 +6998,8 @@ internal sealed class Screen {
     object ManageNodes : Screen()
     // My devices (CSD-133): the owned nodes that run no agent, each with its release.
     object MyDevices : Screen()
+    // Notifications (CSD-155): what CIRIS on this device may interrupt its person with.
+    object Notifications : Screen()
 
     /** Another node the person owns, as a relayed snapshot (CSD-133). */
     data class RemoteNode(val keyId: String, val label: String?) : Screen()
@@ -7210,6 +7229,7 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.Delegations -> ai.ciris.mobile.shared.ui.nav.NavSurface.Delegations
     Screen.IdentityManagement -> ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement
     Screen.MyDevices -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
+    Screen.Notifications -> ai.ciris.mobile.shared.ui.nav.NavSurface.Notifications
     is Screen.RemoteNode -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.OwnedAgents -> ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents
     Screen.Accord -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
@@ -7282,6 +7302,7 @@ internal fun surfaceToScreen(s: ai.ciris.mobile.shared.ui.nav.NavSurface): Scree
     ai.ciris.mobile.shared.ui.nav.NavSurface.NodeSelf -> Screen.NodeSelfStanding // CSD-045
     ai.ciris.mobile.shared.ui.nav.NavSurface.Nodes -> Screen.ManageNodes
     ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices -> Screen.MyDevices
+    ai.ciris.mobile.shared.ui.nav.NavSurface.Notifications -> Screen.Notifications
     ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents -> Screen.OwnedAgents
     ai.ciris.mobile.shared.ui.nav.NavSurface.ManageConsent -> Screen.ManageConsent
     ai.ciris.mobile.shared.ui.nav.NavSurface.Contacts -> Screen.Contacts
@@ -7491,4 +7512,15 @@ private fun VersionMismatchBanner(
             )
         }
     }
+}
+
+/**
+ * The notifications page (CSD-155) with the device's own player, so a sound is heard when it is chosen. A function of
+ * its own: the screen switch holds a call and nothing more (the method-size budget, CIRISClient#535).
+ */
+@Composable
+private fun NotificationsPage(viewModel: ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel) {
+    val scope = rememberCoroutineScope()
+    val player = remember { ai.ciris.mobile.shared.calls.platformRingSound(scope) }
+    ai.ciris.mobile.shared.ui.screens.NotificationsScreen(viewModel = viewModel, preview = player)
 }

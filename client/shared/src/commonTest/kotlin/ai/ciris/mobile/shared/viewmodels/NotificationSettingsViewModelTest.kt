@@ -40,7 +40,7 @@ private class Device(start: String = """{"v": 1, "revision": 1, "on": true}""") 
         writes += settings
         writeGate?.await()
         writeError?.let { throw it }
-        if (settings.revision != kept.revision) throw NodeRefusal("notifications.revision_stale", "Another window changed these settings.", 409, body = """{"reason_id": "notifications.revision_stale", "settings": ${kept.doc}, "dnd_on": $quiet}""")
+        if (settings.revision != kept.revision) throw NodeRefusal("notifications.changed_meanwhile", "Another window changed these settings.", 409, body = """{"reason_id": "notifications.changed_meanwhile", "settings": ${kept.doc}, "dnd_on": $quiet}""")
         kept = NotificationSettings(kotlinx.serialization.json.JsonObject(settings.doc + ("revision" to JsonPrimitive(kept.revision + 1))))
         return NotificationSettingsAnswer(kept, quiet)
     }
@@ -111,7 +111,7 @@ class NotificationSettingsViewModelTest {
         device.kept = NotificationSettings(Json.parseToJsonElement("""{"v": 1, "revision": 9, "on": true, "calls": {"sound": "bell"}}""").jsonObject)
         vm.change { it.withOn(false) }
         assertEquals(NotificationsWrite.REFUSED, vm.result.value)
-        assertEquals("notifications.revision_stale", vm.refusal.value?.reasonId)
+        assertEquals("notifications.changed_meanwhile", vm.refusal.value?.reasonId)
         assertEquals(9, vm.settings().revision); assertEquals("bell", vm.settings().calls.sound); assertTrue(vm.settings().on)
         assertEquals(1, device.reads, "the refusal carried the present settings")
         // The next change is made on those, and goes through.

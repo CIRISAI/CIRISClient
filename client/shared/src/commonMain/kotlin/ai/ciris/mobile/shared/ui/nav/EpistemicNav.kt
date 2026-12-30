@@ -224,6 +224,13 @@ sealed class NavSurface(
     object MyDevices : NavSurface("my-devices", "My devices", CIRISIcons.identity,
         labelKey = "nav.surface.my_devices")
 
+    /**
+     * Notifications (CSD-155): what CIRIS on this device may interrupt its person with. A row under Me only on a device
+     * that names `self:notifications` among its features ([ai.ciris.mobile.shared.ShellEntry.feature]).
+     */
+    object Notifications : NavSurface("notifications", "Notifications", CIRISIcons.info,
+        labelKey = "nav.surface.notifications")
+
     /** Agents you own (CSD-132): the owned nodes that run an agent. */
     object OwnedAgents : NavSurface("owned-agents", "Agents you own", CIRISIcons.identity,
         labelKey = "nav.surface.owned_agents")

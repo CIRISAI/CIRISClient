@@ -1,12 +1,13 @@
 # CSD-155 — Notifications (what makes a sound on this device, for whom, and when it stays quiet)
 
-**CSD**: CSD-155 · **Standard**: CSD/3 (`CSD.md`); a CSD5 draft in §2.1, walked by `check_csd5_drafts.py` · **Origin**: the owner's order of 2026-12-30, given in the CIRISServer session and passed on: "align on a notifications setting screen and build it out"; CIRISClient#759
+**CSD**: CSD-155 · **Standard**: CSD/5 (`FSD/CSD5.md`) · **Origin**: the owner's order of 2026-12-30, given in the CIRISServer session and passed on: "align on a notifications setting screen and build it out"; CIRISClient#759
 **Reads with**: CSD-134 (Calls: the ring this page sets the sound of), CSD-091 (a chat, whose menu opens this page for that chat), CSD-005 (People, where a contact request stands and a person's page opens this page for that person), CSD-152 (blocking, which comes before every setting here), CSD-150 (the switch this page's switches copy), CSD-149 (the shell, which places the page), and CIRISServer `FSD/NOTIFICATIONS.md`
-**Sources read**: CIRISServer `feat/notifications` @ `941af18dc` (`FSD/NOTIFICATIONS.md`, a draft: sections 1 to 3 and 6 to 8; nothing of it is served); this repo at v0.8.2 (`calls/RingAlerts.kt`, `calls/RingAlerts.android.kt`, `platform/ScheduledTaskNotifications*.kt`, `platform/NotificationTaps.ios.kt`, `iosApp/Info.plist`, `iosApp/iosApp.entitlements`, `androidApp/src/main/AndroidManifest.xml`)
-**Flow**: unwritten. No screen draws this card, the client makes none of its calls, and no node serves them (§3)
+**Sources read**: CIRISServer `feat/notifications` @ `e4c218e24` (`FSD/NOTIFICATIONS.md` and `src/notifications.rs`: the two routes, the rule and `tell` are served by that build and by no release); this repo at v0.8.2 (`calls/RingAlerts.kt`, `calls/RingAlerts.android.kt`, `platform/ScheduledTaskNotifications*.kt`, `platform/NotificationTaps.ios.kt`, `iosApp/Info.plist`, `iosApp/iosApp.entitlements`, `androidApp/src/main/AndroidManifest.xml`)
+**Placed**: Me › Notifications, an entry of its own (CSD-149 §2.7, §2.11), drawn only on a device that names `self:notifications` among its features
+**Flow**: none yet: no released node serves the settings (§5)
 
 ```yaml csd:stage
-stage: sketched
+stage: building
 owner: CIRISClient
 ```
 
@@ -54,42 +55,47 @@ the app closed (CIRISClient#458). The page says which of these this device has.
 
 ## 2. Surface (what)
 
-No `csd:surface` block yet (CSD-108's, CSD-144's and CSD-151's precedent). The page
-belongs under **Me › Notifications**, a row of its own. CSD-149 leaves a card with no
-screen to place itself (CSD-149 §2.7, "A card with no screen yet"), so the placement
-is **OPEN (the client lead, in CSD-149's map)**.
-
-```yaml
-# csd:surface once the screen is declared in CIRISApp.kt
+```yaml csd:surface
 surface: notifications
 screen: Notifications
 ```
+
+`nav_map` derives `destination_me -> nav_me_notifications`, the entry's one card
+(CSD-149 §2.7: Me › notifications). The entry is drawn where the device names
+`self:notifications` among the features of `GET /v1/federation/conformance`
+(`ShellEntry.feature`), and nowhere by a version.
 
 **Three doors, one page.** The general page is under Me. The same settings for one
 person open from that person's page on People (CSD-005), and for one chat from the
 chat's menu (CSD-091): there every row has one more choice, "Like everything else",
 and that is how a setting is taken away again. Those two doors are rows on their own
-cards, added when this page is built (§6, 5).
+cards, not built yet (gap `notifications-own-settings-not-built`; §6, 5).
 
 **The person's words.** "This device", never node. Calls "ring"; messages "make a
 sound". "Do not disturb" is the phone's word too, so the page always says "in CIRIS"
 where it means its own and names the phone's own setting where it means that.
 
-**What is on the general page, top to bottom.**
+**What is on the general page, top to bottom.** "Built" is what `NotificationsScreen.kt`
+draws today; each row that is not has its gap in §2.1.
 
-| Row | What it sets | Field of the device's document |
-|---|---|---|
-| Notifications on this device | everything, on or off. Off: nothing is shown outside CIRIS, whoever and whatever else is set | `on` (a document without it counts as on) |
-| what the phone allows | beside the switch, while the phone has not been asked or says no: a sentence, and the button that asks or the way to the system's settings. The switch is on unless turned off, so without this line it would say "on" on a phone that shows nothing | the system, not the document |
-| Messages | ring or sound / silent / off; which sound; vibration | `messages` |
-| Calls | ring / silent / off; which ring; vibration | `calls` |
-| Requests from people you don't know yet, and invitations to a room | shown with a sound / shown silently / not shown | `requests` (silent unless set) |
-| Do not disturb in CIRIS, now | for an hour, until tomorrow morning, until I turn it off | `dnd.now` |
-| Do not disturb in CIRIS, at set times | days, from, to | `dnd.schedule`, `dnd.utc_offset_min` |
-| Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` |
-| People who always get through | a list | `people.<person>.always` |
-| People and chats with settings of their own | a list; each opens that person's or chat's page | `people`, `rooms` |
-| Also when CIRIS is closed | on or off, with who learns what (step 2); until then a sentence that a closed phone is not woken | `push.on` |
+| Row | What it sets | Field of the device's document | Built |
+|---|---|---|---|
+| Notifications on this device | everything, on or off. Off: nothing is shown outside CIRIS, whoever and whatever else is set | `on` (a document without it counts as on) | yes |
+| what the phone allows | beside the switch, while the phone has not been asked or says no: a sentence, and the button that asks or the way to the system's settings. The switch is on unless turned off, so without this line it would say "on" on a phone that shows nothing | the system, not the document | no |
+| Messages | with a sound / silent / off; which sound, heard when it is chosen | `messages.mode`, `messages.sound` | yes; vibration no |
+| Calls | ring / silent / off; which ring, heard when it is chosen | `calls.mode`, `calls.sound` | yes; vibration no |
+| Requests from people you don't know yet, and invitations to a chat | with a sound / silent / off | `requests.mode` (silent unless set) | yes |
+| Do not disturb in CIRIS, now | for an hour, until tomorrow morning (07:00 on this device's clock), until I turn it off; while it is on, until when, and the way to end the one begun by hand | `dnd.now` | yes |
+| Do not disturb in CIRIS, at set times | days, from, to | `dnd.schedule`, `dnd.utc_offset_min` | no; that it is on now by its times is said |
+| Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` | yes |
+| People who always get through | a list | `people.<person>.always` | no |
+| People and chats with settings of their own | a list; each opens that person's or chat's page | `people`, `rooms` | no |
+| Also when CIRIS is closed | on or off, with who learns what (step 2); until then a sentence that a closed phone is not woken | `push.on` | the sentence |
+
+**What the page keeps of a document it does not draw.** A change replaces one member
+and sends the rest as it was read (`NotificationSettings`), so a person's own
+settings made elsewhere, the times of day and a member a newer device added all
+survive a press on this page.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -99,19 +105,19 @@ fields:
     type: bool
     example: "true"
     renders: "the switch 'Notifications on this device', the first field of the document this device keeps (GET /v1/self/notifications). The document is no row: it lies in the device's sealed store and goes nowhere else"
-    tag: "proposed:btn_notifications_turn_on"
+    tag: "btn_notifications_turn_on"
   - ceg: x_private:notifications_mode
     use: display-only
     type: "enum[sound,silent,off]"
     example: "silent"
-    renders: "for messages, for calls and for requests one choice each: with its sound (a call: 'Ring'), 'Silent' (shown, no sound, no vibration), 'Off' (nothing shown outside CIRIS; the chat still has it)"
-    tag: "proposed:opt_notifications_mode.<what>.<mode>"
+    renders: "for messages, for calls and for requests three answers each, the held one marked (`txt_notifications_messages`, `txt_notifications_calls`, `txt_notifications_requests`) and each other one a press (`btn_notifications_set_calls.<mode>`): with its sound (a call: 'Ring'), 'Silent' (shown, without a sound), 'Off' (nothing shown outside CIRIS; the chat still has it)"
+    tag: "txt_notifications_messages"
   - ceg: x_private:notifications_sound
     use: display-only
     type: string
     example: "default"
-    renders: "the sound's name from the list every app carries, with a way to hear it; 'none' is vibration only. A name this app does not know plays the first of the list and is shown as that"
-    tag: "proposed:opt_notifications_sound.<what>.<sound>"
+    renders: "the ring's name and the message sound's name (`txt_notifications_ring`, `txt_notifications_message_sound`) from the list every app carries, drawn while that mode makes a sound; a press on another (`btn_notifications_set_ring.<sound>`) plays it once and saves it. A name this app does not know plays the first of the list and is shown as that. 'none', vibration only, is not offered until vibration is (gap `notifications-vibration-not-built`)"
+    tag: "txt_notifications_ring"
   - ceg: x_private:notifications_vibrate
     use: display-only
     type: bool
@@ -122,24 +128,24 @@ fields:
     use: display-only
     type: "enum[off,until,until_turned_off]"
     example: "until"
-    renders: "'Do not disturb in CIRIS is on until 07:00' or '... until you turn it off', with the way to end it; three ways to begin it while it is off"
-    tag: "proposed:txt_notifications_dnd_now"
+    renders: "'Do not disturb in CIRIS is on until 07:00', '... until you turn it off', or '... is on now, by its set times'; the way to end the one begun by hand, and three ways to begin it while none is"
+    tag: "txt_notifications_quiet_now"
   - ceg: x_private:notifications_dnd_schedule
     use: display-only
-    type: unconfirmed
-    example: "every day, 22:00 to 07:00, on this device's clock"
+    type: "list[string]"
+    example: "days 0-6, from 22:00, to 07:00"
     renders: "one row per span: its days, from and to, on this device's clock. A span that ends before it begins ends the next day, and the row says 'the next day'"
-    tag: "proposed:row_notifications_dnd_span.<n>"
+    tag: "proposed:row_notifications_quiet_span.<n>"
   - ceg: x_private:notifications_repeat_calls
     use: display-only
     type: bool
     example: "true"
     renders: "'Somebody who calls again within 3 minutes gets through', with the sentence that a person you silenced does not"
-    tag: "proposed:btn_notifications_repeat_calls"
+    tag: "btn_notifications_repeat_calls_turn_off"
   - ceg: x_private:notifications_own
     use: display-only
-    type: unconfirmed
-    example: "a person or a chat with a setting of its own"
+    type: "list[string]"
+    example: "the keys of `people` and of `rooms`"
     renders: "one row per person and per chat that has a setting of its own: the name, and what differs in a few words ('Silent', 'Muted until 18:00', 'Always gets through'). A press opens that person's or chat's page"
     tag: "proposed:row_notifications_own.<who>"
   - ceg: x_private:notifications_mute
@@ -159,31 +165,29 @@ fields:
     type: "enum[allowed,refused,not_asked]"
     example: "refused"
     renders: "beside the switch, on a phone: the switch says what this device holds (on, unless turned off), and this line says what the phone allows. Not asked yet: 'This phone hasn't been asked yet', with the button that asks. Refused: 'This phone's settings don't let CIRIS show notifications', with a way to those settings. Read from the system, never from the device's document"
-    tag: "proposed:txt_notifications_system_off"
+    tag: "proposed:txt_notifications_system"
   - ceg: x_private:notifications_closed
     use: display-only
     type: "enum[not_woken,woken]"
     example: "not_woken"
-    renders: "until this device can be woken (step 2): 'While CIRIS is closed, this device is not told of anything new.' On an iPhone in step 1 also: 'CIRIS has to be open.'"
-    tag: "proposed:txt_notifications_closed"
+    renders: "until this device can be woken (step 2): 'While CIRIS is closed, nothing new is shown or heard on this device.' On an iPhone in step 1 also: 'On an iPhone, CIRIS has to be open on the screen.'"
+    tag: "txt_notifications_closed"
 ```
 
 ```yaml csd:states
-populated: {tag: "proposed:state_notifications", renders: "the rows of §2, as the device holds them"}
-empty:     {tag: "proposed:state_notifications__empty", renders: "never: a device that serves the settings always has them, a document nobody changed included"}
-loading:   {tag: "proposed:state_notifications__loading", renders: "the heading with a progress affordance and no sentence"}
-error:     {tag: "proposed:state_notifications__error", renders: "'Could not read this device's notification settings', with the way to ask again; never the rows with values the app made up"}
-refused:   {tag: "proposed:state_notifications__refused", renders: "the device's own words: it answered, and said no by a reason id (not the owner, no session)"}
-not_on_this_node: {tag: "proposed:state_notifications__not_on_this_node", renders: "the row under Me is not drawn at all: a device that does not name `self:notifications` among its features has no such page. Reached anyway, 'This isn't available on this device yet.'"}
+populated: {tag: "state_notifications_settings__populated", renders: "the rows of §2, as the device holds them"}
+empty:     {tag: "state_notifications_settings", renders: "never: a device that serves the settings always has them, a document nobody changed included"}
+loading:   {tag: "state_notifications_settings__loading", renders: "the heading with a progress affordance and no sentence"}
+error:     {tag: "state_notifications_settings__error", renders: "'Couldn't read this device's notification settings.', with the way to ask again; never the rows with values the app made up"}
+refused:   {tag: "state_notifications_settings__refused", renders: "the device's own words: it answered, and said no by a reason id (not the owner, no session)"}
+not_on_this_node: {tag: "state_notifications_settings__not_on_this_node", renders: "the entry under Me is not drawn at all: a device that does not name `self:notifications` among its features has no such page. Reached anyway, 'This isn't available on this device yet.'"}
 ```
 
-### 2.1 The general page as a function of its inputs (a CSD5 draft)
+### 2.1 The general page as a function of its inputs
 
-This section writes the general page as the three CSD/5 blocks of `FSD/CSD5.md`.
-Nothing in `client/` draws it, the client makes none of its calls and no node serves
-them (the code gap below), so it cannot be gated. The blocks are under draft fences
-and `packaging/check_csd5_drafts.py` walks them. A draft has no TLA+ module and no
-cases. The blocks move into gated fences when the screen is built.
+This section writes the general page as the three CSD/5 blocks of `FSD/CSD5.md`,
+for what `NotificationsScreen.kt` draws. What the page does not draw yet is in
+the gaps below, each followed by CIRISClient#759.
 
 **Reading the blocks.**
 
@@ -194,42 +198,90 @@ cases. The blocks move into gated fences when the screen is built.
   shown outside CIRIS on this device and offers only the switch: no row below it is
   drawn as if it did something.
 * **Every row saves at once**, as one write of the whole document with the revision
-  that was read. While a save is out, every control is disabled and says "Saving".
-  Saved: the device's answer is the document, and the page draws it. Refused: the
-  page says it was not saved, with the device's words, and reads the settings again,
-  because the commonest refusal is that another window of the same person was
-  quicker (a 409 with the present document). No answer: the page says it does not
-  know whether it was saved, and reads again.
+  that was read. While a save is out no other press is taken and one line at the
+  foot of the page says "Saving". That line stays where it is while the rows move
+  under it, so what a press came to is read wherever on the page it was made. Saved: the device's answer is the document, and the page
+  draws it. Refused: the page says it was not saved, with the device's words, and
+  draws the present settings: the commonest refusal is that another window of the
+  same person was quicker, a 409 that carries them; after any other the settings
+  are read again. No answer: the page says it does not know whether it was saved,
+  and reads again. The page never draws a value the device did not send.
+* **A choice shows what the device holds.** Messages, calls and requests are three
+  answers each, and the ring and the message sound a list. The answer that is held
+  is a line of the read (`txt_notifications_calls`) and no control; each other
+  answer is an act keyed by it (`btn_notifications_set_calls.silent`). The mark
+  moves when the device's answer to the press does: the page keeps no value of its
+  own, which is why none of the five is a Choice.
 * **Do not disturb in CIRIS, now** is drawn as a sentence while it is in force, by
-  hand or by the schedule, with the way to end the one begun by hand.
-* **People and chats with settings of their own** are rows; a press leaves this page
-  for that person's or chat's.
+  hand or by its set times. Begun by hand and not run out, the page offers to end
+  it; else it offers the three ways to begin it.
 
 **Not in the model, and why.**
 
-* *The values themselves.* Which of three modes, which sound, which days: the walk
-  knows a row is there and that changing it is a write, not what was chosen.
-  `change` stands for every such press.
-* *The phone's own permission.* It is the system's question and the system's answer,
-  asked from this page and never at the first start (§6, 2). The model has no system.
-* *A person's and a chat's page.* The same rows with "Like everything else"; they
-  are modelled when the two doors are (§6, 5).
-* *"Also when CIRIS is closed".* Step 2. Until the route exists the row is one
-  sentence and no control.
+* *The values themselves.* Which of three modes, which sound: the walk knows a row
+  is there and that a press on another answer is a write, not which answer is held.
+* *Hearing a sound.* A press on a ring or a message sound plays it once on this
+  device. It is no input and no answer.
+* *The clock.* "Until 07:00" is this device's clock, and a do not disturb that has
+  run out is not drawn as on; the model has `by_hand` as the device's answer and
+  the clock.
 * *What a ring or a message then does.* That is the device's rule and CSD-134's and
   CSD-091's drawing of `tell`, not this page.
 
 ```yaml csd:code_gaps
-- id: notifications-settings-not-built
-  card: 'Me › Notifications: this device''s notification settings read from the device and each change saved to it; the same for one person and for one chat; and the app doing what the device says (`tell`) for a ring, a message and a contact request (the draft''s read `settings` and write `save`)'
-  code: 'no screen draws this card and no client call reads or writes the settings. No released node serves them: GET and PUT /v1/self/notifications, `tell` on a ring and the stream GET /v1/self/notifications/events are CIRISServer''s draft FSD/NOTIFICATIONS.md on branch feat/notifications, where only the rule is written. Today a ring always sounds (calls/RingAlerts.kt), a new message and a contact request make no notification at all, and what CIRISClient#676 lists is partly still open. So the read `settings` is `via: none` and carries `kind = not_served`'
+- id: notifications-not-served-by-a-release
+  card: 'a device serves its notification settings (the read `settings`, `settings.kind = served`), and names `self:notifications` among its features'
+  code: 'no released node does: on CIRISServer 0.7.11 and older the feature word is absent, the entry under Me is not drawn, and the read `settings` carries `kind = not_served`. The page was run against CIRISServer `feat/notifications` @ e4c218e24 on a scratch node, and no flow drives it on a released one'
+  issue: 'CIRISClient#759'
+  where: testing/flows/*.yaml
+  open_until: 'nav_me_notifications'
+  blocked_on: 'CIRISServer: a release with step 1 of FSD/NOTIFICATIONS.md'
+- id: notifications-own-settings-not-built
+  card: 'the same settings for one person, from that person''s page on People (CSD-005), and for one chat, from the chat''s menu (CSD-091), each with "Like everything else"; mute; "Always gets through"; and on the general page the list of people and chats with settings of their own'
+  code: 'the page draws none of them and neither door exists. The document''s `people` and `rooms` are kept as they were read and sent back with every change (NotificationSettings), so nothing set elsewhere is lost'
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'state_notifications'
-  blocked_on: 'CIRISServer: the two routes, `tell`, the stream, and `self:notifications` in the features (FSD/NOTIFICATIONS.md, step 1); then the screen here'
+  open_until: 'row_notifications_own'
+- id: notifications-quiet-times-not-built
+  card: 'Do not disturb in CIRIS at set times: one row per span with its days, from and to, on this device''s clock, added, changed and removed'
+  code: 'the page says that do not disturb is on now by its set times (`txt_notifications_quiet_now`) and offers no way to set them. The view model sends the times with this device''s zone (`changeTimes`), and no control calls it'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'row_notifications_quiet_span'
+- id: notifications-system-permission-not-drawn
+  card: 'beside the switch, on a phone: what the phone itself allows, with the button that asks or the way to the system''s settings'
+  code: 'the page draws the switch as the device holds it and says nothing of the phone''s own permission, so on a phone that refuses notifications the switch reads on'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'txt_notifications_system'
+- id: notifications-vibration-not-built
+  card: '"Vibrate" for messages and for calls on a device that can, and the sound `none` for vibration only'
+  code: 'no control sets `vibrate`, `none` is not offered, and no platform vibrates on `tell.vibrate` (calls/Tell.kt reads it)'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'btn_notifications_vibrate'
+- id: notifications-ring-on-phones-is-one-sound
+  card: 'a ring plays the sound the device names in `tell.sound`, on every platform'
+  code: 'the desktop does (RingAlerts.desktop.kt). An iPhone and an Android phone play today''s one ring whatever is named: their players do not take a sound, so the choice is saved and heard on a computer only'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/iosMain/kotlin/ai/ciris/mobile/shared/calls/RingAlerts.ios.kt
+  open_until: 'override fun start\(sound'
+- id: notifications-messages-and-requests-not-told
+  card: 'a new message, a contact request and an invitation are shown and sounded as the device says (`tell` on GET /v1/self/notifications/events)'
+  code: 'the client does not read the stream: a ring does what the device says, and a new message or a request makes no notification at all, whatever the page is set to'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'self/notifications/events'
+- id: notifications-closed-phone-not-woken
+  card: '"Also when CIRIS is closed": a closed phone is woken with "Something new in CIRIS" (step 2), with the switch `push.on` and what it tells whom'
+  code: 'the page says that a closed phone is not told (`txt_notifications_closed`) and the client registers no push token'
+  issue: 'CIRISClient#759'
+  where: client/shared/src/commonMain/kotlin/**/*.kt
+  open_until: 'self/notifications/push'
+  blocked_on: 'CIRISServer: step 2 of FSD/NOTIFICATIONS.md in a release; CIRISAgent#1495 for the parts only an app project can hold'
 ```
 
-```yaml csd5-draft:inputs
+```yaml csd:inputs
 # A device that refuses the reader, or has no such page, draws that and offers nothing: there is nothing to set there.
 terminal: "settings = ok and settings.kind != served"
 terminal_why: "CSD-155 section 2: the device's refusal and 'This isn't available on this device yet' are whole pages; the settings belong to the owner, on a device that serves them"
@@ -237,37 +289,44 @@ local:
   # What the last change left when it was not saved. It goes with the next change (CSD-150's local of the same name).
   write_result: {type: enum, values: [none, refused, not_known], keyed_on: reason_id}
 reads:
-  # PROPOSED: GET /v1/self/notifications at this device's own node (CIRISServer FSD/NOTIFICATIONS.md section 2), owner
-  # only. Pending (CIRISServer): no node serves it (gap notifications-settings-not-built).
+  # GET /v1/self/notifications at this device's own node (CIRISServer feat/notifications @ e4c218e24,
+  # src/notifications.rs; FSD/NOTIFICATIONS.md section 2), owner only. Seen on a scratch node of that build.
   #   served:     200 {settings, dnd_on}; `settings` is the document {v, revision, on, messages, calls, requests,
-  #               people, rooms, dnd, push}.
+  #               people, rooms, dnd, push}. A device nobody changed sends it with `on: true` and the rest empty.
   #   refused:    401 / 403 / 503 auth.owner_gate.* by its reason id: no session, not the owner, or the node could not tell.
-  #   not_served: a device that does not name `self:notifications` among its features. Every released node.
+  #   not_served: a route that is not there (an id-less 404): a device that does not name `self:notifications` among
+  #               its features. Every released node (gap notifications-not-served-by-a-release).
   settings:
-    via: none
-    gap: notifications-settings-not-built
+    via: {verb: GET, path: /v1/self/notifications}
     of: []
     carries:
       kind: {type: enum, values: [served, refused, not_served], keyed_on: reason_id}
       # Notifications on this device (`on`; a document without the field counts as on).
       shown: {type: bool, facet: data}
-      # Do not disturb in CIRIS is in force now, by hand or by the schedule: the answer's `dnd_on`, which the node works
-      # out so that no app does.
+      # Do not disturb in CIRIS is in force now, by hand or by its set times: the answer's `dnd_on`, which the node
+      # works out so that no app does.
       quiet: {type: bool, facet: data}
-      # Some person or chat has a setting of its own (`people`, `rooms`).
-      own: {type: bool, facet: data}
+      # It was begun by hand and has not run out (`dnd.now`, read against this device's clock): the page offers to end it.
+      by_hand: {type: bool, facet: data}
+      # Messages make a sound (`messages.mode`, sound unless set): the list of message sounds is drawn.
+      messages_sound: {type: bool, facet: data}
+      # Calls ring (`calls.mode`, ring unless set): the list of rings is drawn.
+      calls_ring: {type: bool, facet: data}
+      # Somebody who calls again gets through (`dnd.repeat_calls`, on unless set).
+      repeat: {type: bool, facet: data}
     where:
-      - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.own)"
+      - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.by_hand and not settings.messages_sound and not settings.calls_ring and not settings.repeat)"
 writes:
-  # PROPOSED: PUT /v1/self/notifications, the whole document with the `revision` that was read (pending (CIRISServer)),
-  # so the write names no route. NO ROW: the settings are one document in the node's sealed store on this device
-  # (`notify/{owner}`), like the names a person gives their contacts. Nothing is signed, nothing enters the log of rows
-  # and nothing of it goes to another device, on purpose: a row would record whom somebody has muted (CIRISServer,
-  # 2026-12-30). So this is not the port-mapping switch's write (CSD-150), which is a config row.
-  #   ok: 200, the same body as the read. Refused, by its reason id: 401 / 403 / 503 auth.owner_gate.*; 409 with the present
-  #   document when the revision is no longer the newest; 400 naming a field the node does not know. Unknown: any 5xx, or
-  #   silence; the settings are read again.
+  # PUT /v1/self/notifications, the whole document with the `revision` that was read (src/notifications.rs). NO ROW: the
+  # settings are one document in the node's sealed store on this device (`notify/{owner}`), like the names a person
+  # gives their contacts. Nothing is signed, nothing enters the log of rows and nothing of it goes to another device, on
+  # purpose: a row would record whom somebody has muted (CIRISServer, 2026-12-30). So this is not the port-mapping
+  # switch's write (CSD-150), which is a config row.
+  #   ok: 200, the same body as the read. Refused, by its reason id: 401 / 403 / 503 auth.owner_gate.*; 409
+  #   notifications.changed_meanwhile with the present document when the revision is no longer the newest; 400
+  #   notifications.not_settings naming a member the node does not know. Unknown: silence; the settings are read again.
   save:
+    via: {verb: PUT, path: /v1/self/notifications}
     sends: []
     row: null
     confirm: false
@@ -279,11 +338,12 @@ defs:
   saving: "save = pending"
 ```
 
-```yaml csd5-draft:view
+```yaml csd:view
 flow: notifications
-kotlin: []
+kotlin:
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NotificationsScreen.kt
 instances:
-  - {id: page, primitive: CardShell}
+  - {id: page, primitive: CardShell, was: screen_notifications}
   - id: settings
     primitive: StateBlock
     of: settings
@@ -296,25 +356,24 @@ instances:
       populated:        served
   # While the switch is off: nothing is shown outside CIRIS on this device.
   - {id: nothing_shown, primitive: FieldRow, of: settings, present: "served and not settings.shown"}
-  # Messages, calls, requests: each a row with its mode, its sound and its vibration.
+  # Messages, calls, requests: the answer the device holds for each, marked among its three. The sound lists only where
+  # it sounds. Each is a line of the read and no Choice: the page keeps no value of its own.
   - {id: messages, primitive: FieldRow, of: settings, present: showing}
+  - {id: message_sound, primitive: FieldRow, of: settings, present: "showing and settings.messages_sound"}
   - {id: calls, primitive: FieldRow, of: settings, present: showing}
+  - {id: ring, primitive: FieldRow, of: settings, present: "showing and settings.calls_ring"}
   - {id: requests, primitive: FieldRow, of: settings, present: showing}
   # Do not disturb in CIRIS: that it is in force now, and until when.
-  - {id: quiet_now, primitive: FieldRow, of: settings, present: "showing and settings.quiet"}
-  # Its times of day, and that a second call gets through.
-  - {id: quiet_times, primitive: FieldRow, of: settings, present: showing}
-  # One row per person and per chat with a setting of its own.
-  - {id: own, primitive: ItemRow, of: settings, per: who, present: "showing and settings.own"}
+  - {id: quiet_now, primitive: FieldRow, of: settings, present: "showing and (settings.quiet or settings.by_hand)"}
   # A closed phone is not woken (until step 2).
   - {id: closed, primitive: FieldRow, present: showing}
   # What the last change came to.
   - {id: saving, primitive: FieldRow, present: "served and saving"}
-  - {id: not_saved, primitive: FieldRow, present: "served and write_result = refused"}
-  - {id: not_known, primitive: FieldRow, present: "served and write_result = not_known"}
+  - {id: not_saved, primitive: FieldRow, present: "served and write_result = refused and not saving"}
+  - {id: not_known, primitive: FieldRow, present: "served and write_result = not_known and not saving"}
 ```
 
-```yaml csd5-draft:acts
+```yaml csd:acts
 acts:
   # Not a press: the page asks when it opens.
   - {id: load, present: "settings = idle", effect: [{ask: settings}]}
@@ -339,9 +398,10 @@ acts:
         on_ok: [{set: {write_result: none}}, {ask: settings}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
-  # Every other change on the page: a mode, a sound, vibration, do not disturb now, its times, the second call.
-  - id: change
-    present: showing
+  # Every answer but the one that is held, keyed by the mode (sound, silent, off) or by the sound's name: a press saves it.
+  - id: set_messages
+    per: mode
+    present: "showing"
     enabled: "not saving"
     reason: mobile.settings_saving
     effect:
@@ -349,20 +409,115 @@ acts:
         on_ok: [{set: {write_result: none}}, {ask: settings}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
-  # A press on a person's or a chat's row opens that one's page.
-  - {id: open_own, per: who, present: "showing and settings.own", effect: [{leave: true}]}
+  - id: set_message_sound
+    per: sound
+    present: "showing and settings.messages_sound"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: set_calls
+    per: mode
+    present: "showing"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: set_ring
+    per: sound
+    present: "showing and settings.calls_ring"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: set_requests
+    per: mode
+    present: "showing"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # Do not disturb in CIRIS, begun by hand: for an hour, until tomorrow morning, until turned off.
+  - id: quiet_hour
+    present: "showing and not settings.by_hand"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: quiet_morning
+    present: "showing and not settings.by_hand"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: quiet_on
+    present: "showing and not settings.by_hand"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # And ended, while the one begun by hand is in force.
+  - id: quiet_end
+    present: "showing and settings.by_hand"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # Somebody who calls again within 3 minutes gets through: one switch, as the two it is.
+  - id: repeat_calls_turn_on
+    present: "showing and not settings.repeat"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: repeat_calls_turn_off
+    present: "showing and settings.repeat"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
 ```
 
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| this device's notification settings | `GET` / `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device | CIRISServer | **draft**; not served. Gap `notifications-settings-not-built` |
-| what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | **draft**; the rule is written and tested on its own |
-| a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, tell}`, `invitation {room, person, tell}` (under the setting for requests; `person` is null until it is proven who invites, and then the notification says "Somebody invites you" and takes no name from what the invitation claims), `resync {}` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter; the app shows one notification per chat and replaces it | CIRISServer | **draft**, agreed 2026-12-30 |
-| is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | **draft** |
-| the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | **to build** (step 1) |
-| showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built; message and request: **not built** (CIRISClient#675, #676) |
+| this device's notification settings | `GET /v1/self/notifications` and `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device. A stale revision is 409 `notifications.changed_meanwhile` with the present document; a member the device does not know is 400 `notifications.not_settings` | CIRISServer | built on `feat/notifications` @ `e4c218e24`, **in no release**; seen on a scratch node of that build 2026-12-30 (§5). Gap `notifications-not-served-by-a-release` |
+| what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | built on the same branch, in no release. The client does it for a ring (`calls/Tell.kt`, `RingAlerts`); for a message and a request not yet (gap `notifications-messages-and-requests-not-told`) |
+| a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, tell}`, `invitation {room, person, tell}` (under the setting for requests; `person` is null until it is proven who invites, and then the notification says "Somebody invites you" and takes no name from what the invitation claims), `resync {}` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter; the app shows one notification per chat and replaces it | CIRISServer | built on the same branch, in no release; not read by the client yet |
+| is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | built on the same branch, in no release; `ShellEntry.feature` reads it |
+| the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | built: `sounds/Sounds.kt`, four rings and four message sounds, each made from numbers. The files a phone's system needs are not written yet (step 3) |
+| showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, and on a computer it plays the chosen sound (gap `notifications-ring-on-phones-is-one-sound`); message and request: **not built** (CIRISClient#675, #676) |
 | waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of the draft) | CIRISServer; the apps' half CIRISClient and CIRISAgent | **draft**, step 2 |
 
 An app acts on `tell` where it is there and does what it does today where it is
@@ -370,25 +525,53 @@ not; the page is drawn where the feature word is there. Neither is tied to a ver
 
 ## 4. Flow (how)
 
-Unwritten.
+1. Me › Notifications: the page asks this device for its settings and draws them.
+2. The person turns Calls to "Silent". The device stores it and answers; the choice
+   reads "Silent" and the list of rings goes, since a silent call has none.
+3. They choose another sound for messages: it plays once, and is saved.
+4. They begin do not disturb "until tomorrow morning": the page says until when,
+   and offers to turn it off.
+5. In a second window the same person changes something. The first window's next
+   press is not saved: the page says so, and draws the settings as they are now.
 
 ## 5. QA plan
 
-Until a node serves the settings, the draft of §2.1 is walked by
-`check_csd5_drafts.py`. Then, on real nodes and with the machine as the ear
-(a test must hear what the loudspeaker plays):
+**Observed on a node** (a scratch node of CIRISServer `feat/notifications` @
+`e4c218e24`, on its own, 2026-12-30; the calls of this page made by hand, not by
+the app): the feature word; the owner gate (401 `auth.owner_gate.missing_bearer`
+without a session); the document a device nobody changed sends; a save and its
+answer; 409 `notifications.changed_meanwhile` with the present document; 400
+`notifications.not_settings` naming the member; a document with only `v` and
+`revision`, taken and filled in; a person's and a chat's settings kept; `dnd.now`
+by hand; the names of sounds the device takes.
+
+**The app on that node** (the desktop app built from this page's branch, the same
+build of the server, on its own, 2026-12-30; each press compared with what the
+device then answered): the row under Me; the rows of a device nobody changed;
+calls set to silent and back; a ring chosen, heard once and held; do not disturb
+for an hour, until turned off, and ended; the second call's switch; a change made
+by another session of the same person, after which the next press was not saved,
+said so in the device's words and drew the present settings; everything turned
+off and on again. By a script kept outside the repository, not by a flow: the
+gap `notifications-not-served-by-a-release` is why.
+
+**Read from source or from tests here**: every `where:` of §2.1; the page itself,
+drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest`,
+`NotificationSettingsViewModelTest`, `NotificationSettingsTest`); the ring doing
+what `tell` says (`RingAlertsTest`).
+
+**Not done.** A ring between two devices with the machine as the ear (a test must
+hear what the loudspeaker plays). Then:
 
 * a call with Calls on "Ring", "Silent" and "Off": rings, shows without a sound,
   shows nothing; the caller's screen is the same each time;
 * do not disturb in CIRIS: a first call is silent, a second within three minutes
   rings; a person set to silent stays silent on the second call;
-* a person's own sound in a chat of two and in a group that makes a sound;
-* a change made in a second window of the same person: the first says it was not
-  saved and shows the present settings.
+* a person's own sound in a chat of two and in a group that makes a sound.
 
 ## 6. Status and asks
 
-Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who decides:
+Building: the general page is drawn and modelled (§2.1), on a device that serves it; eight gaps say what is not (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before
@@ -406,13 +589,15 @@ Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who dec
    notification for all of them, which names nobody and is not sent again while
    it stands; the page's side is CSD-109 §2.3, and on the stream a `request` and
    an `invitation` come at most every 5 seconds, with the number that waits.
-4. **The sounds.** Proposed names: for calls `default` (today's two tones), `bell`,
+4. **The sounds.** Built (`sounds/Sounds.kt`). Names: for calls `default` (today's two tones), `bell`,
    `pulse`, `soft`; for messages `default`, `chime`, `tick`, `soft`; `none` for
    vibration only. Made from numbers, so no file comes from anywhere else. Decides:
    the client lead; the owner hears them before they ship.
 5. **The two doors.** A row on a person's page (CSD-005) and in a chat's menu
-   (CSD-091), each a change to a gated card, made with the screen.
-6. **Where the row stands under Me.** Decides: the client lead, in CSD-149's map.
+   (CSD-091), each a change to a gated card; not built (gap
+   `notifications-own-settings-not-built`).
+6. **Where the row stands under Me.** After My devices, an entry of its own.
+   Decided: the client lead, in CSD-149's map (§2.7, §2.11).
 
 Asks, one repo each:
 

@@ -62,7 +62,22 @@ class DestinationsShellTest {
         assertEquals(6, ShellEntry.of(ShellDestination.MORE, hasAgent = true).size, "More is six rows (§2.2)")
         // "sign-in and lock" holds no card (§2.7), so it is no entry at all (the client lead, 2026-12-19).
         assertTrue(ShellEntry.entries.none { it.tag == "nav_me_sign_in" })
-        assertEquals(8, ShellEntry.of(ShellDestination.ME, hasAgent = true).size)
+        assertEquals(9, ShellEntry.of(ShellDestination.ME, hasAgent = true).size)
+    }
+
+    @Test
+    fun notificationsIsARowOnlyWhereTheDeviceNamesItsFeatureWord() {
+        // CSD-155 section 2: a device that does not name `self:notifications` has no such page, so Me has no row for it.
+        val without = ShellEntry.of(ShellDestination.ME, hasAgent = true, serves = { false })
+        assertFalse(ShellEntry.ME_NOTIFICATIONS in without)
+        assertEquals(8, without.size, "every other entry is drawn whatever the device names")
+        val asked = mutableListOf<String>()
+        val with = ShellEntry.of(ShellDestination.ME, hasAgent = false, serves = { asked += it; it == "self:notifications" })
+        assertTrue(ShellEntry.ME_NOTIFICATIONS in with)
+        assertEquals(listOf("self:notifications"), asked.distinct(), "the word, never a version")
+        assertEquals(Screen.Notifications, openEntry(ShellEntry.ME_NOTIFICATIONS, hasAgent = false), "its one card is the page")
+        assertEquals(Screen.MePage(), destinationsBack(Screen.Notifications, hasAgent = false))
+        assertEquals(ShellDestination.ME, destinationOf(Screen.Notifications))
     }
 
     @Test

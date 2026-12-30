@@ -139,7 +139,7 @@ is one place, `ui/primitives/ReadingDirection.kt`, and `client/tools/check_readi
 | **Chats** | every conversation the person is in: people, groups, the household, community rooms, the agent, notes to self | one list, newest first, with what waits for the person above it (§2.5) |
 | **People** | contacts; and groups (household, community, affiliation), each with **one** page that owns its members and its invitations | contacts and groups |
 | **Files** | files across every circle | one list |
-| **Me** | what is about the person: their ID, My devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
+| **Me** | what is about the person: their ID, My devices, notifications, sign-in and lock, age and safety, privacy and consent, their data | those entries |
 | **More** | what is about this device and the system: this device, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
 
 Each of the five is a `destination` of the registry's `shell_prefixes`, "a
@@ -398,6 +398,8 @@ Every `Placement(...)` row and every My things row of `CirclesNav.kt` at
 `0a0f94e6`, with where it goes. Totals: **Chats 4, People 8, Files 1, Me 11,
 More 32, no row 2, removed 1**, of 59 rows. Three cards are drawn in two places
 (CSD-022, CSD-065, CSD-066); each is counted once, at the place named first.
+One page is newer than that commit and has its row here too: Notifications
+(CSD-155), an entry of its own under Me, which makes Me 12.
 Eight of these placements were not settled by the rules above. Seven are the
 client lead's calls and one, Wallet, is Eric's ruling (both 2026-12-13); §2.8
 lists them.
@@ -443,6 +445,7 @@ lists them.
 |---|---|---|---|---|
 | IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page My devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under My devices (§2.5; §6.3, 12) |
 | MyDevices | CSD-133 | Devices & keys | **Me**, My devices | My devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
+| Notifications | CSD-155 | none: a page added after the grid | **Me**, notifications | what CIRIS on this device may interrupt its person with is about the person. An entry only on a device that names `self:notifications` among its features (CSD-155 §2), never by a version |
 | OwnedAgents | CSD-132 | Devices & keys | **Me**, My devices | an agent you own runs on a node you own; each row is marked as an AI |
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
 | ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
@@ -715,6 +718,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | More: help | `nav_more_help` | help | drawn |
 | Me: ID | `nav_me_id` | ID | drawn |
 | Me: My devices | `nav_me_devices` | My devices | drawn |
+| Me: notifications | `nav_me_notifications` | notifications | drawn |
 | Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock | proposed |
 | Me: age and safety | `nav_me_safety` | age and safety | drawn |
 | Me: privacy and consent | `nav_me_privacy` | "Privacy" (`mobile.chat_reason_privacy`); its page begins with Blocked people (CSD-152 §2.2) | drawn |
