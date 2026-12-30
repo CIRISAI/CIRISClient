@@ -397,10 +397,10 @@ Sketched, with a CSD5 draft of the general page (§2.1). Open, each with who dec
    beside the switch, and never at the first start of the app, where a person cannot
    yet know what for. CIRISServer reads it the same way. Decided: the client lead.
 3. **A contact request.** It comes from somebody who is neither a contact nor a
-   room-mate. Read with the owner's earlier word that a request shows up as a
-   notification and stands at the top of People: while CIRIS runs it is shown,
-   silently unless set otherwise, and it never wakes a closed phone. Decides: the
-   owner (put to them 2026-12-30).
+   room-mate. While CIRIS runs it is shown, silently unless the person sets
+   otherwise, and it never wakes a closed phone. An invitation to a room is treated
+   the same. **Decided: the owner, 2026-12-30** ("contact requests are shown
+   silently").
 4. **The sounds.** Proposed names: for calls `default` (today's two tones), `bell`,
    `pulse`, `soft`; for messages `default`, `chime`, `tick`, `soft`; `none` for
    vibration only. Made from numbers, so no file comes from anywhere else. Decides:
