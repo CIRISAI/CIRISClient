@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "f46431ca31afaaeb630cf0ba426ff1b8ec7bab16",
+  "commit": "99154a2106e5df6c45839c64ca87973c6174d901",
   "date": "2026-12-28",
   "client_version": "0.8.2"
  },
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 108,
+  "cards": 109,
   "stages": {
    "envisioned": 9,
-   "sketched": 19,
+   "sketched": 20,
    "building": 74,
    "testable": 6,
    "verified": 0,
    "shipped": 0
   },
   "model_checked": 88,
-  "model_draft": 20,
+  "model_draft": 21,
   "cases": 1962,
   "cases_tested": 1409,
-  "gaps": 234,
-  "cards_with_gaps": 84,
+  "gaps": 235,
+  "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
   "flows_draft": 35,
@@ -4777,6 +4777,34 @@
     "tested": 26
    },
    "gaps": [],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-155",
+   "title": "Notifications (what makes a sound on this device, for whom, and when it stays quiet)",
+   "file": "FSD/CSD/CSD-155-notifications.md",
+   "group": "unplaced",
+   "where": "no screen of its own yet",
+   "stage": "sketched",
+   "model": {
+    "kind": "draft"
+   },
+   "cases": null,
+   "gaps": [
+    {
+     "id": "notifications-settings-not-built",
+     "card": "Me › Notifications: this device's notification settings read from the device and each change saved to it; the same for one person and for one chat; and the app doing what the device says (`tell`) for a ring, a message and a contact request (the draft's read `settings` and write `save`)",
+     "code": "no screen draws this card and no client call reads or writes the settings. No released node serves them: GET and PUT /v1/self/notifications, `tell` on a ring and the stream GET /v1/self/notifications/events are CIRISServer's draft FSD/NOTIFICATIONS.md on branch feat/notifications, where only the rule is written. Today a ring always sounds (calls/RingAlerts.kt), a new message and a contact request make no notification at all, and what CIRISClient#676 lists is partly still open. So the read `settings` is `via: none` and carries `kind = not_served`",
+     "issue": "CIRISClient#759"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
