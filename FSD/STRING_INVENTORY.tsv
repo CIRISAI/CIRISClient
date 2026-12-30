@@ -2773,6 +2773,8 @@ mobile.contact_requests_ignored_hide	client	client	literal	-	-	-	-
 mobile.contact_requests_ignored_notice	client	client	literal	-	224	differs:18	-
 mobile.contact_requests_ignored_secondary	client	client	literal	-	224	differs:18	-
 mobile.contact_requests_ignored_show	client	client	literal	-	-	-	-
+mobile.contact_requests_many	client	client	literal	-	-	-	-
+mobile.contact_requests_more	client	client	literal	-	-	-	-
 mobile.contact_requests_open_to_answer	client	client	literal	-	-	-	-
 mobile.contact_requests_several	client	client	literal	-	-	-	-
 mobile.contact_requests_title_named	client	client	literal	-	-	-	-
