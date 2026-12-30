@@ -169,6 +169,8 @@ object Capability {
      * A FEATURE, as [CHAT_CALL]. Without it `blocked` is a mark on this device, and the app says no more of it.
      */
     const val PEER_BLOCK = "peer:block"
+    /** The device keeps notification settings and says what each ring, message and request does here (CSD-155). */
+    const val SELF_NOTIFICATIONS = "self:notifications"
 
     /**
      * However many ask to be a contact (CSD-109 section 2.3): `GET /v1/contacts/requests?limit=` with the true numbers,

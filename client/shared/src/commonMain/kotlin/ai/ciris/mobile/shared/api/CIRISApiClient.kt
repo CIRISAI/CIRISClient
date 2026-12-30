@@ -17426,6 +17426,26 @@ class CIRISApiClient internal constructor(
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
     }
 
+    // ─── Notifications (CSD-155) ─────────────────────────────────────────────
+
+    /** `GET {nodeUrl}/v1/self/notifications`, the owner's: this device's settings, and whether do not disturb is on now. */
+    suspend fun getNotificationSettings(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer {
+        val raw = familyCall("getNotificationSettings", HttpMethod.Get, nodeUrl, "/v1/self/notifications")
+        return ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("getNotificationSettings: an answer with no settings")
+    }
+
+    /**
+     * `PUT {nodeUrl}/v1/self/notifications`: the whole document, with the `revision` that was read. Answers as the read
+     * does. Refused with 409 and the present document when another window was quicker, and with 400 for a member the
+     * device does not know.
+     */
+    suspend fun putNotificationSettings(settings: ai.ciris.mobile.shared.models.notifications.NotificationSettings, nodeUrl: String): ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer {
+        val raw = familyCall("putNotificationSettings", HttpMethod.Put, nodeUrl, "/v1/self/notifications", settings.doc)
+        return ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("putNotificationSettings: an answer with no settings")
+    }
+
     // ─── Communities and affiliations (CSD-102, CSD-103) ─────────────────────
     //
     // CIRISServer `src/communities.rs` (0.5.216): N-member rooms at the
