@@ -2,14 +2,16 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.api.ContextEnrichmentResponse
 import ai.ciris.mobile.shared.api.ENVIRONMENT_CATEGORIES
-import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.platform.TestAutomation
+import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.primitives.FirstRunKit
+import ai.ciris.mobile.shared.ui.primitives.Text
 import ai.ciris.mobile.shared.ui.primitives.WordScene
 import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
 import ai.ciris.mobile.shared.viewmodels.EnvironmentWrite
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.getValue
@@ -38,8 +40,6 @@ class EnvironmentInfoDrawnTest {
     private val drill = item("item_1", "name" to "Drill", "category" to "can_borrow")
     private val nails = item("item_2", "name" to "Nails", "category" to "need", "quantity" to 40, "condition" to "new", "notes" to "the long ones")
 
-    private fun counts(entries: Int?) = EnrichmentCacheStatsData(entries, hits = null, misses = null, hitRatePct = null, startupPopulated = null)
-
     private val drawn get() = FirstRunKit.registered.toMap()
     private fun text(tag: String) = FirstRunKit.registered[tag]?.text
 
@@ -49,6 +49,8 @@ class EnvironmentInfoDrawnTest {
         val added = mutableListOf<List<Any?>>()
         val removed = mutableListOf<String>()
         var asked = 0
+        var toolsOpened = 0
+        val links = mutableListOf<String>()
         lateinit var scene: FirstRunKit.Scene
 
         fun press(tag: String) {
@@ -71,6 +73,7 @@ class EnvironmentInfoDrawnTest {
                     state = page.state, onRefresh = {}, onNavigateBack = {}, onCategorySelected = {}, onAddItem = {},
                     onCreateItem = { name, category, quantity, condition, notes -> page.added += listOf(name, category, quantity, condition, notes) },
                     onDeleteItem = { page.removed += it }, onDismissAddDialog = {}, onRemoveAsked = { page.asked++ },
+                    onOpenTools = { page.toolsOpened++ }, onOpenLink = { page.links += it }, where = { Text("place", Modifier.testable("the_place")) },
                 )
             }
         }.use {
@@ -166,6 +169,7 @@ class EnvironmentInfoDrawnTest {
     fun theSurroundingsSayTheirStateWhereAnAssistantIsAttachedAndNothingWhereNoneIs() = page(EnvironmentInfoScreenState(items = listOf(drill))) {
         val block = "state_environment_graph_enrichment"
         assertTrue(drawn.keys.none { it.startsWith(block) })
+        assertEquals("The weather and your home's devices need an AI assistant. This device has none.", text("txt_environment_graph_now_needs_assistant"))
 
         show(EnvironmentInfoScreenState(agentAttached = true, enrichmentReading = true))
         assertEquals("loading", text(block))
@@ -179,18 +183,54 @@ class EnvironmentInfoDrawnTest {
         assertEquals("refused", text(block))
         assertTrue("${block}__refused" in drawn)
 
-        show(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(emptyMap(), counts(0))))
+        show(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(emptyMap())))
         assertEquals("empty", text(block))
-        assertEquals("No source reported anything.", text("${block}__empty"))
-        assertEquals("0", text("stat_environment_graph_cache_entries"))
-        assertEquals("—", text("stat_environment_graph_cache_hits"), "a count that was not sent is no 0")
+        assertEquals("Nothing to show right now. Refresh looks again.", text("${block}__empty"))
+        assertTrue(drawn.keys.none { "_cache_" in it }, "what the AI assistant's memory did is not what is around a person")
 
         val key = "home_assistant:ha_list_entities"
         val report = """{"count":70,"truncated":true,"entities":[{"entity_id":"light.hall","friendly_name":"Hall","state":"on","domain":"light"}]}"""
-        show(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(key to report), counts(null))))
+        show(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(key to report))))
         assertEquals("populated", text(block))
         assertEquals("Home Assistant (1/70)", text("row_environment_graph_source.$key"))
         assertEquals("light", text("txt_environment_graph_source_report.$key"))
+    }
+
+    /** A weather that is off and one with nothing to say looked alike. */
+    @Test
+    fun aWeatherThatIsOffIsOneLineWithTheWayToTurnItOn() = page(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(emptyMap()))) {
+        val tags = listOf("txt_environment_graph_weather_off", "txt_environment_graph_tools_unread", "txt_environment_graph_now_needs_assistant")
+        assertTrue(tags.none { it in drawn }, "nothing is known of it yet")
+        show(state.copy(weatherOff = false))
+        assertTrue(tags.none { it in drawn })
+        show(state.copy(weatherOff = true))
+        assertEquals("The weather is off.", text("txt_environment_graph_weather_off"))
+        press("btn_environment_graph_open_tools")
+        assertEquals(1, toolsOpened)
+        show(state.copy(weatherOff = null, toolsUnread = true))
+        assertEquals("Couldn't read whether the weather is on.", text("txt_environment_graph_tools_unread"))
+        assertFalse("txt_environment_graph_weather_off" in drawn)
+    }
+
+    /** Two conditions of the volunteers who run the map and the timetables: a link to each, where directions are shown. */
+    @Test
+    fun directionsThatAreOnNameTheirTwoServicesWithALinkEach() = page(EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(emptyMap()))) {
+        val tags = listOf("txt_environment_graph_directions", "btn_environment_graph_fix_map", "btn_environment_graph_transit_from")
+        assertTrue(tags.none { it in drawn }, "directions are off, or not read")
+        show(state.copy(directionsOn = true))
+        assertTrue(tags.all { it in drawn }, "${drawn.keys}")
+        press(tags[1])
+        press(tags[2])
+        assertEquals(listOf("https://www.openstreetmap.org/fixthemap", "https://transitous.org/sources"), links)
+    }
+
+    /** Where you are, Now, Here: the order the page answers in (CSD-002). */
+    @Test
+    fun thePageIsThreeSectionsInTheirOrder() = page(EnvironmentInfoScreenState(agentAttached = true, items = listOf(drill), enrichment = ContextEnrichmentResponse(mapOf("weather:weather:my_location" to "mild")))) {
+        val order = listOf("the_place", "card_environment_graph_now", "enrichment_weather:weather:my_location", "card_environment_graph_here", "row_environment_graph_item.item_1")
+        val tops = order.map { drawn.getValue(it).y }
+        assertEquals(tops.sorted(), tops, "$order")
+        assertEquals(listOf("Now", "Here"), listOf(text("card_environment_graph_now"), text("card_environment_graph_here")))
     }
 
     /** The signs of these rows were not drawn before, and a long name took the row: the arrow at its end had no width. */
@@ -199,7 +239,7 @@ class EnvironmentInfoDrawnTest {
         val source = "house:everything_that_is_switched_on_in_the_garden_house"
         val group = "water_heater_and_everything_that_belongs_to_it"
         val report = """{"entities":[{"entity_id":"$group.hall","friendly_name":"Hall","state":"on","domain":"$group"}]}"""
-        val state = EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(source to report), counts(1)))
+        val state = EnvironmentInfoScreenState(agentAttached = true, enrichment = ContextEnrichmentResponse(mapOf(source to report)))
         for (size in listOf(1f, 1.6f, 2f)) WordScene(360, 2400) {
             FirstRunKit.Themed {
                 CompositionLocalProvider(LocalDensity provides Density(1f, size)) {

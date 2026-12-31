@@ -9,14 +9,14 @@ not a key to delete.
 
 Agent usage recorded at CIRISAgent `dd42d3a43`. CI carries it forward.
 
-**7704 keys in 29 languages.**
+**7712 keys in 29 languages.**
 
 | Owner | Keys |
 |---|---|
-| client | 6267 |
+| client | 6276 |
 | server | 541 |
 | agent | 28 |
-| unclaimed | 868 |
+| unclaimed | 867 |
 
 ## Held in the app
 
@@ -30,14 +30,14 @@ bound: the node serves that screen once it answers.
 
 ## Duplicates
 
-413 English strings sit under 1121 keys.
+415 English strings sit under 1124 keys.
 
-- **Same in every language:** 93 groups, 200 keys.
+- **Same in every language:** 94 groups, 202 keys.
   Candidates to share a key, for a person to confirm.
-- **Short, and differ in at least one language:** 294 groups, 865 keys. Context can explain these: read before merging.
+- **Short, and differ in at least one language:** 295 groups, 866 keys. Context can explain these: read before merging.
 - **Sentences that differ:** 26 groups, 56 keys.
   Identical English, translated differently: drift until read.
-- **Confirmation facts:** 137 keys, 44 of them duplicates.
+- **Confirmation facts:** 137 keys, 45 of them duplicates.
   CC 4.5.13 derives these, so they go when their card flips.
 
 Sentences that differ, most languages first:
@@ -90,7 +90,7 @@ back to them, so they are unreachable and still translated. Marked `dead_root`.
 | `network` | 38 |
 | `drive` | 34 |
 | `mesh_config` | 34 |
-| `commons` | 30 |
+| `commons` | 29 |
 | `chat` | 24 |
 | `final_genesis` | 22 |
 | `call` | 21 |

@@ -2,7 +2,6 @@ package ai.ciris.mobile.shared.ui.screens
 
 import ai.ciris.mobile.shared.platform.rememberTestableLazyListState
 import ai.ciris.mobile.shared.api.ENVIRONMENT_CATEGORIES
-import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
 import ai.ciris.mobile.shared.localization.localizedString
 import ai.ciris.mobile.shared.platform.testable
@@ -10,6 +9,7 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableResting
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 import ai.ciris.mobile.shared.platform.testableWithHandler
+import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ConfirmFact
 import ai.ciris.mobile.shared.ui.primitives.ConfirmSheet
 import ai.ciris.mobile.shared.ui.primitives.RefreshAction
@@ -49,14 +49,14 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 
+/** One plain line under Now. */
+@Composable
+private fun NowLine(text: String, tag: String) =
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testable(tag, text))
+
 /**
- * Environment Info screen - Shopping list style UI for environment items.
- *
- * Features:
- * - Category filter chips (Want/Need/Have/Can Borrow/Can Barter)
- * - Item cards with quantity and condition
- * - Add new item dialog
- * - Context enrichment section (expandable)
+ * The page "Around you" (CSD-002), in three sections: where you are, what is around you now, and the list of things here,
+ * with its categories, its add form and its remove. [AroundYouPage] is the page with its view models.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -71,6 +71,11 @@ fun EnvironmentInfoScreen(
     onDismissAddDialog: () -> Unit,
     /** A row's remove was pressed: the person is asked, and nothing is sent yet. */
     onRemoveAsked: () -> Unit = {},
+    /** To the page where the AI assistant's tools are turned on. */
+    onOpenTools: () -> Unit = {},
+    onOpenLink: (String) -> Unit = { ai.ciris.mobile.shared.platform.openUrlInBrowser(it) },
+    /** The first section, "Where you are" ([WhereYouAreSection]). */
+    where: @Composable () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     // The item the person is asked about. The question goes with the list it was asked over.
@@ -79,7 +84,7 @@ fun EnvironmentInfoScreen(
     Scaffold(
         topBar = {
             ScreenTopBar(
-                title = { Text(localizedString("mobile.env_title")) },
+                title = { Text(localizedString("mobile.around_title")) },
                 navigationIcon = {
                     // Suppressed on compact viewports — the global 3-state
                     // overlay button in CIRISApp handles back navigation
@@ -138,11 +143,80 @@ fun EnvironmentInfoScreen(
                 .padding(paddingValues)
                 .testable("card_environment_graph_page")
                 .testable("state_environment_graph_list", itemListState(state))
-                // Drawn only with an AI assistant attached: a bare node is not asked for the surroundings.
+                // Drawn only with an AI assistant attached: a bare node is not asked for them.
                 .then(if (state.agentAttached) Modifier.testable("state_environment_graph_enrichment", enrichmentState(state)) else Modifier),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Where you are
+            item(key = "where") { where() }
+
+            // Now: what the AI assistant holds about the present. What only it can look up is said where there is none.
+            item { AroundHeading(localizedString("mobile.around_now"), "card_environment_graph_now") }
+            if (!state.agentAttached) {
+                item { NowLine(localizedString("mobile.around_now_needs_assistant"), "txt_environment_graph_now_needs_assistant") }
+            } else {
+                val sources = state.enrichment?.entries
+                val enrichmentFailure = state.enrichmentFailure
+                if (state.enrichmentReading) {
+                    item {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp).testable("state_environment_graph_enrichment__loading"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
+                } else if (enrichmentFailure != null) {
+                    item {
+                        ReadFailureBlock(
+                            failure = enrichmentFailure,
+                            tagPrefix = "environment_enrichment",
+                            refusedTag = "state_environment_graph_enrichment__refused",
+                            inline = true,
+                        )
+                    }
+                } else if (sources != null && sources.isEmpty()) {
+                    item {
+                        val none = localizedString("mobile.around_now_none")
+                        Text(
+                            text = none,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testable("state_environment_graph_enrichment__empty", none)
+                        )
+                    }
+                } else if (sources != null) {
+                    items(sources.entries.toList()) { (key, value) ->
+                        SmartEnrichmentCard(key = key, value = value.toString())
+                    }
+                }
+
+                if (state.weatherOff == true) {
+                    item {
+                        Column {
+                            NowLine(localizedString("mobile.around_weather_off"), "txt_environment_graph_weather_off")
+                            CirisTextButton(localizedString("mobile.telemetry_turn_on"), tag = "btn_environment_graph_open_tools", onClick = onOpenTools)
+                        }
+                    }
+                }
+                if (state.directionsOn) item { DirectionsLinks(onOpenLink) }
+                if (state.toolsUnread) {
+                    item { NowLine(localizedString("mobile.around_tools_unread"), "txt_environment_graph_tools_unread") }
+                }
+            }
+
+            // Here: the list of things.
+            item {
+                Column {
+                    AroundHeading(localizedString("mobile.around_here"), "card_environment_graph_here")
+                    Text(
+                        localizedString("mobile.around_here_lead"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
             // What the last remove came to
             state.removeOutcome?.let { outcome ->
                 item {
@@ -239,61 +313,6 @@ fun EnvironmentInfoScreen(
                         // Delete is the agent's (`DELETE /v1/memory/{id}`).
                         onDelete = if (state.agentAttached) ({ onRemoveAsked(); askedItem = item.id }) else null
                     )
-                }
-            }
-
-            // Context Enrichment section: only an AI assistant has adapters, and then its state is said
-            if (state.agentAttached) {
-                val sources = state.enrichment?.entries
-                item {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = if (sources?.size == 1) localizedString("mobile.env_context_enrichment_one")
-                            else localizedString("mobile.env_context_enrichment").replace("{count}", sources?.size?.toString() ?: NOT_READ),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                val enrichmentFailure = state.enrichmentFailure
-                if (state.enrichmentReading) {
-                    item {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp).testable("state_environment_graph_enrichment__loading"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator()
-                        }
-                    }
-                } else if (enrichmentFailure != null) {
-                    item {
-                        ReadFailureBlock(
-                            failure = enrichmentFailure,
-                            tagPrefix = "environment_enrichment",
-                            refusedTag = "state_environment_graph_enrichment__refused",
-                            inline = true,
-                        )
-                    }
-                } else if (sources != null && sources.isEmpty()) {
-                    item {
-                        val none = localizedString("mobile.env_enrichment_none")
-                        Text(
-                            text = none,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.testable("state_environment_graph_enrichment__empty", none)
-                        )
-                    }
-                } else if (sources != null) {
-                    items(sources.entries.toList()) { (key, value) ->
-                        SmartEnrichmentCard(key = key, value = value.toString())
-                    }
-                }
-
-                // Cache stats
-                state.enrichment?.stats?.let { stats ->
-                    item {
-                        CacheStatsCard(stats = stats)
-                    }
                 }
             }
 
@@ -1100,127 +1119,6 @@ private fun KeyValueSection(data: List<Pair<String, String>>) {
     }
 }
 
-@Composable
-private fun CacheStatsCard(stats: EnrichmentCacheStatsData) {
-    val entries = stats.entries?.toString() ?: NOT_READ
-    val hits = stats.hits?.toString() ?: NOT_READ
-    val misses = stats.misses?.toString() ?: NOT_READ
-    val hitRate = stats.hitRatePct?.let { "$it%" } ?: NOT_READ
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = localizedString("mobile.env_cache_stats"),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatItem(localizedString("mobile.env_stat_entries"), entries, Modifier.testable("stat_environment_graph_cache_entries", entries))
-                StatItem(localizedString("mobile.env_stat_hits"), hits, Modifier.testable("stat_environment_graph_cache_hits", hits))
-                StatItem(localizedString("mobile.env_stat_misses"), misses, Modifier.testable("stat_environment_graph_cache_misses", misses))
-                StatItem(localizedString("mobile.env_stat_hit_rate"), hitRate, Modifier.testable("stat_environment_graph_cache_hit_rate", hitRate))
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatItem(label: String, value: String, modifier: Modifier) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-/**
- * Entity data class for HA entities
- */
-private data class EntityInfo(
-    val entityId: String,
-    val friendlyName: String,
-    val state: String,
-    val domain: String
-)
-
-/**
- * Parse ha_list_entities JSON response into grouped entities
- */
-private fun parseEntities(json: String): Map<String, List<EntityInfo>> {
-    val entities = mutableListOf<EntityInfo>()
-
-    // Simple regex-based parsing for entity objects.
-    // Use inline `(?s)` flag instead of RegexOption.DOT_MATCHES_ALL —
-    // the latter is not exposed on every Kotlin/KMP target (was JVM-only
-    // through Kotlin 2.0.x). The inline flag is portable across all
-    // commonMain targets including wasmjs / native / iOS / Android.
-    val entityPattern = Regex(
-        "(?s)\\{[^{}]*\"entity_id\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"state\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"friendly_name\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"domain\"\\s*:\\s*\"([^\"]+)\"[^{}]*\\}"
-    )
-
-    // Also try alternate field order
-    val altPattern = Regex(
-        "(?s)\\{[^{}]*\"entity_id\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"friendly_name\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"state\"\\s*:\\s*\"([^\"]+)\"[^{}]*\"domain\"\\s*:\\s*\"([^\"]+)\"[^{}]*\\}"
-    )
-
-    entityPattern.findAll(json).forEach { match ->
-        entities.add(EntityInfo(
-            entityId = match.groupValues[1],
-            state = match.groupValues[2],
-            friendlyName = match.groupValues[3],
-            domain = match.groupValues[4]
-        ))
-    }
-
-    // Try alternate pattern if no matches
-    if (entities.isEmpty()) {
-        altPattern.findAll(json).forEach { match ->
-            entities.add(EntityInfo(
-                entityId = match.groupValues[1],
-                friendlyName = match.groupValues[2],
-                state = match.groupValues[3],
-                domain = match.groupValues[4]
-            ))
-        }
-    }
-
-    // If still no matches, try a more flexible approach
-    if (entities.isEmpty()) {
-        // Extract individual field values
-        val entityIds = Regex("\"entity_id\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
-        val states = Regex("\"state\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
-        val names = Regex("\"friendly_name\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
-        val domains = Regex("\"domain\"\\s*:\\s*\"([^\"]+)\"").findAll(json).map { it.groupValues[1] }.toList()
-
-        val minSize = minOf(entityIds.size, states.size, names.size, domains.size)
-        for (i in 0 until minSize) {
-            entities.add(EntityInfo(
-                entityId = entityIds[i],
-                state = states[i],
-                friendlyName = names[i],
-                domain = domains[i]
-            ))
-        }
-    }
-
-    return entities.groupBy { it.domain }.toList().sortedBy { it.first }.toMap()
-}
-
 /**
  * Domain icon mapping
  */
@@ -1239,185 +1137,6 @@ private fun getDomainIcon(domain: String) = when (domain) {
     "automation" -> CIRISMaterialIcons.Filled.AutoMode
     "person" -> CIRISIcons.person
     else -> CIRISMaterialIcons.Filled.Devices
-}
-
-/**
- * Specialized card for ha_list_entities data - groups by domain with expandable items
- */
-@Composable
-private fun EntityEnrichmentCard(key: String, value: String) {
-    val entities = remember(value) { parseEntities(value) }
-    val totalCount = entities.values.sumOf { it.size }
-    var cardExpanded by remember { mutableStateOf(true) }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth().testableClickable("enrichment_header_$key") {
-                    cardExpanded = !cardExpanded
-                },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        CIRISIcons.home,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Home Assistant",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "($totalCount entities)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    if (cardExpanded) CIRISMaterialIcons.Filled.ExpandLess else CIRISMaterialIcons.Filled.ExpandMore,
-                    contentDescription = if (cardExpanded) "Collapse" else "Expand"
-                )
-            }
-
-            if (cardExpanded) {
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Domain groups
-                entities.forEach { (domain, domainEntities) ->
-                    DomainSection(domain = domain, entities = domainEntities)
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DomainSection(domain: String, entities: List<EntityInfo>) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(6.dp)
-    ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-            // Domain header
-            Row(
-                modifier = Modifier.fillMaxWidth().testableClickable("domain_$domain") {
-                    expanded = !expanded
-                },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        getDomainIcon(domain),
-                        contentDescription = domain,
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = domain.replaceFirstChar { it.uppercase() },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "(${entities.size})",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Icon(
-                    if (expanded) CIRISMaterialIcons.Filled.Remove else CIRISIcons.add,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            // Entity list when expanded
-            if (expanded) {
-                Spacer(modifier = Modifier.height(8.dp))
-                entities.forEach { entity ->
-                    EntityRow(entity = entity)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EntityRow(entity: EntityInfo) {
-    var showDetails by remember { mutableStateOf(false) }
-
-    Column(modifier = Modifier.padding(start = 26.dp, top = 4.dp, bottom = 4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().testableClickable("entity_${entity.entityId}") {
-                showDetails = !showDetails
-            },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                // State indicator
-                val stateColor = when (entity.state.lowercase()) {
-                    "on", "playing", "home", "open" -> MaterialTheme.colorScheme.primary
-                    "off", "idle", "closed", "locked" -> MaterialTheme.colorScheme.onSurfaceVariant
-                    "unavailable", "unknown" -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.tertiary
-                }
-                Icon(
-                    CIRISMaterialIcons.Filled.Circle,
-                    contentDescription = entity.state,
-                    modifier = Modifier.size(8.dp),
-                    tint = stateColor
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = entity.friendlyName,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1
-                )
-            }
-            Text(
-                text = entity.state,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        // Expandable details
-        if (showDetails) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(4.dp),
-                modifier = Modifier.padding(top = 4.dp)
-            ) {
-                Text(
-                    text = entity.entityId,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(4.dp)
-                )
-            }
-        }
-    }
 }
 
 @Composable
@@ -1448,4 +1167,18 @@ private fun getCategoryColor(category: String) = when (category) {
     "can_borrow" -> MaterialTheme.colorScheme.secondaryContainer
     "can_barter" -> MaterialTheme.colorScheme.surfaceVariant
     else -> MaterialTheme.colorScheme.surfaceVariant
+}
+
+/** The volunteers who run the two services that directions ask want these links where directions are shown (CSD-002). */
+internal const val FIX_THE_MAP_URL = "https://www.openstreetmap.org/fixthemap"
+internal const val TRANSIT_FROM_URL = "https://transitous.org/sources"
+
+@Composable
+private fun DirectionsLinks(onOpenLink: (String) -> Unit) {
+    val name = localizedString("mobile.setup_agent_directions")
+    Column {
+        NowLine(name, "txt_environment_graph_directions")
+        CirisTextButton(localizedString("mobile.around_fix_map"), tag = "btn_environment_graph_fix_map", onClick = { onOpenLink(FIX_THE_MAP_URL) })
+        CirisTextButton(localizedString("mobile.around_transit_from"), tag = "btn_environment_graph_transit_from", onClick = { onOpenLink(TRANSIT_FROM_URL) })
+    }
 }

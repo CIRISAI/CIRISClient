@@ -3,7 +3,6 @@ package ai.ciris.mobile.shared.viewmodels
 import ai.ciris.mobile.shared.auth.asSessionStore
 import ai.ciris.mobile.shared.auth.clearSession
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.ui.theme.BrightnessPreference
 import ai.ciris.mobile.shared.ui.theme.ColorTheme
 import ai.ciris.mobile.shared.models.AgentMode
@@ -16,7 +15,6 @@ import ai.ciris.mobile.shared.platform.AppRestarter
 import ai.ciris.mobile.shared.platform.EnvFileUpdater
 import ai.ciris.mobile.shared.platform.SecureStorage
 import ai.ciris.mobile.shared.ui.screens.ReadFailure
-import ai.ciris.mobile.shared.ui.screens.servedEverywhere
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfig
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizConfigStore
 import ai.ciris.mobile.shared.ui.screens.graph.CellVizKeeper
@@ -25,7 +23,6 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,10 +56,6 @@ class SettingsViewModel(
          * `.env` value on the agent.
          */
         const val LOCAL_ON_DEVICE_PROVIDER_ID = "mobile_local"
-
-        /** The AI assistant's place search takes 2 to 100 characters (`routes/setup/location.py`). */
-        private const val MIN_PLACE_QUERY = 2
-        private const val MAX_PLACE_QUERY = 100
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -217,27 +210,6 @@ class SettingsViewModel(
     private val _place = MutableStateFlow<LlmRead<KeptPlace>>(LlmRead.Idle)
     val place: StateFlow<LlmRead<KeptPlace>> = _place.asStateFlow()
     private var askingPlace: Job? = null
-
-    // Location search state
-    private val _locationSearchQuery = MutableStateFlow("")
-    val locationSearchQuery: StateFlow<String> = _locationSearchQuery.asStateFlow()
-
-    /** What the search found for the text as it stands; an edit lets the old answer go. */
-    private val _places = MutableStateFlow<LlmRead<List<LocationResultData>>>(LlmRead.Idle)
-    val places: StateFlow<LlmRead<List<LocationResultData>>> = _places.asStateFlow()
-
-    /** Whether the search's answer is drawn under the field: an edit opens it, a pick and Clear close it. */
-    private val _placesOpen = MutableStateFlow(false)
-    val placesOpen: StateFlow<Boolean> = _placesOpen.asStateFlow()
-
-    /** A pick is on its way. One at a time. */
-    private val _savingPlace = MutableStateFlow(false)
-    val savingPlace: StateFlow<Boolean> = _savingPlace.asStateFlow()
-
-    private val _placeNotSaved = MutableStateFlow<PlaceNotSaved?>(null)
-    val placeNotSaved: StateFlow<PlaceNotSaved?> = _placeNotSaved.asStateFlow()
-
-    private var locationSearchJob: Job? = null
 
     // Available LLM providers for BYOK mode.
     //
@@ -489,13 +461,11 @@ class SettingsViewModel(
     // ========== One visit of the settings page (CSD-022) ==========
 
     /**
-     * The settings page opens (CIRISClient#701): nothing typed, nothing found and no outcome of the last visit. A switch, a
-     * pick or a clearing that is still out goes on, and says what it came to when it ends.
+     * The settings page opens (CIRISClient#701): no outcome of the last visit. A switch or a
+     * clearing that is still out goes on, and says what it came to when it ends.
      */
     fun enter() {
-        clearLocationSearch()
         _modeOutcome.value = null
-        _placeNotSaved.value = null
         _resetFailed.value = false
     }
 
@@ -506,19 +476,8 @@ class SettingsViewModel(
         readPlace()
     }
 
-    /**
-     * What [read] was answered, or why there is no answer. Let go by the next question it ends without a word; a time limit
-     * inside the call is a cancellation too, and is no answer. No log carries the message: a place search's names the place.
-     */
-    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> = try {
-        LlmRead.Ok(read())
-    } catch (e: CancellationException) {
-        if (!currentCoroutineContext().isActive) throw e
-        LlmRead.Failed(ReadFailure.Failed(null))
-    } catch (e: Exception) {
-        logWarn("answerOf", "$what was not answered: ${e::class.simpleName}")
-        LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
-    }
+    private suspend fun <T> answerOf(what: String, read: suspend () -> T): LlmRead<T> =
+        llmAnswerOf({ logWarn("answerOf", "$what was not answered: $it") }, read)
 
     /** Ask which network mode the AI assistant is set to. */
     fun readMode() {
@@ -532,10 +491,7 @@ class SettingsViewModel(
         askingPlace?.cancel()
         _place.value = LlmRead.Loading
         askingPlace = viewModelScope.launch {
-            _place.value = answerOf("the place") {
-                val held = apiClient.getCurrentLocation()
-                KeptPlace((held.displayName ?: held.city)?.takeIf { held.configured && it.isNotBlank() })
-            }
+            _place.value = answerOf("the place") { placeHeldByAssistant(apiClient) }
         }
     }
 
@@ -1164,66 +1120,5 @@ class SettingsViewModel(
 
         _brightnessPreference.value = brightness
         lookKeeper.keep(LookChoice.BRIGHTNESS, brightness.name)
-    }
-
-    // ========== Location Settings ==========
-
-    /**
-     * Search for locations matching the query.
-     * Debounces input with 300ms delay.
-     */
-    fun searchLocations(query: String) {
-        _locationSearchQuery.value = query
-
-        // An edit lets the old answer go. Fewer than two characters are never asked.
-        locationSearchJob?.cancel()
-        _places.value = LlmRead.Idle
-        _placesOpen.value = query.length >= MIN_PLACE_QUERY
-        if (query.length < MIN_PLACE_QUERY) return
-
-        locationSearchJob = viewModelScope.launch {
-            delay(300) // Debounce
-            _places.value = LlmRead.Loading
-            // The AI assistant takes no longer search, and no city has a longer name.
-            _places.value = answerOf("the place search") {
-                apiClient.searchLocations(query = query.take(MAX_PLACE_QUERY), limit = 10).results
-            }
-        }
-    }
-
-    /**
-     * Save the place that was picked, once for one press. What the AI assistant holds then is read again whatever came back:
-     * no answer is not its no, and its yes is not drawn as a reading.
-     */
-    fun selectLocation(location: LocationResultData) {
-        if (_savingPlace.value) return
-        locationSearchJob?.cancel()
-        _savingPlace.value = true
-        _placeNotSaved.value = null
-        _placesOpen.value = false
-        _locationSearchQuery.value = location.displayName
-
-        viewModelScope.launch {
-            _placeNotSaved.value = try {
-                if (apiClient.updateUserLocation(location).success) null else PlaceNotSaved(location.displayName, known = true)
-            } catch (e: CancellationException) {
-                if (!currentCoroutineContext().isActive) throw e
-                PlaceNotSaved(location.displayName, known = false)
-            } catch (e: Exception) {
-                PlaceNotSaved(location.displayName, known = AssistantSaid.of(e) is AssistantSaid.Declined)
-            }
-            _savingPlace.value = false
-            readPlace()
-        }
-    }
-
-    /**
-     * Clear the location search: the text and what it found.
-     */
-    fun clearLocationSearch() {
-        locationSearchJob?.cancel()
-        _locationSearchQuery.value = ""
-        _places.value = LlmRead.Idle
-        _placesOpen.value = false
     }
 }

@@ -291,10 +291,9 @@ sealed class NavSurface(
     // ── Surfaces folded onto scale layers below (was the standalone Federation
     // group, deleted 2.9.6). Defined before the Layer* parents that nest them.
     object EnvironmentGraph : NavSurface(
-        // Ungated 2.9.6 — routes to the live EnvironmentInfo screen
-        // (/v1/memory?scope=environment). Reachable under Local Community.
-        id = "environment-graph", label = "Environment Graph", icon = CIRISIcons.snapshot,
-        labelKey = "commons.federation.environment_graph.title",
+        // "Around you" (CSD-002): More's first row on every build.
+        id = "environment-graph", label = "Around you", icon = CIRISIcons.snapshot,
+        labelKey = "mobile.around_title",
     )
     // `Delegation` (Family › Rules) was CSD-001's read-only preamble to the same
     // grant list: folded into [Delegations] (CSD-055), which is placed in Rules

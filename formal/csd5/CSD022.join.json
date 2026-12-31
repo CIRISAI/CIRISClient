@@ -7,12 +7,12 @@
  "card": "CSD-022",
  "surface": "agent_settings",
  "registry_draft": 7,
- "sum_of_part_states": 34213,
+ "sum_of_part_states": 11647,
  "distinct_states": null,
  "parts": {
   "assistant": 401,
-  "device": 33708,
-  "ground": 104
+  "device": 11236,
+  "where": 10
  },
  "crossings": [
   "mode"
@@ -58,32 +58,6 @@
     "system",
     "light",
     "dark"
-   ],
-   "lives_while": null
-  },
-  "communities": {
-   "type": "enum",
-   "values": [
-    "unanswered",
-    "yes",
-    "no"
-   ],
-   "lives_while": null
-  },
-  "query": {
-   "type": "text",
-   "lives_while": null
-  },
-  "results_open": {
-   "type": "bool",
-   "lives_while": null
-  },
-  "place_result": {
-   "type": "enum",
-   "values": [
-    "none",
-    "not_saved",
-    "unknown"
    ],
    "lives_while": null
   },
@@ -190,29 +164,22 @@
     "path": "/v1/setup/location"
    }
   },
-  "places": {
-   "of": [
-    "query"
-   ],
+  "place_kept": {
+   "of": [],
    "carries": {
-    "any": {
+    "named": {
      "type": "bool",
      "facet": "data"
     }
    },
    "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/setup/location-search"
-   }
+   "via": "local"
   }
  },
  "previews": {},
  "defs": {
   "mode_read": "mode = agent and agent_mode = ok",
-  "config_read": "mode = agent and config = ok",
-  "searching": "mode = agent and results_open and query != blank and places in [pending, failed, ok]",
-  "has_places": "mode = agent and results_open and places = ok and places.any"
+  "config_read": "mode = agent and config = ok"
  },
  "writes": {
   "set_mode": {
@@ -270,36 +237,6 @@
    "via": {
     "verb": "PUT",
     "path": "/v1/system/agent-mode"
-   }
-  },
-  "set_place": {
-   "family": null,
-   "verb": null,
-   "scope": null,
-   "confirm": false,
-   "confirm_mode": "none",
-   "sends": [],
-   "adds": [],
-   "previewed_by": null,
-   "preview_covers": [],
-   "senders": [
-    {
-     "id": "pick_place",
-     "primitive": "Action",
-     "tags": {
-      "root": "mi_agent_settings_pick_place.<place>"
-     },
-     "shows": [],
-     "sent_from": "action",
-     "present": "has_places",
-     "enabled": null,
-     "per": "place"
-    }
-   ],
-   "observed_by": "place",
-   "via": {
-    "verb": "POST",
-    "path": "/v1/setup/location"
    }
   },
   "rerun_setup": {
@@ -466,16 +403,6 @@
    }
   },
   {
-   "id": "place_needs_agent",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mode = node",
-   "tags": {
-    "root": "txt_agent_settings_place_needs_agent"
-   }
-  },
-  {
    "id": "place_state",
    "primitive": "StateBlock",
    "bound_to": {
@@ -500,90 +427,13 @@
    }
   },
   {
-   "id": "search",
-   "primitive": "Field",
-   "bound_to": {
-    "local": "query"
-   },
-   "per": null,
-   "present": "mode = agent",
-   "tags": {
-    "root": "input_agent_settings_search"
-   }
-  },
-  {
-   "id": "places_state",
-   "primitive": "StateBlock",
-   "bound_to": {
-    "read": "places"
-   },
-   "per": null,
-   "present": "searching",
-   "tags": {
-    "root": "state_agent_settings_places_state",
-    "loading": "state_agent_settings_places_state__loading",
-    "error": "state_agent_settings_places_state__error",
-    "empty": "state_agent_settings_places_state__empty",
-    "populated": "state_agent_settings_places_state__populated"
-   },
-   "states": {
-    "loading": "places = pending",
-    "error": "places = failed",
-    "empty": "places = ok and not places.any",
-    "populated": "places = ok and places.any"
-   }
-  },
-  {
-   "id": "place_not_saved",
+   "id": "where_text",
    "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mode = agent and place_result = not_saved",
-   "tags": {
-    "root": "txt_agent_settings_place_not_saved"
-   }
-  },
-  {
-   "id": "place_unknown",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "mode = agent and place_result = unknown",
-   "tags": {
-    "root": "txt_agent_settings_place_unknown"
-   }
-  },
-  {
-   "id": "communities_card",
-   "primitive": "CardShell",
    "bound_to": null,
    "per": null,
    "present": null,
    "tags": {
-    "root": "card_agent_settings_communities_card",
-    "title": "card_agent_settings_communities_card__title"
-   }
-  },
-  {
-   "id": "communities",
-   "primitive": "Choice",
-   "bound_to": {
-    "local": "communities"
-   },
-   "per": null,
-   "present": null,
-   "tags": {
-    "root": "opt_agent_settings_communities.no"
-   }
-  },
-  {
-   "id": "communities_unanswered",
-   "primitive": "FieldRow",
-   "bound_to": null,
-   "per": null,
-   "present": "communities = unanswered",
-   "tags": {
-    "root": "txt_agent_settings_communities_unanswered"
+    "root": "txt_agent_settings_where_text"
    }
   },
   {

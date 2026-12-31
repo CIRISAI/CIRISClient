@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 33708 distinct states with this model; TLC
+   The Python explorer reaches 11236 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -30,7 +30,6 @@ Init == st \in {
          l_classic_viz |-> "false",
          l_theme |-> "scarlet",
          l_brightness |-> "system",
-         l_communities |-> "unanswered",
          r_kept |-> "idle",
          c_kept_live_background |-> "-",
          c_kept_classic_viz |-> "-",
@@ -49,13 +48,6 @@ Answer_kept ==
     /\ st.r_kept = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_kept = "failed"])
        \/ \E a \in Answers_kept : st' = Norm([st EXCEPT !.r_kept = "ok", !.c_kept_live_background = a.live_background, !.c_kept_classic_viz = a.classic_viz, !.c_kept_theme = a.theme, !.c_kept_brightness = a.brightness])
-
-Pick_communities ==
-    /\ st.sheet = "none"
-    /\ TRUE
-    /\ TRUE
-    /\ \E v \in {"unanswered", "yes", "no"} \ {st.l_communities} :
-         st' \in {Norm(t) : t \in {[st EXCEPT !.l_communities = v]}}
 
 Pick_live_background ==
     /\ st.sheet = "none"
@@ -117,7 +109,6 @@ Press_consent ==
 
 Next ==
     \/ Answer_kept
-    \/ Pick_communities
     \/ Pick_live_background
     \/ Pick_classic_viz
     \/ Pick_theme

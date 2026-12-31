@@ -40,11 +40,15 @@ class EnvironmentPageTest {
         """{"id":"$id","type":"$type","scope":"environment","attributes":$attributes,"version":1,"updated_by":"system","updated_at":"2026-12-24T00:00:00Z"}"""
     private fun listing(vararg nodes: String) = 200 to """{"data":[${nodes.joinToString(",")}]}"""
     private val drill = node("item_1", """{"name":"Drill","category":"can_borrow"}""")
+    private val tools = "/v1/system/adapters"
     private val noSources = 200 to """{"data":{"entries":{},"stats":{"entry_count":0,"hits":0,"misses":1,"hit_rate_pct":0.0,"startup_populated":true}}}"""
+    private fun running(vararg types: Pair<String, Boolean>) = 200 to types.joinToString(",", """{"data":{"adapters":[""", """],"total_count":${types.size},"running_count":${types.count { it.second }}},$META}""") { (type, on) ->
+        """{"adapter_id":"${type}_1","adapter_type":"$type","is_running":$on,"services_registered":[]}"""
+    }
 
     /** The page's list and its surroundings answer as they should; [more] says what else a test needs. */
     private fun page(items: () -> Pair<Int, String> = { listing(drill) }, more: (PageWire.Ask) -> Pair<Int, String>? = { null }): (PageWire.Ask) -> Pair<Int, String> =
-        { ask -> more(ask) ?: when (ask.path) { list -> items(); surroundings -> noSources; else -> 404 to "{}" } }
+        { ask -> more(ask) ?: when (ask.path) { list -> items(); surroundings -> noSources; tools -> running("weather" to true); else -> 404 to "{}" } }
 
     private fun on(answer: (PageWire.Ask) -> Pair<Int, String>, agent: Boolean = true, block: suspend (PageWire, EnvironmentInfoViewModel) -> Unit) =
         PageWire(answer).use { wire ->
@@ -60,7 +64,7 @@ class EnvironmentPageTest {
         settled()
     }
 
-    private suspend fun EnvironmentInfoViewModel.settled() = awaitThat("the page read") { !state.value.isLoading && !state.value.enrichmentReading }
+    private suspend fun EnvironmentInfoViewModel.settled() = awaitThat("the page read") { !state.value.isLoading && !state.value.enrichmentReading && (!state.value.agentAttached || state.value.weatherOff != null || state.value.toolsUnread) }
 
     // ── What the person gave, and nothing else (CIRISClient#691) ──
 
@@ -184,8 +188,6 @@ class EnvironmentPageTest {
         on(page { if (it.path == surroundings) sources else null }) { wire, vm ->
             vm.read()
             assertEquals(setOf("weather:weather:my_location"), vm.state.value.enrichment?.entries?.keys)
-            assertEquals(1, vm.state.value.enrichment?.stats?.entries)
-            assertNull(vm.state.value.enrichment?.stats?.hits, "a count that was not sent")
             val again = CountDownLatch(1)
             wire.answer = { PageWire.held(again); 500 to "{}" }
             vm.refresh()
@@ -200,6 +202,58 @@ class EnvironmentPageTest {
     }
 
     // ── What the AI assistant's adapters report ──
+
+    /** Every opening of the page ran every tool of the AI assistant again, and each asked an outside service. */
+    @Test
+    fun openingShowsWhatIsHeldAndOnlyRefreshLooksAgain() = on(page()) { wire, vm ->
+        fun asked() = wire.asked.filter { it.path == surroundings }.map { it.query }
+        vm.read()
+        assertEquals(listOf<String?>("refresh=false"), asked())
+        vm.refresh()
+        vm.settled()
+        assertEquals(listOf<String?>("refresh=false", "refresh=true"), asked())
+        vm.askNowAgain()
+        vm.settled()
+        assertEquals("refresh=true", asked().last(), "a new place was kept")
+        assertEquals(2, wire.count("POST", list), "the list has nothing to do with it")
+    }
+
+    // csd-case: CSD-002 tools=ok
+    // csd-case: CSD-002 tools=failed
+    @Test
+    fun whetherTheWeatherIsOffIsReadAndNotGuessed() {
+        for ((answer, off) in listOf(running("weather" to true) to false, running("weather" to false) to true, running("api" to true) to true, (500 to "{}") to null)) {
+            on(page { if (it.path == tools) answer else null }) { _, vm ->
+                vm.read()
+                assertEquals(off, vm.state.value.weatherOff, "$answer")
+                assertEquals(off == null, vm.state.value.toolsUnread, "$answer")
+            }
+        }
+        for ((answer, on) in listOf(running("navigation" to true) to true, running("navigation" to false) to false, running("weather" to true) to false, (500 to "{}") to false)) {
+            on(page { if (it.path == tools) answer else null }) { _, vm ->
+                vm.read()
+                assertEquals(on, vm.state.value.directionsOn, "$answer")
+            }
+        }
+        on(page(), agent = false) { wire, vm ->
+            vm.read()
+            assertEquals(0, wire.count("GET", tools), "a device without an AI assistant is not asked")
+            assertNull(vm.state.value.weatherOff)
+        }
+    }
+
+    /** The place stands under "Where you are"; a tool's words to the AI assistant are not what is around a person. */
+    @Test
+    fun onlyWhatHasSomethingToShowIsABox() {
+        val held = mapOf(
+            "weather:weather:my_location" to """{"temperature":4}""",
+            "navigation:navigation:my_location" to """{"latitude":48.9,"longitude":2.3}""",
+            "home_assistant:ma_play" to """{"_tool_highlight":true,"description":"Play music"}""",
+            "home_assistant:ha_list_entities" to """{"entities":[]}""",
+            "a:nothing" to "null", "a:empty" to "{}", "a:blank" to " ", "a:words" to "mild",
+        )
+        assertEquals(setOf("weather:weather:my_location", "home_assistant:ha_list_entities", "a:words"), sourcesToShow(held).keys)
+    }
 
     // csd-case: CSD-002 enrichment=failed
     @Test
@@ -315,5 +369,9 @@ class EnvironmentPageTest {
         assertFalse(vm.state.value.showAddDialog)
         assertEquals(1, wire.count("POST", store))
         assertEquals("item_9", vm.state.value.items?.last()?.id, "the row the device lists, under the device's id")
+    }
+
+    private companion object {
+        const val META = """"metadata":{"timestamp":"2026-12-28T08:00:00Z","request_id":"r","duration_ms":1}"""
     }
 }

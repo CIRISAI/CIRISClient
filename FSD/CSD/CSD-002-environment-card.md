@@ -1,8 +1,8 @@
-# CSD-002 — Environment graph (what this circle has, wants and can lend)
+# CSD-002 — Around you (where you are, what is around you now, and what is here)
 
-**CSD**: CSD-002 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISClient#45
-**Flow**: unwritten in this tree; CIRISAgent's `tools/qa_runner/flows/environment_card.yaml` starts on a page no destination holds (§4)
-**Reads with**: CSD-027 (Memory, the other door onto the same graph), CSD-149 (the destinations shell: More, Decisions holds this card)
+**CSD**: CSD-002 · **Standard**: CSD/3 (`CSD.md`), CSD/5 (`CSD5.md`, §2.1) · **Origin**: CIRISClient#45, CIRISClient#757
+**Flow**: `testing/flows/around_you.yaml`: the page on a device with no AI assistant (§4)
+**Reads with**: CSD-083 §2.7 (first run asks the same question first), CSD-022 (Settings' row that opens this page), CSD-027 (Memory, the other door onto the same list), CSD-149 (More's first row is this page)
 
 ```yaml csd:stage
 stage: building
@@ -11,16 +11,23 @@ owner: CIRISClient
 
 ## 1. Mission (why)
 
-**A person can see what this circle has, wants, needs, and will lend or barter —
-add an item, and take one back off the list.** Serves **Beneficence**: the
-environment graph is the circle's open-call surface, and an open call nobody can
-read is a need nobody meets.
+**A person can see and change where this device thinks they are, see what is
+around them now, and keep a list of what the people here have, want and can
+lend.** Serves **Respect for Autonomy**, because a place that was given can be
+seen, changed and taken back in one spot, and **Beneficence**, because an open
+call nobody can read is a need nobody meets.
 
-The card is the shopping-list shape: five categories (*Want · Need · Have · Can
-borrow · Can barter*), a chip per category carrying its count, a card per item
-with its condition and, when there is more than one, its quantity, and a
-context-enrichment section under it for
-whatever the node's adapters know about the surroundings.
+The page answers three questions, in this order: **Where you are**, **Now** and
+**Here**. It is the ONE place where the location is managed. First run asks for
+it first (CSD-083 §2.7); Settings has one row that shows it and opens this page
+(CSD-022). The owner's words (CIRISClient#757): "make it easier to find and
+better named etc... since we will be adding maps overlays etc... to it, current
+weather and such is always useful to be able to get to and it is one unified
+place to manage your location settings, update them when you change locations".
+
+*Here* is a shopping list: five categories (*Want · Need · Have · Can borrow ·
+Can barter*), a chip per category with its count, and a card per item with its
+condition and, when there is more than one, its quantity.
 
 ## 2. Surface (what)
 
@@ -29,12 +36,20 @@ surface: environment-graph
 screen: EnvironmentInfo
 ```
 
-**Where it is.** Under the destinations shell, which every person's app draws
-(CSD-149, CIRISClient#547), the card is a row of More › Decisions, with Health &
-Reputation, the Commons and Wise Authority (`ShellDestination.kt`,
-`ShellEntry.MORE_DECISIONS`); the row's tag is the shell's. It is not an
-agent-only card, so the row is drawn on a bare node too. (The grid of circles and
-tabs placed it in Local community › Decisions until CIRISClient#547 deleted it.)
+**Where it is.** The first row of More, as an entry of its own
+(`nav_more_around`, CSD-149 §2.7 and §2.11): it holds one card, so a press opens
+this page. It is on every build. Without an AI assistant the page still has the
+place and the list, and *Now* says what is missing. (Until CIRISClient#757 it was
+"Environment Graph", the second row of More › Decisions.)
+
+**What it is called.** "Around you" (`mobile.around_title`), in More, on the page
+and on the Local community hub's card (CSD-050). Nothing a person reads here says
+environment, graph, enrichment or source, and no number of sources is drawn. The
+tags and the Kotlin names keep the old word: they are the system's.
+
+**No map, and no position from the phone.** The place is the one the person
+typed or picked. The app asks the operating system for no location permission. A
+map would go between *Where you are* and *Now*; nothing is built for it.
 
 **Local community in intent.** An open call is made to the people near enough to
 answer it: not to Everyone, where a broadcast need is a different mechanism with
@@ -44,18 +59,21 @@ reads or writes names a circle. So the card's `context` holds no `circle`, and
 the circle is a statement of what the list is for, not of where its rows are
 placed.
 
-**The hub's words mislead.** The row under More › Decisions draws only the
-title, `commons.federation.environment_graph.title` ("Environment Graph";
-`ShellParts.kt`, `SurfaceList`). The Local community hub's card for this screen
-(`LayerHubScreen.kt`, `LocalCommunityEnvironmentCard`, CSD-050's) adds
-`commons.federation.environment_graph.description` ("Lens-derived environment
-graph — manifold conformity scores per cohort…"), which describes something
-other than this list. The hub is drawn only under the test-mode grid (§4), and
-the string is CSD-050's to fix.
-
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
 fields:
+  - ceg: x_private:user_location
+    use: read
+    type: string
+    example: "Lagos, Nigeria"
+    renders: "Where you are: the place this device holds, in words, with Change. With an AI assistant a city is looked up and the assistant keeps it; without one the person's own words stay on this device"
+    tag: "txt_environment_graph_place"
+  - ceg: x_private:local_community_intent
+    use: read
+    type: "enum[unanswered,yes,no]"
+    example: "no"
+    renders: "Share your rough location with local communities? Yes or no, first run's question and its answer. Kept on this device; nothing is shared yet (CIRISServer#852)"
+    tag: "opt_environment_graph_communities.*"
   - ceg: "need:{domain}:{kind}"
     bind: {domain: household, kind: ladder}
     use: emit
@@ -84,8 +102,8 @@ fields:
   - ceg: x_private:context_enrichment
     use: display-only
     type: "list[string]"
-    example: ["weather", "calendar"]
-    renders: "what the AI assistant's adapters report about the surroundings, one source each, opened and closed by its header"
+    example: ["weather", "Home Assistant"]
+    renders: "Now: one box for each thing the AI assistant has something to show of (the weather, the home's devices), opened and closed by its header"
     tag: "row_environment_graph_source.*"
 ```
 
@@ -121,7 +139,8 @@ refused:   {tag: state_environment_graph_list__refused, renders: "the owner's st
 ```
 
 Error and empty are drawn differently: since the list's failure is kept, a read
-that fails draws `environment_items_error` and never the empty card. Beside the
+that fails draws `environment_items_error` and never the empty card. With an AI assistant, *Now* and the
+place each have a state block of their own (§2.1). Beside the
 tags §2.1 derives, the screen has older ones: `btn_environment_refresh`, `btn_add_item`,
 `btn_delete_item_<id>`, `environment_items_error`,
 `environment_items_not_on_this_node`, `enrichment_<key>` and `group_<group>`,
@@ -134,6 +153,18 @@ cannot read (§2.1, what the model leaves out); and four that are never drawn
 ```yaml csd:inputs
 context: [mode]
 local:
+  # The person is changing a place that is held. With none held the search is drawn without it.
+  changing:      {type: bool}
+  # What is typed under "Where are you?". With an AI assistant it is a search and counts for nothing until a city is
+  # picked; blank stands for fewer than two characters, which are never asked. Without one it is the place itself, kept
+  # when Save is pressed.
+  query:         {type: text}
+  # The last pick of a place.
+  #   moved: it was saved in this visit, so the weather in Now may be the last place's for some minutes (CIRISAgent#1525)
+  #   not_saved: the AI assistant said it did not save it (a sentence, no id); unknown: no answer came.
+  place_result:  {type: enum, values: [none, moved, not_saved, unknown]}
+  # First run's question about local communities (LocalCommunityIntentStore), kept on this device only and sent nowhere.
+  communities:   {type: enum, values: [unanswered, "yes", "no"]}
   # The add form is open, over the page (EnvironmentInfoScreenState.showAddDialog).
   adding:        {type: bool}
   # What the person typed and picked in it. The dialog keeps them only while it is open (AddItemDialog, `remember`).
@@ -152,7 +183,7 @@ local:
   # The category the chips show (EnvironmentInfoScreenState.selectedCategory; null is All). A view over one answer: it
   # asks nothing and sends nothing.
   filter:        {type: enum, values: [all, want, need, have, can_borrow, can_barter]}
-  # One source of the enrichment is open (SmartEnrichmentCard, `expanded`, open at first). It goes with the rows.
+  # One box of Now is open (SmartEnrichmentCard, `expanded`, open at first). It goes with the rows.
   source_open:   {type: bool, init: true, lives_while: enriched}
   # The last remove's outcome, drawn until the next refresh or the next remove.
   #   declined: the AI assistant answered no. Its refusals carry a sentence and no id (403 "Insufficient permissions.
@@ -162,6 +193,36 @@ local:
   #   unknown: no answer, any other 5xx, or a reply that cannot be read. It is not known whether the item was removed.
   remove_result: {type: enum, values: [none, declined, unknown]}
 reads:
+  # GET /v1/setup/location on the AI assistant (CIRISAgent origin/main f8699a227, routes/setup/location.py,
+  # get_current_location; ADMIN once set up). `configured`: it holds a place. A refusal is a sentence with no id: failed.
+  place:
+    via: {verb: GET, path: /v1/setup/location}
+    of: []
+    carries:
+      configured: {type: bool, facet: data}
+  # The place of a device with no AI assistant: the person's own words (PlaceHereStore). `named`: it is not blank.
+  place_kept:
+    via: local
+    of: []
+    carries:
+      named: {type: bool, facet: data}
+  # GET /v1/setup/location-search?q=&limit=10 on the AI assistant (search_locations), asked over what is typed after a
+  # pause of 300 ms (PlaceFinder). `any`: it found a city.
+  places:
+    via: {verb: GET, path: /v1/setup/location-search}
+    of: [query]
+    carries:
+      any: {type: bool, facet: data}
+  # GET /v1/system/adapters on the AI assistant (routes/system/adapters.py, list_adapters; any signed-in session):
+  # which of its tools are loaded. `weather`: the weather is, and it runs. The answer for Now names only what has
+  # something to show, so this is what tells a weather that is off from one with nothing to say.
+  tools:
+    via: {verb: GET, path: /v1/system/adapters}
+    of: []
+    carries:
+      weather: {type: bool, facet: data}
+      # The directions are loaded, and run (`adapter_type: navigation`).
+      directions: {type: bool, facet: data}
   # POST /v1/memory/query {scope: environment, limit: 500} (CIRISApiClient.queryEnvironmentItems), sent to the node
   # (NodeRoutes). With no AI assistant folded the node answers it itself (CIRISServer v0.7.5, src/memory_api.rs,
   # write_without_brain -> query_memory) behind its operator gate (src/auth/operator_gate.rs, require_operator: the
@@ -205,11 +266,13 @@ reads:
       - "items.answer = listed or not items.cut"
       # Notes, a number and a marking are an item's: with no item, none.
       - "items.rows or (not items.noted and not items.several and not items.generated)"
-  # GET /v1/system/adapters/context-enrichment?refresh=true (CIRISApiClient.getContextEnrichment), asked only with an
-  # AI assistant attached (EnvironmentInfoViewModel.readEnrichment): the route is the AI assistant's (CIRISAgent v3.0.13,
-  # routes/system/adapters.py:758, any signed-in session), and the node forwards it.
-  #   listed: 200 {data: {entries: {<source>: <what it reported>}, stats: {entry_count, hits, misses, hit_rate_pct,
-  #     startup_populated}}}; v3.0.13 always sends the five stats (routes/system/adapters.py:789-800).
+  # GET /v1/system/adapters/context-enrichment (CIRISApiClient.getContextEnrichment), asked only with an AI assistant
+  # attached (EnvironmentInfoViewModel.readEnrichment): the route is the AI assistant's (CIRISAgent origin/main f8699a227,
+  # routes/system/adapters.py, get_context_enrichment_cache; ADMIN), and the node forwards it. Opening the page asks
+  # without `refresh`: the AI assistant answers from what it holds (each entry 5 minutes, for these tools) and asks no
+  # outside service. The person's Refresh sends `refresh=true`, which runs the tools whose entry has expired.
+  #   listed: 200 {data: {entries: {<source>: <what it reported>}, stats: {...}}}. The stats are the cache's own counts
+  #     and are not drawn. An entry carries no time, so none is drawn (CIRISAgent#1525).
   #   refused: 423, the owner's stop, as for `items`.
   # A 500 (`detail: str(e)`) or a reply that cannot be read is `failed`.
   enrichment:
@@ -217,12 +280,21 @@ reads:
     of: []
     carries:
       answer: {type: enum, values: [listed, refused], keyed_on: kind}
-      # At least one source reported something.
+      # At least one of them has something to show: not a tool's own description, and not the place itself, which stands
+      # above (sourcesToShow).
       entries: {type: bool, facet: data}
     where:
-      # Only a 200 carries entries (routes/system/adapters.py:789-800).
+      # Only a 200 carries entries.
       - "enrichment.answer = listed or not enrichment.entries"
 writes:
+  # POST /v1/setup/location (update_user_location; ADMIN once set up): the city that was picked, into the AI assistant's
+  # settings. Signs no row and another pick undoes it, so one step. A 200 with `success: false` and a 422 are its no.
+  set_place:
+    via: {verb: POST, path: /v1/setup/location}
+    sends: []
+    row: null
+    confirm: false
+    observed_by: place
   # POST /v1/memory/store {node: {id, type: concept, scope: environment, attributes: {name, category, and the quantity,
   # the condition and the notes the person gave}}} (CIRISApiClient.createEnvironmentItem): the AI assistant's
   # (CIRISAgent v3.0.13, routes/memory.py:328, ADMIN), forwarded by the node. Signs no row, and a remove takes the node
@@ -249,17 +321,69 @@ defs:
   listed:     "items = ok and items.answer = listed"
   has_rows:   "items = ok and items.answer = listed and items.rows"
   can_remove: "mode = agent and items = ok and items.answer = listed and items.rows"
-  stats_in:   "enrichment = ok and enrichment.answer = listed"
+  place_held: "(mode = agent and place = ok and place.configured) or (mode = node and place_kept = ok and place_kept.named)"
+  place_none: "(mode = agent and place = ok and not place.configured) or (mode = node and place_kept = ok and not place_kept.named)"
+  asking:     "(mode = agent and place = ok and (changing or not place.configured)) or (mode = node and place_kept = ok and (changing or not place_kept.named))"
+  directions_on: "mode = agent and tools = ok and tools.directions"
+  weather_off: "mode = agent and tools = ok and not tools.weather"
   enriched:   "enrichment = ok and enrichment.answer = listed and enrichment.entries"
 ```
 
 ```yaml csd:view
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AroundYouPage.kt
 instances:
   # The page: the scroll list that holds everything below (the LazyColumn `environment_info_list`, a scroll name and
   # not a tag).
   - {id: page, primitive: CardShell}
+  # ── Where you are ──
+  - {id: where, primitive: CardShell}
+  # With an AI assistant: how the read of the place stands.
+  - id: place_state
+    primitive: StateBlock
+    of: place
+    present: "mode = agent"
+    states:
+      idle:      "place = idle"
+      loading:   "place = pending"
+      error:     "place = failed"
+      empty:     "place = ok and not place.configured"
+      populated: "place = ok and place.configured"
+  # Without one: this device could not read its own store, which is not "no place".
+  - {id: place_here_unread, primitive: FieldRow, present: "mode = node and place_kept = failed"}
+  # The place, in words.
+  - {id: place, primitive: FieldRow, present: place_held}
+  # The question first run asks, in the same component (WhereAreYou): with an AI assistant a search over its own list of
+  # cities; without one, the person's own words.
+  - {id: search, primitive: Field, var: query, present: asking, on_change: [{drop: [places]}]}
+  - id: places_state
+    primitive: StateBlock
+    of: places
+    present: "mode = agent and asking and query != blank and places in [pending, failed, ok]"
+    states:
+      loading:   "places = pending"
+      error:     "places = failed"
+      empty:     "places = ok and not places.any"
+      populated: "places = ok and places.any"
+  - {id: place_moved, primitive: FieldRow, present: "mode = agent and place_result = moved"}
+  - {id: place_not_saved, primitive: FieldRow, present: "mode = agent and place_result = not_saved"}
+  - {id: place_unknown, primitive: FieldRow, present: "mode = agent and place_result = unknown"}
+  # Kept on this device; with an AI assistant, what its tools send of it.
+  - {id: place_note, primitive: FieldRow}
+  - {id: communities, primitive: Choice, var: communities, was: opt_environment_graph_communities}
+  # ── Now ──
+  - {id: now, primitive: CardShell}
+  # Without an AI assistant nothing on this device looks up the present (CIRISServer#1162).
+  - {id: now_needs_assistant, primitive: FieldRow, present: "mode = node"}
+  # The weather is off: one line, and the way to turn it on.
+  - {id: weather_off, primitive: FieldRow, of: tools, present: weather_off}
+  # Directions are on: their name, over the two links the volunteers who run their services ask for (section 2).
+  - {id: directions, primitive: FieldRow, of: tools, present: directions_on}
+  # Which of the AI assistant's tools are on could not be read, so a weather that is missing has no reason to give.
+  - {id: tools_unread, primitive: FieldRow, present: "mode = agent and tools = failed"}
+  # ── Here ──
+  - {id: here, primitive: CardShell}
   # All and the five categories, one chip each (CategoryFilterChips). All is picked at first; it hides nothing, so
   # starting there costs the person nothing.
   - {id: filter, primitive: Choice, var: filter, present: "not adding", was: [opt_environment_graph_filter, "opt_environment_graph_filter.$category"]}
@@ -309,7 +433,7 @@ instances:
         on_ok:      [{ask: items}]
         on_refused: [{set: {remove_result: declined}}, {ask: items}]
         on_fail:    [{set: {remove_result: unknown}}, {ask: items}]
-  # What the AI assistant's adapters report about the surroundings: drawn only with an AI assistant attached.
+  # What the AI assistant holds about the present: drawn only with one attached, under Now.
   - id: enrichment
     primitive: StateBlock
     of: enrichment
@@ -326,11 +450,6 @@ instances:
   - {id: source, primitive: ItemRow, of: enrichment, per: source, present: enriched, was: "row_environment_graph_source.$key"}
   # What the source reported, drawn while the source is open.
   - {id: source_report, primitive: FieldRow, of: enrichment, per: source, present: "enriched and source_open", was: "txt_environment_graph_source_report.$key"}
-  # The cache's own counts (CacheStatsCard), drawn once the enrichment is read.
-  - {id: cache_entries, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
-  - {id: cache_hits, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
-  - {id: cache_misses, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
-  - {id: cache_hit_rate, primitive: Metric, of: enrichment, present: stats_in, shown: stats_in}
   # The add form, over the page. The quantity and the notes are sent as they are typed, and not at all when they are
   # blank (CIRISClient#691).
   - {id: add_form, primitive: CardShell, present: adding}
@@ -346,16 +465,52 @@ instances:
 
 ```yaml csd:acts
 acts:
+  # Not presses: where the person is, asked when the page opens; and the search, asked over what is typed.
+  - {id: read_place, present: "mode = agent and place = idle", effect: [{ask: place}]}
+  - {id: read_kept, present: "mode = node and place_kept = idle", effect: [{ask: place_kept}]}
+  - {id: search_now, present: "mode = agent and asking and query != blank and places = idle", effect: [{ask: places}]}
+  - {id: place_retry, present: "mode = agent and place = failed", effect: [{ask: place}]}
+  - {id: place_here_retry, present: "mode = node and place_kept = failed", effect: [{ask: place_kept}]}
+  # Change opens the search over the place that is held, and Cancel leaves it as it is.
+  - {id: change_place, present: "place_held and not changing", effect: [{set: {changing: true, query: blank, place_result: none}}, {drop: [places]}]}
+  - {id: keep_as_is, present: "place_held and changing", effect: [{set: {changing: false, query: blank}}, {drop: [places]}]}
+  # A city that was found: it is sent, the search closes, and where you are is read again whatever came back.
+  - id: pick_place
+    per: place
+    present: "mode = agent and asking and query != blank and places = ok and places.any"
+    effect:
+      - {set: {changing: false, query: blank, place_result: none}}
+      - {drop: [places]}
+      - issue: set_place
+        on_ok:      [{set: {place_result: moved}}, {ask: place}, {drop: [enrichment, tools]}]
+        on_refused: [{set: {place_result: not_saved}}, {ask: place}]
+        on_fail:    [{set: {place_result: unknown}}, {ask: place}]
+  # Without an AI assistant: what is typed is kept on this device.
+  - id: save_place
+    present: "mode = node and asking"
+    slots: [reason]
+    enabled: "query != blank"
+    reason: mobile.around_place_reason
+    effect: [{set: {changing: false, query: blank}}, {ask: place_kept}]
+  # And taken away again. One step: typing it again puts it back.
+  - {id: remove_place, present: "mode = node and place_held and not changing", effect: [{ask: place_kept}]}
+  # Not a press: which tools are on, asked with Now.
+  - {id: read_tools, present: "mode = agent and tools = idle", effect: [{ask: tools}]}
+  # To the page where the AI assistant's tools are turned on (CSD-020).
+  - {id: open_tools, present: weather_off, effect: [{leave: true}]}
+  # In the browser: https://www.openstreetmap.org/fixthemap and https://transitous.org/sources.
+  - {id: fix_map, present: directions_on, effect: [{leave: true}]}
+  - {id: transit_from, present: directions_on, effect: [{leave: true}]}
   # Not a press: the screen asks the list when it opens (CIRISApp.kt, Screen.EnvironmentInfo -> startPolling -> readItems).
   - {id: entry, present: "items = idle", effect: [{ask: items}]}
   # Not a press: with an AI assistant attached, the enrichment is asked with the list (readEnrichment).
-  - {id: entry_enrichment, present: "mode = agent and enrichment = idle and items != idle", effect: [{ask: enrichment}]}
+  - {id: entry_enrichment, present: "mode = agent and enrichment = idle", effect: [{ask: enrichment}]}
   - id: refresh
     present: "not adding"
     slots: [reason]
     enabled: "items != pending and enrichment != pending"
     reason: mobile.common_loading
-    effect: [{set: {remove_result: none}}, {ask: items}, {drop: [enrichment]}]
+    effect: [{set: {remove_result: none}}, {ask: items}, {drop: [enrichment, tools]}]
     was: {root: btn_environment_refresh, reason: btn_environment_refresh__reason}
   - {id: add_open, present: "mode = agent and not adding", effect: [{set: {adding: true}}], was: btn_add_item}
   - {id: add_close, present: adding, effect: [{set: {adding: false}}]}
@@ -372,21 +527,68 @@ acts:
         on_fail:    [{set: {add_result: unknown}}, {ask: items}]
   - {id: remove, per: item, present: "can_remove and not adding", effect: [{set: {remove_result: none}}, {open: remove_item}], was: "btn_delete_item_${item.id}"}
   # A source's header opens and closes it.
-  - {id: source_toggle, per: source, present: "enriched and not adding", effect: [{toggle: source_open}], was: "enrichment_$key"}
+  - {id: source_toggle, per: source, present: enriched, effect: [{toggle: source_open}], was: "enrichment_$key"}
   # A group of a source's rows (a domain of Home Assistant entities) opens and closes. The model does not follow
   # which rows are open (one element of a collection), so the press changes nothing here.
-  - {id: group_toggle, per: group, present: "enriched and source_open and not adding", effect: [], was: "group_$group"}
+  - {id: group_toggle, per: group, present: "enriched and source_open", effect: [], was: "group_$group"}
 ```
 
-**Reading the blocks.** The page asks one question of the node on both kinds of
-install, the list (`items`), and a second only where an AI assistant is attached
-(`mode = agent`): what its adapters report about the surroundings
-(`enrichment`). Each read has a block that says which state it is in. Adding and
+```yaml csd:parts
+crossings: [mode, adding, items, remove_result, enrichment, tools]
+parts:
+  where:
+    inputs: [mode, changing, query, place_result, communities, place, place_kept, places, set_place, enrichment, tools]
+    instances: [where, place_state, place, search, places_state, place_moved, place_not_saved, place_unknown, place_note,
+      communities, read_place, read_kept, search_now, place_retry, place_here_retry, place_here_unread, change_place, keep_as_is, pick_place, save_place,
+      remove_place]
+  now:
+    inputs: [mode, source_open, enrichment, tools]
+    instances: [now, now_needs_assistant, weather_off, directions, fix_map, transit_from, tools_unread, enrichment, source, source_report, read_tools,
+      open_tools, entry_enrichment, source_toggle, group_toggle]
+  here:
+    inputs: [mode, adding, filter, remove_result, sheet, items, remove]
+    instances: [page, here, filter, count, listed, cut, list, item, item_category, item_quantity, item_condition,
+      item_notes, item_origin, sharing_note, remove_declined, remove_unknown, remove_item, entry, remove]
+  form:
+    inputs: [mode, adding, name, category, condition, add_result, add, items]
+    instances: [add_open, add_form, name, category, quantity, condition, notes, add_declined, add_unknown, add_close, add_submit]
+  again:
+    inputs: [adding, items, enrichment, tools, remove_result]
+    instances: [refresh]
+```
+
+**Reading the blocks.** The three sections share the mode, and the one Refresh
+in the top bar asks the list and *Now* again. The list, its add form and that
+Refresh are explored apart, so the card has five parts. Each read has a block or a line that says which state it is in. Adding and
 removing are the AI assistant's, so they are offered only with one attached; a
 bare node refuses both (`501 memory.write_not_on_node`), and the screen does not
 offer what it would refuse. While the add form is open nothing under it can be
 pressed: it is a dialog over the page. Refresh is off while a read is out, and
 says why (`mobile.common_loading`).
+
+*Where you are.* The place stands in words, with Change beside it. Change opens
+the question first run asks, drawn by the same component (`WhereAreYou`), and
+Cancel closes it. With no place the question is there at once. With an AI
+assistant the person types and picks a city from its list; what is typed and not
+picked counts for nothing. After a pick the place is read again whatever came
+back, so the page shows what the AI assistant holds and not what was pressed. A
+pick that was saved also says that the weather may be the last place's for a few
+minutes: the AI assistant keeps the old reading until it expires
+(CIRISAgent#1525). Without an AI assistant there is no list of cities; the
+person's own words are kept on this device with Save and taken away with Remove.
+No log carries the place. Under it is first run's question about local
+communities, with the answer given there; nothing is shared yet, and it says so.
+
+*Now.* Opening the page shows what the AI assistant already holds. It asks no
+outside service: that waits for Refresh. One box per thing that has something to
+show. A tool that only describes itself is not one, and neither is the place
+itself, which stands above. The weather that is off is one line and a way to turn
+it on. Directions that are on are named, with two plain links that the volunteers
+who run their services ask for wherever directions are shown (stated by the
+Agent session 2026-12-29): to report a mistake on the map
+(`https://www.openstreetmap.org/fixthemap`) and to who gives the bus and train
+times (`https://transitous.org/sources`). The other tools say nothing when they are off: a person who has no Home
+Assistant did not turn one off. An answer carries no time, so the page draws none.
 
 *The list.* `refused` stands for two answers, each drawn with its own sentence:
 the owner's stop, a 423 whose `detail.kind` says so (`notice.stop.text`), and the
@@ -411,11 +613,10 @@ the item is gone. A 200 whose `data.status` is `denied` is a refusal: the AI
 assistant's `forget` failed and says so in the body (`memory_service.py`,
 `forget`).
 
-*The enrichment.* One block, drawn only with an AI assistant attached, then one
-row per source with what it reported. A source's header opens and closes it; a
-group inside a source (a domain of Home Assistant entities) does the same, and
-the model does not follow which group is open. The cache's four counts are
-drawn once the read is answered: v3.0.13 always sends them.
+*A box of Now.* Its header opens and closes it; a group inside it (a domain of
+Home Assistant entities) does the same, and the model does not follow which group
+is open. The cache's counts, which the page used to draw, are gone: they are
+about the AI assistant's memory and not about what is around a person.
 
 *Adding.* Nothing is picked or filled in at first, and until the name is typed
 and a category is picked Add is off and says so (`mobile.env_add_reason`). Add
@@ -440,7 +641,7 @@ page and then redraws (CIRISApp.kt, `Screen.EnvironmentInfo`); the model takes
 too, to draw its id (`SmartItemRow`); its tag, `item_${item.id ?: item.name}`,
 is one the gate cannot read (baselined as unreadable), so no act claims it, and
 the model does not follow which row is open. Leaving the screen is the shell's:
-its back (`btn_nav_back`, CSD-149 section 2.1) returns to More, Decisions.
+its back (`btn_nav_back`, CSD-149 section 2.1) returns to More.
 `ScreenTopBar` drops the screen's own arrow inside the shell, and this screen is
 only ever drawn inside it, so `btn_environment_back` is never drawn and the
 model has no act for it.
@@ -462,6 +663,37 @@ fails when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: place-stays-with-the-assistant
+  card: 'a place that is held can be taken away again, with an AI assistant as without one'
+  code: 'Remove is drawn only without an AI assistant: with one the place can be changed and not removed, because no route clears it'
+  issue: 'CIRISAgent#1525'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AroundYouViewModel.kt
+  open_until: 'forgetUserLocation'
+  blocked_on: 'CIRISAgent#1525: DELETE /v1/setup/location'
+  decides: 'CIRISAgent'
+- id: now-needs-an-assistant
+  card: 'Now shows the weather on every device'
+  code: 'without an AI assistant Now is one line that says it needs one: the node runs no tool that looks up the present'
+  issue: 'CIRISServer#1162'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
+  open_while: 'txt_environment_graph_now_needs_assistant'
+  blocked_on: 'CIRISServer#1162: the free tools in the node itself'
+  decides: 'CIRISServer'
+- id: no-city-list-without-an-assistant
+  card: 'a person picks their city from a list on every device'
+  code: 'without an AI assistant there is no list of cities: the person''s own words are kept, with no position'
+  issue: 'CIRISDepot#6'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/components/WhereAreYou.kt
+  open_while: 'if \(finder == null\) return'
+  blocked_on: 'CIRISDepot#6: the city list as a file a device can fetch'
+  decides: 'CIRISServer, with CIRISDepot'
+- id: communities-no-unanswer
+  card: 'the answer is a Choice over its three values (opt_environment_graph_communities): unanswered, yes and no, so an answer can be taken back'
+  code: 'the page offers yes and no only; once answered, the question cannot be put back to unanswered'
+  issue: 'CIRISClient#703'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/EnvironmentInfoScreen.kt
+  open_until: 'opt_environment_graph_communities\.unanswered'
+  decides: 'Eric: whether an answer can be taken back here, or the question offers yes and no only once answered'
 - id: item-origin-not-drawn
   card: 'an item marked as made by the AI assistant draws the AI mark on its row (chip_environment_graph_item_origin; CC 3.4.14 R1, R2), and an unmarked one draws none and never "Not AI"'
   code: 'no row draws a mark: neither host''s answer carries one (both write updated_by: system for a node stored through the route and for one the AI assistant''s MEMORIZE wrote), and the client reads no member for it'
@@ -487,7 +719,11 @@ fallback, `src/compose.rs:1612-1627`).
 | the items | `POST /v1/memory/query` `{scope: "environment", limit: 500}` | CIRISServer `src/memory_api.rs` (`write_without_brain`, `query_memory`) with no AI assistant folded · CIRISAgent `routes/memory.py:369` with one | **live on both.** The node serves it behind its operator gate: its own host, or the owner's session (`src/auth/operator_gate.rs`, `require_operator`). Folded, the AI assistant answers any session, and shows an OBSERVER only the nodes it created or took part in. A node on PostgreSQL reads its graph too (`Graph::of`; the file's header: "0.5 answered 503 on postgres") |
 | **add an item** | `POST /v1/memory/store` | CIRISAgent `routes/memory.py:328` (ADMIN) | **the AI assistant's.** A bare node answers `501 memory.write_not_on_node`, and the screen does not offer it there. A store that failed is a 200 whose `data.status` is `denied` (`services/graph/memory_service.py:91`) |
 | **remove an item** | `DELETE /v1/memory/{node_id}?scope=environment` | CIRISAgent `routes/memory.py:441` (ADMIN) | **the AI assistant's,** as for add. It deletes the node and its edges, and nothing restores it; a delete that failed is a 200 with `status: denied` (`memory_service.py:235`) |
-| context enrichment | `GET /v1/system/adapters/context-enrichment?refresh=true` | CIRISAgent `routes/system/adapters.py:758` (any session) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.readEnrichment`); a bare node has no such route. `refresh=true` runs every enrichment tool again before it answers (§6, question 2) |
+| what is around you now | `GET /v1/system/adapters/context-enrichment`, with `?refresh=true` for the person's Refresh | CIRISAgent `routes/system/adapters.py` (`get_context_enrichment_cache`; ADMIN on origin/main, any session in v3.0.13) | **the AI assistant's,** asked only with one attached (`EnvironmentInfoViewModel.readEnrichment`); a bare node has no such route (CIRISServer#1162). Its answer has no time beside a reading, and a refresh leaves a reading that has not expired (CIRISAgent#1525) |
+| which tools are on | `GET /v1/system/adapters` | CIRISAgent `routes/system/adapters.py` (`list_adapters`, any session) | **the AI assistant's,** asked with the row above. The page reads two things from it, by `adapter_type`: whether the weather runs, and whether directions (`navigation`) do |
+| where you are | `GET /v1/setup/location` · `POST /v1/setup/location` | CIRISAgent `routes/setup/location.py` (ADMIN once set up) | **the AI assistant's.** No route takes the place away (CIRISAgent#1525). Without one the place is the person's own words in `SecureStorage`, and no route is called |
+| search a city | `GET /v1/setup/location-search?q=&limit=10` | CIRISAgent `routes/setup/location.py` (`search_locations`, no session; 2 to 100 characters) | **the AI assistant's,** after a pause of 300 ms in typing |
+| share with local communities | none | CIRISServer#852 | the answer is kept on this device; nothing is sent until the server can take it |
 
 Since assistant 3.1.3 a store that did not do it says so by an id and no longer by a 200 (`routes/memory.py`,
 `_done_or_refused`): 404 `memory.not_found`, 500 `memory.not_forgotten`, 500 `memory.not_stored`. All three are a no, with a
@@ -535,28 +771,20 @@ fails says so on the page.
 
 ## 4. Flow (how)
 
-**Unwritten in this tree.** The flow this card named is CIRISAgent's
-`tools/qa_runner/flows/environment_card.yaml`, and it is stale. It starts on the
-Local community hub (`requires: {screen: LayerLocalCommunity}`), waits for
-`card_local_community_environment` and `btn_open_environment`, and presses the
-second. Both tags are still drawn (`LayerHubScreen.kt`,
-`LocalCommunityEnvironmentCard`), but no destination of CSD-149's shell holds
-the hub (`ShellDestination.kt`, `Screen.LayerLocalCommunity` under "No
-destination"; CSD-149 §2.8, no row), and the grid that placed it under Local
-community › Rules was deleted (CIRISClient#547). Its return leg was left unwritten, and the shell owns back
-(`btn_nav_back`). The sketch this section held before counted `item_*`, which
-are the enrichment's rows and not the circle's items, and
-`enrichment_header_*`, which nothing draws (§5).
+`testing/flows/around_you.yaml` opens the page from More on a device with no AI
+assistant, saves a place, sees it in words, takes it away again, and finds *Now*'s
+line and the list. The states an AI assistant answers are the cases' (§5):
+the flows' device has none. CIRISAgent's
+`tools/qa_runner/flows/environment_card.yaml` is stale: it starts on the Local
+community hub, which no destination holds (CSD-149 §2.8).
 
-What a flow drives today, by the tags the build draws:
-
-Open More (`destination_more`), its Decisions (`nav_more_decisions`) and the
-Environment Graph row (`nav_epistemic_environment_graph`), on a bare node.
+Open More (`destination_more`) and its first row (`nav_more_around`), on a bare
+node.
 
 ```yaml
 expect:
-  visible: [btn_environment_refresh]
-  absent: [btn_add_item]
+  visible: [btn_environment_refresh, input_environment_graph_search, txt_environment_graph_now_needs_assistant]
+  absent: [btn_add_item, state_environment_graph_enrichment]
 ```
 
 With an AI assistant attached and at least one item:
@@ -567,7 +795,7 @@ expect:
   count: {of: "btn_delete_item_*", min: 1}
 ```
 
-With an AI assistant whose adapters report the surroundings:
+With an AI assistant that has something to show:
 
 ```yaml
 expect:
@@ -604,10 +832,12 @@ corner where the node's gate can refuse a session that is not the owner's: on
 2. Adding and removing are offered only where an AI assistant is attached.
 3. "This device lists no item", "could not read" and "refused" are three
    renderings, each with its own tag.
-4. With an AI assistant, the enrichment says its state: a read that failed is
-   never drawn as a source list with nothing in it.
+4. With an AI assistant, *Now* says its state: a read that failed is never
+   drawn as nothing to show. Opening the page sends no `refresh`.
 5. Removing goes only from the sheet, which says the item cannot be brought
    back; after any answer the list is read again.
+6. The place can be seen and changed on every build, and nothing on the page
+   says that a place is shared.
 
 **Observed and read from source.** Observed on 2026-12-21: through a v0.7.5 node
 with a v3.0.13 AI assistant folded in, the four routes answered 401 from the AI
@@ -619,16 +849,15 @@ is read from source. No flow has seen any of it.
 centrally): the 423 and the 403 for the list, the 200 with `status: denied` for a
 write, and no answer. `EnvironmentPageTest` answers each over a socket and reads
 what the page holds; `EnvironmentInfoDrawnTest` draws the states and presses the
-controls. No flow drives this card.
+controls. The routes of the place and of the tools are read from source
+(CIRISAgent origin/main f8699a227), and no run of this change has seen them on a node.
 
 **Not tested here.**
 * **That an item is a `need:*` on the wire.** The screen writes a graph node in
   the `environment` scope; whether that projects to the open-call family is the
   substrate's business and is asserted nowhere.
-* **Tags that are never drawn.** `btn_environment_back` is dropped inside the
-  shell (`ScreenTopBar`), and `enrichment_header_<key>`, `domain_<domain>` and
-  `entity_<id>` belong to `EntityEnrichmentCard`, which nothing calls. A flow
-  that waits for one of them waits forever.
+* **A tag that is never drawn.** `btn_environment_back` is dropped inside the
+  shell (`ScreenTopBar`). A flow that waits for it waits forever.
 
 ## 6. Open questions
 
@@ -640,10 +869,10 @@ controls. No flow drives this card.
    Should the screen ask for its own nodes only (`type: concept`), and should the
    mappings live in the environment scope at all? *Decides:* the owner, with
    CIRISAgent for where the mappings live. Asked 2026-12-21.
-2. **Should opening the screen run every enrichment tool again?** The read asks
-   `refresh=true`, which re-executes every tool marked for enrichment before the
-   AI assistant answers. *Decides:* the owner, with CIRISAgent for what a refresh
-   runs. Asked 2026-12-21.
+2. **Should opening the screen run every enrichment tool again?** This card's
+   design answers no (CIRISClient#757): opening shows what the AI assistant
+   holds, and Refresh asks again. *Decides:* the owner, who has not ruled on it
+   yet, with CIRISAgent for what a refresh runs. Asked 2026-12-21.
 3. **Which member carries an item's machine origin?** CC 3.4.14 (R1, R2) makes
    machine origin a thing a contribution carries, for text too (CC 3.3.12), and a
    row draws an item's own words. Neither host's answer carries it for a graph
@@ -674,6 +903,7 @@ one that writes.
   attached (`EnvironmentInfoScreenState.agentAttached`, from the probed
   `ClientMode`); a bare node answers both `501 memory.write_not_on_node`.
 - *Enrichment asked of a bare node.* Not asked without an AI assistant.
+- *Every tool run again on each opening* (`?refresh=true`). Opening asks without it.
 - *A failed list drawn as empty.* A list read that fails draws
   `environment_items_error` / `_not_on_this_node`, never an empty list, and so
   does a 200 with no data.
@@ -686,8 +916,5 @@ one that writes.
   the AI assistant's to give (§3).
 - *A switch that shared with nobody* is gone, and so are the AI assistant's
   identity mappings as things the circle has (§6, question 1).
-
-**Still open**
-- `?refresh=true` runs every enrichment tool on each load (§6, question 2).
 
 **Stage:** building → building.

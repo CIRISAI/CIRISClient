@@ -108,12 +108,12 @@ class LayerHubDrawnTest {
         assertTrue(tags().none { pressable(it) }, "there is nothing to press")
     }
 
-    /** The Environment page belongs to an AI assistant, so its card is there only with one. */
+    /** The hub's card that opens Around you is there only with an AI assistant. */
     @Test
-    fun withAnAssistantLocalCommunityAlsoOpensTheEnvironment() = onHub(CohortScope.LOCAL_COMMUNITY, hasAgent = true) {
+    fun withAnAssistantLocalCommunityAlsoOpensAroundYou() = onHub(CohortScope.LOCAL_COMMUNITY, hasAgent = true) {
         assertEquals(listOf(PAGE, NAME, EXPLAINER, NOT_AVAILABLE, ENVIRONMENT, OPEN_ENVIRONMENT).sorted(), tags())
         // What the card says of that page is what its items are sorted into, and not another thing of the same name.
-        val title = english("commons.federation.environment_graph.title")
+        val title = english("mobile.around_title")
         assertEquals(listOf(title, "Want · Need · Have · Can Borrow · Can Barter", title), words(ENVIRONMENT))
         press(OPEN_ENVIRONMENT)
         assertEquals(listOf("environment"), left)

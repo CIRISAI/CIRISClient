@@ -232,7 +232,7 @@ private fun LocalCommunityEnvironmentCard(onOpenEnvironment: () -> Unit) {
                     modifier = Modifier.size(22.dp),
                 )
                 Text(
-                    text = localizedString("commons.federation.environment_graph.title"),
+                    text = localizedString("mobile.around_title"),
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -266,7 +266,7 @@ private fun LocalCommunityEnvironmentCard(onOpenEnvironment: () -> Unit) {
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = localizedString("commons.federation.environment_graph.title"),
+                    text = localizedString("mobile.around_title"),
                     fontWeight = FontWeight.SemiBold,
                 )
             }

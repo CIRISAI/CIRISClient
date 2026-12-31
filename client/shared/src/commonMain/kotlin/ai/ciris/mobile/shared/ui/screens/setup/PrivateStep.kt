@@ -13,14 +13,20 @@ import ai.ciris.mobile.shared.viewmodels.PrivacyRead
 import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.TraceAnswers
 import ai.ciris.mobile.shared.viewmodels.Visibility
+import ai.ciris.mobile.shared.viewmodels.answer
+import ai.ciris.mobile.shared.platform.testable
+import ai.ciris.mobile.shared.ui.components.WhereAreYou
+import ai.ciris.mobile.shared.ui.primitives.Text
+import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 
 /**
- * Step 3, Private: one question, who can find and reach you. Visible is on and recommended (CC 4.5.13; Eric
- * 2026-12-05), and each answer says what it gives and costs. Not asked under 18. Under Advanced: hide when
- * I'm active (the node's own choices and its suggestion), rough location, helping others connect, and the
- * traces question on a build with no agent step.
+ * Step 3, Private: who can find and reach you, where you are, and whether local communities may know it. Visible is on
+ * and recommended (CC 4.5.13; Eric 2026-12-05), and each answer says what it gives and costs. The place is optional, and
+ * sharing it is a question of its own that starts unanswered. Under Advanced: hide when I'm active (the node's own choices
+ * and its suggestion), helping others connect, and the traces question on a build with no agent step.
  */
 @Composable
 internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
@@ -51,21 +57,22 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
                 onSelect = { k -> vm.edit { it.copy(visibility = if (k == "visible") Visibility.VISIBLE else Visibility.NOT_VISIBLE) } },
             )
         }
+        PlaceQuestion(s, env)
+        ChoiceYesNo(
+            tag = SetupTags.LOCATION,
+            question = localizedString("mobile.setup_private_location"),
+            value = when (c.privacy.localCommunity) {
+                LocalCommunityIntent.YES -> true
+                LocalCommunityIntent.NO -> false
+                LocalCommunityIntent.UNANSWERED -> null
+            },
+            onChange = { v ->
+                vm.edit { it.copy(privacy = it.privacy.copy(localCommunity = if (v) LocalCommunityIntent.YES else LocalCommunityIntent.NO)) }
+            },
+            detail = localizedString("mobile.setup_place_kept_here"),
+        )
         Disclosure(tag = SetupTags.PRIVATE_ADVANCED, summary = privateSummary(s)) {
             Shaping(s, env)
-            ChoiceYesNo(
-                tag = SetupTags.LOCATION,
-                question = localizedString("mobile.setup_private_location"),
-                value = when (c.privacy.localCommunity) {
-                    LocalCommunityIntent.YES -> true
-                    LocalCommunityIntent.NO -> false
-                    LocalCommunityIntent.UNANSWERED -> null
-                },
-                onChange = { v ->
-                    vm.edit { it.copy(privacy = it.privacy.copy(localCommunity = if (v) LocalCommunityIntent.YES else LocalCommunityIntent.NO)) }
-                },
-                detail = localizedString("mobile.setup_place_kept_here"),
-            )
             val p = s.privacy
             if (p.relayDrawn(s.privacyAdult)) {
                 ChoiceYesNo(
@@ -81,6 +88,34 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
             if (s.tracesOnPrivate && s.reads.traceQuestionOffered) TracesQuestions(s, env, onAgent = false)
         }
     }
+}
+
+/**
+ * "Where are you?", optional. With an AI assistant on this device it searches the assistant's own list of cities, and a
+ * place counts once it is picked; with none there is no list, and what is typed is kept here.
+ */
+@Composable
+private fun PlaceQuestion(s: SetupUiState, env: SetupEnv) {
+    val vm = env.vm
+    val place = s.changes.place
+    val searches = s.build.hasAgent
+    WhereAreYou(
+        tag = SetupTags.PLACE,
+        value = place.text,
+        onValueChange = vm::typePlace,
+        finder = vm.placeFinder.takeIf { searches },
+        onPick = vm::pickPlace,
+        foundTag = SetupTags::placeFound,
+        searchLine = { _, line -> Modifier.testable(SetupTags.PLACE_SEARCH, line) },
+        hint = localizedString(if (searches) "mobile.setup_private_place_detail" else "mobile.setup_private_place_detail_here"),
+        optional = true,
+        picked = place.found?.let {
+            {
+                val line = localizedString("mobile.setup_private_place_picked", mapOf("place" to it.displayName))
+                Text(line, style = CirisTheme.type.body, color = CirisTheme.tokens.ok, modifier = Modifier.testable(SetupTags.PLACE_PICKED, line))
+            }
+        },
+    )
 }
 
 /** "Hide when I'm active": the node's positions for this device, its suggestion marked. Nothing is drawn as an answer the node did not send. */
@@ -215,14 +250,9 @@ private val DECIMAL_COMMA = setOf("de", "es", "fr", "id", "it", "pt", "ru", "tr"
 private fun decimalMark(n: String, language: String): String = if (language in DECIMAL_COMMA) n.replace('.', ',') else n
 
 @Composable
-private fun privateSummary(s: SetupUiState): String {
+private fun privateSummary(s: SetupUiState): String? {
     val pos = s.privacy.shapingPosition?.takeIf { it in SHAPING_POSITIONS }
-    val shaping = pos?.let { localizedString("mobile.setup_private_summary_shaping", mapOf("choice" to localizedString("mobile.setup_privacy_${it}_label"))) }
-    val place = when (s.changes.privacy.localCommunity) {
-        LocalCommunityIntent.YES -> localizedString("mobile.setup_private_summary_location")
-        else -> localizedString("mobile.setup_private_summary_no_location")
-    }
-    return listOfNotNull(shaping, place).joinToString(" · ")
+    return pos?.let { localizedString("mobile.setup_private_summary_shaping", mapOf("choice" to localizedString("mobile.setup_privacy_${it}_label"))) }
 }
 
 /**

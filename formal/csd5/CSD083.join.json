@@ -7,7 +7,7 @@
  "card": "CSD-083",
  "surface": "setup",
  "registry_draft": 7,
- "distinct_states": 2575464,
+ "distinct_states": 2579304,
  "context": [
   "mode"
  ],
@@ -135,7 +135,7 @@
     "yes",
     "no"
    ],
-   "lives_while": "step = private and private_open"
+   "lives_while": "step = private"
   },
   "relay": {
    "type": "enum",
@@ -618,13 +618,23 @@
    }
   },
   {
+   "id": "private_place",
+   "primitive": "Field",
+   "bound_to": null,
+   "per": null,
+   "present": "step = private",
+   "tags": {
+    "root": "input_setup_private_place"
+   }
+  },
+  {
    "id": "private_location",
    "primitive": "Choice",
    "bound_to": {
     "local": "location"
    },
    "per": null,
-   "present": "step = private and private_open",
+   "present": "step = private",
    "tags": {
     "root": "opt_setup_private_location.no"
    }

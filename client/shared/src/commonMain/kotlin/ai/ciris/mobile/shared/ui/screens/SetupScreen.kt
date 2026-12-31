@@ -49,6 +49,7 @@ fun SetupScreen(
                 val hosted = viewModel.state.value.changes.agent.llm.mode == LlmMode.HOSTED
                 optionalFeatureAdapters(filterAdaptersForPlatform(apiClient.getSetupAdapters(), platform, hosted))
             },
+            freeTools = { apiClient.getFreeTools() },
             toolDisclosure = { apiClient.getSetupToolDisclosure() },
             validateLlm = { r -> apiClient.validateLlmConfiguration(r.provider, r.api_key, r.base_url, r.model) },
             listModels = { r -> apiClient.listModels(r.provider, r.api_key, r.base_url) },

@@ -14087,9 +14087,9 @@ class CIRISApiClient internal constructor(
 
     // ===== Environment API =====
 
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse {
+    override suspend fun getContextEnrichment(refresh: Boolean): ContextEnrichmentResponse {
         val method = "getContextEnrichment"
-        logInfo(method, "Fetching context enrichment cache")
+        logInfo(method, "Fetching context enrichment, refresh=$refresh")
 
         return try {
             val client = agentHttpClient {
@@ -14098,7 +14098,7 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=true") {
+            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=$refresh") {
                 authHeader()?.let { header("Authorization", it) }
             }
 
@@ -14126,18 +14126,8 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            // Parse stats
-            val statsObj = data["stats"]?.jsonObject
-            val stats = EnrichmentCacheStatsData(
-                entries = statsObj?.get("entry_count")?.jsonPrimitive?.intOrNull,
-                hits = statsObj?.get("hits")?.jsonPrimitive?.intOrNull,
-                misses = statsObj?.get("misses")?.jsonPrimitive?.intOrNull,
-                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.doubleOrNull,
-                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.booleanOrNull
-            )
-
-            logInfo(method, "Context enrichment fetched: ${entries.size} entries, hitRate=${stats.hitRatePct}%")
-            ContextEnrichmentResponse(entries = entries, stats = stats)
+            logInfo(method, "Context enrichment fetched: ${entries.size} entries")
+            ContextEnrichmentResponse(entries = entries)
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -16311,6 +16301,33 @@ class CIRISApiClient internal constructor(
     }
 
     // ===== Location Search API =====
+
+    /**
+     * The AI assistant's free tools (`GET /v1/setup/free-tools`), open without a sign-in. The answer's shape was stated by
+     * the assistant's owners on 2026-12-28 and no released assistant has shown it. Never throws for a failure: what can't be
+     * read is a list with every tool off.
+     */
+    suspend fun getFreeTools(): ai.ciris.mobile.shared.viewmodels.FreeToolList {
+        val method = "getFreeTools"
+        val client = agentHttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10000
+                connectTimeoutMillis = 5000
+            }
+        }
+        return try {
+            val response = client.get("$baseUrl/v1/setup/free-tools")
+            ai.ciris.mobile.shared.viewmodels.freeToolsAnswered(response.status.value, response.bodyAsText())
+                .also { logInfo(method, "status=${response.status.value}, shown=${it.tools.size}, readable=${it.readable}, without a name=${it.unnamed.size}") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Free tools not read: ${e::class.simpleName}")
+            ai.ciris.mobile.shared.viewmodels.toolsThatCouldNotBeRead()
+        } finally {
+            client.close()
+        }
+    }
 
     /**
      * Search for cities by name (typeahead autocomplete).

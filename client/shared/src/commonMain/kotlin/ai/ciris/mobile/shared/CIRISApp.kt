@@ -46,6 +46,7 @@ import ai.ciris.mobile.shared.platform.ActiveBackend
 import ai.ciris.mobile.shared.platform.LOOPBACK_HOST
 import ai.ciris.mobile.shared.platform.NODE_ONLY_ENDPOINT
 import ai.ciris.mobile.shared.platform.syncBackendFromEnv
+import ai.ciris.mobile.shared.viewmodels.AroundYouViewModel
 import ai.ciris.mobile.shared.viewmodels.NodeOwnerReads
 import ai.ciris.mobile.shared.viewmodels.OwnerAnswer
 import ai.ciris.mobile.shared.viewmodels.askOwner
@@ -2046,6 +2047,9 @@ private fun CIRISAppSession(
     val environmentInfoViewModel: EnvironmentInfoViewModel = viewModel {
         EnvironmentInfoViewModel(apiClient)
     }
+    val aroundYouViewModel: AroundYouViewModel = viewModel {
+        AroundYouViewModel(apiClient, secureStorage)
+    }
     val dataManagementViewModel: DataManagementViewModel = viewModel {
         DataManagementViewModel(
             apiClient, secureStorage, envFileUpdater,
@@ -3973,6 +3977,7 @@ private fun CIRISAppSession(
                         // A new session of the app waits on the startup screen until the new runtime is healthy.
                         startAgain(null)
                     },
+                    onOpenAroundYou = { currentScreen = Screen.EnvironmentInfo },
                     onNavigateToDataManagement = {
                         PlatformLogger.i("CIRISApp", "[Settings] Navigating to Data Management")
                         currentScreen = Screen.DataManagement
@@ -5125,48 +5130,13 @@ private fun CIRISAppSession(
                 )
             }
 
-            Screen.EnvironmentInfo -> {
-                val environmentInfoState by environmentInfoViewModel.state.collectAsState()
-
-                LaunchedEffect(Unit) {
-                    PlatformLogger.i(TAG, "[Screen.EnvironmentInfo] Loading environment info on screen entry")
-                    // Writes and enrichment are the agent's (CSD-002).
-                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
-                    environmentInfoViewModel.startPolling()
-                }
-                LaunchedEffect(clientMode) {
-                    environmentInfoViewModel.setAgentAttached(clientMode?.isAgent == true)
-                }
-
-                EnvironmentInfoScreen(
-                    state = environmentInfoState,
-                    onRefresh = {
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] User triggered refresh")
-                        environmentInfoViewModel.refresh()
-                    },
-                    onNavigateBack = { currentScreen = Screen.LayerLocalCommunity },
-                    onCategorySelected = { category ->
-                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Category selected: $category")
-                        environmentInfoViewModel.setCategory(category)
-                    },
-                    onAddItem = {
-                        PlatformLogger.d("CIRISApp", "[Screen.EnvironmentInfo] Add item clicked")
-                        environmentInfoViewModel.showAddDialog(true)
-                    },
-                    onCreateItem = { name, category, quantity, condition, notes ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Creating an item")
-                        environmentInfoViewModel.createItem(name, category, quantity, condition, notes)
-                    },
-                    onDeleteItem = { nodeId ->
-                        PlatformLogger.i("CIRISApp", "[Screen.EnvironmentInfo] Deleting item: $nodeId")
-                        environmentInfoViewModel.deleteItem(nodeId)
-                    },
-                    onDismissAddDialog = {
-                        environmentInfoViewModel.showAddDialog(false)
-                    },
-                    onRemoveAsked = { environmentInfoViewModel.removeAsked() },
-                )
-            }
+            Screen.EnvironmentInfo -> AroundYouPage(
+                around = aroundYouViewModel,
+                items = environmentInfoViewModel,
+                hasAgent = clientMode?.isAgent == true,
+                onNavigateBack = { currentScreen = Screen.LayerLocalCommunity },
+                onOpenTools = { currentScreen = Screen.Adapters },
+            )
 
             Screen.Trust -> {
                 TrustPage(
