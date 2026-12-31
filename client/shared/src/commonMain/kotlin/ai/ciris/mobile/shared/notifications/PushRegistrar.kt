@@ -52,7 +52,13 @@ class PushRegistrar(
             }
             now.state == PushState.OFF && now.platform != null -> {
                 PlatformLogger.i(TAG, "[push] not asked for: the address is taken back")
-                orAsItStood(now, "take-back") { api.forget(url) }
+                // The device takes itself off the gateways as soon as the switch is off; this removes the address from
+                // the device too, and the push service is told to drop it whether or not the device answered.
+                orAsItStood(now, "take-back") { api.forget(url) }.also {
+                    try { source.retire() } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                        PlatformLogger.w(TAG, "[push] the push service did not drop the address (${e::class.simpleName})")
+                    }
+                }
             }
             else -> now
         }

@@ -16,6 +16,12 @@ interface PushSource {
 
     /** [listener] is called with every address the service gives later in place of the one before. One listener. */
     fun onNew(listener: (PushAddress) -> Unit)
+
+    /**
+     * The person turned waking off: the service is told to drop the address it gave, where it can be told. The next
+     * [address] is then a new one.
+     */
+    suspend fun retire() {}
 }
 
 /** This device's push service, or null for a device nothing wakes: a computer, and a build that carries no service. */

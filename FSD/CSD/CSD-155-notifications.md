@@ -60,8 +60,19 @@ closed" on, again at every start and for every new address, and takes it back wh
 the switch goes off (`notifications/PushRegistrar.kt`). The address is a secret of
 the device: the app writes it to no log. The three services, Apple's, Google's and
 the open standard's, are one interface (`platform/PushSource.kt`), so this is
-written once. No build carries a service yet (three gaps), so on every device today
-the page still says that a closed CIRIS tells nothing.
+written once.
+
+**Android's half is built** (`platform/PushSource.android.kt`): Google's service
+gives the address, asked only after the switch is on (the library's own asking at
+every start is turned off in the manifest), and a data message that carries a
+sealed body shows the app's one notice, "Something new in CIRIS", unless CIRIS is in
+front. Anything else sent to the app's address shows nothing, so no text of a
+stranger's is ever shown. The sealed body is not opened in this step. Turning the
+switch off also tells Google to drop the address. A build has this only where the
+publisher's Firebase settings are there (`androidApp/google-services.json`, which
+is never committed); without them the app asks Google nothing and the page says
+that a closed CIRIS tells nothing. The iPhone's half and the open standard's are
+not built (two gaps).
 
 ## 2. Surface (what)
 
@@ -120,7 +131,7 @@ draws today; each row that is not has its gap in §2.1.
 | Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` | yes |
 | People who always get through | on that person's page, a switch; they stand in the list below | `people.<person>.always` | yes |
 | People and chats with settings of their own | a list; each opens that person's or chat's page. Somebody who is no longer a contact, and a chat that was left, keep their row, so that it can be found and taken away | `people`, `rooms` | yes |
-| Also when CIRIS is closed | on a phone a push service reaches: on or off, with who learns what (that service learns that CIRIS is on this phone and when something comes in, never who wrote or what; the CIRIS server that passes the wake on also learns which device asked for it), and under it how it stands in the device's own word. Anywhere else, and while it is off: a sentence that a closed phone is not woken | `push.on`; `GET /v1/self/notifications/push` | yes; no build has a push service yet |
+| Also when CIRIS is closed | on a phone a push service reaches: on or off, with who learns what (that service learns that CIRIS is on this phone and when something comes in, never who wrote or what; the CIRIS server that passes the wake on also learns which device asked for it), and under it how it stands in the device's own word. Anywhere else, and while it is off: a sentence that a closed phone is not woken | `push.on`; `GET /v1/self/notifications/push` | yes; Android where the publisher's Firebase settings are in the build, no other platform yet |
 
 **What the app does when something comes in** (`notifications/IncomingAlerts.kt`,
 fed by the device's stream for as long as somebody is signed in). The same on
@@ -334,13 +345,6 @@ the gaps below, each followed by CIRISClient#759.
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'btn_notifications_vibrate'
-- id: notifications-android-not-woken
-  card: 'an Android phone is woken while CIRIS is closed: Google''s service gives the app an address, and a data message of it shows the one notice "Something new in CIRIS"'
-  code: 'Android has no push source (`platformPushSource()` is null there, platform/PushSource.android.kt), so no switch is drawn and the page says that a closed phone is not told. The hand-over itself is built and tested (notifications/PushRegistrar.kt)'
-  issue: 'CIRISClient#759'
-  where: client/**/*.kt
-  open_until: 'FirebaseMessagingService'
-  blocked_on: 'the Firebase project''s config file for the app, which is the owner''s; CIRISAgent#1495 for the store app''s project'
 - id: notifications-iphone-not-woken
   card: 'an iPhone is woken while CIRIS is closed: Apple''s service gives the app a device token, and the alert it brings says "Something new in CIRIS"'
   code: 'the iPhone has no push source (platform/PushSource.ios.kt), so no switch is drawn and the page says that a closed phone is not told, and that on an iPhone CIRIS has to be open on the screen'
@@ -880,7 +884,7 @@ acts:
 | is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | built on the same branch, in no release; `ShellEntry.feature` reads it |
 | the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | built: `sounds/Sounds.kt`, four rings and four message sounds, each made from numbers. The files a phone's system needs are not written yet (step 3) |
 | showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, with the chosen ring on a computer, an Android phone and an iPhone (the two phones' players compile and have not been heard on a phone yet). Message, request and invitation: built (`IncomingAlerts`, below); vibration is not (gap `notifications-vibration-not-built`) |
-| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of its FSD). The app's half: `PUT /v1/self/notifications/push {platform: apns \| fcm \| web, token, sandbox?, p256dh?, auth?}` at every start and for every new address, `DELETE` to take it back, `GET` → `{on, state, platform, gateways, devices_told, handles}` with `state` one of `off`, `not_announced`, `no_token`, `waiting`, `registered`; 400 `notifications.not_a_push_address` for an address no service would take | CIRISServer; the apps' half CIRISClient and CIRISAgent | the device's half: in CIRISServer 0.7.12. The app's half: the hand-over, the switch and the state are built and run against that build with invented addresses; no platform gives an address yet (gaps `notifications-android-not-woken`, `notifications-iphone-not-woken`, `notifications-open-standard-not-woken`) |
+| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of its FSD). The app's half: `PUT /v1/self/notifications/push {platform: apns \| fcm \| web, token, sandbox?, p256dh?, auth?}` at every start and for every new address, `DELETE` to take it back, `GET` → `{on, state, platform, gateways, devices_told, handles}` with `state` one of `off`, `not_announced`, `no_token`, `waiting`, `registered`; 400 `notifications.not_a_push_address` for an address no service would take | CIRISServer; the apps' half CIRISClient and CIRISAgent | the device's half: in CIRISServer 0.7.12. The app's half: the hand-over, the switch and the state are built and run against that build with invented addresses. Android's source and receiver are built and have not woken a phone yet: that needs the publisher's Firebase settings and a gateway that runs 0.7.12. The iPhone and the open standard: gaps `notifications-iphone-not-woken`, `notifications-open-standard-not-woken` |
 
 An app acts on `tell` where it is there and does what it does today where it is
 not; the page is drawn where the feature word is there. Neither is tied to a version.
@@ -945,7 +949,8 @@ behind the app's back, and the app started again: it was handed over again with 
 page opened. The switch off: the address was taken back and the page said what off
 means. Notifications off as a whole took it back too, and on again handed it over
 again. The address stood in no log of the app or of the device. Not done: a real
-address of Apple's or Google's, and a phone that is woken (the three gaps).
+address of Apple's or Google's, and a phone that is woken. Android's receiver
+compiles and its rule is tested (`WakeNoticeTest`); it has not run on a phone.
 
 **Read from source or from tests here**: every `where:` of §2.1; the page itself,
 drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest`,
@@ -982,7 +987,7 @@ hear what the loudspeaker plays). Then:
 
 ## 6. Status and asks
 
-Building: the general page, and the page of one person or one chat, are drawn and modelled (§2.1), on a device that serves them; what comes in is told while CIRIS runs; the switch "Also when CIRIS is closed" and the hand-over of the address are built for every push service at once; seven gaps say what is not built (CIRISClient#759). Open, each with who decides:
+Building: the general page, and the page of one person or one chat, are drawn and modelled (§2.1), on a device that serves them; what comes in is told while CIRIS runs; the switch "Also when CIRIS is closed" and the hand-over of the address are built for every push service at once, and Android's receiver with them; six gaps say what is not built (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before

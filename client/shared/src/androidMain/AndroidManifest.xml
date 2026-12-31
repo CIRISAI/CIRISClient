@@ -42,6 +42,26 @@
             android:name="ai.ciris.mobile.shared.platform.AppVisibilityInitProvider"
             android:authorities="${applicationId}.ciris-app-visibility"
             android:exported="false" />
+        <!--
+          Waking a closed phone (CSD-155, step 2; platform/PushSource.android.kt).
+          Google's library would ask Google for an address at every start of the
+          app by itself. Turned off: the app asks only after the person turned
+          "Also when CIRIS is closed" on. Analytics is off as well: nothing of
+          it is used.
+        -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <service
+            android:name="ai.ciris.mobile.shared.platform.CirisPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <service
             android:name="ai.ciris.mobile.shared.calls.media.CallScreenShareService"
             android:exported="false"

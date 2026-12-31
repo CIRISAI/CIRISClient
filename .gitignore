@@ -63,3 +63,6 @@ harness-records/
 # run's output (step ids, tags with scratch nodes' key ids, local paths), never
 # content here: one was committed by mistake in #573.
 /shots/
+
+# The publisher's Firebase settings for Google's push service: never committed (client/androidApp/build.gradle).
+client/androidApp/google-services.json

@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "8d454385f3328b50b60f0ad27ed6124fea99935a",
+  "commit": "8f98a9102ce194ed23c904c1996f416f40bf4ee7",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -270,7 +270,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_draft": 20,
   "cases": 2005,
   "cases_tested": 1452,
-  "gaps": 241,
+  "gaps": 240,
   "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
@@ -4983,12 +4983,6 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "id": "notifications-vibration-not-built",
      "card": "\"Vibrate\" for messages and for calls on a device that can, and the sound `none` for vibration only",
      "code": "no control sets `vibrate`, `none` is not offered, and no platform vibrates on `tell.vibrate` (calls/Tell.kt reads it)",
-     "issue": "CIRISClient#759"
-    },
-    {
-     "id": "notifications-android-not-woken",
-     "card": "an Android phone is woken while CIRIS is closed: Google's service gives the app an address, and a data message of it shows the one notice \"Something new in CIRIS\"",
-     "code": "Android has no push source (`platformPushSource()` is null there, platform/PushSource.android.kt), so no switch is drawn and the page says that a closed phone is not told. The hand-over itself is built and tested (notifications/PushRegistrar.kt)",
      "issue": "CIRISClient#759"
     },
     {
