@@ -111,6 +111,10 @@ object NotificationsTags {
     fun openPerson(entry: String) = "btn_notifications_open_person.$entry"
     fun openRoom(entry: String) = "btn_notifications_open_room.$entry"
     const val CLOSED = "txt_notifications_closed"
+    /** "Also when CIRIS is closed", on a device that has a push service: the switch, and how it stands. */
+    const val PUSH_ON = "btn_notifications_push_turn_on"
+    const val PUSH_OFF = "btn_notifications_push_turn_off"
+    const val PUSH_STATE = "txt_notifications_push_state"
     const val SAVING = "txt_notifications_saving"
     const val NOT_SAVED = "txt_notifications_not_saved"
     const val NOT_KNOWN = "txt_notifications_not_known"
@@ -167,6 +171,7 @@ fun NotificationsScreen(
     val saving by viewModel.saving.collectAsState()
     val result by viewModel.result.collectAsState()
     val refusal by viewModel.refusal.collectAsState()
+    val push by viewModel.push.collectAsState()
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     val scope = rememberCoroutineScope()
@@ -294,7 +299,23 @@ fun NotificationsScreen(
                 OwnList(s, nameOf, onOwn.takeIf { can })
 
                 val closed = localizedString("mobile.notifications_closed") + if (iPhone) " " + localizedString("mobile.notifications_closed_iphone") else ""
-                Text(closed, style = type.body, color = t.dim, modifier = Modifier.testable(NotificationsTags.CLOSED, closed))
+                // "Also when CIRIS is closed": on a phone a push service reaches, once the phone has answered and the
+                // device has said how it stands. The switch is the device's word, so the page never says more than it.
+                val standing = push.takeIf { viewModel.wakeable && allows != null }
+                val woken = standing != null && standing.state != ai.ciris.mobile.shared.models.notifications.PushState.OFF
+                if (standing != null) {
+                    NotificationsSwitchRow(
+                        label = localizedString("mobile.notifications_push"), on = woken, enabled = can,
+                        tag = if (woken) NotificationsTags.PUSH_OFF else NotificationsTags.PUSH_ON,
+                    ) { viewModel.change { it.withPush(!woken) } }
+                    Text(localizedString("mobile.notifications_push_help"), style = type.body, color = t.dim)
+                }
+                val line = pushLine(standing?.state)
+                if (woken && line != null) {
+                    Text(line, style = type.body, color = t.dim, modifier = Modifier.testable(NotificationsTags.PUSH_STATE, line))
+                } else {
+                    Text(closed, style = type.body, color = t.dim, modifier = Modifier.testable(NotificationsTags.CLOSED, closed))
+                }
             }
         }
         }
@@ -362,6 +383,16 @@ private fun SystemLine(allows: SystemNotices?, onAsk: () -> Unit, onSettings: ()
             CirisTextButton(localizedString("mobile.notifications_system_ask"), tag = NotificationsTags.SYSTEM_ASK, onClick = onAsk)
         }
     }
+}
+
+/** What the page says for the device's word about waking it; null where it says nothing. */
+@Composable
+private fun pushLine(state: ai.ciris.mobile.shared.models.notifications.PushState?): String? = when (state) {
+    ai.ciris.mobile.shared.models.notifications.PushState.REGISTERED -> localizedString("mobile.notifications_push_registered")
+    ai.ciris.mobile.shared.models.notifications.PushState.WAITING -> localizedString("mobile.notifications_push_waiting")
+    ai.ciris.mobile.shared.models.notifications.PushState.NO_TOKEN -> localizedString("mobile.notifications_push_no_token")
+    ai.ciris.mobile.shared.models.notifications.PushState.NOT_ANNOUNCED -> localizedString("mobile.notifications_push_not_announced")
+    ai.ciris.mobile.shared.models.notifications.PushState.OFF, null -> null
 }
 
 @Composable

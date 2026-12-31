@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 29953 distinct states with this model; TLC
+   The Python explorer reaches 251265 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -17,7 +17,8 @@ Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
 Close(s) == [s EXCEPT !.sheet = "none"]
 Ask_own(s) == [s EXCEPT !.r_own = "pending", !.c_own_kind = "-", !.c_own_off_here = "-", !.c_own_messages_sound = "-", !.c_own_calls_ring = "-", !.c_own_muted = "-", !.c_own_always = "-", !.q_own_subject = s.l_subject]
 Ask_settings(s) == [s EXCEPT !.r_settings = "pending", !.c_settings_kind = "-", !.c_settings_shown = "-", !.c_settings_quiet = "-", !.c_settings_by_hand = "-", !.c_settings_messages_sound = "-", !.c_settings_calls_ring = "-", !.c_settings_repeat = "-", !.c_settings_own_any = "-"]
-Ask_system(s) == [s EXCEPT !.r_system = "pending", !.c_system_allows = "-"]
+Ask_system(s) == [s EXCEPT !.r_system = "pending", !.c_system_allows = "-", !.c_system_woken_by = "-"]
+Ask_wake(s) == [s EXCEPT !.r_wake = "pending", !.c_wake_state = "-"]
 Set_page_general(s) == [s EXCEPT !.l_page = "general"]
 Set_page_own(s) == [s EXCEPT !.l_page = "own"]
 Set_subject_person(s) == [s EXCEPT !.l_subject = "person"]
@@ -30,9 +31,11 @@ Start_save_own(s) == [s EXCEPT !.w_save_own = "pending"]
 Drop_own(s) == [s EXCEPT !.r_own = "idle", !.c_own_kind = "-", !.c_own_off_here = "-", !.c_own_messages_sound = "-", !.c_own_calls_ring = "-", !.c_own_muted = "-", !.c_own_always = "-", !.q_own_subject = "-"]
 Drop_settings(s) == [s EXCEPT !.r_settings = "idle", !.c_settings_kind = "-", !.c_settings_shown = "-", !.c_settings_quiet = "-", !.c_settings_by_hand = "-", !.c_settings_messages_sound = "-", !.c_settings_calls_ring = "-", !.c_settings_repeat = "-", !.c_settings_own_any = "-"]
 Drop_subject(s) == [s EXCEPT !.l_subject = "person"]
+Drop_wake(s) == [s EXCEPT !.r_wake = "idle", !.c_wake_state = "-"]
 Match_settings(s) == TRUE
 Match_own(s) == (s.q_own_subject = s.l_subject)
 Match_system(s) == TRUE
+Match_wake(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -62,6 +65,9 @@ Init == st =
          c_own_always |-> "-",
          r_system |-> "idle",
          c_system_allows |-> "-",
+         c_system_woken_by |-> "-",
+         r_wake |-> "idle",
+         c_wake_state |-> "-",
          q_own_subject |-> "-",
          w_save |-> "idle",
          w_save_own |-> "idle",
@@ -81,16 +87,23 @@ Answer_own ==
     /\ \/ st' = Norm([st EXCEPT !.r_own = "failed"])
        \/ \E a \in Answers_own : st' = Norm([st EXCEPT !.r_own = "ok", !.c_own_kind = a.kind, !.c_own_off_here = a.off_here, !.c_own_messages_sound = a.messages_sound, !.c_own_calls_ring = a.calls_ring, !.c_own_muted = a.muted, !.c_own_always = a.always])
 
-Answers_system == {a \in [allows : {"allowed", "not_asked", "said_no"}] : TRUE}
+Answers_system == {a \in [allows : {"allowed", "not_asked", "said_no"}, woken_by : {"nothing", "push_service"}] : TRUE}
 
 Answer_system ==
     /\ st.r_system = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_system = "failed"])
-       \/ \E a \in Answers_system : st' = Norm([st EXCEPT !.r_system = "ok", !.c_system_allows = a.allows])
+       \/ \E a \in Answers_system : st' = Norm([st EXCEPT !.r_system = "ok", !.c_system_allows = a.allows, !.c_system_woken_by = a.woken_by])
+
+Answers_wake == {a \in [state : {"not_wanted", "holding", "not_announced", "no_token", "waiting", "registered"}] : TRUE}
+
+Answer_wake ==
+    /\ st.r_wake = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_wake = "failed"])
+       \/ \E a \in Answers_wake : st' = Norm([st EXCEPT !.r_wake = "ok", !.c_wake_state = a.state])
 
 Outcome_save ==
     /\ st.w_save = "pending"
-    /\ st' \in {Norm(t) : t \in ({Ask_settings(Set_write_result_not_known([st EXCEPT !.w_save = "failed"]))} \cup {Ask_settings(Set_write_result_none([st EXCEPT !.w_save = "done"]))} \cup {Ask_settings(Set_write_result_refused([st EXCEPT !.w_save = "done"]))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_settings(Set_write_result_not_known([st EXCEPT !.w_save = "failed"]))} \cup {Drop_wake(Ask_settings(Set_write_result_none([st EXCEPT !.w_save = "done"])))} \cup {Ask_settings(Set_write_result_refused([st EXCEPT !.w_save = "done"]))})}
 
 Outcome_save_own ==
     /\ st.w_save_own = "pending"
@@ -204,29 +217,59 @@ Press_repeat_calls_turn_off ==
     /\ (~(st.w_save = "pending"))
     /\ st' \in {Norm(t) : t \in {Start_save(st)}}
 
+Press_push_turn_on ==
+    /\ st.sheet = "none"
+    /\ (((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (~((((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (st.c_wake_state # "not_wanted")) /\ (st.c_wake_state # "holding"))))
+    /\ (~(st.w_save = "pending"))
+    /\ st' \in {Norm(t) : t \in {Start_save(st)}}
+
+Press_push_turn_off ==
+    /\ st.sheet = "none"
+    /\ ((((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (st.c_wake_state # "not_wanted")) /\ (st.c_wake_state # "holding"))
+    /\ (~(st.w_save = "pending"))
+    /\ st' \in {Norm(t) : t \in {Start_save(st)}}
+
+Press_wake_look ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "idle"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {Ask_wake(st)}}
+
+Press_hand_over ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (st.c_wake_state = "no_token"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_wake(st)} \cup {Ask_wake(st)} \cup {Ask_wake(st)})}
+
+Press_take_back ==
+    /\ st.sheet = "none"
+    /\ ((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (st.c_wake_state = "holding"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_wake(st)} \cup {Ask_wake(st)} \cup {Ask_wake(st)})}
+
 Press_open_person ==
     /\ st.sheet = "none"
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.c_settings_own_any = "true")) /\ (~(st.w_save = "pending")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_settings(Set_subject_person(Set_page_own(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_wake(Drop_settings(Set_subject_person(Set_page_own(st)))))}}
 
 Press_open_room ==
     /\ st.sheet = "none"
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.c_settings_own_any = "true")) /\ (~(st.w_save = "pending")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_settings(Set_subject_room(Set_page_own(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_wake(Drop_settings(Set_subject_room(Set_page_own(st)))))}}
 
 Press_enter_person ==
     /\ st.sheet = "none"
     /\ ((st.l_page = "general") /\ (~(st.w_save = "pending")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_settings(Set_subject_person(Set_page_own(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_wake(Drop_settings(Set_subject_person(Set_page_own(st)))))}}
 
 Press_enter_room ==
     /\ st.sheet = "none"
     /\ ((st.l_page = "general") /\ (~(st.w_save = "pending")))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_settings(Set_subject_room(Set_page_own(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_own(Drop_wake(Drop_settings(Set_subject_room(Set_page_own(st)))))}}
 
 Press_own_back ==
     /\ st.sheet = "none"
@@ -304,6 +347,7 @@ Next ==
     \/ Answer_settings
     \/ Answer_own
     \/ Answer_system
+    \/ Answer_wake
     \/ Outcome_save
     \/ Outcome_save_own
     \/ Press_load
@@ -324,6 +368,11 @@ Next ==
     \/ Press_quiet_end
     \/ Press_repeat_calls_turn_on
     \/ Press_repeat_calls_turn_off
+    \/ Press_push_turn_on
+    \/ Press_push_turn_off
+    \/ Press_wake_look
+    \/ Press_hand_over
+    \/ Press_take_back
     \/ Press_open_person
     \/ Press_open_room
     \/ Press_enter_person
@@ -346,6 +395,7 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_settings # "idle" => Match_settings(st))
     /\ (st.r_own # "idle" => Match_own(st))
     /\ (st.r_system # "idle" => Match_system(st))
+    /\ (st.r_wake # "idle" => Match_wake(st))
 Inv_L2_settings_exactly_one_state ==
     TRUE =>
     /\ ((st.r_settings = "idle") \/ (st.r_settings = "pending") \/ (st.r_settings = "failed") \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "refused")) \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "not_served")) \/ ((st.r_settings = "ok") /\ (st.c_settings_kind = "served")))
@@ -407,6 +457,7 @@ Inv_L3_drawn_only_when_answered ==
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.c_settings_calls_ring = "true")) => st.r_settings = "ok")
     /\ ((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) => st.r_settings = "ok")
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ ((st.c_settings_quiet = "true") \/ (st.c_settings_by_hand = "true"))) => st.r_settings = "ok")
+    /\ (((((((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.r_system = "ok")) /\ (st.c_system_woken_by = "push_service")) /\ (st.r_wake = "ok")) /\ (st.c_wake_state # "not_wanted")) /\ (st.c_wake_state # "holding")) => st.r_wake = "ok")
     /\ (((((st.r_settings = "ok") /\ (st.c_settings_kind = "served")) /\ (st.c_settings_shown = "true")) /\ (st.c_settings_own_any = "true")) => st.r_settings = "ok")
     /\ (((((st.l_page = "own") /\ (st.r_own = "ok")) /\ (st.c_own_kind = "served")) /\ (st.c_own_off_here = "true")) => st.r_own = "ok")
     /\ ((((st.l_page = "own") /\ (st.r_own = "ok")) /\ (st.c_own_kind = "served")) => st.r_own = "ok")

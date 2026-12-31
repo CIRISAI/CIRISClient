@@ -5,6 +5,11 @@ import ai.ciris.mobile.shared.api.NotificationsApi
 import ai.ciris.mobile.shared.calls.RingSound
 import ai.ciris.mobile.shared.models.notifications.NotificationSettings
 import ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer
+import ai.ciris.mobile.shared.models.notifications.PushAddress
+import ai.ciris.mobile.shared.models.notifications.PushStanding
+import ai.ciris.mobile.shared.models.notifications.PushState
+import ai.ciris.mobile.shared.notifications.PushRegistrar
+import ai.ciris.mobile.shared.platform.PushSource
 import ai.ciris.mobile.shared.models.notifications.NotifyMode
 import ai.ciris.mobile.shared.platform.SystemNotices
 import ai.ciris.mobile.shared.platform.SystemNoticesAccess
@@ -48,6 +53,28 @@ internal class NotifyDevice(start: String = """{"v": 1, "revision": 1, "on": tru
         kept = NotificationSettings(JsonObject(settings.doc + ("revision" to JsonPrimitive(kept.revision + 1))))
         return NotificationSettingsAnswer(kept, quiet)
     }
+    // Waking this device: the address the app handed over, and what the device says of it.
+    var address: PushAddress? = null
+    var announced = true
+    var gatewayTakes = true
+    var pushError: Exception? = null
+    var handOverError: Exception? = null
+    var forgetError: Exception? = null
+    val handedOver = mutableListOf<PushAddress>()
+    var forgotten = 0
+    private fun standing(): PushStanding {
+        val state = when {
+            !(kept.on && kept.push) -> PushState.OFF
+            !announced -> PushState.NOT_ANNOUNCED
+            address == null -> PushState.NO_TOKEN
+            gatewayTakes -> PushState.REGISTERED
+            else -> PushState.WAITING
+        }
+        return PushStanding(kept.on && kept.push, state, address?.platform, devicesTold = 0, handles = 0)
+    }
+    override suspend fun push(nodeUrl: String): PushStanding { pushError?.let { throw it }; return standing() }
+    override suspend fun handOver(nodeUrl: String, address: PushAddress): PushStanding { pushError?.let { throw it }; handOverError?.let { throw it }; handedOver += address; this.address = address; return standing() }
+    override suspend fun forget(nodeUrl: String): PushStanding { pushError?.let { throw it }; forgetError?.let { throw it }; forgotten++; address = null; return standing() }
 }
 
 /** A phone's own system: what it says, what its question is answered with, and what the page asked of it. */
@@ -86,6 +113,134 @@ class NotificationsPageDrawnTest {
     ): T {
         val vm = NotificationSettingsViewModel(device, { "http://node.test" }, { -360 }).also { made += it }
         return TaggedPage.of(words = words, content = { NotificationsScreen(vm, preview = heard, now = { now }, zone = zone, iPhone = iPhone, system = system) }, read = read)
+    }
+
+    // ── also when CIRIS is closed ──
+
+    /** This phone's push service, as a test stands in for it. */
+    private class Service(var gives: PushAddress? = PushAddress("fcm", "an-invented-token")) : PushSource {
+        var asked = 0
+        override suspend fun address(): PushAddress? { asked++; return gives }
+        override fun onNew(listener: (PushAddress) -> Unit) {}
+    }
+
+    private fun <T> phonePage(device: NotifyDevice, service: Service = Service(), read: TaggedPage.() -> T): T {
+        val vm = NotificationSettingsViewModel(device, { "http://node.test" }, { -360 }, PushRegistrar(device, { "http://node.test" }, service)).also { made += it }
+        return TaggedPage.of(words = true, content = { NotificationsScreen(vm, now = { now }, zone = zone, system = SystemNoticesAccess.Allowed) }, read = read)
+    }
+
+    private val pushTags = listOf(NotificationsTags.PUSH_ON, NotificationsTags.PUSH_OFF, NotificationsTags.PUSH_STATE)
+    private val notTold = "While CIRIS is closed, nothing new is shown or heard on this device."
+
+    @Test fun aDeviceNothingWakesOffersNoSwitchAndSaysThatAClosedCirisTellsNothing() {
+        page(NotifyDevice()) {
+            for (tag in pushTags) assertFalse(tag in this, tag)
+            assertEquals(notTold, tags[NotificationsTags.CLOSED])
+        }
+    }
+
+    @Test fun onAPhoneTheSwitchIsOffUntilThePersonTurnsItOnAndNothingIsAskedOfThePushService() {
+        val device = NotifyDevice(); val service = Service()
+        phonePage(device, service) {
+            assertEquals("Also when CIRIS is closed", tags[NotificationsTags.PUSH_ON])
+            assertFalse(NotificationsTags.PUSH_OFF in this); assertFalse(NotificationsTags.PUSH_STATE in this)
+            assertEquals(notTold, tags[NotificationsTags.CLOSED], "off is said as what it means")
+            assertEquals(0, service.asked); assertTrue(device.handedOver.isEmpty())
+        }
+    }
+
+    // csd-case: CSD-155 hand_over=done
+    // csd-case: CSD-155 take_back=done
+    @Test fun turningItOnSavesItHandsTheAddressOverAndSaysThatThePhoneIsWoken() {
+        val device = NotifyDevice(); val service = Service()
+        phonePage(device, service) {
+            press(NotificationsTags.PUSH_ON)
+            assertTrue(device.kept.push); assertEquals(listOf(service.gives), device.handedOver.toList())
+            assertTrue(NotificationsTags.PUSH_OFF in this); assertFalse(NotificationsTags.PUSH_ON in this)
+            assertEquals("This device is woken when something new comes in while CIRIS is closed.", tags[NotificationsTags.PUSH_STATE])
+            assertFalse(NotificationsTags.CLOSED in this, "the two sentences are never both there")
+            // Off again: the address is taken back, and the page says what that means.
+            press(NotificationsTags.PUSH_OFF)
+            assertFalse(device.kept.push); assertEquals(1, device.forgotten)
+            assertEquals(notTold, tags[NotificationsTags.CLOSED]); assertFalse(NotificationsTags.PUSH_STATE in this)
+        }
+    }
+
+    // csd-case: CSD-155 wake=ok
+    @Test fun thePageSaysWhatTheDeviceSaysOfWakingItAndNoMore() {
+        val on = """{"v": 1, "revision": 1, "on": true, "push": {"on": true}}"""
+        phonePage(NotifyDevice(on).apply { gatewayTakes = false }) {
+            assertEquals("This is still being set up. Until then, nothing new is shown or heard while CIRIS is closed.", tags[NotificationsTags.PUSH_STATE])
+        }
+        phonePage(NotifyDevice(on).apply { announced = false }) {
+            assertEquals(
+                "This device is not yet known to the federation, and only a device that is can be woken. While CIRIS is closed, nothing new is shown or heard on it.",
+                tags[NotificationsTags.PUSH_STATE],
+            )
+        }
+        phonePage(NotifyDevice(on), Service(gives = null)) {
+            assertEquals(
+                "The notification service has not given CIRIS an address for this device yet, so nothing new is shown or heard while CIRIS is closed. CIRIS asks again each time it starts.",
+                tags[NotificationsTags.PUSH_STATE],
+            )
+        }
+    }
+
+    private val noAddress = "The notification service has not given CIRIS an address for this device yet, so nothing new is shown or heard while CIRIS is closed. CIRIS asks again each time it starts."
+
+    // csd-case: CSD-155 hand_over=refused
+    @Test fun anAddressTheDeviceRefusesLeavesThePageSayingThatItHasNone() {
+        val device = NotifyDevice().apply { handOverError = NodeRefusal("notifications.not_a_push_address", "That is not an address a push service would take.", 400) }
+        phonePage(device) {
+            press(NotificationsTags.PUSH_ON)
+            assertTrue(device.kept.push, "the switch itself was saved")
+            assertEquals(noAddress, tags[NotificationsTags.PUSH_STATE], "the device still says it has none, and the page says no more")
+            assertNull(device.address)
+        }
+    }
+
+    // csd-case: CSD-155 hand_over=failed
+    @Test fun aHandOverWithNoAnswerLeavesThePageSayingThatItHasNone() {
+        val device = NotifyDevice().apply { handOverError = RuntimeException("connection reset") }
+        phonePage(device) {
+            press(NotificationsTags.PUSH_ON)
+            assertEquals(noAddress, tags[NotificationsTags.PUSH_STATE])
+        }
+    }
+
+    // csd-case: CSD-155 take_back=refused
+    // csd-case: CSD-155 take_back=failed
+    @Test fun anAddressThatCouldNotBeTakenBackIsTriedAgainAndThePageSaysOff() {
+        val on = """{"v": 1, "revision": 1, "on": true, "push": {"on": true}}"""
+        for (no in listOf(NodeRefusal("auth.owner_gate.no_session", "Sign in again.", 401), RuntimeException("connection reset"))) {
+            val device = NotifyDevice(on).apply { address = PushAddress("fcm", "an-invented-token"); forgetError = no }
+            phonePage(device) {
+                press(NotificationsTags.PUSH_OFF)
+                assertFalse(device.kept.push)
+                assertTrue(NotificationsTags.PUSH_ON in this, "the device says off, so the switch is off")
+                assertEquals(notTold, tags[NotificationsTags.CLOSED])
+                assertEquals(0, device.forgotten); assertEquals("fcm", device.address?.platform)
+                // The next change, or the next visit, finds the address still held and takes it back.
+                device.forgetError = null
+                press(NotificationsTags.PUSH_ON); press(NotificationsTags.PUSH_OFF)
+                assertEquals(1, device.forgotten); assertNull(device.address)
+            }
+        }
+    }
+
+    // csd-case: CSD-155 wake=failed
+    @Test fun aDeviceThatDoesNotSayHowItStandsOffersNoSwitch() {
+        // An older device without the route, or no answer: nothing is promised, and nothing is offered that would do nothing.
+        phonePage(NotifyDevice().apply { pushError = NodeRefusal(null, null, 404) }) {
+            for (tag in pushTags) assertFalse(tag in this, tag)
+            assertEquals(notTold, tags[NotificationsTags.CLOSED])
+        }
+    }
+
+    @Test fun withNotificationsOffNothingOfWakingIsDrawn() {
+        phonePage(NotifyDevice("""{"v": 1, "revision": 1, "on": false, "push": {"on": true}}""")) {
+            for (tag in pushTags + NotificationsTags.CLOSED) assertFalse(tag in this, tag)
+        }
     }
 
     // ── people and chats with settings of their own ──

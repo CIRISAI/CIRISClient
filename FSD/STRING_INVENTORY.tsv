@@ -4567,6 +4567,12 @@ mobile.notifications_own_list	client	client	literal	-	-	-	-
 mobile.notifications_own_title	client	client	literal	-	-	-	-
 mobile.notifications_own_unknown_person	client	client	literal	-	-	-	-
 mobile.notifications_own_unknown_room	client	client	literal	-	-	-	-
+mobile.notifications_push	client	client	literal	-	-	-	-
+mobile.notifications_push_help	client	client	literal	-	-	-	-
+mobile.notifications_push_no_token	client	client	literal	-	-	-	-
+mobile.notifications_push_not_announced	client	client	literal	-	-	-	-
+mobile.notifications_push_registered	client	client	literal	-	-	-	-
+mobile.notifications_push_waiting	client	client	literal	-	-	-	-
 mobile.notifications_quiet	client	client	literal	-	-	-	-
 mobile.notifications_quiet_by_times	client	client	literal	-	-	-	-
 mobile.notifications_quiet_end	client	client	literal	-	-	-	-

@@ -90,7 +90,7 @@
   "CSD-152": 15,
   "CSD-153": 8,
   "CSD-154": 26,
-  "CSD-155": 20
+  "CSD-155": 28
  },
  "cases": [
   {
@@ -20040,6 +20040,27 @@
    ]
   },
   {
+   "id": "CSD-155 wake=ok",
+   "card": "CSD-155",
+   "member": "wake",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_notifications_hand_over",
+    "btn_notifications_take_back"
+   ]
+  },
+  {
+   "id": "CSD-155 wake=failed",
+   "card": "CSD-155",
+   "member": "wake",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-155 settings.kind=served",
    "card": "CSD-155",
    "member": "settings.kind",
@@ -20142,6 +20163,60 @@
    "id": "CSD-155 save_own=failed",
    "card": "CSD-155",
    "member": "save_own",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 hand_over=done",
+   "card": "CSD-155",
+   "member": "hand_over",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 hand_over=refused",
+   "card": "CSD-155",
+   "member": "hand_over",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 hand_over=failed",
+   "card": "CSD-155",
+   "member": "hand_over",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 take_back=done",
+   "card": "CSD-155",
+   "member": "take_back",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 take_back=refused",
+   "card": "CSD-155",
+   "member": "take_back",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 take_back=failed",
+   "card": "CSD-155",
+   "member": "take_back",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

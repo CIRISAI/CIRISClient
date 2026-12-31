@@ -46,6 +46,11 @@ class NotificationSettingsViewModel(
     private val nodeUrl: () -> String,
     /** This device's zone now, in minutes ahead of UTC: the device is told with the times of day that depend on it. */
     private val utcOffsetMin: () -> Int,
+    /**
+     * This device's push service, where it has one: with it the page offers "Also when CIRIS is closed" and says how
+     * it stands. Null on a device nothing wakes (a computer): the page then says that a closed CIRIS is told nothing.
+     */
+    private val registrar: ai.ciris.mobile.shared.notifications.PushRegistrar? = null,
 ) : ViewModel() {
     private val _read = MutableStateFlow<NotificationsRead>(NotificationsRead.NotAsked)
     val read: StateFlow<NotificationsRead> = _read.asStateFlow()
@@ -60,6 +65,16 @@ class NotificationSettingsViewModel(
     /** The device's refusal of the last change, drawn by its reason id. */
     val refusal: StateFlow<NodeRefusal?> = _refusal.asStateFlow()
 
+    /** This device can be woken at all: it has a push service. */
+    val wakeable: Boolean get() = registrar != null
+
+    private val _push = MutableStateFlow<ai.ciris.mobile.shared.models.notifications.PushStanding?>(null)
+    /**
+     * How it stands with waking this device, in the device's words; null until it has said, and where it could not.
+     * The switch "Also when CIRIS is closed" is drawn from it.
+     */
+    val push: StateFlow<ai.ciris.mobile.shared.models.notifications.PushStanding?> = _push.asStateFlow()
+
     /** Advanced when the page opens anew or the app is on another device: an answer to an older ask is dropped. */
     private var asks = 0L
 
@@ -69,6 +84,7 @@ class NotificationSettingsViewModel(
         _read.value = NotificationsRead.NotAsked
         _result.value = NotificationsWrite.NONE
         _refusal.value = null
+        _push.value = null
         viewModelScope.launch { reload() }
     }
 
@@ -93,6 +109,20 @@ class NotificationSettingsViewModel(
         if (ask != asks) return
         _read.value = next
         zoneMoved()
+        if (next is NotificationsRead.Loaded) settle(ask)
+    }
+
+    /**
+     * How waking stands is asked, set right by the device's own word (the address handed over, or taken back) and
+     * drawn. A device that does not say, or says a word this app does not know, draws nothing of it.
+     */
+    private suspend fun settle(ask: Long) {
+        val r = registrar ?: return
+        val now = try { r.settle().takeIf { it.state != null } } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            PlatformLogger.w(TAG, "[push] ${errorForLog(e)}")
+            null
+        }
+        if (ask == asks) _push.value = now
     }
 
     /** The times of day are on this device's clock: where it is in another zone than the device was told, the device is told. */
@@ -122,6 +152,9 @@ class NotificationSettingsViewModel(
             try {
                 val answer = api.write(nodeUrl(), next)
                 if (ask == asks) _read.value = NotificationsRead.Loaded(answer.settings, answer.quietNow)
+                // A saved change puts away what the device last said of waking, and it is asked again: the two
+                // switches change it, and nothing stale is drawn.
+                if (ask == asks && registrar != null) { _push.value = null; settle(ask) }
             } catch (e: CancellationException) { throw e } catch (e: NodeRefusal) {
                 PlatformLogger.w(TAG, "[write] refused status=${e.statusCode} reason_id=${e.reasonId ?: "<none>"}")
                 if (!quietly) { _result.value = NotificationsWrite.REFUSED; _refusal.value = e }

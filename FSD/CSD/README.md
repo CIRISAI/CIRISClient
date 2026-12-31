@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **85 cards, 239 gaps** today.
+ahead of, or behind, its code: **85 cards, 241 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**89 of 109 cards are modelled**, with **1997 cases, 1444 covered**.
+**89 of 109 cards are modelled**, with **2005 cases, 1452 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -150,7 +150,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-152](CSD-152-block-a-person.md) | Block a person (one panel, from wherever you meet them) | `building` | yes | 55 | 15 | 15 | — | none yet |
 | [CSD-153](CSD-153-flagged-in-a-chat.md) | Flagged in a chat (a moderator's flag, and the list of what is flagged) | `building` | yes | 22 | 8 | 8 | — | none yet |
 | [CSD-154](CSD-154-ways-to-sign-in.md) | Ways to sign in (on this device) | `building` | yes | 1,271 | 26 | 26 | — | none yet |
-| [CSD-155](CSD-155-notifications.md) | Notifications (what makes a sound on this device, for whom, and when it stays quiet) | `building` | yes | 29,953 | 20 | 20 | **5** | none yet |
+| [CSD-155](CSD-155-notifications.md) | Notifications (what makes a sound on this device, for whom, and when it stays quiet) | `building` | yes | 251,265 | 28 | 28 | **7** | none yet |
 
 ## Reserved
 

@@ -1618,6 +1618,12 @@ private fun CIRISAppSession(
     val consentObjectsViewModel: ConsentObjectsViewModel = viewModel {
         ConsentObjectsViewModel(apiClient)
     }
+    // Waking this device while CIRIS is closed (CSD-155): only where it has a push service at all.
+    val pushRegistrar = remember {
+        ai.ciris.mobile.shared.platform.platformPushSource()?.let {
+            ai.ciris.mobile.shared.notifications.PushRegistrar(ai.ciris.mobile.shared.api.ClientNotificationsApi(apiClient), { apiClient.baseUrl }, it)
+        }
+    }
     // Notifications on this device (CSD-155): the settings the device keeps, read and saved at this device's own node.
     val notificationSettingsViewModel: ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel = viewModel {
         ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel(
@@ -1626,6 +1632,7 @@ private fun CIRISAppSession(
             utcOffsetMin = {
                 kotlinx.datetime.TimeZone.currentSystemDefault().offsetAt(kotlinx.datetime.Clock.System.now()).totalSeconds / 60
             },
+            registrar = pushRegistrar,
         )
     }
     val delegationsViewModel: ai.ciris.mobile.shared.viewmodels.DelegationsViewModel = viewModel {
@@ -3006,6 +3013,11 @@ private fun CIRISAppSession(
                 busy = { activeCalls.active.value != null || ringWatcher.ringing.value.isNotEmpty() },
                 onMessage = { chatsViewModel.poll() },
                 onAsked = { waitingRequestsViewModel.readNow() },
+            )
+            ai.ciris.mobile.shared.notifications.PushHost(
+                registrar = pushRegistrar,
+                served = nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.SELF_NOTIFICATIONS),
+                signedIn = showSidebar, nodeUrl = inUse,
             )
             // A call in another room asks first; nothing is left until the person answers.
             var secondCall by remember { mutableStateOf<Screen.Call?>(null) }

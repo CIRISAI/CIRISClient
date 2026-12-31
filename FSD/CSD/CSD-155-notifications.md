@@ -53,6 +53,16 @@ in the background. Step 2 wakes a closed phone with "Something new in CIRIS". St
 plays a person's own sound with the app closed. Step 4 is a real ringing screen with
 the app closed (CIRISClient#458). The page says which of these this device has.
 
+**Of step 2, the half that is the same on every phone is built.** The app hands its
+own device the address its push service reaches it at (`PUT
+/v1/self/notifications/push`), only after the person turned "Also when CIRIS is
+closed" on, again at every start and for every new address, and takes it back when
+the switch goes off (`notifications/PushRegistrar.kt`). The address is a secret of
+the device: the app writes it to no log. The three services, Apple's, Google's and
+the open standard's, are one interface (`platform/PushSource.kt`), so this is
+written once. No build carries a service yet (three gaps), so on every device today
+the page still says that a closed CIRIS tells nothing.
+
 ## 2. Surface (what)
 
 ```yaml csd:surface
@@ -110,7 +120,7 @@ draws today; each row that is not has its gap in §2.1.
 | Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` | yes |
 | People who always get through | on that person's page, a switch; they stand in the list below | `people.<person>.always` | yes |
 | People and chats with settings of their own | a list; each opens that person's or chat's page. Somebody who is no longer a contact, and a chat that was left, keep their row, so that it can be found and taken away | `people`, `rooms` | yes |
-| Also when CIRIS is closed | on or off, with who learns what (step 2); until then a sentence that a closed phone is not woken | `push.on` | the sentence |
+| Also when CIRIS is closed | on a phone a push service reaches: on or off, with who learns what (that service learns that CIRIS is on this phone and when something comes in, never who wrote or what; the CIRIS server that passes the wake on also learns which device asked for it), and under it how it stands in the device's own word. Anywhere else, and while it is off: a sentence that a closed phone is not woken | `push.on`; `GET /v1/self/notifications/push` | yes; no build has a push service yet |
 
 **What the app does when something comes in** (`notifications/IncomingAlerts.kt`,
 fed by the device's stream for as long as somebody is signed in). The same on
@@ -215,8 +225,20 @@ fields:
     use: display-only
     type: "enum[not_woken,woken]"
     example: "not_woken"
-    renders: "until this device can be woken (step 2): 'While CIRIS is closed, nothing new is shown or heard on this device.' On an iPhone in step 1 also: 'On an iPhone, CIRIS has to be open on the screen.'"
+    renders: "while this device is not woken (no push service reaches it, the device has not said how it stands, or 'Also when CIRIS is closed' is off): 'While CIRIS is closed, nothing new is shown or heard on this device.' On an iPhone also: 'On an iPhone, CIRIS has to be open on the screen.'"
     tag: "txt_notifications_closed"
+  - ceg: x_private:notifications_push
+    use: display-only
+    type: bool
+    example: "false"
+    renders: "on a phone a push service reaches, once the device has said how it stands: the switch 'Also when CIRIS is closed', on unless the device says `off`, with the sentence on who learns what: 'Apple's or Google's notification service wakes this device then. That service learns that CIRIS is on this device and when something comes in, but not who wrote or what. The notification says only \"Something new in CIRIS\". The CIRIS server that passes this on also learns which device asked for it.'"
+    tag: "btn_notifications_push_turn_on"
+  - ceg: x_private:notifications_push_state
+    use: display-only
+    type: "enum[not_announced,no_token,waiting,registered]"
+    example: "registered"
+    renders: "while the switch is on, the device's own word in a sentence (`state` of GET /v1/self/notifications/push): registered 'This device is woken when something new comes in while CIRIS is closed.'; waiting 'This is still being set up. ...'; no_token 'The notification service has not given CIRIS an address for this device yet, ...'; not_announced 'This device is not yet known to the federation, and only a device that is can be woken. ...'. Each of the last three says that nothing new is shown or heard while CIRIS is closed"
+    tag: "txt_notifications_push_state"
 ```
 
 ```yaml csd:states
@@ -312,13 +334,26 @@ the gaps below, each followed by CIRISClient#759.
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'btn_notifications_vibrate'
-- id: notifications-closed-phone-not-woken
-  card: '"Also when CIRIS is closed": a closed phone is woken with "Something new in CIRIS" (step 2), with the switch `push.on` and what it tells whom'
-  code: 'the page says that a closed phone is not told (`txt_notifications_closed`) and the client registers no push token'
+- id: notifications-android-not-woken
+  card: 'an Android phone is woken while CIRIS is closed: Google''s service gives the app an address, and a data message of it shows the one notice "Something new in CIRIS"'
+  code: 'Android has no push source (`platformPushSource()` is null there, platform/PushSource.android.kt), so no switch is drawn and the page says that a closed phone is not told. The hand-over itself is built and tested (notifications/PushRegistrar.kt)'
   issue: 'CIRISClient#759'
-  where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'self/notifications/push'
-  blocked_on: 'CIRISServer: step 2 of FSD/NOTIFICATIONS.md in a release; CIRISAgent#1495 for the parts only an app project can hold'
+  where: client/**/*.kt
+  open_until: 'FirebaseMessagingService'
+  blocked_on: 'the Firebase project''s config file for the app, which is the owner''s; CIRISAgent#1495 for the store app''s project'
+- id: notifications-iphone-not-woken
+  card: 'an iPhone is woken while CIRIS is closed: Apple''s service gives the app a device token, and the alert it brings says "Something new in CIRIS"'
+  code: 'the iPhone has no push source (platform/PushSource.ios.kt), so no switch is drawn and the page says that a closed phone is not told, and that on an iPhone CIRIS has to be open on the screen'
+  issue: 'CIRISClient#759'
+  where: client/**/*.kt
+  open_until: 'registerForRemoteNotifications'
+  blocked_on: 'the push capability on the app id and a new profile, which are the owner''s; CIRISAgent#1495 for the extension''s target in the app project'
+- id: notifications-open-standard-not-woken
+  card: 'a phone without Apple''s or Google''s service is woken through the open standard (Web Push, RFC 8030 and 8291; on Android a UnifiedPush distributor): the address is an https endpoint with the two keys the wake is sealed to'
+  code: 'the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address'
+  issue: 'CIRISClient#759'
+  where: client/**/*.kt
+  open_until: 'UnifiedPush'
 ```
 
 ```yaml csd:inputs
@@ -392,6 +427,27 @@ reads:
     of: []
     carries:
       allows: {type: enum, values: [allowed, not_asked, said_no]}
+      # What can wake this app on this phone while it is closed: a push service (Apple's, Google's or one of the open
+      # standard; platform/PushSource.kt), or nothing: a computer, and a build that carries no service.
+      woken_by: {type: enum, values: [nothing, push_service]}
+  # GET /v1/self/notifications/push at this device's own node (CIRISServer 0.7.12, src/notifications.rs;
+  # FSD/NOTIFICATIONS.md section 4), owner only: how it stands with waking this device while CIRIS is closed. Asked only
+  # on a phone a push service reaches. Seen on a scratch device of that build, with invented addresses.
+  #   200 {on, state, platform, gateways, devices_told, handles}. `state` is the device's own word, and the switch
+  #   "Also when CIRIS is closed" is drawn from it, so the page never says more than the device does:
+  #     not_wanted:    the word `off`: not asked for (`push.on` is off, or notifications are), and no address is held
+  #     holding:       the same word `off`, with a `platform`: not asked for, and the device still holds an address
+  #     not_announced: this device is not announced, and only an announced device is woken
+  #     no_token:      asked for, and the app has handed over no address
+  #     waiting:       handed over, and no gateway has taken it yet
+  #     registered:    a gateway has it
+  #   A word this app does not know, and a device without the route, are no answer: no switch is drawn, and the page
+  #   says that a closed phone is not told.
+  wake:
+    via: {verb: GET, path: /v1/self/notifications/push}
+    of: []
+    carries:
+      state: {type: enum, values: [not_wanted, holding, not_announced, no_token, waiting, registered]}
 writes:
   # PUT /v1/self/notifications, the whole document with the `revision` that was read (src/notifications.rs). NO ROW: the
   # settings are one document in the node's sealed store on this device (`notify/{owner}`), like the names a person
@@ -417,12 +473,41 @@ writes:
     confirm: false
     in_flight: true
     observed_by: own
+  # PUT /v1/self/notifications/push {platform: apns | fcm | web, token, sandbox?, p256dh?, auth?}: the app hands its own
+  # device the way its push service reaches it. NO ROW, and it goes to nobody but the gateways the device chooses. The
+  # address is a secret of this device: the app writes it to no log. Not a press: it follows the switch
+  # (notifications/PushRegistrar.kt), and every start of the app repeats it.
+  #   ok: 200, the read's body; the device may wait a few seconds for a gateway first. Refused: 400
+  #   notifications.not_a_push_address for an address no service would take; 401 / 403 / 503 auth.owner_gate.*.
+  #   Unknown: silence, and also a push service that gave the app no address, so that nothing was sent.
+  #   Refused or unknown, the device still says that it has no address, and the page says that and no more; the next
+  #   start of the app hands it over again.
+  hand_over:
+    via: {verb: PUT, path: /v1/self/notifications/push}
+    sends: []
+    row: null
+    confirm: false
+    observed_by: wake
+  # DELETE /v1/self/notifications/push: the address is forgotten, on this device and at the gateways. Its answers are
+  # `hand_over`'s, without the 400.
+  take_back:
+    via: {verb: DELETE, path: /v1/self/notifications/push}
+    sends: []
+    row: null
+    confirm: false
+    observed_by: wake
 defs:
   served: "settings = ok and settings.kind = served"
   showing: "settings = ok and settings.kind = served and settings.shown"
   saving: "save = pending"
   own_served: "page = own and own = ok and own.kind = served"
   own_saving: "save_own = pending"
+  # A push service reaches this phone, and the phone has said so.
+  can_wake: "settings = ok and settings.kind = served and system = ok and system.woken_by = push_service"
+  # The device has said how it stands with waking it: the switch "Also when CIRIS is closed" is drawn.
+  wake_said: "settings = ok and settings.kind = served and settings.shown and system = ok and system.woken_by = push_service and wake = ok"
+  # The switch is on: the device says anything but `off` (`not_wanted`, `holding`).
+  woken: "settings = ok and settings.kind = served and settings.shown and system = ok and system.woken_by = push_service and wake = ok and wake.state != not_wanted and wake.state != holding"
   # The phone itself shows nothing of CIRIS, while CIRIS is set to show.
   held_back: "settings = ok and settings.kind = served and settings.shown and system = ok and system.allows != allowed"
 ```
@@ -457,8 +542,12 @@ instances:
   - {id: requests, primitive: FieldRow, of: settings, present: showing}
   # Do not disturb in CIRIS: that it is in force now, and until when.
   - {id: quiet_now, primitive: FieldRow, of: settings, present: "showing and (settings.quiet or settings.by_hand)"}
-  # A closed phone is not woken (until step 2).
-  - {id: closed, primitive: FieldRow, present: showing}
+  # A closed phone is not woken: on a device no push service reaches, where the device has not said how it stands,
+  # and while the switch below is off.
+  - {id: closed, primitive: FieldRow, present: "showing and not woken"}
+  # How it stands with waking this phone, in the device's word: one sentence each for `not_announced`, `no_token`,
+  # `waiting` and `registered`.
+  - {id: push_state, primitive: FieldRow, of: wake, present: woken}
   # People and chats with settings of their own: a row each, which opens that page.
   - {id: own, primitive: ItemRow, of: settings, per: entry, present: "showing and settings.own_any", was: "row_notifications_own.$entry"}
   # What the last change came to.
@@ -504,13 +593,15 @@ acts:
   # Ask again, where the page could not read.
   - {id: retry, present: "settings = failed", effect: [{ask: settings}]}
   # The switch above everything: `turn_on` while the device says off, `turn_off` while it says on.
+  # Every change that is saved puts away what the device last said of waking (`drop: [wake]`): the two switches change
+  # it, so it is asked again (`wake_look`) and never drawn stale. On a device nothing wakes there is nothing to put away.
   - id: turn_on
     present: "served and not settings.shown"
     enabled: "not saving"
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: turn_off
@@ -519,7 +610,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   # Every answer but the one that is held, keyed by the mode (sound, silent, off) or by the sound's name: a press saves it.
@@ -530,7 +621,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: set_message_sound
@@ -540,7 +631,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: set_calls
@@ -550,7 +641,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: set_ring
@@ -560,7 +651,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: set_requests
@@ -570,7 +661,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   # Do not disturb in CIRIS, begun by hand: for an hour, until tomorrow morning, until turned off.
@@ -580,7 +671,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: quiet_morning
@@ -589,7 +680,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: quiet_on
@@ -598,7 +689,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   # And ended, while the one begun by hand is in force.
@@ -608,7 +699,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   # Somebody who calls again within 3 minutes gets through: one switch, as the two it is.
@@ -618,7 +709,7 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
   - id: repeat_calls_turn_off
@@ -627,17 +718,56 @@ acts:
     reason: mobile.settings_saving
     effect:
       - issue: save
-        on_ok: [{set: {write_result: none}}, {ask: settings}]
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # "Also when CIRIS is closed", on a phone a push service reaches and once the device has said how it stands:
+  # `push_turn_on` while it says off, `push_turn_off` while it says anything else. A press saves `push.on`.
+  - id: push_turn_on
+    present: "wake_said and not woken"
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  - id: push_turn_off
+    present: woken
+    enabled: "not saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save
+        on_ok: [{set: {write_result: none}}, {ask: settings}, {drop: [wake]}]
+        on_refused: [{set: {write_result: refused}}, {ask: settings}]
+        on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # Not presses, the three that follow: what the app does about the address by itself, by the device's own word.
+  # The device is asked how it stands once the settings are there, on a phone that can be woken.
+  - {id: wake_look, present: "can_wake and wake = idle", effect: [{ask: wake}]}
+  # Asked to be woken, and the device has no address: the push service is asked for one, and it is handed over.
+  - id: hand_over
+    present: "can_wake and wake = ok and wake.state = no_token"
+    effect:
+      - issue: hand_over
+        on_ok: [{ask: wake}]
+        on_refused: [{ask: wake}]
+        on_fail: [{ask: wake}]
+  # Not asked to be woken, and the device still holds an address: it is taken back, there and at the gateways.
+  - id: take_back
+    present: "can_wake and wake = ok and wake.state = holding"
+    effect:
+      - issue: take_back
+        on_ok: [{ask: wake}]
+        on_refused: [{ask: wake}]
+        on_fail: [{ask: wake}]
   # ── One person's or one chat's page ──
   # A row of the general page's list opens the page of the person or the chat it names.
-  - {id: open_person, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings]}, {ask: own}], was: "btn_notifications_open_person.$entry"}
-  - {id: open_room, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings]}, {ask: own}], was: "btn_notifications_open_room.$entry"}
+  - {id: open_person, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings, wake]}, {ask: own}], was: "btn_notifications_open_person.$entry"}
+  - {id: open_room, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings, wake]}, {ask: own}], was: "btn_notifications_open_room.$entry"}
   # Not a press of this page: a chat's menu opens it (CSD-091 `notifications`), for the other person of a chat of two
   # and for a chat of more.
-  - {id: enter_person, present: "page = general and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings]}, {ask: own}]}
-  - {id: enter_room, present: "page = general and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings]}, {ask: own}]}
+  - {id: enter_person, present: "page = general and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings, wake]}, {ask: own}]}
+  - {id: enter_room, present: "page = general and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings, wake]}, {ask: own}]}
   # Not a press of this page either: the shell's way back, to the general page where it was opened from its list.
   - {id: own_back, present: "page = own and not own_saving", effect: [{set: {page: general}}, {drop: [own]}, {ask: settings}]}
   - {id: own_retry, present: "page = own and own = failed", effect: [{ask: own}]}
@@ -750,7 +880,7 @@ acts:
 | is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | built on the same branch, in no release; `ShellEntry.feature` reads it |
 | the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | built: `sounds/Sounds.kt`, four rings and four message sounds, each made from numbers. The files a phone's system needs are not written yet (step 3) |
 | showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, with the chosen ring on a computer, an Android phone and an iPhone (the two phones' players compile and have not been heard on a phone yet). Message, request and invitation: built (`IncomingAlerts`, below); vibration is not (gap `notifications-vibration-not-built`) |
-| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of the draft) | CIRISServer; the apps' half CIRISClient and CIRISAgent | **draft**, step 2 |
+| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of its FSD). The app's half: `PUT /v1/self/notifications/push {platform: apns \| fcm \| web, token, sandbox?, p256dh?, auth?}` at every start and for every new address, `DELETE` to take it back, `GET` → `{on, state, platform, gateways, devices_told, handles}` with `state` one of `off`, `not_announced`, `no_token`, `waiting`, `registered`; 400 `notifications.not_a_push_address` for an address no service would take | CIRISServer; the apps' half CIRISClient and CIRISAgent | the device's half: in CIRISServer 0.7.12. The app's half: the hand-over, the switch and the state are built and run against that build with invented addresses; no platform gives an address yet (gaps `notifications-android-not-woken`, `notifications-iphone-not-woken`, `notifications-open-standard-not-woken`) |
 
 An app acts on `tell` where it is there and does what it does today where it is
 not; the page is drawn where the feature word is there. Neither is tied to a version.
@@ -805,6 +935,18 @@ Muted, their message made no sound. With do not disturb in CIRIS on, their messa
 was silent, and after "Always gets through" it made their sound. Set back to "Like
 everything else", nobody was left in the document and the list was gone.
 
+**"Also when CIRIS is closed" in the app** (the desktop app of this branch on a
+scratch device of CIRISServer 0.7.12, announced and joined to nothing, 2026-12-30;
+a test run gives the app an invented address, which a computer otherwise never
+has). Before the person said anything the device held no address. The switch on:
+the device held `push.on` and the address (`waiting`, since no gateway was within
+reach), and the page said so in the sentence for that word. The address taken away
+behind the app's back, and the app started again: it was handed over again with no
+page opened. The switch off: the address was taken back and the page said what off
+means. Notifications off as a whole took it back too, and on again handed it over
+again. The address stood in no log of the app or of the device. Not done: a real
+address of Apple's or Google's, and a phone that is woken (the three gaps).
+
 **Read from source or from tests here**: every `where:` of §2.1; the page itself,
 drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest`,
 `NotificationSettingsViewModelTest`, `NotificationSettingsTest`); the ring doing
@@ -813,7 +955,10 @@ the app then does (`IncomingAlertsTest`, `IncomingWatcherTest`); the desktop's s
 written once and whole to a recorder in place of the loudspeaker
 (`DesktopOnceSoundTest`); requests set to "Off" (`WaitingRequestsViewModelTest`);
 the line for what the phone allows against a stand-in for the phone, and Android's
-rule for which of the three it says (`NotificationsPageDrawnTest`); one person's and
+rule for which of the three it says (`NotificationsPageDrawnTest`); the switch for a
+closed CIRIS against a stand-in for the device and for the push service, with a
+hand-over and a take-back that are refused or get no answer (the same test, and
+`PushRegistrarTest`); one person's and
 one chat's page, drawn and pressed against the same stand-in for the device
 (`NotificationsOwnPageDrawnTest`).
 
@@ -837,7 +982,7 @@ hear what the loudspeaker plays). Then:
 
 ## 6. Status and asks
 
-Building: the general page, and the page of one person or one chat, are drawn and modelled (§2.1), on a device that serves them; what comes in is told while CIRIS runs; five gaps say what is not built (CIRISClient#759). Open, each with who decides:
+Building: the general page, and the page of one person or one chat, are drawn and modelled (§2.1), on a device that serves them; what comes in is told while CIRIS runs; the switch "Also when CIRIS is closed" and the hand-over of the address are built for every push service at once; seven gaps say what is not built (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before

@@ -4,10 +4,15 @@ import ai.ciris.mobile.shared.api.NodeRefusal
 import ai.ciris.mobile.shared.api.NotificationsApi
 import ai.ciris.mobile.shared.models.notifications.NotificationSettings
 import ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer
+import ai.ciris.mobile.shared.models.notifications.PushAddress
+import ai.ciris.mobile.shared.models.notifications.PushStanding
+import ai.ciris.mobile.shared.models.notifications.PushState
 import ai.ciris.mobile.shared.models.notifications.NotifyMode
 import ai.ciris.mobile.shared.models.notifications.Quiet
 import ai.ciris.mobile.shared.models.notifications.QuietSpan
 import ai.ciris.mobile.shared.models.notifications.Told
+import ai.ciris.mobile.shared.notifications.PushRegistrar
+import ai.ciris.mobile.shared.platform.PushSource
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +49,34 @@ private class Device(start: String = """{"v": 1, "revision": 1, "on": true}""") 
         kept = NotificationSettings(kotlinx.serialization.json.JsonObject(settings.doc + ("revision" to JsonPrimitive(kept.revision + 1))))
         return NotificationSettingsAnswer(kept, quiet)
     }
+    // Waking this device: the address the app handed over, and what the device says of it.
+    var address: PushAddress? = null
+    var announced = true
+    var gatewayTakes = true
+    var pushError: Exception? = null
+    val handedOver = mutableListOf<PushAddress>()
+    var forgotten = 0
+    private fun standing(): PushStanding {
+        val state = when {
+            !(kept.on && kept.push) -> PushState.OFF
+            !announced -> PushState.NOT_ANNOUNCED
+            address == null -> PushState.NO_TOKEN
+            gatewayTakes -> PushState.REGISTERED
+            else -> PushState.WAITING
+        }
+        return PushStanding(kept.on && kept.push, state, address?.platform, devicesTold = 0, handles = 0)
+    }
+    override suspend fun push(nodeUrl: String): PushStanding { pushError?.let { throw it }; return standing() }
+    override suspend fun handOver(nodeUrl: String, address: PushAddress): PushStanding { pushError?.let { throw it }; handedOver += address; this.address = address; return standing() }
+    override suspend fun forget(nodeUrl: String): PushStanding { pushError?.let { throw it }; forgotten++; address = null; return standing() }
+}
+
+/** This device's push service: what it gives when asked, and how often it was asked. */
+private class Service(var gives: PushAddress? = PushAddress("fcm", "an-invented-token")) : PushSource {
+    var asked = 0
+    var listener: ((PushAddress) -> Unit)? = null
+    override suspend fun address(): PushAddress? { asked++; return gives }
+    override fun onNew(listener: (PushAddress) -> Unit) { this.listener = listener }
 }
 
 class NotificationSettingsViewModelTest {
@@ -53,6 +86,8 @@ class NotificationSettingsViewModelTest {
 
     private var zone = -360
     private fun page(device: Device) = NotificationSettingsViewModel(device, { "http://node.test" }, { zone }).also { made += it; it.open() }
+    private fun page(device: Device, service: Service) =
+        NotificationSettingsViewModel(device, { "http://node.test" }, { zone }, PushRegistrar(device, { "http://node.test" }, service)).also { made += it; it.open() }
     private fun NotificationSettingsViewModel.settings() = assertIs<NotificationsRead.Loaded>(read.value).settings
 
     @Test fun thePageAsksWhenItOpensAndDrawsWhatTheDeviceHolds() {
@@ -162,5 +197,126 @@ class NotificationSettingsViewModelTest {
         assertEquals(NotificationsWrite.NOT_KNOWN, vm.result.value)
         vm.open()
         assertEquals(NotificationsWrite.NONE, vm.result.value)
+    }
+
+    // ── Waking this device while CIRIS is closed ─────────────────────────────
+
+    @Test fun aDeviceNothingWakesIsNotAskedAboutWaking() {
+        val device = Device()
+        val vm = page(device)
+        assertFalse(vm.wakeable); assertNull(vm.push.value)
+        vm.change { it.withPush(true) }
+        assertTrue(device.handedOver.isEmpty(), "a computer has no address to hand over")
+    }
+
+    @Test fun thePushServiceIsNotAskedBeforeThePersonSaysSo() {
+        val device = Device(); val service = Service()
+        val vm = page(device, service)
+        assertTrue(vm.wakeable)
+        assertEquals(PushState.OFF, vm.push.value?.state)
+        assertEquals(0, service.asked, "asking tells the service that this app is on this device")
+        assertTrue(device.handedOver.isEmpty())
+    }
+
+    @Test fun turningItOnHandsTheAddressOverAndSaysHowItStands() {
+        val device = Device(); val service = Service()
+        val vm = page(device, service)
+        vm.change { it.withPush(true) }
+        assertTrue(device.kept.push)
+        assertEquals(listOf(service.gives), device.handedOver.toList())
+        assertEquals(PushState.REGISTERED, vm.push.value?.state)
+        assertFalse(vm.saving.value); assertEquals(NotificationsWrite.NONE, vm.result.value)
+        // A change that is not about waking hands nothing over again.
+        vm.change { it.withRepeatCalls(false) }
+        assertEquals(1, device.handedOver.size)
+    }
+
+    @Test fun whatTheDeviceSaysIsDrawnAndNothingElse() {
+        val waiting = Device().apply { gatewayTakes = false }
+        assertEquals(PushState.WAITING, page(waiting, Service()).also { vm -> vm.change { it.withPush(true) } }.push.value?.state)
+        val quietDevice = Device().apply { announced = false }
+        assertEquals(PushState.NOT_ANNOUNCED, page(quietDevice, Service()).also { vm -> vm.change { it.withPush(true) } }.push.value?.state)
+        // The service gives no address: nothing is handed over, and the device says it has none.
+        val none = Device()
+        val vm = page(none, Service(gives = null)).also { vm -> vm.change { it.withPush(true) } }
+        assertTrue(none.handedOver.isEmpty()); assertEquals(PushState.NO_TOKEN, vm.push.value?.state)
+    }
+
+    @Test fun turningItOffTakesTheAddressBack() {
+        val device = Device(); val service = Service()
+        val vm = page(device, service)
+        vm.change { it.withPush(true) }
+        vm.change { it.withPush(false) }
+        assertEquals(1, device.forgotten); assertNull(device.address)
+        assertEquals(PushState.OFF, vm.push.value?.state)
+        // Notifications off as a whole is the same: nothing is to be shown, so nothing wakes the phone.
+        vm.change { it.withPush(true) }
+        vm.change { it.withOn(false) }
+        assertEquals(2, device.forgotten); assertNull(device.address)
+    }
+
+    @Test fun openingThePageSetsRightWhatWasLeftUndone() {
+        // Asked to be woken, and the device holds no address (the service gave none last time): it is handed over now.
+        val lacking = Device("""{"v": 1, "revision": 1, "on": true, "push": {"on": true}}""")
+        assertEquals(PushState.REGISTERED, page(lacking, Service()).push.value?.state)
+        assertEquals(1, lacking.handedOver.size)
+        // Not asked, and the device still holds one: it is taken back.
+        val left = Device().apply { address = PushAddress("fcm", "an-older-invented-token") }
+        assertEquals(PushState.OFF, page(left, Service()).push.value?.state)
+        assertEquals(1, left.forgotten)
+        // Held already: opening the page hands nothing over again (a start of the app does that).
+        val held = Device("""{"v": 1, "revision": 1, "on": true, "push": {"on": true}}""").apply { address = PushAddress("fcm", "an-invented-token"); announced = false }
+        val service = Service()
+        assertEquals(PushState.NOT_ANNOUNCED, page(held, service).push.value?.state)
+        assertTrue(held.handedOver.isEmpty()); assertEquals(0, service.asked)
+    }
+
+    @Test fun aDeviceThatDoesNotSayHowItStandsDrawsNothingOfIt() {
+        val device = Device().apply { pushError = NodeRefusal(null, null, 404) }
+        val vm = page(device, Service())
+        vm.change { it.withPush(true) }
+        assertTrue(device.kept.push, "the setting itself was saved")
+        assertNull(vm.push.value); assertEquals(NotificationsWrite.NONE, vm.result.value)
+    }
+}
+
+/** [PushRegistrar]: what a start of the app does with the address, written once for every push service. */
+class PushRegistrarTest {
+    private fun device(doc: String) = Device(doc)
+
+    @Test fun aStartHandsTheAddressOverWhereThePersonAskedToBeWoken() = kotlinx.coroutines.test.runTest {
+        val device = device("""{"v": 1, "revision": 1, "on": true, "push": {"on": true}}"""); val service = Service()
+        val now = PushRegistrar(device, { "http://node.test" }, service).atStart()
+        assertEquals(PushState.REGISTERED, now.state); assertEquals(1, device.handedOver.size)
+        // Every start again: the device may have lost it, and the service may have given another.
+        service.gives = PushAddress("fcm", "another-invented-token")
+        PushRegistrar(device, { "http://node.test" }, service).atStart()
+        assertEquals(2, device.handedOver.size); assertEquals(service.gives, device.address)
+    }
+
+    @Test fun aStartAsksNoServiceWhereThePersonDidNotAsk() = kotlinx.coroutines.test.runTest {
+        val device = device("""{"v": 1, "revision": 1, "on": true}"""); val service = Service()
+        assertEquals(PushState.OFF, PushRegistrar(device, { "http://node.test" }, service).atStart().state)
+        assertEquals(0, service.asked); assertEquals(0, device.forgotten, "nothing is held, so nothing is taken back")
+        // An address left from before the switch went off is taken back.
+        device.address = PushAddress("apns", "0a1b2c")
+        PushRegistrar(device, { "http://node.test" }, service).atStart()
+        assertEquals(1, device.forgotten); assertEquals(0, service.asked)
+    }
+
+    @Test fun theAddressIsInNothingThatIsPrinted() {
+        val address = PushAddress("apns", "0a1b2c3d4e5f", sandbox = true)
+        assertFalse(address.toString().contains("0a1b2c3d4e5f"))
+        assertEquals("""{"platform":"apns","token":"0a1b2c3d4e5f","sandbox":true}""", address.body().toString())
+        assertEquals("""{"platform":"web","token":"https://push.example/abc","p256dh":"k","auth":"a"}""", PushAddress("web", "https://push.example/abc", p256dh = "k", auth = "a").body().toString())
+    }
+
+    @Test fun aWordThisAppDoesNotKnowIsNotGuessedAt() {
+        fun parse(raw: String) = PushStanding.parse(Json.parseToJsonElement(raw).jsonObject)
+        val known = parse("""{"on": true, "state": "registered", "platform": "fcm", "gateways": ["a"], "devices_told": 2, "handles": ["x", "y", "z"]}""")
+        assertEquals(PushStanding(true, PushState.REGISTERED, "fcm", 2, 3), known)
+        assertNull(parse("""{"on": true, "state": "paused"}""")?.state)
+        assertNull(parse("""{"on": true}"""), "an answer with no state is no answer")
+        assertNull(parse("""{"on": false, "state": "no_token", "platform": null}""")?.platform)
     }
 }

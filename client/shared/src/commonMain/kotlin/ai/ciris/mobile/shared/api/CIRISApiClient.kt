@@ -17462,6 +17462,27 @@ class CIRISApiClient internal constructor(
             ?: throw IllegalStateException("putNotificationSettings: an answer with no settings")
     }
 
+    /** `GET {nodeUrl}/v1/self/notifications/push`: how it stands with waking this device while CIRIS is closed. */
+    suspend fun getPushStanding(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("getPushStanding", familyCall("getPushStanding", HttpMethod.Get, nodeUrl, "/v1/self/notifications/push"))
+
+    /**
+     * `PUT {nodeUrl}/v1/self/notifications/push`: the app hands its own device the way its push service reaches it, at
+     * every start and for every new token. The device may wait a few seconds for a gateway before it answers. What is
+     * sent is a secret of this device and goes into no log: [familyCall] logs the path, never a body. Refused with 400
+     * `notifications.not_a_push_address` for an address no service would take.
+     */
+    suspend fun putPushAddress(address: ai.ciris.mobile.shared.models.notifications.PushAddress, nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("putPushAddress", familyCall("putPushAddress", HttpMethod.Put, nodeUrl, "/v1/self/notifications/push", address.body()))
+
+    /** `DELETE {nodeUrl}/v1/self/notifications/push`: the address is forgotten, here and at the gateways. */
+    suspend fun deletePushAddress(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("deletePushAddress", familyCall("deletePushAddress", HttpMethod.Delete, nodeUrl, "/v1/self/notifications/push"))
+
+    private fun pushStanding(method: String, raw: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        ai.ciris.mobile.shared.models.notifications.PushStanding.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("$method: an answer with no state")
+
     // ─── Communities and affiliations (CSD-102, CSD-103) ─────────────────────
     //
     // CIRISServer `src/communities.rs` (0.5.216): N-member rooms at the

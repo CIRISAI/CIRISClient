@@ -29,7 +29,7 @@ The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
 | `CSD101.tla` | CSD-101 Household members (the roster) | 9,372 | 9,372, no error | 10 |
 | `CSD109.tla` | CSD-109 Contact requests | 21,713 | 21,713, no error | 4 |
 | `CSD150.tla` | CSD-150 Direct connections (setup's last question and the router switch) | 489 | not run yet (CI's `csd5 (TLC)`) | 2 |
-| `CSD155.tla` | CSD-155 Notifications (this device's settings, under Me; one person's and one chat's) | 29,953 | 29,953, no error | 4 |
+| `CSD155.tla` | CSD-155 Notifications (this device's settings, under Me; one person's and one chat's; waking a closed phone) | 251,265 | 251,265, no error | 4 |
 
 `CSD070.join.json` is the same card as data (`FSD/CSD5.md` §7.0): each write
 with its row, its confirm, what it sends and shows and who may send it, and each
