@@ -362,6 +362,7 @@
       "account_inactive": "Dieses Konto ist auf diesem Gerät deaktiviert. Melden Sie sich mit einem anderen Konto an.",
       "ambiguous_name": "Dieser Anmeldename gehört zu mehr als einem Konto auf diesem Gerät, daher wäre eine Anmeldung damit nur geraten. Verwenden Sie stattdessen Ihre Konto-ID oder bitten Sie den Eigentümer dieses Geräts, das Duplikat aufzulösen.",
       "invalid_credentials": "Ungültiger Benutzername oder Passwort. Bitte versuchen Sie es erneut.",
+      "too_many_tries": "Zu viele falsche Passwörter hintereinander. Warten Sie einen Moment, und versuchen Sie es dann erneut.",
       "no_password_set": "Dieses Konto hat auf diesem Gerät kein Passwort. Melden Sie sich so an wie bisher, zum Beispiel mit Google oder Apple.",
       "store_unavailable": "Dieses Gerät konnte seinen Identitätsspeicher nicht lesen, daher konnte die Anmeldung nicht abgeschlossen werden. Dies ist ein Problem dieses Geräts, nicht Ihres Kontos.",
       "body_invalid": "Die Anmeldung konnte nicht gelesen werden, daher sind Sie nicht angemeldet. Versuchen Sie es erneut."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Ihre Geräte sind Sache des Eigentümers. Melden Sie sich als Eigentümer dieses Geräts an.",
     "release_incomplete": "Die Freigabe wurde signiert, aber dieses Gerät führt jenes Gerät weiterhin als Ihres: Ein Eigentumseintrag, den es nicht einsehen kann, ist weiterhin aktiv. Was es entziehen konnte, bleibt entzogen.",
     "evict_incomplete": "Ein Teil der Entfernung dieses Geräts wurde nicht abgeschlossen. Was erledigt wurde, bleibt erledigt; die Antwort nennt, was nicht erledigt wurde.",
+    "device_not_removed": "Dieses Gerät wurde nicht entfernt.",
+    "device_removal_not_yet": "Dieses Gerät wurde nicht entfernt. Es kann Ihre Nachrichten weiterhin lesen.",
     "release_self_requires_force": "Das ist das Gerät, mit dem diese App verbunden ist. Seine Freigabe beendet Ihr Eigentum hier, einschließlich dieser Sitzung.",
     "store_unavailable": "Dieses Gerät konnte seinen Identitätsspeicher weder lesen noch schreiben. Es wurde nichts geändert.",
     "node_not_announced": "Dieses Gerät ist nicht erreichbar und kann daher nicht in einen Code aufgenommen werden.",
@@ -7705,6 +7708,8 @@
     "removed": "Sie wurden aus diesem Raum entfernt.",
     "public_rooms_off": "Öffentliche Räume sind noch nicht verfügbar. Sie können stattdessen einen privaten Raum verwenden.",
     "self_room_private": "Ihre Notizen und Dateien bleiben Ihre eigenen: Niemand kann dazu eingeladen werden.",
+    "locked": "Hier kann gerade niemand schreiben, weil diese Gruppe keinen Moderator hat. Sie können weiterhin alles lesen.",
+    "locked_no_invitations": "Gerade kann niemand eingeladen werden, weil diese Gruppe keinen Moderator hat.",
     "name_reserved": "Dieser Name ist für Ihre eigenen Notizen reserviert. Wählen Sie einen anderen Namen.",
     "member_keys_unreadable": "Dieses Gerät kann die Schlüssel der anderen Mitglieder dieses Raums gerade nicht lesen, daher wurde nichts geändert. Versuchen Sie es in Kürze erneut.",
     "founder_needs_first_key": "Ein öffentlicher Raum wird von Ihrem ersten Gerät aus gestartet. Starten Sie ihn dort, oder bitten Sie jemanden, ihn zu starten und Sie einzuladen."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Diese Einladung ist abgelaufen. Senden Sie eine neue.",
     "invite_not_found": "Diese Einladung liegt hier nicht vor. Sie ist möglicherweise noch nicht angekommen, oder sie wurde nie an Sie gesendet.",
     "invite_not_here_yet": "Diese Einladung hat dieses Gerät noch nicht erreicht. Versuchen Sie es in Kürze erneut.",
+    "bad_page": "Diese Seite kann nicht gelesen werden.",
     "not_the_invitee": "Nur die eingeladene Person kann eine Einladung beantworten.",
     "not_the_proposer": "Nur die Person, die eine Einladung gesendet hat, kann sie zurückziehen.",
     "owner_session_required": "Einladungen werden vom Eigentümer dieses Geräts beantwortet. Melden Sie sich als Eigentümer an.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Ihre Daten hier wurden gelöscht, aber Ihr Eigentum an diesem Gerät konnte nicht beendet werden, da sich Ihr Schlüssel nicht darauf befindet. Bis Sie es beenden, wird dieses Gerät möglicherweise weiterhin als Ihres angezeigt. Um es zu beenden, öffnen Sie CIRIS auf einem Gerät, das Ihren Schlüssel besitzt, gehen Sie zu Ich, dann zu Meine Geräte, und geben Sie dieses Gerät frei.",
-    "ownership_end_failed": "Es wurde nichts gelöscht. Dieses Gerät konnte Ihr Eigentum daran nicht beenden, und eine Löschung jetzt würde dazu führen, dass es weiterhin als Ihres angezeigt wird. Versuchen Sie es erneut. Falls es weiterhin fehlschlägt, enthält das Protokoll dieses Geräts den Grund."
+    "ownership_end_failed": "Es wurde nichts gelöscht. Dieses Gerät konnte Ihr Eigentum daran nicht beenden, und eine Löschung jetzt würde dazu führen, dass es weiterhin als Ihres angezeigt wird. Versuchen Sie es erneut. Falls es weiterhin fehlschlägt, enthält das Protokoll dieses Geräts den Grund.",
+    "agent_not_ended": "Ihre Daten hier wurden gelöscht, aber dieses Gerät konnte nicht aus den Geräten herausgenommen werden, auf denen Ihr KI-Assistent läuft. Öffnen Sie dazu CIRIS auf einem anderen Ihrer Geräte.",
+    "agent_runs_elsewhere": "Ihr KI-Assistent hat auf diesem Gerät begonnen und läuft auch auf Ihren anderen Geräten. Dort bleibt er Ihrer, und seine Identität bleibt auf diesem Gerät. Bevor Sie dieses Gerät jemand anderem geben, wählen Sie „Alles löschen“."
   },
   "proxy": {
     "agent_not_answering": "Der KI-Assistent auf diesem Gerät antwortet gerade nicht.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Dieses Gerät ist mit niemandem verbunden, der bei der Suche nach dieser Person helfen könnte. Es versucht es von selbst erneut.",
     "key_not_found": "Die Geräte dieser Person wurden noch nicht gefunden. Dieses Gerät sucht weiter.",
     "rows_not_kept": "Diese Person wurde gefunden, aber ihre Details haben dieses Gerät noch nicht erreicht. Es versucht es weiter.",
+    "in_too_many": "Hier warten zu viele Einladungen. Neue von Personen, die Sie nicht kennen, werden vorerst nicht aufbewahrt.",
     "no_answer": "Niemand, der bei der Suche nach dieser Person helfen könnte, hat bisher geantwortet. Dieses Gerät versucht es von selbst erneut.",
     "not_connected": "Dieses Gerät ist gerade nicht verbunden. Die Anfrage wird gesendet, sobald es verbunden ist.",
     "no_route_yet": "Es gibt noch keine Möglichkeit, das Gerät dieser Person zu erreichen. Dieses Gerät versucht es weiter.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Diese Einstellungen wurden inzwischen an anderer Stelle geändert. Hier stehen sie, wie sie jetzt sind.",
-    "not_settings": "Dieses Gerät hat diese Einstellung nicht angenommen."
+    "not_settings": "Dieses Gerät hat diese Einstellung nicht angenommen.",
+    "not_a_push_address": "Auf diesem Weg ist dieses Gerät nicht zu erreichen.",
+    "store_unavailable": "Die Benachrichtigungseinstellungen können gerade nicht gelesen oder gespeichert werden. Versuchen Sie es erneut."
   }
 }

@@ -362,6 +362,7 @@
       "account_inactive": "Akun itu dinonaktifkan di perangkat ini. Masuklah dengan akun lain.",
       "ambiguous_name": "Nama masuk itu dimiliki oleh lebih dari satu akun di perangkat ini, sehingga masuk dengannya hanya akan menjadi tebakan. Gunakan id akun Anda sebagai gantinya, atau minta pemilik perangkat ini untuk menyelesaikan duplikasi tersebut.",
       "invalid_credentials": "Nama pengguna atau kata sandi salah. Silakan coba lagi.",
+      "too_many_tries": "Terlalu banyak kata sandi salah berturut-turut. Tunggu sebentar, lalu coba lagi.",
       "no_password_set": "Akun itu tidak memiliki kata sandi di perangkat ini. Masuklah dengan cara yang Anda gunakan sebelumnya, misalnya dengan Google atau Apple.",
       "store_unavailable": "Perangkat ini tidak dapat membaca penyimpanan identitasnya, sehingga proses masuk tidak dapat diselesaikan. Ini adalah masalah pada perangkat ini, bukan pada akun Anda.",
       "body_invalid": "Permintaan masuk tidak dapat dibaca, sehingga Anda tidak masuk. Coba lagi."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Perangkat Anda dikelola oleh pemilik. Masuklah sebagai pemilik perangkat ini.",
     "release_incomplete": "Pelepasan telah ditandatangani, tetapi perangkat ini masih mencantumkannya sebagai milik Anda: ada catatan kepemilikan yang tidak dapat dilihatnya namun masih berlaku. Apa yang dapat dicabutnya tetap dicabut.",
     "evict_incomplete": "Sebagian dari proses penghapusan perangkat tersebut tidak selesai. Apa yang sudah dilakukan tetap berlaku; jawaban ini menyebutkan apa yang belum.",
+    "device_not_removed": "Perangkat ini tidak dihapus.",
+    "device_removal_not_yet": "Perangkat ini tidak dihapus. Perangkat ini masih dapat membaca pesan Anda.",
     "release_self_requires_force": "Itu adalah perangkat yang saat ini tersambung dengan aplikasi ini. Melepaskannya mengakhiri kepemilikan Anda di sini, termasuk sesi ini.",
     "store_unavailable": "Perangkat ini tidak dapat membaca atau menulis penyimpanan identitasnya. Tidak ada yang diubah.",
     "node_not_announced": "Perangkat itu tidak dapat dijangkau, sehingga tidak dapat dimasukkan ke dalam kode.",
@@ -7705,6 +7708,8 @@
     "removed": "Anda telah dikeluarkan dari ruang ini.",
     "public_rooms_off": "Ruang publik belum tersedia. Anda dapat menggunakan ruang pribadi sebagai gantinya.",
     "self_room_private": "Catatan dan berkas Anda tetap milik Anda: tidak ada yang dapat diundang ke dalamnya.",
+    "locked": "Saat ini tidak ada yang dapat menulis di sini, karena kelompok ini tidak memiliki moderator. Anda masih dapat membaca semuanya.",
+    "locked_no_invitations": "Saat ini tidak ada yang dapat diundang, karena kelompok ini tidak memiliki moderator.",
     "name_reserved": "Nama tersebut disediakan untuk catatan pribadi Anda. Pilih nama lain.",
     "member_keys_unreadable": "Perangkat ini tidak dapat membaca kunci anggota lain untuk ruang ini saat ini, sehingga tidak ada yang diubah. Coba lagi sesaat lagi.",
     "founder_needs_first_key": "Ruang publik dimulai dari perangkat pertama Anda. Mulai ruang publik itu di sana, atau minta seseorang untuk memulainya dan mengundang Anda."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Undangan tersebut telah berakhir. Kirim undangan baru.",
     "invite_not_found": "Undangan tersebut tidak ada di sini. Undangan itu mungkin belum tiba, atau memang tidak pernah dikirim kepada Anda.",
     "invite_not_here_yet": "Undangan tersebut belum sampai ke perangkat ini. Coba lagi sebentar lagi.",
+    "bad_page": "Halaman itu tidak dapat dibaca.",
     "not_the_invitee": "Hanya orang yang diundang yang dapat menjawab undangan tersebut.",
     "not_the_proposer": "Hanya orang yang mengirim undangan yang dapat menariknya.",
     "owner_session_required": "Undangan dijawab oleh pemilik perangkat ini. Masuklah sebagai pemilik.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Data Anda di sini telah dihapus, tetapi kepemilikan Anda atas perangkat ini tidak dapat diakhiri, karena kunci Anda tidak ada padanya. Sebelum Anda mengakhirinya, perangkat ini mungkin masih tampak sebagai milik Anda. Untuk mengakhirinya, buka CIRIS di perangkat yang memiliki kunci Anda, buka Saya, lalu Perangkat saya, dan lepaskan perangkat ini.",
-    "ownership_end_failed": "Tidak ada yang dihapus. Perangkat ini tidak dapat mengakhiri kepemilikan Anda atasnya, dan menghapusnya sekarang akan membuatnya tetap tampak sebagai milik Anda. Coba lagi. Jika terus gagal, log perangkat ini mencatat alasannya."
+    "ownership_end_failed": "Tidak ada yang dihapus. Perangkat ini tidak dapat mengakhiri kepemilikan Anda atasnya, dan menghapusnya sekarang akan membuatnya tetap tampak sebagai milik Anda. Coba lagi. Jika terus gagal, log perangkat ini mencatat alasannya.",
+    "agent_not_ended": "Data Anda di sini telah dihapus, tetapi perangkat ini tidak dapat dikeluarkan dari perangkat tempat asisten AI Anda berjalan. Untuk melakukannya, buka CIRIS di perangkat Anda yang lain.",
+    "agent_runs_elsewhere": "Asisten AI Anda bermula di perangkat ini dan juga berjalan di perangkat Anda yang lain. Di sana asisten itu tetap milik Anda, dan identitasnya tetap berada di perangkat ini. Sebelum memberikan perangkat ini kepada orang lain, pilih “Hapus semua”."
   },
   "proxy": {
     "agent_not_answering": "Asisten AI di perangkat ini tidak menjawab saat ini.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Perangkat ini tidak terhubung dengan siapa pun yang dapat membantu menemukan orang ini. Perangkat ini mencoba lagi dengan sendirinya.",
     "key_not_found": "Perangkat milik orang ini belum ditemukan. Perangkat ini terus mencari.",
     "rows_not_kept": "Orang ini telah ditemukan, tetapi detailnya belum sampai ke perangkat ini. Perangkat ini terus mencoba.",
+    "in_too_many": "Terlalu banyak undangan yang menunggu di sini. Untuk saat ini, undangan baru dari orang yang tidak Anda kenal tidak disimpan.",
     "no_answer": "Belum ada orang yang dapat membantu menemukan orang ini yang menjawab. Perangkat ini mencoba lagi dengan sendirinya.",
     "not_connected": "Perangkat ini sedang tidak terhubung. Permintaan akan dikirim saat perangkat ini terhubung.",
     "no_route_yet": "Belum ada cara untuk menjangkau perangkat orang ini. Perangkat ini terus mencoba.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Pengaturan ini sementara itu diubah di tempat lain. Di sini ditampilkan sebagaimana adanya sekarang.",
-    "not_settings": "Perangkat ini tidak menerima pengaturan itu."
+    "not_settings": "Perangkat ini tidak menerima pengaturan itu.",
+    "not_a_push_address": "Itu bukan cara untuk menjangkau perangkat ini.",
+    "store_unavailable": "Pengaturan notifikasi tidak dapat dibaca atau disimpan saat ini. Coba lagi."
   }
 }

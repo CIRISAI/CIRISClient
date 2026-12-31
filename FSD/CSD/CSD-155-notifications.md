@@ -4,7 +4,7 @@
 **Reads with**: CSD-134 (Calls: the ring this page sets the sound of), CSD-091 (a chat, whose menu opens this page for that chat), CSD-005 (People, where a contact request stands and a person's page opens this page for that person), CSD-152 (blocking, which comes before every setting here), CSD-150 (the switch this page's switches copy), CSD-149 (the shell, which places the page), and CIRISServer `FSD/NOTIFICATIONS.md`
 **Sources read**: CIRISServer `feat/notifications` @ `e4c218e24` (`FSD/NOTIFICATIONS.md` and `src/notifications.rs`: the two routes, the rule and `tell` are served by that build and by no release); this repo at v0.8.2 (`calls/RingAlerts.kt`, `calls/RingAlerts.android.kt`, `platform/ScheduledTaskNotifications*.kt`, `platform/NotificationTaps.ios.kt`, `iosApp/Info.plist`, `iosApp/iosApp.entitlements`, `androidApp/src/main/AndroidManifest.xml`)
 **Placed**: Me › Notifications, an entry of its own (CSD-149 §2.7, §2.11), drawn only on a device that names `self:notifications` among its features
-**Flow**: none yet: no released node serves the settings (§5)
+**Flow**: none yet (gap `notifications-no-flow`); CIRISServer 0.7.12 is the first release that serves the settings (§5)
 
 ```yaml csd:stage
 stage: building
@@ -328,13 +328,12 @@ the gaps below, each followed by CIRISClient#759.
   CSD-091's drawing of `tell`, not this page.
 
 ```yaml csd:code_gaps
-- id: notifications-not-served-by-a-release
-  card: 'a device serves its notification settings (the read `settings`, `settings.kind = served`), and names `self:notifications` among its features'
-  code: 'no released node does: on CIRISServer 0.7.11 and older the feature word is absent, the entry under Me is not drawn, and the read `settings` carries `kind = not_served`. The page was run against CIRISServer `feat/notifications` @ e4c218e24 on a scratch node, and no flow drives it on a released one'
+- id: notifications-no-flow
+  card: 'a flow drives this page on a released node: the row under Me, a change that is saved, do not disturb, and one person''s own settings'
+  code: 'no flow does. CIRISServer 0.7.12 is the first release that names `self:notifications` among its features and serves the settings; on 0.7.11 and older the entry under Me is not drawn and the read `settings` carries `kind = not_served`. The page was run on scratch nodes of 0.7.12 and of the builds before it by scripts kept outside the repository'
   issue: 'CIRISClient#759'
   where: testing/flows/*.yaml
   open_until: 'nav_me_notifications'
-  blocked_on: 'CIRISServer: a release with step 1 of FSD/NOTIFICATIONS.md'
 - id: notifications-no-door-on-people
   card: 'one person''s notification settings also open from that person''s page on People (CSD-005)'
   code: 'the page is built (NotificationsOwnScreen.kt) and opens from the chat''s menu and from the general page''s list. People has no row for it, so somebody with whom there is no chat yet has no way to it'
@@ -362,7 +361,7 @@ the gaps below, each followed by CIRISClient#759.
   blocked_on: 'the push capability on the app id and a new profile, which are the owner''s; CIRISAgent#1495 for the store app''s project'
 - id: notifications-open-standard-not-woken
   card: 'a phone without Apple''s or Google''s service is woken through the open standard (Web Push, RFC 8030 and 8291; on Android a UnifiedPush distributor): the address is an https endpoint with the two keys the wake is sealed to'
-  code: 'the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address'
+  code: 'the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address, and the app does not ask who wakes phones and with which key a subscription is made (GET /v1/self/notifications/push/gateways)'
   issue: 'CIRISClient#759'
   where: client/**/*.kt
   open_until: 'UnifiedPush'
@@ -388,7 +387,7 @@ reads:
   #               people, rooms, dnd, push}. A device nobody changed sends it with `on: true` and the rest empty.
   #   refused:    401 / 403 / 503 auth.owner_gate.* by its reason id: no session, not the owner, or the node could not tell.
   #   not_served: a route that is not there (an id-less 404): a device that does not name `self:notifications` among
-  #               its features. Every released node (gap notifications-not-served-by-a-release).
+  #               its features. Every node before CIRISServer 0.7.12.
   settings:
     via: {verb: GET, path: /v1/self/notifications}
     of: []
@@ -886,13 +885,13 @@ acts:
 
 | value | endpoint | owner | state |
 |---|---|---|---|
-| this device's notification settings | `GET /v1/self/notifications` and `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device. A stale revision is 409 `notifications.changed_meanwhile` with the present document; a member the device does not know is 400 `notifications.not_settings` | CIRISServer | built on `feat/notifications` @ `e4c218e24`, **in no release**; seen on a scratch node of that build 2026-12-30 (§5). Gap `notifications-not-served-by-a-release` |
+| this device's notification settings | `GET /v1/self/notifications` and `PUT /v1/self/notifications`, the whole document with its `revision` (`FSD/NOTIFICATIONS.md` §2); both answer `{settings, dnd_on}`. Kept in the device's sealed store, not as a row: unsigned, in no log, on no other device. A stale revision is 409 `notifications.changed_meanwhile` with the present document; a member the device does not know is 400 `notifications.not_settings` | CIRISServer | in CIRISServer 0.7.12, the first release with it; seen on scratch nodes of that release and of `feat/notifications` @ `e4c218e24` before it, 2026-12-30 (§5). No flow yet: gap `notifications-no-flow` |
 | what a ring, a message or a request does here | `tell: {show, sound, vibrate, through_dnd}` on `call_ringing`, `call_notice`, `GET /v1/calls/ringing`, and on the events below (§3 of the draft) | CIRISServer | built on the same branch, in no release. The client does it for a ring (`calls/Tell.kt`, `RingAlerts`) and for a message, a request and an invitation (`notifications/IncomingAlerts.kt`) |
 | a new message, a contact request, an invitation to a room | `GET /v1/self/notifications/events`: `message {room, person, at_ms, tell}` (`person` may be null), `request {person, waiting, tell}`, `invitation {room, person, waiting, tell}` (under the setting for requests; `person` is null until it is proven who invites; `waiting` is how many wait, and each comes at most every 5 seconds), `resync` (read the lists). Nothing of what a message says; none for the person's own words from another device, for a blocked person, for an edit, or for what was written before this device joined. One event per writer and chat when many arrive, so it is no counter. An event with no `tell` is one the device shows nothing for | CIRISServer | built on the same branch (the stream as it is at `ea86ad57d`), in no release; read by the client (`notifications/IncomingWatcher.kt`), so far against a stand-in for the device |
 | is the page there | `self:notifications` in `features` of `GET /v1/federation/conformance` | CIRISServer | built on the same branch, in no release; `ShellEntry.feature` reads it |
 | the list of sounds | names and the numbers each is made from, in shared code beside `RingPattern`; a build step writes the files a phone's system needs | CIRISClient | built: `sounds/Sounds.kt`, four rings and four message sounds, each made from numbers. The files a phone's system needs are not written yet (step 3) |
 | showing and sounding | the app, each platform's own way (`RingSound`, `RingNotifier`, `ScheduledTaskNotifications`) | CIRISClient | ring: built, with the chosen ring on a computer, an Android phone and an iPhone (the two phones' players compile and have not been heard on a phone yet). Message, request and invitation: built (`IncomingAlerts`, below); vibration is not (gap `notifications-vibration-not-built`) |
-| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of its FSD). The app's half: `PUT /v1/self/notifications/push {platform: apns \| fcm \| web, token, sandbox?, p256dh?, auth?}` at every start and for every new address, `DELETE` to take it back, `GET` → `{on, state, platform, gateways, devices_told, handles}` with `state` one of `off`, `not_announced`, `no_token`, `waiting`, `registered`; 400 `notifications.not_a_push_address` for an address no service would take | CIRISServer; the apps' half CIRISClient and CIRISAgent | the device's half: in CIRISServer 0.7.12. The app's half: the hand-over, the switch and the state are built and run against that build with invented addresses. Android's source and receiver are built and have not woken a phone yet: that needs the publisher's Firebase settings and a gateway that runs 0.7.12. The iPhone and the open standard: gaps `notifications-iphone-not-woken`, `notifications-open-standard-not-woken` |
+| waking a closed phone | CIRISServer's gateway, one sealed body for Apple, Google and Web Push (§4, §5 of its FSD). The app's half: `PUT /v1/self/notifications/push {platform: apns \| fcm \| web, token, sandbox?, p256dh?, auth?}` at every start and for every new address, `DELETE` to take it back, `GET` → `{on, state, platform, gateways, devices_told, handles}` with `state` one of `off`, `not_announced`, `no_token`, `waiting`, `registered`; 400 `notifications.not_a_push_address` for an address no service would take. For the open standard also `GET /v1/self/notifications/push/gateways`: who wakes phones, and the key a subscription is made with | CIRISServer; the apps' half CIRISClient and CIRISAgent | the device's half: in CIRISServer 0.7.12. The app's half: the hand-over, the switch and the state are built and run against that build with invented addresses. Android's source and receiver are built and have not woken a phone yet: that needs the publisher's Firebase settings and a gateway that runs 0.7.12. The iPhone and the open standard: gaps `notifications-iphone-not-woken`, `notifications-open-standard-not-woken` |
 
 An app acts on `tell` where it is there and does what it does today where it is
 not; the page is drawn where the feature word is there. Neither is tied to a version.
@@ -927,7 +926,7 @@ for an hour, until turned off, and ended; the second call's switch; a change mad
 by another session of the same person, after which the next press was not saved,
 said so in the device's words and drew the present settings; everything turned
 off and on again. By a script kept outside the repository, not by a flow: the
-gap `notifications-not-served-by-a-release` is why.
+no flow drives it yet (gap `notifications-no-flow`).
 
 **A message between two apps** (two desktop apps, each on a scratch device of that
 build, and a relay, joined only to each other, 2026-12-30). One wrote, and what the

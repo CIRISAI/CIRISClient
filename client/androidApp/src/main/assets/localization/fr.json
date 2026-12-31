@@ -362,6 +362,7 @@
       "account_inactive": "Ce compte est désactivé sur cet appareil. Connectez-vous avec un autre compte.",
       "ambiguous_name": "Ce nom de connexion appartient à plusieurs comptes sur cet appareil ; s'en servir pour se connecter reviendrait à deviner. Utilisez plutôt l'identifiant de votre compte, ou demandez au propriétaire de cet appareil de résoudre le doublon.",
       "invalid_credentials": "Nom d'utilisateur ou mot de passe incorrect. Veuillez réessayer.",
+      "too_many_tries": "Trop de mots de passe incorrects à la suite. Patientez un instant, puis réessayez.",
       "no_password_set": "Ce compte n'a pas de mot de passe sur cet appareil. Connectez-vous comme vous le faisiez avant, par exemple avec Google ou Apple.",
       "store_unavailable": "Cet appareil n'a pas pu lire son magasin d'identité, la connexion n'a donc pas pu être effectuée. Il s'agit d'un problème lié à cet appareil, pas à votre compte.",
       "body_invalid": "La connexion n'a pas pu être lue, vous n'êtes donc pas connecté. Réessayez."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Vos appareils sont gérés par le propriétaire. Connectez-vous en tant que propriétaire de cet appareil.",
     "release_incomplete": "La libération a été signée, mais cet appareil répertorie toujours cet autre appareil comme le vôtre : un enregistrement de propriété que cet appareil ne peut pas voir est toujours actif. Ce qu'il a pu retirer reste retiré.",
     "evict_incomplete": "Une partie de la suppression de cet appareil ne s'est pas terminée. Ce qui a été fait le reste ; la réponse indique ce qui ne l'a pas été.",
+    "device_not_removed": "Cet appareil n'a pas été supprimé.",
+    "device_removal_not_yet": "Cet appareil n'a pas été supprimé. Il peut encore lire vos messages.",
     "release_self_requires_force": "C'est l'appareil auquel cette application est connectée. Le libérer mettrait fin à votre propriété ici, y compris cette session.",
     "store_unavailable": "Cet appareil n'a pas pu lire ou écrire son magasin d'identité. Rien n'a été modifié.",
     "node_not_announced": "Cet appareil n'est pas accessible ; il ne peut donc pas figurer dans un code.",
@@ -7705,6 +7708,8 @@
     "removed": "Vous avez été retiré de ce salon.",
     "public_rooms_off": "Les salons publics ne sont pas encore disponibles. Vous pouvez utiliser un salon privé à la place.",
     "self_room_private": "Vos notes et fichiers restent les vôtres : personne ne peut y être invité.",
+    "locked": "Personne ne peut écrire ici pour le moment, car ce groupe n'a pas de modérateur. Vous pouvez toujours tout lire.",
+    "locked_no_invitations": "Personne ne peut être invité pour le moment, car ce groupe n'a pas de modérateur.",
     "name_reserved": "Ce nom est réservé à vos propres notes. Choisissez un autre nom.",
     "member_keys_unreadable": "Cet appareil ne peut pas lire les clés des autres membres de ce salon pour le moment, rien n'a donc été modifié. Réessayez dans un instant.",
     "founder_needs_first_key": "Un salon public est créé à partir de votre premier appareil. Créez-le depuis cet appareil, ou demandez à quelqu'un de le créer et de vous inviter."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Cette invitation a expiré. Envoyez-en une nouvelle.",
     "invite_not_found": "Cette invitation n'est pas ici. Elle n'est peut-être pas encore arrivée, ou elle ne vous a jamais été envoyée.",
     "invite_not_here_yet": "Cette invitation n'a pas encore atteint cet appareil. Réessayez dans un instant.",
+    "bad_page": "Cette page ne peut pas être lue.",
     "not_the_invitee": "Seule la personne invitée peut répondre à une invitation.",
     "not_the_proposer": "Seule la personne qui a envoyé une invitation peut la retirer.",
     "owner_session_required": "Les invitations sont acceptées par le propriétaire de cet appareil. Connectez-vous en tant que propriétaire.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Vos données ici ont été effacées, mais votre propriété de cet appareil n'a pas pu prendre fin, car votre clé ne s'y trouve pas. Tant qu'elle n'a pas pris fin, cet appareil peut continuer d'apparaître comme vous appartenant. Pour y mettre fin, ouvrez CIRIS sur un appareil qui possède votre clé, allez dans Moi, puis Mes appareils, et libérez cet appareil.",
-    "ownership_end_failed": "Rien n'a été effacé. Cet appareil n'a pas pu mettre fin à votre propriété sur lui, et l'effacer maintenant le laisserait apparaître comme vous appartenant. Réessayez. Si l'échec persiste, le journal de cet appareil en indique la raison."
+    "ownership_end_failed": "Rien n'a été effacé. Cet appareil n'a pas pu mettre fin à votre propriété sur lui, et l'effacer maintenant le laisserait apparaître comme vous appartenant. Réessayez. Si l'échec persiste, le journal de cet appareil en indique la raison.",
+    "agent_not_ended": "Vos données ici ont été effacées, mais cet appareil n'a pas pu être retiré des appareils sur lesquels fonctionne votre assistant IA. Pour le faire, ouvrez CIRIS sur un autre de vos appareils.",
+    "agent_runs_elsewhere": "Votre assistant IA a commencé sur cet appareil et fonctionne aussi sur vos autres appareils. Il y reste le vôtre, et son identité reste sur cet appareil. Avant de donner cet appareil à quelqu'un d'autre, choisissez « Tout effacer »."
   },
   "proxy": {
     "agent_not_answering": "L'assistant IA de cet appareil ne répond pas pour le moment.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Cet appareil n'est connecté à personne pouvant aider à trouver cette personne. Il réessaie de lui-même.",
     "key_not_found": "Les appareils de cette personne n'ont pas encore été trouvés. Cet appareil continue de chercher.",
     "rows_not_kept": "Cette personne a été trouvée, mais ses informations ne sont pas encore parvenues à cet appareil. Il continue d'essayer.",
+    "in_too_many": "Trop d'invitations attendent ici. Les nouvelles, venant de personnes que vous ne connaissez pas, ne sont pas conservées pour le moment.",
     "no_answer": "Personne pouvant aider à trouver cette personne n'a encore répondu. Cet appareil réessaie de lui-même.",
     "not_connected": "Cet appareil n'est pas connecté pour le moment. La demande sera envoyée dès qu'il le sera.",
     "no_route_yet": "Il n'existe encore aucun moyen d'atteindre l'appareil de cette personne. Cet appareil continue d'essayer.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Ces réglages ont été modifiés ailleurs entre-temps. Ils sont affichés ici tels qu'ils sont maintenant.",
-    "not_settings": "Cet appareil n'a pas accepté ce réglage."
+    "not_settings": "Cet appareil n'a pas accepté ce réglage.",
+    "not_a_push_address": "Ce n'est pas un moyen de joindre cet appareil.",
+    "store_unavailable": "Les réglages de notification ne peuvent pas être lus ni enregistrés pour le moment. Réessayez."
   }
 }

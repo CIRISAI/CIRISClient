@@ -362,6 +362,7 @@
       "account_inactive": "Tài khoản đó đã bị tắt trên thiết bị này. Hãy đăng nhập bằng tài khoản khác.",
       "ambiguous_name": "Tên đăng nhập đó thuộc về nhiều hơn một tài khoản trên thiết bị này, nên việc đăng nhập bằng tên này sẽ chỉ là một sự phỏng đoán. Hãy dùng mã tài khoản của bạn thay thế, hoặc nhờ chủ sở hữu thiết bị này giải quyết sự trùng lặp.",
       "invalid_credentials": "Tên đăng nhập hoặc mật khẩu không hợp lệ. Vui lòng thử lại.",
+      "too_many_tries": "Quá nhiều lần nhập sai mật khẩu liên tiếp. Hãy đợi một lát, rồi thử lại.",
       "no_password_set": "Tài khoản đó không có mật khẩu trên thiết bị này. Hãy đăng nhập theo cách bạn đã làm trước đây, ví dụ với Google hoặc Apple.",
       "store_unavailable": "Thiết bị này không thể đọc kho lưu trữ danh tính của nó, nên không thể hoàn tất đăng nhập. Đây là vấn đề của thiết bị này, không phải của tài khoản bạn.",
       "body_invalid": "Không thể đọc được thông tin đăng nhập, nên bạn chưa được đăng nhập. Hãy thử lại."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Các thiết bị của bạn là để chủ sở hữu quản lý. Hãy đăng nhập với tư cách chủ sở hữu thiết bị này.",
     "release_incomplete": "Việc giải phóng đã được ký, nhưng thiết bị này vẫn liệt kê thiết bị đó là của bạn: một bản ghi quyền sở hữu mà nó không thể thấy vẫn còn hiệu lực. Những gì nó có thể rút lại thì vẫn được rút lại.",
     "evict_incomplete": "Một phần của việc loại bỏ thiết bị đó chưa hoàn tất. Những gì đã được thực hiện vẫn được giữ; câu trả lời nêu rõ những gì chưa được thực hiện.",
+    "device_not_removed": "Thiết bị này chưa bị loại bỏ.",
+    "device_removal_not_yet": "Thiết bị này chưa bị loại bỏ. Nó vẫn có thể đọc tin nhắn của bạn.",
     "release_self_requires_force": "Đó là thiết bị mà ứng dụng này đang kết nối tới. Giải phóng thiết bị đó sẽ kết thúc quyền sở hữu của bạn ở đây, bao gồm cả phiên này.",
     "store_unavailable": "Thiết bị này không thể đọc hoặc ghi kho lưu trữ danh tính của nó. Không có gì bị thay đổi.",
     "node_not_announced": "Thiết bị đó không thể tiếp cận, nên không thể nằm trong mã.",
@@ -7705,6 +7708,8 @@
     "removed": "Bạn đã bị xóa khỏi phòng này.",
     "public_rooms_off": "Phòng công khai chưa khả dụng. Bạn có thể dùng phòng riêng tư thay thế.",
     "self_room_private": "Ghi chú và tệp của bạn luôn thuộc về bạn: không ai có thể được mời vào đó.",
+    "locked": "Hiện không ai có thể viết ở đây, vì nhóm này không có người kiểm duyệt. Bạn vẫn có thể đọc mọi thứ.",
+    "locked_no_invitations": "Hiện không thể mời ai, vì nhóm này không có người kiểm duyệt.",
     "name_reserved": "Tên đó được dành riêng cho ghi chú của riêng bạn. Hãy chọn tên khác.",
     "member_keys_unreadable": "Thiết bị này hiện không thể đọc khóa của các thành viên khác trong phòng này, nên không có gì bị thay đổi. Hãy thử lại trong giây lát.",
     "founder_needs_first_key": "Một phòng công khai được bắt đầu từ thiết bị đầu tiên của bạn. Hãy bắt đầu nó ở đó, hoặc nhờ ai đó bắt đầu và mời bạn."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Lời mời đó đã hết hạn. Hãy gửi một lời mời mới.",
     "invite_not_found": "Lời mời đó không có ở đây. Có thể nó chưa đến, hoặc nó chưa từng được gửi cho bạn.",
     "invite_not_here_yet": "Lời mời đó chưa đến được thiết bị này. Hãy thử lại sau ít lâu.",
+    "bad_page": "Không thể đọc trang đó.",
     "not_the_invitee": "Chỉ người được mời mới có thể trả lời lời mời.",
     "not_the_proposer": "Chỉ người đã gửi lời mời mới có thể rút lại nó.",
     "owner_session_required": "Lời mời được trả lời bởi chủ sở hữu thiết bị này. Hãy đăng nhập với tư cách chủ sở hữu.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Dữ liệu của bạn ở đây đã được xóa, nhưng quyền sở hữu của bạn đối với thiết bị này không thể được kết thúc, vì khóa của bạn không có trên đó. Cho đến khi bạn kết thúc quyền sở hữu, thiết bị này có thể vẫn hiển thị là của bạn. Để kết thúc, hãy mở CIRIS trên một thiết bị có khóa của bạn, vào mục Tôi, sau đó vào Thiết bị của tôi, và giải phóng thiết bị này.",
-    "ownership_end_failed": "Không có gì bị xóa. Thiết bị này không thể kết thúc quyền sở hữu của bạn đối với nó, và việc xóa ngay bây giờ sẽ khiến nó vẫn hiển thị là của bạn. Hãy thử lại. Nếu vẫn tiếp tục thất bại, nhật ký của thiết bị này sẽ cho biết lý do."
+    "ownership_end_failed": "Không có gì bị xóa. Thiết bị này không thể kết thúc quyền sở hữu của bạn đối với nó, và việc xóa ngay bây giờ sẽ khiến nó vẫn hiển thị là của bạn. Hãy thử lại. Nếu vẫn tiếp tục thất bại, nhật ký của thiết bị này sẽ cho biết lý do.",
+    "agent_not_ended": "Dữ liệu của bạn ở đây đã được xóa, nhưng không thể đưa thiết bị này ra khỏi các thiết bị mà trợ lý AI của bạn đang chạy. Để làm việc đó, hãy mở CIRIS trên một thiết bị khác của bạn.",
+    "agent_runs_elsewhere": "Trợ lý AI của bạn bắt đầu trên thiết bị này và cũng chạy trên các thiết bị khác của bạn. Ở đó nó vẫn là của bạn, và danh tính của nó vẫn nằm trên thiết bị này. Trước khi đưa thiết bị này cho người khác, hãy chọn “Xóa tất cả”."
   },
   "proxy": {
     "agent_not_answering": "Trợ lý AI trên thiết bị này hiện không phản hồi.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Thiết bị này chưa kết nối với ai có thể giúp tìm người này. Nó tự thử lại.",
     "key_not_found": "Các thiết bị của người này vẫn chưa được tìm thấy. Thiết bị này tiếp tục tìm kiếm.",
     "rows_not_kept": "Người này đã được tìm thấy, nhưng thông tin chi tiết của họ vẫn chưa đến được thiết bị này. Nó tiếp tục thử.",
+    "in_too_many": "Có quá nhiều lời mời đang chờ ở đây. Tạm thời, lời mời mới từ những người bạn không quen sẽ không được giữ lại.",
     "no_answer": "Chưa có ai có thể giúp tìm người này trả lời. Thiết bị này tự thử lại.",
     "not_connected": "Thiết bị này hiện không kết nối. Yêu cầu sẽ được gửi đi khi thiết bị kết nối trở lại.",
     "no_route_yet": "Hiện chưa có cách nào để liên lạc với thiết bị của người này. Thiết bị này tiếp tục thử.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Trong lúc đó, các cài đặt này đã được thay đổi ở nơi khác. Ở đây chúng được hiển thị đúng như hiện tại.",
-    "not_settings": "Thiết bị này không nhận cài đặt đó."
+    "not_settings": "Thiết bị này không nhận cài đặt đó.",
+    "not_a_push_address": "Đó không phải là một cách để liên lạc với thiết bị này.",
+    "store_unavailable": "Hiện không thể đọc hoặc lưu cài đặt thông báo. Hãy thử lại."
   }
 }

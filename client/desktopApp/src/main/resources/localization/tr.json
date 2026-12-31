@@ -362,6 +362,7 @@
       "account_inactive": "Bu hesap bu cihazda kapatılmış. Farklı bir hesapla oturum açın.",
       "ambiguous_name": "Bu giriş adı bu cihazda birden fazla hesaba ait, bu nedenle onunla oturum açmak bir tahmin olur. Bunun yerine hesap kimliğinizi kullanın ya da bu cihazın sahibinden çakışmayı çözmesini isteyin.",
       "invalid_credentials": "Geçersiz kullanıcı adı veya şifre. Lütfen tekrar deneyin.",
+      "too_many_tries": "Art arda çok fazla yanlış şifre girildi. Biraz bekleyin, ardından tekrar deneyin.",
       "no_password_set": "Bu hesabın bu cihazda şifresi yok. Daha önce yaptığınız gibi, örneğin Google veya Apple ile oturum açın.",
       "store_unavailable": "Bu cihaz kimlik deposunu okuyamadı, bu nedenle oturum açma tamamlanamadı. Bu, hesabınızla değil, bu cihazla ilgili bir sorun.",
       "body_invalid": "Oturum açma isteği okunamadı, bu nedenle oturum açmadınız. Tekrar deneyin."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Cihazlarınız sahibin yönetmesi içindir. Bu cihazın sahibi olarak oturum açın.",
     "release_incomplete": "Serbest bırakma imzalandı, ancak bu cihaz hâlâ o cihazı sizin olarak listeliyor: göremediği bir sahiplik kaydı hâlâ geçerli. Geri çekebildiği şey geri çekilmiş durumda kalır.",
     "evict_incomplete": "O cihazı kaldırma işleminin bir kısmı tamamlanmadı. Yapılan şey yapılmış olarak kalır; yanıt yapılmayanı belirtir.",
+    "device_not_removed": "Bu cihaz kaldırılmadı.",
+    "device_removal_not_yet": "Bu cihaz kaldırılmadı. Mesajlarınızı hâlâ okuyabilir.",
     "release_self_requires_force": "Bu, bu uygulamanın bağlı olduğu cihaz. Onu serbest bırakmak buradaki sahipliğinizi, bu oturum dahil, sona erdirir.",
     "store_unavailable": "Bu cihaz kimlik deposunu okuyamadı veya yazamadı. Hiçbir şey değiştirilmedi.",
     "node_not_announced": "O cihaz erişilebilir değil, bu nedenle bir koda dahil edilemez.",
@@ -7705,6 +7708,8 @@
     "removed": "Bu odadan çıkarıldınız.",
     "public_rooms_off": "Herkese açık odalar henüz kullanılamıyor. Bunun yerine özel bir oda kullanabilirsiniz.",
     "self_room_private": "Notlarınız ve dosyalarınız size ait kalır: buraya kimse davet edilemez.",
+    "locked": "Bu grubun moderatörü olmadığı için şu anda burada kimse yazamıyor. Her şeyi okumaya devam edebilirsiniz.",
+    "locked_no_invitations": "Bu grubun moderatörü olmadığı için şu anda kimse davet edilemiyor.",
     "name_reserved": "Bu ad kendi notlarınız için ayrılmıştır. Başka bir ad seçin.",
     "member_keys_unreadable": "Bu cihaz şu anda bu odadaki diğer üyelerin anahtarlarını okuyamıyor, bu nedenle hiçbir şey değiştirilmedi. Birazdan tekrar deneyin.",
     "founder_needs_first_key": "Herkese açık bir oda, ilk cihazınızdan başlatılır. Orada başlatın ya da birinden başlatıp sizi davet etmesini isteyin."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Bu davetin süresi doldu. Yeni bir davet gönderin.",
     "invite_not_found": "Bu davet burada değil. Henüz ulaşmamış olabilir veya size hiç gönderilmemiş olabilir.",
     "invite_not_here_yet": "Bu davet henüz bu cihaza ulaşmadı. Kısa süre sonra tekrar deneyin.",
+    "bad_page": "Bu sayfa okunamıyor.",
     "not_the_invitee": "Bir daveti yalnızca davet edilen kişi yanıtlayabilir.",
     "not_the_proposer": "Bir daveti yalnızca gönderen kişi geri çekebilir.",
     "owner_session_required": "Davetler bu cihazın sahibi tarafından yanıtlanır. Sahip olarak oturum açın.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Buradaki verileriniz silindi, ancak anahtarınız bu cihazda olmadığı için bu cihaz üzerindeki sahipliğiniz sonlandırılamadı. Siz sonlandırana kadar bu cihaz hâlâ size aitmiş gibi görünebilir. Sonlandırmak için anahtarınızın bulunduğu bir cihazda CIRIS'i açın, Ben'e, ardından Cihazlarım'a gidin ve bu cihazı serbest bırakın.",
-    "ownership_end_failed": "Hiçbir şey silinmedi. Bu cihaz üzerindeki sahipliğinizi sonlandıramadı ve şimdi silinmesi, cihazın hâlâ size aitmiş gibi görünmesine neden olur. Tekrar deneyin. Sorun sürerse, bu cihazın günlüğü nedenini belirtir."
+    "ownership_end_failed": "Hiçbir şey silinmedi. Bu cihaz üzerindeki sahipliğinizi sonlandıramadı ve şimdi silinmesi, cihazın hâlâ size aitmiş gibi görünmesine neden olur. Tekrar deneyin. Sorun sürerse, bu cihazın günlüğü nedenini belirtir.",
+    "agent_not_ended": "Buradaki verileriniz silindi, ancak bu cihaz yapay zeka asistanınızın çalıştığı cihazlar arasından çıkarılamadı. Bunu yapmak için CIRIS'i başka bir cihazınızda açın.",
+    "agent_runs_elsewhere": "Yapay zeka asistanınız bu cihazda başladı ve diğer cihazlarınızda da çalışıyor. Orada sizin olmaya devam eder, kimliği ise bu cihazda kalır. Bu cihazı başka birine vermeden önce “Her şeyi sil” seçeneğini seçin."
   },
   "proxy": {
     "agent_not_answering": "Bu cihazdaki yapay zeka asistanı şu anda yanıt vermiyor.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Bu cihaz, bu kişiyi bulmaya yardımcı olabilecek kimseye bağlı değil. Kendiliğinden tekrar deniyor.",
     "key_not_found": "Bu kişinin cihazları henüz bulunamadı. Bu cihaz aramaya devam ediyor.",
     "rows_not_kept": "Bu kişi bulundu, ancak ayrıntıları henüz bu cihaza ulaşmadı. Denemeye devam ediyor.",
+    "in_too_many": "Burada çok fazla davet bekliyor. Tanımadığınız kişilerden gelen yeni davetler şimdilik saklanmıyor.",
     "no_answer": "Bu kişiyi bulmaya yardımcı olabilecek kimse henüz yanıt vermedi. Bu cihaz kendiliğinden tekrar deniyor.",
     "not_connected": "Bu cihaz şu anda bağlı değil. Bağlandığında istek gönderilir.",
     "no_route_yet": "Bu kişinin cihazına ulaşmanın henüz bir yolu yok. Bu cihaz denemeye devam ediyor.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Bu ayarlar bu arada başka bir yerde değiştirildi. Burada şu anki halleriyle gösteriliyor.",
-    "not_settings": "Bu cihaz o ayarı kabul etmedi."
+    "not_settings": "Bu cihaz o ayarı kabul etmedi.",
+    "not_a_push_address": "Bu, bu cihaza ulaşmanın bir yolu değil.",
+    "store_unavailable": "Bildirim ayarları şu anda okunamıyor veya kaydedilemiyor. Tekrar deneyin."
   }
 }

@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `v0.7.10` (`1c4d8b289b006a5f7641fdc74077d0be82f3b5cc`) | `v0.7.10` (tagged 2026-12-27, tag object 6941ba51: edge v47.10.1, persist v63.6.2, verify v27.0.0; for this client, read by feature or by member and never by the version: `auth:own-sign-ins` (`GET /v1/auth/oauth/links`, `POST /v1/auth/oauth/unlink`, `POST /v1/auth/sessions/end`) and `auth:end-all-sessions` (`POST /v1/auth/sessions/end-all`) in `features` of `GET /v1/federation/conformance`; `renditions: true` in `GET /v1/media/policy` and `GET /v1/chat/{id}/files/{id}/rendition` (this device's own copy of a received picture); in a call `video_people` in the join, `video_limits`, `member_older` and `POST /v1/chat/{room}/call/shows`; `announced` on a device of `GET /v1/self/contact-code`; `accepted_lapsed` on a sent invitation; `process_ends` in the answers of the two resets; `web_login` in `GET /v1/auth/signin-state`. 497 emitted ids. Its package requires ciris-client >=0.6.16,<0.9.) | 2026-12-27 |
+| `CIRISAI/CIRISServer` | `v0.7.12` (`e7cc64518b100871757f4f15d82a911fa0c806c7`) | `v0.7.12` (tag object e3c1ce68: edge v47.11.0, persist v63.9.0, verify v27.4.0; the store is changed at the first open, V318 to V320, and 0.7.10 does not open it after that. For this client, read by feature or by member and never by the version, beside what v0.7.10 brought: `self:notifications` in `features` of `GET /v1/federation/conformance` (`GET` and `PUT /v1/self/notifications`, `GET /v1/self/notifications/events`, `/v1/self/notifications/push`); `contacts:requests_paged` (a page and a number of contact requests and invitations); a group nobody moderates is read only (`community.locked`); wrong passwords have to wait (`auth.login.too_many_tries`)) | 2026-12-31 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `5b54c11ed9c8011d68c59868870b90dce645381153a2e32216df3264af5814ec`
+**state digest:** `1127c46a879fc4950035fd056f30b258348c0daa96e314800fe9b1ee76e011ac`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

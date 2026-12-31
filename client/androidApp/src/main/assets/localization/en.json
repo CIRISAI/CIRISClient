@@ -418,6 +418,7 @@
       "account_inactive": "That account is turned off on this device. Sign in with a different account.",
       "ambiguous_name": "That login name belongs to more than one account on this device, so signing in with it would be a guess. Use your account id instead, or ask this device's owner to resolve the duplicate.",
       "invalid_credentials": "Invalid username or password. Please try again.",
+      "too_many_tries": "Too many wrong passwords in a row. Wait a moment, then try again.",
       "no_password_set": "That account has no password on this device. Sign in the way you did before, for example with Google or Apple.",
       "store_unavailable": "This device could not read its identity store, so sign-in could not be completed. This is a problem with this device, not with your account.",
       "body_invalid": "The sign-in couldn't be read, so you're not signed in. Try again."
@@ -7634,6 +7635,8 @@
     "owner_session_required": "Your devices are for the owner to manage. Sign in as the owner of this device.",
     "release_incomplete": "The release was signed, but this device still lists that device as yours: an ownership record it cannot see is still live. What it could withdraw stays withdrawn.",
     "evict_incomplete": "Part of removing that device did not complete. What was done stays done; the answer names what was not.",
+    "device_not_removed": "This device wasn't removed.",
+    "device_removal_not_yet": "This device wasn't removed. It can still read your messages.",
     "release_self_requires_force": "That is the device this app is connected to. Releasing it ends your ownership here, including this session.",
     "store_unavailable": "This device could not read or write its identity store. Nothing was changed.",
     "node_not_announced": "That device isn't reachable, so it can't go in a code.",
@@ -7806,6 +7809,8 @@
     "removed": "You were removed from this room.",
     "public_rooms_off": "Public rooms aren't available yet. You can use a private room instead.",
     "self_room_private": "Your notes and files stay yours: nobody can be invited to them.",
+    "locked": "Nobody can write here right now, because this group has no moderator. You can still read everything.",
+    "locked_no_invitations": "Nobody can be invited right now, because this group has no moderator.",
     "name_reserved": "That name is kept for your own notes. Choose another name.",
     "member_keys_unreadable": "This device can't read the other members' keys for this room right now, so nothing was changed. Try again in a moment.",
     "founder_needs_first_key": "A public room is started from your first device. Start it there, or ask someone to start it and invite you."
@@ -7823,6 +7828,7 @@
     "invite_expired": "That invitation has expired. Send a new one.",
     "invite_not_found": "That invitation isn't here. It may not have arrived yet, or it was never sent to you.",
     "invite_not_here_yet": "That invitation hasn't reached this device yet. Try again shortly.",
+    "bad_page": "That page can't be read.",
     "not_the_invitee": "Only the person who was invited can answer an invitation.",
     "not_the_proposer": "Only the person who sent an invitation can withdraw it.",
     "owner_session_required": "Invitations are answered by this device's owner. Sign in as the owner.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Your data here was erased, but your ownership of this device could not be ended, because your key isn't on it. Until you end it, this device may still show as yours. To end it, open CIRIS on a device that has your key, go to Me, then My devices, and release this device.",
-    "ownership_end_failed": "Nothing was erased. This device could not end your ownership of it, and erasing it now would leave it showing as yours. Try again. If it keeps failing, this device's log says why."
+    "ownership_end_failed": "Nothing was erased. This device could not end your ownership of it, and erasing it now would leave it showing as yours. Try again. If it keeps failing, this device's log says why.",
+    "agent_not_ended": "Your data here was erased, but this device could not be taken out of the devices your AI assistant runs on. To do that, open CIRIS on another device of yours.",
+    "agent_runs_elsewhere": "Your AI assistant began on this device and also runs on your other devices. It stays yours there, and its identity stays on this device. Before you give this device to somebody else, choose Erase everything."
   },
   "proxy": {
     "agent_not_answering": "The AI assistant on this device isn't answering right now.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "This device isn't connected to anyone who could help find this person. It tries again by itself.",
     "key_not_found": "This person's devices haven't been found yet. This device keeps looking.",
     "rows_not_kept": "This person was found, but their details haven't reached this device yet. It keeps trying.",
+    "in_too_many": "Too many invitations are waiting here. New ones from people you don't know aren't kept for now.",
     "no_answer": "Nobody who could help find this person has answered yet. This device tries again by itself.",
     "not_connected": "This device isn't connected right now. The request goes out when it is.",
     "no_route_yet": "There is no way to reach this person's device yet. This device keeps trying.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "These settings were changed somewhere else in the meantime. They are shown here as they are now.",
-    "not_settings": "This device didn't take that setting."
+    "not_settings": "This device didn't take that setting.",
+    "not_a_push_address": "That isn't a way to reach this device.",
+    "store_unavailable": "The notification settings can't be read or saved right now. Try again."
   }
 }

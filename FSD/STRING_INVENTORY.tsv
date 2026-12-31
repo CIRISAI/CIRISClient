@@ -351,6 +351,7 @@ auth.login.body_invalid	server	server	-	-	-	-	-
 auth.login.invalid_credentials	server	client,server	literal	-	31	differs:2	-
 auth.login.no_password_set	server	server	-	-	-	-	-
 auth.login.store_unavailable	server	server	-	-	32	differs:2	-
+auth.login.too_many_tries	server	server	-	-	-	-	-
 auth.loopback_only	server	client,server	literal	-	-	-	-
 auth.not_signed_in	server	client,server	literal	-	33	same	-
 auth.not_the_owner	server	client,server	literal	-	34	same	-
@@ -695,6 +696,8 @@ community.founder_needs_first_key	server	server	-	-	-	-	-
 community.invite_withdraw_not_in_0_6	server	client,server	literal	-	-	-	-
 community.last_founder	unclaimed	-	-	-	-	-	-
 community.left	server	client,server	literal	-	-	-	-
+community.locked	server	server	-	-	-	-	-
+community.locked_no_invitations	server	server	-	-	-	-	-
 community.malformed	server	server	-	-	39	differs:14	-
 community.malformed_body	unclaimed	-	-	-	-	-	-
 community.member_keys_unreadable	server	server	-	-	-	-	-
@@ -749,6 +752,7 @@ connect.in_for_someone_else	server	server	-	-	-	-	-
 connect.in_ignored	server	server	-	-	-	-	-
 connect.in_not_readable	server	server	-	-	-	-	-
 connect.in_not_saved	server	server	-	-	-	-	-
+connect.in_too_many	server	server	-	-	-	-	-
 connect.in_waits_on_details	server	server	-	-	-	-	-
 connect.key_not_found	server	server	-	-	-	-	-
 connect.looking	server	server	-	-	-	-	-
@@ -1212,6 +1216,7 @@ membership.answered_on_another_device	server	server	-	-	-	-	-
 membership.author_signer_unavailable	server	server	-	-	-	-	-
 membership.awaiting_acceptance	unclaimed	-	-	-	-	-	-
 membership.bad_expiry	unclaimed	-	-	-	-	-	-
+membership.bad_page	server	server	-	-	-	-	-
 membership.consent_required	client	client	literal	-	-	-	-
 membership.declined	unclaimed	-	-	-	-	-	-
 membership.delegate_may_not_answer	server	server	-	-	-	-	-
@@ -7079,8 +7084,10 @@ notice.stop.not_resumed	client	client	literal	-	-	-	-
 notice.stop.resume_unknown	client	client	literal	-	-	-	-
 notice.stop.resuming	client	client	literal	-	-	-	-
 notice.stop.text	client	client	literal	-	-	-	-
-notifications.changed_meanwhile	unclaimed	-	-	-	-	-	-
-notifications.not_settings	unclaimed	-	-	-	-	-	-
+notifications.changed_meanwhile	server	server	-	-	-	-	-
+notifications.not_a_push_address	server	server	-	-	-	-	-
+notifications.not_settings	server	server	-	-	-	-	-
+notifications.store_unavailable	server	server	-	-	-	-	-
 onion_tier_unavailable_floor	unclaimed	-	-	-	409	same	-
 onion_tier_unavailable_liveness	unclaimed	-	-	-	409	same	-
 operator.carriage.idle	unclaimed	-	-	-	-	-	-
@@ -7272,6 +7279,8 @@ self.contact_code_owner_key_absent	unclaimed	-	-	-	-	-	-
 self.contact_code_unencodable	server	server	-	-	-	-	-
 self.decisions_not_in_0_6	server	client,server	literal	-	-	-	-
 self.delegate_may_not_author	server	server	-	-	-	-	-
+self.device_not_removed	server	server	-	-	-	-	-
+self.device_removal_not_yet	server	server	-	-	-	-	-
 self.evict_incomplete	server	client,server	literal	-	-	-	-
 self.label_empty	server	client,server	literal	-	-	-	-
 self.node_not_announced	server	client,server	literal	-	-	-	-
@@ -7598,6 +7607,8 @@ system.metrics	unclaimed	-	-	-	151	differs:6	-
 system.services	unclaimed	-	-	-	327	differs:3	-
 system.system_cognitive_state	client	client	literal	-	341	differs:6	-
 system.system_queue_depth	client	client	literal	-	367	differs:11	-
+system_data.agent_not_ended	server	server	-	-	-	-	-
+system_data.agent_runs_elsewhere	server	server	-	-	-	-	-
 system_data.ownership_end_failed	server	client,server	literal	-	-	-	-
 system_data.ownership_not_ended	server	client,server	literal	-	-	-	-
 task_id	client	client	literal	-	-	-	-

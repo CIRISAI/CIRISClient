@@ -362,6 +362,7 @@
       "account_inactive": "A ti pa àkàǹtì yẹn lórí ẹ̀rọ yìí. Wọlé pẹ̀lú àkàǹtì mìíràn.",
       "ambiguous_name": "Orúkọ ìwọlé yẹn jẹ́ ti àkàǹtì ju ẹyọ kan lọ lórí ẹ̀rọ yìí, nítorí náà wíwọlé pẹ̀lú rẹ̀ yóò jẹ́ àbá lásán. Lo id àkàǹtì rẹ dípò rẹ̀, tàbí kí o béèrè lọ́wọ́ olóhun ẹ̀rọ yìí láti yanjú àdàkọ náà.",
       "invalid_credentials": "Orúkọ-olùmúlò tàbí ọ̀rọ̀ àṣírí aláìtọ́. Ẹ jọ̀wọ́ gbìyànjú lẹ́ẹ̀kan síi.",
+      "too_many_tries": "Ọ̀rọ̀ àṣírí tí kò tọ́ ti pọ̀ jù ní tẹ̀léra. Dúró díẹ̀, lẹ́yìn náà gbìyànjú lẹ́ẹ̀kan síi.",
       "no_password_set": "Àkàǹtì yẹn kò ní ọ̀rọ̀ àṣírí lórí ẹ̀rọ yìí. Wọlé lọ́nà tí o gbà ṣe tẹ́lẹ̀, fún àpẹẹrẹ pẹ̀lú Google tàbí Apple.",
       "store_unavailable": "Ẹ̀rọ yìí kò lè ka ibi-ìpamọ́ ìdánimọ̀ rẹ̀, nítorí náà a kò lè parí ìwọlé. Èyí jẹ́ ìṣòro láti orí ẹ̀rọ yìí, kì í ṣe látọ̀dọ̀ àkàǹtì rẹ.",
       "body_invalid": "A kò lè ka ìwọlé náà, nítorí náà o kò wọlé. Gbìyànjú lẹ́ẹ̀kan sí i."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Àwọn ẹ̀rọ rẹ wà fún olóhun láti ṣàkóso. Wọlé gẹ́gẹ́ bí olóhun ẹ̀rọ yìí.",
     "release_incomplete": "A fọwọ́sí ìtúsílẹ̀ náà, ṣùgbọ́n ẹ̀rọ yìí ṣì ka ẹ̀rọ yẹn sí tìrẹ: àkọsílẹ̀ ẹ̀tọ́ ìní kan tí kò lè rí ṣì wà lọ́wọ́. Ohun tí ó lè yọ kúrò ṣì dúró ní yíyọ-kúrò.",
     "evict_incomplete": "Apá kan nínú yíyọ ẹ̀rọ yẹn kúrò kò parí. Ohun tí a ṣe ṣì dúró bí a ti ṣe é; ìdáhùn náà dárúkọ ohun tí a kò ṣe.",
+    "device_not_removed": "A kò yọ ẹ̀rọ yìí kúrò.",
+    "device_removal_not_yet": "A kò yọ ẹ̀rọ yìí kúrò. Ó ṣì lè ka àwọn ìránṣẹ́ rẹ.",
     "release_self_requires_force": "Èyí ni ẹ̀rọ tí app yìí ti so mọ́. Títú u sílẹ̀ yóò fòpin sí ẹ̀tọ́ ìní rẹ níhìín, tí ó fi sáà yìí sínú rẹ̀.",
     "roster_own_proposal": "Ẹ̀rọ yìí ni ó dámọ̀ràn ìyípadà yẹn; ẹ̀rọ rẹ mìíràn ni yóò dáhùn sí i.",
     "store_unavailable": "Ẹ̀rọ yìí kò lè ka tàbí kọ ibi-ìpamọ́ ìdánimọ̀ rẹ̀ sílẹ̀. Kò sí ohun tí a yípadà.",
@@ -7705,6 +7708,8 @@
     "removed": "A yọ ọ́ kúrò nínú yàrá yìí.",
     "public_rooms_off": "Àwọn yàrá gbangba kò tíì wà. O lè lo yàrá àdáni dípò.",
     "self_room_private": "Àwọn àkọsílẹ̀ àti fáìlì rẹ ṣì jẹ́ tirẹ: a kò lè pe ẹnikẹ́ni sí wọn.",
+    "locked": "Kò sí ẹni tí ó lè kọ̀wé níhìn-ín ní báyìí, nítorí àwùjọ yìí kò ní olùmójútó. O ṣì lè ka ohun gbogbo.",
+    "locked_no_invitations": "A kò lè pe ẹnikẹ́ni ní báyìí, nítorí àwùjọ yìí kò ní olùmójútó.",
     "name_reserved": "Orúkọ yẹn ni a ti pa mọ́ fún àwọn àkọsílẹ̀ rẹ tìkára rẹ. Yan orúkọ mìíràn.",
     "member_keys_unreadable": "Ẹ̀rọ yìí kò lè ka àwọn kọ́kọ́rọ́ àwọn ọmọ ẹgbẹ́ yòókù fún yàrá yìí ní báyìí, nítorí náà kò sí ohun tí a yípadà. Gbìyànjú lẹ́ẹ̀kan sí i láìpẹ́.",
     "founder_needs_first_key": "Yàrá gbangba ni a bẹ̀rẹ̀ láti orí ẹ̀rọ àkọ́kọ́ rẹ. Bẹ̀rẹ̀ẹ́ níbẹ̀, tàbí bèèrè lọ́wọ́ ẹnìkan láti bẹ̀rẹ̀ẹ́ kí ó sì pè ọ́."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Ìpè yẹn ti kọjá àkókò rẹ̀. Fi tuntun ránṣẹ́.",
     "invite_not_found": "Ìpè yẹn kò sí níbí. Ó lè jẹ́ pé kò tíì dé, tàbí a kò fi ránṣẹ́ sí ọ rí.",
     "invite_not_here_yet": "Ìpè yẹn kò tíì dé ẹ̀rọ yìí síi. Gbìyànjú lẹ́ẹ̀kansi láìpẹ́.",
+    "bad_page": "A kò lè ka ojú-ìwé yẹn.",
     "not_the_invitee": "Ẹni tí a pè nìkan ló lè dáhùn ìpè kan.",
     "not_the_proposer": "Ẹni tí ó fi ìpè kan ránṣẹ́ nìkan ló lè yọ ọ́ kúrò.",
     "owner_session_required": "Olóhun ẹ̀rọ yìí ni ó ń dáhùn àwọn ìpè. Wọlé gẹ́gẹ́ bí olóhun.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Àwọn àlàyé rẹ níhìn-ín ti di pípa, ṣùgbọ́n a kò lè fòpin sí ẹ̀tọ́ ìní rẹ lórí ẹ̀rọ yìí, nítorí kọ́kọ́rọ́ rẹ kò sí lórí rẹ̀. Títí o bá fòpin sí i, ẹ̀rọ yìí lè ṣì fi hàn bí tìrẹ. Láti fòpin sí i, ṣí CIRIS lórí ẹ̀rọ kan tí ó ní kọ́kọ́rọ́ rẹ, lọ sí Mi, lẹ́yìn náà sí Àwọn Ẹ̀rọ Mi, kí o sì tú ẹ̀rọ yìí sílẹ̀.",
-    "ownership_end_failed": "Kò sí ohun tí a pa rẹ́. Ẹ̀rọ yìí kò lè fòpin sí jíjẹ́ olóhun rẹ lórí rẹ̀, pípa á rẹ́ ní báyìí yóò sì fi í sílẹ̀ tí ó ń fi hàn bí tìrẹ. Gbìyànjú lẹ́ẹ̀kan sí i. Bí ó bá ń tẹ̀síwájú láti kùnà, àkọsílẹ̀ ẹ̀rọ yìí sọ ìdí rẹ̀."
+    "ownership_end_failed": "Kò sí ohun tí a pa rẹ́. Ẹ̀rọ yìí kò lè fòpin sí jíjẹ́ olóhun rẹ lórí rẹ̀, pípa á rẹ́ ní báyìí yóò sì fi í sílẹ̀ tí ó ń fi hàn bí tìrẹ. Gbìyànjú lẹ́ẹ̀kan sí i. Bí ó bá ń tẹ̀síwájú láti kùnà, àkọsílẹ̀ ẹ̀rọ yìí sọ ìdí rẹ̀.",
+    "agent_not_ended": "Àwọn àlàyé rẹ níhìn-ín ti di pípa, ṣùgbọ́n a kò lè yọ ẹ̀rọ yìí kúrò nínú àwọn ẹ̀rọ tí olùrànlọ́wọ́ AI rẹ ń ṣiṣẹ́ lórí wọn. Láti ṣe bẹ́ẹ̀, ṣí CIRIS lórí ẹ̀rọ rẹ mìíràn.",
+    "agent_runs_elsewhere": "Olùrànlọ́wọ́ AI rẹ bẹ̀rẹ̀ lórí ẹ̀rọ yìí, ó sì tún ń ṣiṣẹ́ lórí àwọn ẹ̀rọ rẹ mìíràn. Níbẹ̀ ó ṣì jẹ́ tìrẹ, ìdánimọ̀ rẹ̀ sì wà lórí ẹ̀rọ yìí. Kí o tó fún ẹlòmíràn ní ẹ̀rọ yìí, yan “Pa ohun gbogbo rẹ́”."
   },
   "proxy": {
     "agent_not_answering": "Olùrànlọ́wọ́ AI tí ó wà lórí ẹ̀rọ yìí kò dáhùn lọ́wọ́lọ́wọ́.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Ẹ̀rọ yìí kò sopọ̀ mọ́ ẹnikẹ́ni tí ó lè ràn lọ́wọ́ láti rí ẹni yìí. Ó ń tún gbìyànjú fúnra rẹ̀.",
     "key_not_found": "A kò tíì rí àwọn ẹ̀rọ ẹni yìí. Ẹ̀rọ yìí ń bá a lọ láti wá wọn.",
     "rows_not_kept": "A ti rí ènìyàn yìí, ṣùgbọ́n àwọn ìsọfúnni wọn kò tíì dé ọ̀dọ̀ ẹ̀rọ yìí. Ó ń bá a lọ láti gbìyànjú.",
+    "in_too_many": "Àwọn ìpè tí ó ń dúró níhìn-ín ti pọ̀ jù. Ní báyìí, a kò tọ́jú àwọn ìpè tuntun láti ọ̀dọ̀ àwọn ènìyàn tí o kò mọ̀.",
     "no_answer": "Kò sí ẹnikẹ́ni tí ó lè ràn lọ́wọ́ láti rí ẹni yìí tí ó ti dáhùn. Ẹ̀rọ yìí ń tún gbìyànjú fúnra rẹ̀.",
     "not_connected": "Ẹ̀rọ yìí kò sopọ̀ lọ́wọ́lọ́wọ́. Ìbéèrè náà yóò jáde nígbà tí ó bá sopọ̀.",
     "no_route_yet": "Kò sí ọ̀nà láti dé ọ̀dọ̀ ẹ̀rọ ẹni yìí síbẹ̀. Ẹ̀rọ yìí ń bá a lọ láti gbìyànjú.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "A ti yí àwọn ètò wọ̀nyí padà níbòmíràn láàárín àkókò yìí. A fi wọ́n hàn níbí bí wọ́n ṣe wà nísinsìnyí.",
-    "not_settings": "Ẹ̀rọ yìí kò gba ètò yẹn."
+    "not_settings": "Ẹ̀rọ yìí kò gba ètò yẹn.",
+    "not_a_push_address": "Ìyẹn kì í ṣe ọ̀nà láti dé ẹ̀rọ yìí.",
+    "store_unavailable": "A kò lè ka tàbí tọ́jú àwọn ètò ìfitónilétí ní báyìí. Gbìyànjú lẹ́ẹ̀kan sí i."
   }
 }

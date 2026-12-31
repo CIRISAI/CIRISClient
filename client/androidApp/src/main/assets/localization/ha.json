@@ -362,6 +362,7 @@
       "account_inactive": "An kashe wannan asusun a kan wannan na'ura. Ku shiga da wani asusu dabam.",
       "ambiguous_name": "Wannan sunan shiga na fiye da asusu ɗaya ne a wannan na'urar, don haka shiga da shi zai zama hasashe kawai. Yi amfani da id ɗin asusunku a maimakon haka, ko nemi mai wannan na'urar ya warware kwafin.",
       "invalid_credentials": "Sunan mai amfani ko kalmar sirri ba daidai ba. Don Allah a sake gwadawa.",
+      "too_many_tries": "Kalmomin sirri marasa daidai sun yi yawa a jere. Ku jira ɗan lokaci, sannan ku sake gwadawa.",
       "no_password_set": "Wannan asusun ba shi da kalmar sirri a kan wannan na'ura. Ku shiga yadda kuka yi a baya, misali da Google ko Apple.",
       "store_unavailable": "Wannan na'ura ta kasa karanta ma'adanar shaidarta, don haka ba a iya kammala shiga ba. Wannan matsala ce ta wannan na'urar, ba ta asusunku ba.",
       "body_invalid": "Ba a iya karanta shigarwa ba, don haka ba a shigar da ku ba. Ku sake gwadawa."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Na'urorinku na mai mallaka ne ya sarrafa su. Ku shiga a matsayin mai wannan na'urar.",
     "release_incomplete": "An sa hannu kan sakin, amma wannan na'ura har yanzu tana jera waccan na'ura a matsayin taku: akwai rikodin mallaka da ba za ta iya gani ba wanda har yanzu yana aiki. Abin da ta iya janyewa ya ci gaba da kasancewa an janye shi.",
     "evict_incomplete": "Wani sashe na cire wancan na'ura bai cika ba. Abin da aka yi ya ci gaba da kasancewa an yi shi; amsar ta ambaci abin da ba a yi ba.",
+    "device_not_removed": "Ba a cire wannan na'ura ba.",
+    "device_removal_not_yet": "Ba a cire wannan na'ura ba. Har yanzu tana iya karanta saƙonninku.",
     "release_self_requires_force": "Waccan ce na'urar da wannan manhaja ta haɗu da ita. Sakinta yana kawo ƙarshen mallakarku a nan, tare da wannan zama.",
     "store_unavailable": "Wannan na'urar ta kasa karantawa ko rubutawa a ma'adanar shaidarta. Ba a canza komai ba.",
     "node_not_announced": "Wannan na'urar ba za a iya isa gare ta ba, don haka ba za ta iya shiga cikin lambar ba.",
@@ -7705,6 +7708,8 @@
     "removed": "An cire ku daga wannan ɗaki.",
     "public_rooms_off": "Ɗakunan jama'a ba su samuwa tukuna. Za ku iya amfani da ɗaki na sirri maimakon haka.",
     "self_room_private": "Bayananku da fayiloli naku na ku ne kawai: ba za a iya gayyatar kowa zuwa gare su ba.",
+    "locked": "Babu wanda zai iya rubutu a nan a yanzu, domin wannan ƙungiya ba ta da mai daidaitawa. Har yanzu kuna iya karanta komai.",
+    "locked_no_invitations": "Ba za a iya gayyatar kowa a yanzu ba, domin wannan ƙungiya ba ta da mai daidaitawa.",
     "name_reserved": "Ana ajiye wannan sunan don bayanan ku na kanku. Ku zaɓi wani suna dabam.",
     "member_keys_unreadable": "Wannan na'urar ba za ta iya karanta maɓallan sauran mambobin wannan ɗaki a yanzu ba, don haka ba a canza komai ba. Ku sake gwadawa bayan ɗan lokaci.",
     "founder_needs_first_key": "Ana kafa ɗaki na jama'a daga na'urarku ta farko. Ku kafa shi a can, ko ku roƙi wani ya kafa shi ya kuma gayyace ku."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Wancan gayyata ta ƙare. Aika sabuwa.",
     "invite_not_found": "Wancan gayyata ba ta nan ba. Mai yiwuwa ba ta isa tukuna ba, ko kuma ba a taɓa aika muku da ita ba.",
     "invite_not_here_yet": "Wancan gayyata har yanzu ba ta isa wannan na'ura ba. Sake gwadawa ba da daɗewa ba.",
+    "bad_page": "Ba za a iya karanta wancan shafin ba.",
     "not_the_invitee": "Wanda aka gayyata ne kawai zai iya amsa gayyata.",
     "not_the_proposer": "Wanda ya aika gayyata ne kawai zai iya janye ta.",
     "owner_session_required": "Mai wannan na'urar ne ke amsa gayyata. Ku shiga a matsayin mai shi.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "An share bayananku a nan, amma ba a iya kawo ƙarshen mallakarku na wannan na'ura ba, domin maɓallinku ba ya kanta. Har sai kun kawo ƙarshenta, wannan na'ura na iya ci gaba da nuna kamar taku ce. Don kawo ƙarshenta, buɗe CIRIS a wata na'ura da ke da maɓallinku, je zuwa Ni, sannan Na'urorina, sai ku sako wannan na'ura.",
-    "ownership_end_failed": "Ba a share komai ba. Wannan na'ura ta kasa kawo ƙarshen mallakarku a kanta, kuma share ta yanzu zai bar ta nuna kamar taku ce. Sake gwadawa. Idan ya ci gaba da faduwa, rajistar wannan na'ura za ta faɗi dalili."
+    "ownership_end_failed": "Ba a share komai ba. Wannan na'ura ta kasa kawo ƙarshen mallakarku a kanta, kuma share ta yanzu zai bar ta nuna kamar taku ce. Sake gwadawa. Idan ya ci gaba da faduwa, rajistar wannan na'ura za ta faɗi dalili.",
+    "agent_not_ended": "An share bayananku a nan, amma ba a iya fitar da wannan na'ura daga na'urorin da mataimakin AI ɗinku ke aiki a kansu ba. Don yin haka, buɗe CIRIS a wata na'urarku.",
+    "agent_runs_elsewhere": "Mataimakin AI ɗinku ya fara a wannan na'ura kuma yana aiki a sauran na'urorinku. A can ya ci gaba da zama naku, kuma shaidarsa tana nan a wannan na'ura. Kafin ku ba wani wannan na'ura, zaɓi “Share komai”."
   },
   "proxy": {
     "agent_not_answering": "Mataimakin AI a kan wannan na'ura ba ya amsawa a yanzu.",
@@ -8204,6 +8212,7 @@
     "nobody_to_ask": "Wannan na'ura ba ta haɗu da kowa da zai iya taimakawa wajen samun wannan mutumin ba. Tana sake gwadawa da kanta.",
     "key_not_found": "Ba a sami na'urorin wannan mutumin ba tukuna. Wannan na'ura tana ci gaba da nema.",
     "rows_not_kept": "An sami wannan mutumin, amma bayanansa bai riga ya kai wannan na'ura ba tukuna. Tana ci gaba da gwadawa.",
+    "in_too_many": "Gayyata da yawa suna jira a nan. A yanzu, ba a adana sababbin gayyata daga mutanen da ba ku sani ba.",
     "no_answer": "Babu wanda zai iya taimakawa wajen samun wannan mutumin da ya amsa tukuna. Wannan na'ura tana sake gwadawa da kanta.",
     "not_connected": "Wannan na'ura ba ta haɗu ba a yanzu. Buƙatar za ta fita lokacin da ta haɗu.",
     "no_route_yet": "Babu wata hanyar isa ga na'urar wannan mutumin tukuna. Wannan na'ura tana ci gaba da gwadawa.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "An canza waɗannan saitunan a wani wuri a halin yanzu. Ana nuna su a nan yadda suke yanzu.",
-    "not_settings": "Wannan na'urar ba ta karɓi wannan saitin ba."
+    "not_settings": "Wannan na'urar ba ta karɓi wannan saitin ba.",
+    "not_a_push_address": "Wannan ba hanya ce ta isa ga wannan na'ura ba.",
+    "store_unavailable": "Ba za a iya karanta ko adana saitunan sanarwa a yanzu ba. Sake gwadawa."
   }
 }

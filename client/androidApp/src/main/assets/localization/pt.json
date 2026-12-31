@@ -362,6 +362,7 @@
       "account_inactive": "Essa conta está desativada neste dispositivo. Entre com outra conta.",
       "ambiguous_name": "Esse nome de login pertence a mais de uma conta neste dispositivo, portanto entrar com ele seria um palpite. Use o id da sua conta, ou peça ao proprietário deste dispositivo para resolver a duplicata.",
       "invalid_credentials": "Nome de usuário ou senha inválidos. Tente novamente.",
+      "too_many_tries": "Muitas senhas erradas em sequência. Aguarde um momento e tente novamente.",
       "no_password_set": "Essa conta não tem senha neste dispositivo. Entre da mesma forma que antes, por exemplo com Google ou Apple.",
       "store_unavailable": "Este dispositivo não conseguiu ler seu repositório de identidade, portanto o início de sessão não pôde ser concluído. Este é um problema deste dispositivo, não da sua conta.",
       "body_invalid": "O login não pôde ser lido, portanto você não está conectado. Tente novamente."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Seus dispositivos são gerenciados pelo proprietário. Entre como o proprietário deste dispositivo.",
     "release_incomplete": "A liberação foi assinada, mas este dispositivo ainda lista aquele dispositivo como seu: existe um registro de propriedade que ele não pode ver e que ainda está ativo. O que pôde ser retirado permanece retirado.",
     "evict_incomplete": "Parte da remoção desse dispositivo não foi concluída. O que foi feito permanece feito; a resposta indica o que não foi.",
+    "device_not_removed": "Este dispositivo não foi removido.",
+    "device_removal_not_yet": "Este dispositivo não foi removido. Ele ainda pode ler suas mensagens.",
     "release_self_requires_force": "Esse é o dispositivo ao qual este aplicativo está conectado. Liberá-lo encerra sua propriedade aqui, incluindo esta sessão.",
     "store_unavailable": "Este dispositivo não conseguiu ler ou gravar seu repositório de identidade. Nada foi alterado.",
     "node_not_announced": "Esse dispositivo não está acessível, portanto não pode entrar em um código.",
@@ -7705,6 +7708,8 @@
     "removed": "Você foi removido desta sala.",
     "public_rooms_off": "As salas públicas ainda não estão disponíveis. Você pode usar uma sala privada em vez disso.",
     "self_room_private": "Suas anotações e arquivos permanecem seus: ninguém pode ser convidado para eles.",
+    "locked": "Ninguém pode escrever aqui no momento, porque este grupo não tem moderador. Você ainda pode ler tudo.",
+    "locked_no_invitations": "Ninguém pode ser convidado no momento, porque este grupo não tem moderador.",
     "name_reserved": "Esse nome está reservado para suas próprias anotações. Escolha outro nome.",
     "member_keys_unreadable": "Este dispositivo não consegue ler as chaves dos outros membros desta sala no momento, portanto nada foi alterado. Tente novamente em instantes.",
     "founder_needs_first_key": "Uma sala pública é iniciada a partir do seu primeiro dispositivo. Inicie-a lá, ou peça para alguém iniciá-la e convidar você."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Esse convite expirou. Envie um novo.",
     "invite_not_found": "Esse convite não está aqui. Ele pode ainda não ter chegado, ou nunca foi enviado a você.",
     "invite_not_here_yet": "Esse convite ainda não chegou a este dispositivo. Tente novamente em breve.",
+    "bad_page": "Essa página não pode ser lida.",
     "not_the_invitee": "Somente a pessoa que foi convidada pode responder a um convite.",
     "not_the_proposer": "Somente a pessoa que enviou um convite pode retirá-lo.",
     "owner_session_required": "Os convites são respondidos pelo proprietário deste dispositivo. Entre como o proprietário.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Seus dados aqui foram apagados, mas sua propriedade sobre este dispositivo não pôde ser encerrada, porque sua chave não está nele. Até que você a encerre, este dispositivo pode continuar aparecendo como seu. Para encerrá-la, abra o CIRIS em um dispositivo que tenha sua chave, vá em Eu, depois Meus dispositivos, e libere este dispositivo.",
-    "ownership_end_failed": "Nada foi apagado. Este dispositivo não conseguiu encerrar sua propriedade sobre ele, e apagá-lo agora o deixaria aparecendo como seu. Tente novamente. Se continuar falhando, o log deste dispositivo diz o motivo."
+    "ownership_end_failed": "Nada foi apagado. Este dispositivo não conseguiu encerrar sua propriedade sobre ele, e apagá-lo agora o deixaria aparecendo como seu. Tente novamente. Se continuar falhando, o log deste dispositivo diz o motivo.",
+    "agent_not_ended": "Seus dados aqui foram apagados, mas este dispositivo não pôde ser retirado dos dispositivos em que seu assistente de IA funciona. Para isso, abra o CIRIS em outro dispositivo seu.",
+    "agent_runs_elsewhere": "Seu assistente de IA começou neste dispositivo e também funciona em seus outros dispositivos. Lá ele continua sendo seu, e a identidade dele fica neste dispositivo. Antes de dar este dispositivo a outra pessoa, escolha “Apagar tudo”."
   },
   "proxy": {
     "agent_not_answering": "O assistente de IA neste dispositivo não está respondendo no momento.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Este dispositivo não está conectado a ninguém que pudesse ajudar a encontrar esta pessoa. Este dispositivo tenta novamente por conta própria.",
     "key_not_found": "Os dispositivos desta pessoa ainda não foram encontrados. Este dispositivo continua procurando.",
     "rows_not_kept": "Esta pessoa foi encontrada, mas os detalhes dela ainda não chegaram a este dispositivo. Este dispositivo continua tentando.",
+    "in_too_many": "Há convites demais esperando aqui. Por enquanto, novos convites de pessoas que você não conhece não são guardados.",
     "no_answer": "Ninguém que pudesse ajudar a encontrar esta pessoa respondeu ainda. Este dispositivo tenta novamente por conta própria.",
     "not_connected": "Este dispositivo não está conectado no momento. O pedido será enviado quando estiver.",
     "no_route_yet": "Ainda não há como alcançar o dispositivo desta pessoa. Este dispositivo continua tentando.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Estas configurações foram alteradas em outro lugar nesse meio-tempo. Aqui elas aparecem como estão agora.",
-    "not_settings": "Este dispositivo não aceitou essa configuração."
+    "not_settings": "Este dispositivo não aceitou essa configuração.",
+    "not_a_push_address": "Essa não é uma forma de alcançar este dispositivo.",
+    "store_unavailable": "As configurações de notificação não podem ser lidas nem salvas no momento. Tente novamente."
   }
 }

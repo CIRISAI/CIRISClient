@@ -2,4 +2,5 @@
 # A row passes only while its hash equals sha256 of the server's CURRENT text; generate rows with --print-divergence.
 # A truncated (prefix) value can never be declared.
 id	server_text_sha256	reason
-auth.oauth.cancelled	bca3c31fcec66e059a211c39d02cabfb7b091f8c8b17d9bab921b0d36461af7c	the bundle's sentence is for every provider and says that nothing was changed; the server's speaks of Apple's return page alone
+notifications.changed_meanwhile	9c8548bf9783a29c68d5ebc703e9dcd60504b1962bbba9cd9817a1c678662746	the same refusal: the settings were changed elsewhere before this save. The bundle says "somewhere else" because a phone has no windows, and adds what the page then does, which is to draw them as they are now
+notifications.not_settings	2ca170b39135970f87a631cb2a77c3ac00ed263edb081665aa7aa003e88f023d	the same refusal: the device did not take what was sent. The page changes one setting at a press, so the bundle speaks of that setting and names the device that refused

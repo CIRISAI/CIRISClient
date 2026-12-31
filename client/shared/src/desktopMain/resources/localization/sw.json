@@ -362,6 +362,7 @@
       "account_inactive": "Akaunti hiyo imezimwa kwenye kifaa hiki. Ingia kwa akaunti tofauti.",
       "ambiguous_name": "Jina hilo la kuingia ni la akaunti zaidi ya moja kwenye kifaa hiki, kwa hivyo kuingia kwa kulitumia kungekuwa ni kubahatisha. Tumia kitambulisho cha akaunti yako badala yake, au mwombe mmiliki wa kifaa hiki atatue urudufu huo.",
       "invalid_credentials": "Jina la mtumiaji au nenosiri si sahihi. Tafadhali jaribu tena.",
+      "too_many_tries": "Manenosiri yasiyo sahihi mengi mno mfululizo. Subiri kidogo, kisha ujaribu tena.",
       "no_password_set": "Akaunti hiyo haina nenosiri kwenye kifaa hiki. Ingia kwa njia uliyotumia awali, kwa mfano kwa Google au Apple.",
       "store_unavailable": "Kifaa hiki hakikuweza kusoma hifadhi yake ya utambulisho, kwa hivyo kuingia hakukuweza kukamilika. Hili ni tatizo la kifaa hiki, si la akaunti yako.",
       "body_invalid": "Kuingia hakukuweza kusomwa, kwa hivyo haujaingia. Jaribu tena."
@@ -7533,6 +7534,8 @@
     "owner_session_required": "Vifaa vyako ni vya mmiliki kusimamia. Ingia kama mmiliki wa kifaa hiki.",
     "release_incomplete": "Uachiliaji ulitiwa saini, lakini kifaa hiki bado kinaorodhesha kifaa hicho kama chako: rekodi ya umiliki ambayo hakiwezi kuiona bado ipo hai. Kile kilichoweza kuondoa kinasalia kikiwa kimeondolewa.",
     "evict_incomplete": "Sehemu ya kuondoa kifaa hicho haikukamilika. Kilichofanywa kinasalia kimefanywa; jibu hutaja kile ambacho hakikufanyika.",
+    "device_not_removed": "Kifaa hiki hakikuondolewa.",
+    "device_removal_not_yet": "Kifaa hiki hakikuondolewa. Bado kinaweza kusoma jumbe zako.",
     "release_self_requires_force": "Hicho ndicho kifaa ambacho programu hii imeunganishwa nacho. Kukiachilia kunakomesha umiliki wako hapa, ikiwa ni pamoja na kikao hiki.",
     "store_unavailable": "Kifaa hiki hakikuweza kusoma au kuandika hifadhi yake ya utambulisho. Hakuna kilichobadilishwa.",
     "node_not_announced": "Kifaa hicho hakiwezi kufikiwa, hivyo hakiwezi kuwekwa katika msimbo.",
@@ -7705,6 +7708,8 @@
     "removed": "Umeondolewa kwenye chumba hiki.",
     "public_rooms_off": "Vyumba vya umma havipatikani bado. Unaweza kutumia chumba cha faragha badala yake.",
     "self_room_private": "Maelezo na faili zako zinabaki zako: hakuna mtu anayeweza kualikwa kwazo.",
+    "locked": "Hakuna anayeweza kuandika hapa kwa sasa, kwa sababu kikundi hiki hakina msimamizi. Bado unaweza kusoma kila kitu.",
+    "locked_no_invitations": "Hakuna anayeweza kualikwa kwa sasa, kwa sababu kikundi hiki hakina msimamizi.",
     "name_reserved": "Jina hilo limehifadhiwa kwa ajili ya maelezo yako mwenyewe. Chagua jina lingine.",
     "member_keys_unreadable": "Kifaa hiki hakiwezi kusoma funguo za wanachama wengine wa chumba hiki kwa sasa, kwa hivyo hakuna kilichobadilishwa. Jaribu tena baada ya muda mfupi.",
     "founder_needs_first_key": "Chumba cha umma huanzishwa kutoka kifaa chako cha kwanza. Kianzishe hapo, au mwombe mtu akianzishe na akualike."
@@ -7734,6 +7739,7 @@
     "invite_expired": "Mwaliko huo umeisha muda wake. Tuma mpya.",
     "invite_not_found": "Mwaliko huo haupo hapa. Huenda haujafika bado, au haukutumwa kwako kabisa.",
     "invite_not_here_yet": "Mwaliko huo haujafika kwenye kifaa hiki bado. Jaribu tena baadaye kidogo.",
+    "bad_page": "Ukurasa huo hauwezi kusomwa.",
     "not_the_invitee": "Mtu aliyealikwa tu ndiye anayeweza kujibu mwaliko.",
     "not_the_proposer": "Mtu aliyetuma mwaliko tu ndiye anayeweza kuuondoa.",
     "owner_session_required": "Mialiko hujibiwa na mmiliki wa kifaa hiki. Ingia kama mmiliki.",
@@ -8168,7 +8174,9 @@
   },
   "system_data": {
     "ownership_not_ended": "Data yako hapa ilifutwa, lakini umiliki wako juu ya kifaa hiki haukuweza kumalizika, kwa sababu ufunguo wako haupo ndani yake. Hadi utakapoumaliza, kifaa hiki kinaweza kuendelea kuonekana ni chako. Ili kuumaliza, fungua CIRIS kwenye kifaa chenye ufunguo wako, nenda kwa Mimi, kisha Vifaa Vyangu, kisha achilia kifaa hiki.",
-    "ownership_end_failed": "Hakuna kilichofutwa. Kifaa hiki hakikuweza kumaliza umiliki wako juu yake, na kukifuta sasa kungekifanya kionekane bado ni chako. Jaribu tena. Ikiwa inaendelea kushindikana, kumbukumbu ya kifaa hiki inasema sababu."
+    "ownership_end_failed": "Hakuna kilichofutwa. Kifaa hiki hakikuweza kumaliza umiliki wako juu yake, na kukifuta sasa kungekifanya kionekane bado ni chako. Jaribu tena. Ikiwa inaendelea kushindikana, kumbukumbu ya kifaa hiki inasema sababu.",
+    "agent_not_ended": "Data yako hapa ilifutwa, lakini kifaa hiki hakikuweza kuondolewa kwenye vifaa ambavyo msaidizi wako wa AI anafanya kazi. Ili kufanya hivyo, fungua CIRIS kwenye kifaa chako kingine.",
+    "agent_runs_elsewhere": "Msaidizi wako wa AI alianza kwenye kifaa hiki na pia anafanya kazi kwenye vifaa vyako vingine. Huko anabaki kuwa wako, na utambulisho wake unabaki kwenye kifaa hiki. Kabla ya kumpa mtu mwingine kifaa hiki, chagua “Futa kila kitu”."
   },
   "proxy": {
     "agent_not_answering": "Msaidizi wa AI kwenye kifaa hiki hajibu kwa sasa.",
@@ -8192,6 +8200,7 @@
     "nobody_to_ask": "Kifaa hiki hakijaunganishwa na mtu yeyote ambaye angeweza kusaidia kumpata mtu huyu. Kinajaribu tena chenyewe.",
     "key_not_found": "Vifaa vya mtu huyu bado havijapatikana. Kifaa hiki kinaendelea kutafuta.",
     "rows_not_kept": "Mtu huyu alipatikana, lakini maelezo yao bado hayajafika kwenye kifaa hiki. Kinaendelea kujaribu.",
+    "in_too_many": "Mialiko mingi mno inasubiri hapa. Kwa sasa, mialiko mipya kutoka kwa watu usiowajua haihifadhiwi.",
     "no_answer": "Hakuna mtu ambaye angeweza kusaidia kumpata mtu huyu aliyejibu bado. Kifaa hiki kinajaribu tena chenyewe.",
     "not_connected": "Kifaa hiki hakijaunganishwa kwa sasa. Ombi litatumwa kitakapounganishwa.",
     "no_route_yet": "Bado hakuna njia ya kufikia kifaa cha mtu huyu. Kifaa hiki kinaendelea kujaribu.",
@@ -8221,6 +8230,8 @@
   },
   "notifications": {
     "changed_meanwhile": "Mipangilio hii ilibadilishwa mahali pengine wakati huo. Hapa inaonyeshwa jinsi ilivyo sasa.",
-    "not_settings": "Kifaa hiki hakikukubali mpangilio huo."
+    "not_settings": "Kifaa hiki hakikukubali mpangilio huo.",
+    "not_a_push_address": "Hiyo si njia ya kufikia kifaa hiki.",
+    "store_unavailable": "Mipangilio ya arifa haiwezi kusomwa wala kuhifadhiwa kwa sasa. Jaribu tena."
   }
 }

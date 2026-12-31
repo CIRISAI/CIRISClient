@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "aa728fba1a9246d07dd3e1ad6751ed0ffe47d28a",
+  "commit": "9de2b50a1f72e0252473258cb74dbf1e675ebc18",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -270,7 +270,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   "model_draft": 20,
   "cases": 2005,
   "cases_tested": 1452,
-  "gaps": 240,
+  "gaps": 241,
   "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
@@ -3559,6 +3559,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "card": "a direct add (a node with no invitations route, 0.5.216 and 0.5.217) widens the room, so it is sent only from a ConfirmSheet with the room, what changes and who signs (membership:{stage} attest at stage widening, confirm true)",
      "code": "the Add button calls CommunitiesViewModel.addMember at the press; only the invitation door has a sheet",
      "issue": "CIRISClient#732"
+    },
+    {
+     "id": "second-moderator-not-offered",
+     "card": "a moderator asks a member to moderate the group too and sees the offers that are open, and the member who is asked says yes (CIRISServer 0.7.11, CIRISServer#1111): GET /v1/communities/{id}/moderators, POST /v1/communities/{id}/moderators, POST /v1/communities/{id}/moderators/{row}/accept",
+     "code": "the app calls none of the three. The page shows who moderates from the roster and offers nobody the duty. A group nobody moderates is read only: writing and inviting are refused by the device, and the app says the device's sentence (`community.locked`, `community.locked_no_invitations`) after the refusal, not before",
+     "issue": "CIRISClient#764"
     }
    ],
    "flows": [
@@ -4962,9 +4968,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    },
    "gaps": [
     {
-     "id": "notifications-not-served-by-a-release",
-     "card": "a device serves its notification settings (the read `settings`, `settings.kind = served`), and names `self:notifications` among its features",
-     "code": "no released node does: on CIRISServer 0.7.11 and older the feature word is absent, the entry under Me is not drawn, and the read `settings` carries `kind = not_served`. The page was run against CIRISServer `feat/notifications` @ e4c218e24 on a scratch node, and no flow drives it on a released one",
+     "id": "notifications-no-flow",
+     "card": "a flow drives this page on a released node: the row under Me, a change that is saved, do not disturb, and one person's own settings",
+     "code": "no flow does. CIRISServer 0.7.12 is the first release that names `self:notifications` among its features and serves the settings; on 0.7.11 and older the entry under Me is not drawn and the read `settings` carries `kind = not_served`. The page was run on scratch nodes of 0.7.12 and of the builds before it by scripts kept outside the repository",
      "issue": "CIRISClient#759"
     },
     {
@@ -4994,7 +5000,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
     {
      "id": "notifications-open-standard-not-woken",
      "card": "a phone without Apple's or Google's service is woken through the open standard (Web Push, RFC 8030 and 8291; on Android a UnifiedPush distributor): the address is an https endpoint with the two keys the wake is sealed to",
-     "code": "the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address",
+     "code": "the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address, and the app does not ask who wakes phones and with which key a subscription is made (GET /v1/self/notifications/push/gateways)",
      "issue": "CIRISClient#759"
     }
    ],
