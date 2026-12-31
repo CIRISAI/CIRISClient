@@ -49,6 +49,8 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     Screen.IdentityManagement, Screen.MyDevices, is Screen.RemoteNode, Screen.OwnedAgents,
     Screen.Settings, Screen.VizSettings, Screen.ChildSafety, Screen.ManageConsent, Screen.Consent,
     Screen.Delegations, Screen.Billing, Screen.DataManagement, Screen.Notifications,
+    // One person's or one chat's notifications: Me's page by its kind, wherever it was opened from (back returns there).
+    is Screen.NotificationsOwn,
     // Me's own rows and an entry's list (CIRISClient#543).
     is Screen.MePage,
     -> ShellDestination.ME

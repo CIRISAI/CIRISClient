@@ -20,6 +20,8 @@ import ai.ciris.mobile.shared.sounds.Sounds
 import ai.ciris.mobile.shared.ui.components.refusalSentence
 import ai.ciris.mobile.shared.ui.primitives.ChoiceOption
 import ai.ciris.mobile.shared.ui.primitives.HeldChoice
+import ai.ciris.mobile.shared.ui.primitives.ItemRow
+import ai.ciris.mobile.shared.ui.glyphs.GlyphName
 import ai.ciris.mobile.shared.ui.primitives.CirisTextButton
 import ai.ciris.mobile.shared.ui.primitives.ListState
 import ai.ciris.mobile.shared.ui.primitives.StateBlock
@@ -29,6 +31,7 @@ import ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel
 import ai.ciris.mobile.shared.viewmodels.NotificationsRead
 import ai.ciris.mobile.shared.viewmodels.NotificationsWrite
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -103,6 +106,10 @@ object NotificationsTags {
     const val REPEAT_ON = "btn_notifications_repeat_calls_turn_on"
     const val REPEAT_OFF = "btn_notifications_repeat_calls_turn_off"
     /** A closed phone is not woken (until the device can wake it). */
+    /** People and chats with settings of their own: a row each, and the press that opens its page. */
+    fun own(entry: String) = "row_notifications_own.$entry"
+    fun openPerson(entry: String) = "btn_notifications_open_person.$entry"
+    fun openRoom(entry: String) = "btn_notifications_open_room.$entry"
     const val CLOSED = "txt_notifications_closed"
     const val SAVING = "txt_notifications_saving"
     const val NOT_SAVED = "txt_notifications_not_saved"
@@ -150,6 +157,10 @@ fun NotificationsScreen(
     iPhone: Boolean = getPlatform() == Platform.IOS,
     /** What the system of this device lets the app show: a phone's own question and its own settings. */
     system: SystemNoticesAccess = rememberSystemNotices(),
+    /** What this person calls a person or a chat that has settings of its own; null where the lists no longer have it. */
+    nameOf: (OwnSubject) -> String? = { null },
+    /** Opens that person's or that chat's page. */
+    onOwn: ((OwnSubject) -> Unit)? = null,
 ) {
     LaunchedEffect(viewModel) { viewModel.open() }
     val read by viewModel.read.collectAsState()
@@ -206,7 +217,7 @@ fun NotificationsScreen(
             ) {
                 val s = r.settings
                 val can = !saving
-                SwitchRow(
+                NotificationsSwitchRow(
                     label = localizedString("mobile.notifications_on"), on = s.on, enabled = can,
                     tag = if (s.on) NotificationsTags.TURN_OFF else NotificationsTags.TURN_ON,
                 ) { viewModel.change { it.withOn(!s.on) } }
@@ -273,12 +284,14 @@ fun NotificationsScreen(
                             CirisTextButton(localizedString("mobile.notifications_quiet_on"), tag = NotificationsTags.QUIET_ON, enabled = can, onClick = { viewModel.change { it.withQuietNow(Quiet(null)) } })
                         }
                     }
-                    SwitchRow(
+                    NotificationsSwitchRow(
                         label = localizedString("mobile.notifications_repeat_calls"), on = s.repeatCalls, enabled = can,
                         tag = if (s.repeatCalls) NotificationsTags.REPEAT_OFF else NotificationsTags.REPEAT_ON,
                     ) { viewModel.change { it.withRepeatCalls(!s.repeatCalls) } }
                     Text(localizedString("mobile.notifications_repeat_calls_help"), style = type.body, color = t.dim)
                 }
+
+                OwnList(s, nameOf, onOwn.takeIf { can })
 
                 val closed = localizedString("mobile.notifications_closed") + if (iPhone) " " + localizedString("mobile.notifications_closed_iphone") else ""
                 Text(closed, style = type.body, color = t.dim, modifier = Modifier.testable(NotificationsTags.CLOSED, closed))
@@ -310,6 +323,31 @@ fun NotificationsScreen(
     }
 }
 
+/**
+ * People and chats with settings of their own, each a way to its page: nothing a person set for somebody is kept where
+ * they cannot find it again. Somebody who is no longer in the lists keeps their row, so that it can still be taken away.
+ */
+@Composable
+private fun OwnList(s: NotificationSettings, nameOf: (OwnSubject) -> String?, onOwn: ((OwnSubject) -> Unit)?) {
+    val people = s.people.filterValues { !it.isLikeEverythingElse }.keys.map { OwnSubject(OwnSubject.Kind.PERSON, it) }
+    val rooms = s.rooms.filterValues { !it.isLikeEverythingElse }.keys.map { OwnSubject(OwnSubject.Kind.ROOM, it) }
+    if (people.isEmpty() && rooms.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Text(localizedString("mobile.notifications_own_list"), style = CirisTheme.type.title, color = CirisTheme.tokens.ink)
+        for (subject in people + rooms) {
+            val person = subject.kind == OwnSubject.Kind.PERSON
+            val name = nameOf(subject) ?: localizedString(if (person) "mobile.notifications_own_unknown_person" else "mobile.notifications_own_unknown_room")
+            Box(Modifier.fillMaxWidth().testable(NotificationsTags.own(subject.key), name)) {
+                ItemRow(
+                    glyph = if (person) GlyphName.PERSON else GlyphName.CHAT, title = name,
+                    tag = if (person) NotificationsTags.openPerson(subject.key) else NotificationsTags.openRoom(subject.key),
+                    onClick = onOwn?.let { open -> { open(subject) } },
+                )
+            }
+        }
+    }
+}
+
 /** Under the switch, while this device's own system shows nothing of CIRIS: the switch would otherwise read "on" on a phone that is silent. */
 @Composable
 private fun SystemLine(allows: SystemNotices?, onAsk: () -> Unit, onSettings: () -> Unit) {
@@ -327,7 +365,7 @@ private fun SystemLine(allows: SystemNotices?, onAsk: () -> Unit, onSettings: ()
 }
 
 @Composable
-private fun SwitchRow(label: String, on: Boolean, enabled: Boolean, tag: String, press: () -> Unit) {
+internal fun NotificationsSwitchRow(label: String, on: Boolean, enabled: Boolean, tag: String, press: () -> Unit) {
     val t = CirisTheme.tokens
     val type = CirisTheme.type
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -90,7 +90,7 @@
   "CSD-152": 15,
   "CSD-153": 8,
   "CSD-154": 26,
-  "CSD-155": 12
+  "CSD-155": 20
  },
  "cases": [
   {
@@ -11237,6 +11237,7 @@
     "btn_chat_files",
     "btn_chat_flagged",
     "btn_chat_leave",
+    "btn_chat_notifications",
     "btn_chat_pick_file",
     "btn_chat_request_retry",
     "card_chat_room_files",
@@ -19960,7 +19961,8 @@
    "outcome": "refused",
    "confirm_before": null,
    "view_tags": [
-    "txt_notifications_not_saved"
+    "txt_notifications_not_saved",
+    "txt_notifications_own_not_saved"
    ]
   },
   {
@@ -19971,7 +19973,8 @@
    "outcome": "not_known",
    "confirm_before": null,
    "view_tags": [
-    "txt_notifications_not_known"
+    "txt_notifications_not_known",
+    "txt_notifications_own_not_known"
    ]
   },
   {
@@ -19992,6 +19995,26 @@
    "confirm_before": false,
    "view_tags": [
     "btn_notifications_retry"
+   ]
+  },
+  {
+   "id": "CSD-155 own=ok",
+   "card": "CSD-155",
+   "member": "own",
+   "kind": "read",
+   "outcome": "ok",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 own=failed",
+   "card": "CSD-155",
+   "member": "own",
+   "kind": "read",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": [
+    "btn_notifications_own_retry"
    ]
   },
   {
@@ -20044,6 +20067,33 @@
    "view_tags": []
   },
   {
+   "id": "CSD-155 own.kind=served",
+   "card": "CSD-155",
+   "member": "own.kind",
+   "kind": "read",
+   "outcome": "served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 own.kind=refused",
+   "card": "CSD-155",
+   "member": "own.kind",
+   "kind": "read",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 own.kind=not_served",
+   "card": "CSD-155",
+   "member": "own.kind",
+   "kind": "read",
+   "outcome": "not_served",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
    "id": "CSD-155 save=done",
    "card": "CSD-155",
    "member": "save",
@@ -20065,6 +20115,33 @@
    "id": "CSD-155 save=failed",
    "card": "CSD-155",
    "member": "save",
+   "kind": "write",
+   "outcome": "failed",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 save_own=done",
+   "card": "CSD-155",
+   "member": "save_own",
+   "kind": "write",
+   "outcome": "done",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 save_own=refused",
+   "card": "CSD-155",
+   "member": "save_own",
+   "kind": "write",
+   "outcome": "refused",
+   "confirm_before": false,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-155 save_own=failed",
+   "card": "CSD-155",
+   "member": "save_own",
    "kind": "write",
    "outcome": "failed",
    "confirm_before": false,

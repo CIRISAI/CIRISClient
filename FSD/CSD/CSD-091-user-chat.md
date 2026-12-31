@@ -840,6 +840,9 @@ acts:
   # neither which kind of room it is nor who moderates. It closes by a press beside it, which is no control of the page.
   - {id: more, present: "not menu_open", effect: [{set: {menu_open: true}}]}
   - {id: more_close, present: menu_open, effect: [{set: {menu_open: false}}]}
+  # This chat's own notifications (CSD-155): the other person's in a chat of two, the chat's where there are more. Only on
+  # a device that names `self:notifications`, and in a chat opened as a room only once its roster is read.
+  - {id: notifications, present: "room = ok and menu_open", effect: [{leave: true}]}
   - {id: flagged, present: "room = ok and menu_open", effect: [{leave: true}]}
   - {id: block, present: "room = ok and menu_open", effect: [{leave: true}]}
   - {id: attach, present: "open_room and room.attach", effect: [{set: {files_open: true}}]}
@@ -1196,7 +1199,7 @@ it; what each line says, and when, stays.
 | **When** | "14:05" under a run, and the day in a line of its own: "Today", "Yesterday", or the date |
 | **Width** | At most four fifths of a phone and 520 dp in a window |
 | **The menu** | Not on a tap: people tap while they scroll and read. A long press opens it, and with a pointer a right click or the "…" beside the message, which shows under the mouse and on keyboard focus. A screen reader has it as an action of the message. In it: Reply, Copy, Select text, then what else may be done, and Details last. Withdraw, Recant and Replace stand only on one's own messages |
-| **The bar** | Call, and the chat's own "…" (`btn_chat_more`). In there: Files, Rename, Refresh, what a moderator and a chat of two have besides, and Leave at the end, below a line with room on both sides, so that nobody leaves by a slip of the finger. Leave is one step, as before (the owner's ruling, CIRISServer#1071; CC 4.5.13) |
+| **The bar** | Call, and the chat's own "…" (`btn_chat_more`). In there: Files, Rename, Notifications (`btn_chat_notifications`: this chat's own, on CSD-155's page for the other person of a chat of two and for the chat where there are more; only on a device that keeps such settings), Refresh, what a moderator and a chat of two have besides, and Leave at the end, below a line with room on both sides, so that nobody leaves by a slip of the finger. Leave is one step, as before (the owner's ruling, CIRISServer#1071; CC 4.5.13) |
 | **A tap** | Opens what is a thing of its own: a file, a picture, the message that is quoted |
 | **An AI assistant** | Has its own mark where a person has a circle: another shape, a star in it, no letters, no shield. Its words say "AI assistant" beside it |
 

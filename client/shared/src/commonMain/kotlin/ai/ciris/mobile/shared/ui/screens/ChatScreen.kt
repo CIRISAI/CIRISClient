@@ -217,6 +217,8 @@ fun ChatScreen(
      * and on 0.6 none at all. Null on a node that does not declare calls.
      */
     onCall: ((communityId: String) -> Unit)? = null,
+    /** This chat's own notification settings (CSD-155): the other person's in a chat of two, the chat's where there are more. Null on a device without them. */
+    onNotifications: ((subject: OwnSubject, name: String) -> Unit)? = null,
     /**
      * Leave this room (CSD-091 `leave`): offered on every room the app lists, a two-person chat included,
      * because a person can always leave a room (the owner's ruling, CIRISServer#1071). Called once the
@@ -537,7 +539,20 @@ fun ChatScreen(
                             }
                         }
                     }
+                    // Whose notifications these are is the device's rule, not how the chat was opened: with two in it, the other
+                    // person's, which hold for their calls too; with more, the chat's, whoever writes. Where the roster of a chat
+                    // that was opened as a room is not read yet, nothing is offered rather than the wrong one of the two.
+                    val notifies: OwnSubject? = if (onNotifications == null) null else {
+                        val members = (rosterRead as? RoomRosterRead.Known)?.room?.members
+                        when {
+                            !isRoom && contactKeyId != null -> OwnSubject(OwnSubject.Kind.PERSON, rosterRead.personBehind(contactKeyId) ?: contactKeyId)
+                            members == null -> null
+                            members.size > 2 -> community?.let { OwnSubject(OwnSubject.Kind.ROOM, it.communityId) }
+                            else -> members.singleOrNull { !it.isMe }?.person?.takeIf { it.isNotBlank() }?.let { OwnSubject(OwnSubject.Kind.PERSON, it) }
+                        }
+                    }
                     ChatMoreMenu(
+                        onNotifications = notifies?.let { who -> { onNotifications?.invoke(who, leftName) } },
                         onFiles = if (roomFiles == null || community == null) null else ({ filesOpen = true }),
                         // What this person calls the room: only where the room's own row carries `label` (#380).
                         onRename = if (isRoom && (rosterRead as? RoomRosterRead.Known)?.room?.let { ai.ciris.mobile.shared.viewmodels.roomTakesLabel(it) } == true) ({ viewModel.startRoomRename() }) else null,
@@ -1943,7 +1958,7 @@ internal fun chatBlockOps(message: CegChatMessage, person: String?, label: (Stri
  */
 @Composable
 private fun ChatMoreMenu(
-    onFiles: (() -> Unit)?, onRename: (() -> Unit)?, onRefresh: () -> Unit, whyNoRefresh: String?,
+    onNotifications: (() -> Unit)?, onFiles: (() -> Unit)?, onRename: (() -> Unit)?, onRefresh: () -> Unit, whyNoRefresh: String?,
     blockPerson: String?, onBlock: (String) -> Unit, onFlagged: (() -> Unit)?, onLeave: (() -> Unit)?,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -1955,6 +1970,7 @@ private fun ChatMoreMenu(
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = close) {
             onFiles?.let { act -> MenuLine(localizedString("mobile.chat_room_files"), Modifier.testableClickable("btn_chat_files") { close(); act() }) { close(); act() } }
             onRename?.let { act -> MenuLine(localizedString("mobile.own_id_rename"), Modifier.testableClickable("btn_chat_rename") { close(); act() }) { close(); act() } }
+            onNotifications?.let { act -> MenuLine(localizedString("nav.surface.notifications"), Modifier.testableClickable("btn_chat_notifications") { close(); act() }) { close(); act() } }
             MenuLine(
                 localizedString("common_refresh"), Modifier.testableWithHandler("btn_chat_refresh", enabled = whyNoRefresh == null) { if (whyNoRefresh == null) { close(); onRefresh() } },
                 why = whyNoRefresh,

@@ -158,7 +158,7 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
 </div></footer>
 <script id="status-data" type="application/json">{
  "built": {
-  "commit": "b3b122276ac036a5706670ae1f813978330f3e16",
+  "commit": "98d0d1adbc242689512b77370a224ce05c17a919",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -268,8 +268,8 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
   },
   "model_checked": 89,
   "model_draft": 20,
-  "cases": 1989,
-  "cases_tested": 1436,
+  "cases": 1997,
+  "cases_tested": 1444,
   "gaps": 239,
   "cards_with_gaps": 85,
   "flows_running": 10,
@@ -4953,12 +4953,12 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
    "stage": "building",
    "model": {
     "kind": "checked",
-    "states": 2321,
+    "states": 29953,
     "parts": 0
    },
    "cases": {
-    "total": 12,
-    "tested": 12
+    "total": 20,
+    "tested": 20
    },
    "gaps": [
     {
@@ -4968,9 +4968,9 @@ footer{border-top:1px solid var(--line);padding-block:24px;font-size:14px;color:
      "issue": "CIRISClient#759"
     },
     {
-     "id": "notifications-own-settings-not-built",
-     "card": "the same settings for one person, from that person's page on People (CSD-005), and for one chat, from the chat's menu (CSD-091), each with \"Like everything else\"; mute; \"Always gets through\"; and on the general page the list of people and chats with settings of their own",
-     "code": "the page draws none of them and neither door exists. The document's `people` and `rooms` are kept as they were read and sent back with every change (NotificationSettings), so nothing set elsewhere is lost",
+     "id": "notifications-no-door-on-people",
+     "card": "one person's notification settings also open from that person's page on People (CSD-005)",
+     "code": "the page is built (NotificationsOwnScreen.kt) and opens from the chat's menu and from the general page's list. People has no row for it, so somebody with whom there is no chat yet has no way to it",
      "issue": "CIRISClient#759"
     },
     {

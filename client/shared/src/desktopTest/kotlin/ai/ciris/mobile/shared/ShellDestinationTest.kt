@@ -34,6 +34,7 @@ class ShellDestinationTest {
             Screen.Tickets, Screen.Scheduler, Screen.Tools, Screen.EnvironmentInfo, Screen.SkillStudio,
             Screen.DataManagement, Screen.LLMSettings, Screen.VizSettings, Screen.Help, Screen.ServerConnection,
             Screen.ClaimNode, Screen.VerifyAgent, Screen.ManageNodes, Screen.MyDevices, Screen.Notifications, Screen.RemoteNode("k2", null),
+            Screen.NotificationsOwn(ai.ciris.mobile.shared.ui.screens.OwnSubject(ai.ciris.mobile.shared.ui.screens.OwnSubject.Kind.PERSON, "p1"), "Ada", Screen.Notifications),
             Screen.OwnedAgents, Screen.AddFederationId, Screen.ManageConsent, Screen.Contacts, Screen.Files(),
             Screen.Notes, chat, Screen.Call(chat), Screen.Delegations, Screen.IdentityManagement, Screen.Accord,
             Screen.TrustRoot,

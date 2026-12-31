@@ -33,7 +33,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The device: keeps one document, counts its revision, and answers as it is told to. */
-private class NotifyDevice(start: String = """{"v": 1, "revision": 1, "on": true}""") : NotificationsApi {
+internal class NotifyDevice(start: String = """{"v": 1, "revision": 1, "on": true}""") : NotificationsApi {
     var kept = NotificationSettings(Json.parseToJsonElement(start).jsonObject)
     var quiet = false
     var readError: Exception? = null
@@ -60,7 +60,7 @@ private class Phone(var says: SystemNotices, private val answers: SystemNotices 
 }
 
 /** What the page asked the loudspeaker for. */
-private class Heard : RingSound {
+internal class Heard : RingSound {
     val played = mutableListOf<String>()
     override fun start() { played += "default" }
     override fun start(sound: Sound) { played += sound.name }
@@ -86,6 +86,28 @@ class NotificationsPageDrawnTest {
     ): T {
         val vm = NotificationSettingsViewModel(device, { "http://node.test" }, { -360 }).also { made += it }
         return TaggedPage.of(words = words, content = { NotificationsScreen(vm, preview = heard, now = { now }, zone = zone, iPhone = iPhone, system = system) }, read = read)
+    }
+
+    // ── people and chats with settings of their own ──
+
+    @Test fun peopleAndChatsWithSettingsOfTheirOwnAreListedAndEachOpensItsPage() {
+        val ada = "urn:ietf:params:oauth:ckt:sha-256:AdaAdaAda"
+        val device = NotifyDevice("""{"v": 1, "revision": 3, "on": true, "people": {"$ada": {"calls": {"sound": "bell"}}}, "rooms": {"group-Team": {"mute": {"until_ms": null}}, "group-Gone": {"messages": {"mode": "off"}}}}""")
+        val opened = mutableListOf<OwnSubject>()
+        val vm = NotificationSettingsViewModel(device, { "http://node.test" }, { -360 }).also { made += it }
+        val names = mapOf(ada to "Ada", "group-Team" to "The team")
+        TaggedPage.of(words = true, content = { NotificationsScreen(vm, now = { now }, zone = zone, system = SystemNoticesAccess.Allowed, nameOf = { names[it.id] }, onOwn = { opened += it }) }) {
+            assertEquals("Ada", tags[NotificationsTags.own("AdaAdaAda")])
+            assertEquals("The team", tags[NotificationsTags.own("group-Team")])
+            // A chat this person is no longer in keeps its row: what was set for it can still be found and taken away.
+            assertEquals("A chat that is not in your list", tags[NotificationsTags.own("group-Gone")])
+            press(NotificationsTags.openPerson("AdaAdaAda")); press(NotificationsTags.openRoom("group-Gone"))
+        }
+        assertEquals(listOf(OwnSubject(OwnSubject.Kind.PERSON, ada), OwnSubject(OwnSubject.Kind.ROOM, "group-Gone")), opened)
+    }
+
+    @Test fun whereNobodyHasSettingsOfTheirOwnThereIsNoList() {
+        page(NotifyDevice()) { assertTrue(tags.keys.none { it.startsWith("row_notifications_own") || it.startsWith("btn_notifications_open") }) }
     }
 
     // ── what the phone itself allows ──

@@ -729,6 +729,7 @@ private fun CIRISAppSession(
             // a circle's Chats tab (CSD-091). Never hard-coded to Contacts.
             is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
             is Screen.Call -> (currentScreen as Screen.Call).room
+            is Screen.NotificationsOwn -> (currentScreen as Screen.NotificationsOwn).from
             is Screen.RemoteNode -> Screen.MyDevices
 
             // Everything the tree places answers for itself, so the button and
@@ -3679,6 +3680,10 @@ private fun CIRISAppSession(
                     onCall = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.CHAT_CALL)) {
                         { room -> openCall(Screen.Call(route.copy(communityId = room))) }
                     } else null,
+                    // This chat's own notifications (CSD-155): only on a device that keeps such settings.
+                    onNotifications = if (nodeCapabilities.hasFeature(ai.ciris.mobile.shared.models.capability.Capability.SELF_NOTIFICATIONS)) {
+                        { who, name -> currentScreen = Screen.NotificationsOwn(who, name, route) }
+                    } else null,
                 )
             }
 
@@ -4095,7 +4100,18 @@ private fun CIRISAppSession(
             }
             Screen.Notifications -> {
                 ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
-                    NotificationsPage(notificationSettingsViewModel)
+                    NotificationsPage(
+                        notificationSettingsViewModel, own = null,
+                        nameOf = { who -> ownNotificationsName(who, contactsViewModel.contacts.value, chatsViewModel.rooms.value) },
+                        onOwn = { who, name -> currentScreen = Screen.NotificationsOwn(who, name, Screen.Notifications) },
+                    )
+                }
+            }
+            is Screen.NotificationsOwn -> {
+                // One person's or one chat's page of the same card, drawn by the same composable (CSD-155).
+                val route = currentScreen as Screen.NotificationsOwn
+                ai.ciris.mobile.shared.ui.shell.OfThisDevice(inHand) {
+                    NotificationsPage(notificationSettingsViewModel, own = route, nameOf = { null }, onOwn = { _, _ -> })
                 }
             }
             Screen.MyDevices -> {
@@ -6256,6 +6272,7 @@ private fun CIRISAppSession(
                     is Screen.NetworkPeerDetail -> (currentScreen as Screen.NetworkPeerDetail).from
                     is Screen.UserChat -> (currentScreen as Screen.UserChat).from ?: Screen.Contacts
                     is Screen.Call -> (currentScreen as Screen.Call).room
+                    is Screen.NotificationsOwn -> (currentScreen as Screen.NotificationsOwn).from
                     is Screen.RemoteNode -> Screen.MyDevices
                     // EnvironmentInfo and Constitutional USED to hang off a
                     // layer hub; the spine placed them in Decisions and Safety,
@@ -7020,6 +7037,9 @@ internal sealed class Screen {
     // Notifications (CSD-155): what CIRIS on this device may interrupt its person with.
     object Notifications : Screen()
 
+    /** The notifications of one person or one chat (CSD-155), opened from that chat's menu or from the general page's list. Back returns to [from]. */
+    data class NotificationsOwn(val subject: ai.ciris.mobile.shared.ui.screens.OwnSubject, val name: String, val from: Screen) : Screen()
+
     /** Another node the person owns, as a relayed snapshot (CSD-133). */
     data class RemoteNode(val keyId: String, val label: String?) : Screen()
     // Agents you own (CSD-132): the owned nodes that run an agent, with
@@ -7249,6 +7269,8 @@ internal fun screenToSurface(s: Screen):ai.ciris.mobile.shared.ui.nav.NavSurface
     Screen.IdentityManagement -> ai.ciris.mobile.shared.ui.nav.NavSurface.IdentityManagement
     Screen.MyDevices -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.Notifications -> ai.ciris.mobile.shared.ui.nav.NavSurface.Notifications
+    // One person's or one chat's page is the notifications' own, wherever it was opened from.
+    is Screen.NotificationsOwn -> ai.ciris.mobile.shared.ui.nav.NavSurface.Notifications
     is Screen.RemoteNode -> ai.ciris.mobile.shared.ui.nav.NavSurface.MyDevices
     Screen.OwnedAgents -> ai.ciris.mobile.shared.ui.nav.NavSurface.OwnedAgents
     Screen.Accord -> ai.ciris.mobile.shared.ui.nav.NavSurface.Accord
@@ -7534,12 +7556,42 @@ private fun VersionMismatchBanner(
 }
 
 /**
- * The notifications page (CSD-155) with the device's own player, so a sound is heard when it is chosen. A function of
- * its own: the screen switch holds a call and nothing more (the method-size budget, CIRISClient#535).
+ * The notifications pages (CSD-155), the general one and one person's or one chat's, with the device's own player, so a
+ * sound is heard when it is chosen. A function of its own: the screen switch holds a call and nothing more (the
+ * method-size budget, CIRISClient#535). One composable for both pages, because they are one card's.
  */
 @Composable
-private fun NotificationsPage(viewModel: ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel) {
+private fun NotificationsPage(
+    viewModel: ai.ciris.mobile.shared.viewmodels.NotificationSettingsViewModel,
+    /** One person's or one chat's page; null for the general one. */
+    own: Screen.NotificationsOwn?,
+    nameOf: (ai.ciris.mobile.shared.ui.screens.OwnSubject) -> String?,
+    onOwn: (ai.ciris.mobile.shared.ui.screens.OwnSubject, String) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val player = remember { ai.ciris.mobile.shared.calls.platformRingSound(scope) }
-    ai.ciris.mobile.shared.ui.screens.NotificationsScreen(viewModel = viewModel, preview = player)
+    if (own != null) {
+        ai.ciris.mobile.shared.ui.screens.NotificationsOwnScreen(viewModel = viewModel, subject = own.subject, name = own.name, preview = player)
+        return
+    }
+    val nobody = ai.ciris.mobile.shared.localization.localizedString("mobile.notifications_own_unknown_person")
+    val nowhere = ai.ciris.mobile.shared.localization.localizedString("mobile.notifications_own_unknown_room")
+    ai.ciris.mobile.shared.ui.screens.NotificationsScreen(
+        viewModel = viewModel, preview = player, nameOf = nameOf,
+        onOwn = { who -> onOwn(who, nameOf(who) ?: if (who.kind == ai.ciris.mobile.shared.ui.screens.OwnSubject.Kind.PERSON) nobody else nowhere) },
+    )
+}
+
+/**
+ * What this person calls somebody, or a chat, that has notification settings of its own: from the contacts and the
+ * chats this app has read. Null where neither list has them any more (the page then says so and still opens).
+ */
+internal fun ownNotificationsName(
+    who: ai.ciris.mobile.shared.ui.screens.OwnSubject,
+    contacts: List<ai.ciris.mobile.shared.models.federation.Contact>,
+    rooms: ai.ciris.mobile.shared.viewmodels.ChatsRead<List<ai.ciris.mobile.shared.models.federation.CommunityRoom>>,
+): String? = when (who.kind) {
+    ai.ciris.mobile.shared.ui.screens.OwnSubject.Kind.PERSON -> contacts.firstOrNull { it.keyId == who.id || who.id in it.occurrenceKeyIds }?.displayName()?.takeIf { it.isNotBlank() }
+    ai.ciris.mobile.shared.ui.screens.OwnSubject.Kind.ROOM -> (rooms as? ai.ciris.mobile.shared.viewmodels.ChatsRead.Ok)?.value
+        ?.firstOrNull { it.communityId == who.id }?.let { r -> r.label?.takeIf { it.isNotBlank() } ?: r.name.takeIf { it.isNotBlank() } }
 }

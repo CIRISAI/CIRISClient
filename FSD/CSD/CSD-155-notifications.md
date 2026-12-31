@@ -66,10 +66,30 @@ screen: Notifications
 (`ShellEntry.feature`), and nowhere by a version.
 
 **Three doors, one page.** The general page is under Me. The same settings for one
-person open from that person's page on People (CSD-005), and for one chat from the
-chat's menu (CSD-091): there every row has one more choice, "Like everything else",
-and that is how a setting is taken away again. Those two doors are rows on their own
-cards, not built yet (gap `notifications-own-settings-not-built`; §6, 5).
+person or one chat have a page of their own (`NotificationsOwnScreen.kt`): there
+every row has one more answer, "Like everything else", and that is how a setting is
+taken away again. It opens from the chat's menu (CSD-091, `btn_chat_notifications`)
+and from the general page's list of people and chats with settings of their own;
+the third door, on a person's page on People (CSD-005), is not built (gap
+`notifications-no-door-on-people`; §6, 5).
+
+**Whose page a chat opens** is the device's rule and not how the chat was opened
+(`decide`, CIRISServer `src/notifications.rs`): with two people in it, the other
+person's, whose settings hold for their calls and in every chat of two with them;
+with more, the chat's, which hold whoever writes there. A chat opened as a room
+offers the line only once its roster is read, because until then the app cannot
+say which of the two it is. A person's own sound is theirs in a group too, where
+the group makes a sound at all.
+
+**On that page**, top to bottom: Messages (like everything else / with a sound /
+silent / off) and their sound; Calls and their ring; Mute, for an hour, until
+tomorrow morning or until turned off, and while it is on until when, with the way
+to take it off; and for a person, "Always gets through do not disturb in CIRIS",
+with the sentence that this device's own do not disturb still comes first. A row
+set back to "Like everything else" leaves the document, and an entry with nothing
+left in it is taken out, so the list on the general page holds only what somebody
+set. While notifications are off on this device the page says so and still sets:
+what is set holds again when they are turned on.
 
 **The person's words.** "This device", never node. Calls "ring"; messages "make a
 sound". "Do not disturb" is the phone's word too, so the page always says "in CIRIS"
@@ -88,8 +108,8 @@ draws today; each row that is not has its gap in §2.1.
 | Do not disturb in CIRIS, now | for an hour, until tomorrow morning (07:00 on this device's clock), until I turn it off; while it is on, until when, and the way to end the one begun by hand | `dnd.now` | yes |
 | Do not disturb in CIRIS, at set times | days, from, to | `dnd.schedule`, `dnd.utc_offset_min` | no; that it is on now by its times is said |
 | Somebody who calls again within 3 minutes gets through | on or off | `dnd.repeat_calls` | yes |
-| People who always get through | a list | `people.<person>.always` | no |
-| People and chats with settings of their own | a list; each opens that person's or chat's page | `people`, `rooms` | no |
+| People who always get through | on that person's page, a switch; they stand in the list below | `people.<person>.always` | yes |
+| People and chats with settings of their own | a list; each opens that person's or chat's page. Somebody who is no longer a contact, and a chat that was left, keep their row, so that it can be found and taken away | `people`, `rooms` | yes |
 | Also when CIRIS is closed | on or off, with who learns what (step 2); until then a sentence that a closed phone is not woken | `push.on` | the sentence |
 
 **What the app does when something comes in** (`notifications/IncomingAlerts.kt`,
@@ -241,6 +261,12 @@ the gaps below, each followed by CIRISClient#759.
   hand or by its set times. Begun by hand and not run out, the page offers to end
   it; else it offers the three ways to begin it.
 
+* **One person's or one chat's page** asks for the same document and draws that
+  one entry of it. Each row's answer is a line, "Like everything else" where the
+  entry says nothing, and each other answer a press that saves; mute and "Always
+  gets through" are a sentence and their presses. The model keeps the two pages
+  apart (`page`), and whose page it is (`subject`): a chat's has no "Always gets
+  through".
 * **What the phone allows** is asked of the phone, when the page opens and whenever
   the app is in front again. While CIRIS is set to show and the phone is not, a
   sentence under the switch says so, with the phone's own question where it was
@@ -268,12 +294,12 @@ the gaps below, each followed by CIRISClient#759.
   where: testing/flows/*.yaml
   open_until: 'nav_me_notifications'
   blocked_on: 'CIRISServer: a release with step 1 of FSD/NOTIFICATIONS.md'
-- id: notifications-own-settings-not-built
-  card: 'the same settings for one person, from that person''s page on People (CSD-005), and for one chat, from the chat''s menu (CSD-091), each with "Like everything else"; mute; "Always gets through"; and on the general page the list of people and chats with settings of their own'
-  code: 'the page draws none of them and neither door exists. The document''s `people` and `rooms` are kept as they were read and sent back with every change (NotificationSettings), so nothing set elsewhere is lost'
+- id: notifications-no-door-on-people
+  card: 'one person''s notification settings also open from that person''s page on People (CSD-005)'
+  code: 'the page is built (NotificationsOwnScreen.kt) and opens from the chat''s menu and from the general page''s list. People has no row for it, so somebody with whom there is no chat yet has no way to it'
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
-  open_until: 'row_notifications_own'
+  open_until: 'btn_contacts_notifications'
 - id: notifications-quiet-times-not-built
   card: 'Do not disturb in CIRIS at set times: one row per span with its days, from and to, on this device''s clock, added, changed and removed'
   code: 'the page says that do not disturb is on now by its set times (`txt_notifications_quiet_now`) and offers no way to set them. The view model sends the times with this device''s zone (`changeTimes`), and no control calls it'
@@ -297,11 +323,17 @@ the gaps below, each followed by CIRISClient#759.
 
 ```yaml csd:inputs
 # A device that refuses the reader, or has no such page, draws that and offers nothing: there is nothing to set there.
-terminal: "settings = ok and settings.kind != served"
+terminal: "page = general and settings = ok and settings.kind != served"
 terminal_why: "CSD-155 section 2: the device's refusal and 'This isn't available on this device yet' are whole pages; the settings belong to the owner, on a device that serves them"
 local:
   # What the last change left when it was not saved. It goes with the next change (CSD-150's local of the same name).
   write_result: {type: enum, values: [none, refused, not_known], keyed_on: reason_id}
+  # Which of the two pages is open: the general one under Me, or one person's or one chat's (NotificationsOwnScreen.kt).
+  # The second is opened from a row of the general page's list and from a chat's menu (CSD-091, `notifications`).
+  page: {type: enum, values: [general, own]}
+  # Whose page it is. The device's rule decides which a chat is: with two in it the other person's, whose settings
+  # hold for their calls too; with more, the chat's, whoever writes (CIRISServer src/notifications.rs, `decide`).
+  subject: {type: enum, values: [person, room], lives_while: "page = own"}
 reads:
   # GET /v1/self/notifications at this device's own node (CIRISServer feat/notifications @ e4c218e24,
   # src/notifications.rs; FSD/NOTIFICATIONS.md section 2), owner only. Seen on a scratch node of that build.
@@ -328,8 +360,30 @@ reads:
       calls_ring: {type: bool, facet: data}
       # Somebody who calls again gets through (`dnd.repeat_calls`, on unless set).
       repeat: {type: bool, facet: data}
+      # Somebody, or some chat, has settings of their own (`people`, `rooms`; an entry that says nothing is none, and
+      # the device drops it): the list is drawn.
+      own_any: {type: bool, facet: data}
     where:
-      - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.by_hand and not settings.messages_sound and not settings.calls_ring and not settings.repeat)"
+      - "settings.kind = served or (not settings.shown and not settings.quiet and not settings.by_hand and not settings.messages_sound and not settings.calls_ring and not settings.repeat and not settings.own_any)"
+  # The same document, asked for one person's or one chat's page: what that entry of `people` or `rooms` holds, and
+  # what the general settings give where it holds nothing. Its three kinds are the read `settings`' three.
+  own:
+    via: {verb: GET, path: /v1/self/notifications}
+    of: [subject]
+    carries:
+      kind: {type: enum, values: [served, refused, not_served], keyed_on: reason_id}
+      # Notifications are off on this device (`on`): the page says why nothing comes of what is set here.
+      off_here: {type: bool, facet: data}
+      # Messages from here make a sound (the entry's `messages.mode`, else the general one): the sounds are listed.
+      messages_sound: {type: bool, facet: data}
+      # Calls from here ring: the rings are listed.
+      calls_ring: {type: bool, facet: data}
+      # Muted, and the mute has not run out by this device's clock (`mute`).
+      muted: {type: bool, facet: data}
+      # Gets through do not disturb in CIRIS (`always`; a person's only, the device refuses it on a chat).
+      always: {type: bool, facet: data}
+    where:
+      - "own.kind = served or (not own.off_here and not own.messages_sound and not own.calls_ring and not own.muted and not own.always)"
   # Not the device's settings and not a route: what the system of this phone lets the app show (platform/SystemNotices.kt).
   # An iPhone and Android 13 or later ask their owner once (`not_asked` until then); after a no, and on an older Android
   # with the switch off, only the system's own settings change it (`said_no`). A computer has nothing to ask (`allowed`).
@@ -354,10 +408,21 @@ writes:
     confirm: false
     in_flight: true
     observed_by: settings
+  # The same PUT from one person's or one chat's page: the document with that one entry replaced, or taken out where
+  # every row is "Like everything else". Its answers are `save`'s.
+  save_own:
+    via: {verb: PUT, path: /v1/self/notifications}
+    sends: []
+    row: null
+    confirm: false
+    in_flight: true
+    observed_by: own
 defs:
   served: "settings = ok and settings.kind = served"
   showing: "settings = ok and settings.kind = served and settings.shown"
   saving: "save = pending"
+  own_served: "page = own and own = ok and own.kind = served"
+  own_saving: "save_own = pending"
   # The phone itself shows nothing of CIRIS, while CIRIS is set to show.
   held_back: "settings = ok and settings.kind = served and settings.shown and system = ok and system.allows != allowed"
 ```
@@ -366,6 +431,7 @@ defs:
 flow: notifications
 kotlin:
   - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NotificationsScreen.kt
+  - client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/NotificationsOwnScreen.kt
 instances:
   - {id: page, primitive: CardShell, was: screen_notifications}
   - id: settings
@@ -393,16 +459,41 @@ instances:
   - {id: quiet_now, primitive: FieldRow, of: settings, present: "showing and (settings.quiet or settings.by_hand)"}
   # A closed phone is not woken (until step 2).
   - {id: closed, primitive: FieldRow, present: showing}
+  # People and chats with settings of their own: a row each, which opens that page.
+  - {id: own, primitive: ItemRow, of: settings, per: entry, present: "showing and settings.own_any", was: "row_notifications_own.$entry"}
   # What the last change came to.
   - {id: saving, primitive: FieldRow, present: "served and saving"}
   - {id: not_saved, primitive: FieldRow, present: "served and write_result = refused and not saving"}
   - {id: not_known, primitive: FieldRow, present: "served and write_result = not_known and not saving"}
+  # ── One person's or one chat's page ──
+  - {id: own_page, primitive: CardShell, was: screen_notifications_own}
+  - id: own_settings
+    primitive: StateBlock
+    of: own
+    states:
+      idle:             "own = idle"
+      loading:          "own = pending"
+      error:            "own = failed"
+      refused:          "own = ok and own.kind = refused"
+      not_on_this_node: "own = ok and own.kind = not_served"
+      populated:        "own = ok and own.kind = served"
+  - {id: own_title, primitive: FieldRow, present: "page = own"}
+  - {id: own_off_here, primitive: FieldRow, of: own, present: "own_served and own.off_here"}
+  # Each row's answer as the entry holds it, "Like everything else" among them.
+  - {id: own_messages, primitive: FieldRow, of: own, present: own_served}
+  - {id: own_message_sound, primitive: FieldRow, of: own, present: "own_served and own.messages_sound"}
+  - {id: own_calls, primitive: FieldRow, of: own, present: own_served}
+  - {id: own_ring, primitive: FieldRow, of: own, present: "own_served and own.calls_ring"}
+  - {id: own_muted, primitive: FieldRow, of: own, present: "own_served and own.muted"}
+  - {id: own_saving, primitive: FieldRow, present: "own_served and own_saving"}
+  - {id: own_not_saved, primitive: FieldRow, present: "own_served and write_result = refused and not own_saving"}
+  - {id: own_not_known, primitive: FieldRow, present: "own_served and write_result = not_known and not own_saving"}
 ```
 
 ```yaml csd:acts
 acts:
   # Not a press: the page asks when it opens.
-  - {id: load, present: "settings = idle", effect: [{ask: settings}, {ask: system}]}
+  - {id: load, present: "page = general and settings = idle", effect: [{ask: settings}, {ask: system}]}
   # Not a press either: the phone is asked again whenever the app is in front again, since the person may come back
   # from the system's settings.
   - {id: system_look, present: "system = ok or system = failed", effect: [{ask: system}]}
@@ -539,6 +630,114 @@ acts:
         on_ok: [{set: {write_result: none}}, {ask: settings}]
         on_refused: [{set: {write_result: refused}}, {ask: settings}]
         on_fail: [{set: {write_result: not_known}}, {ask: settings}]
+  # ── One person's or one chat's page ──
+  # A row of the general page's list opens the page of the person or the chat it names.
+  - {id: open_person, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings]}, {ask: own}], was: "btn_notifications_open_person.$entry"}
+  - {id: open_room, per: entry, present: "showing and settings.own_any and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings]}, {ask: own}], was: "btn_notifications_open_room.$entry"}
+  # Not a press of this page: a chat's menu opens it (CSD-091 `notifications`), for the other person of a chat of two
+  # and for a chat of more.
+  - {id: enter_person, present: "page = general and not saving", effect: [{set: {page: own, subject: person}}, {drop: [settings]}, {ask: own}]}
+  - {id: enter_room, present: "page = general and not saving", effect: [{set: {page: own, subject: room}}, {drop: [settings]}, {ask: own}]}
+  # Not a press of this page either: the shell's way back, to the general page where it was opened from its list.
+  - {id: own_back, present: "page = own and not own_saving", effect: [{set: {page: general}}, {drop: [own]}, {ask: settings}]}
+  - {id: own_retry, present: "page = own and own = failed", effect: [{ask: own}]}
+  # Every answer but the one that holds, "Like everything else" (`like`) among them: a press saves it.
+  - id: own_set_messages
+    per: mode
+    present: "own_served"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_set_message_sound
+    per: sound
+    present: "own_served and own.messages_sound"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_set_calls
+    per: mode
+    present: "own_served"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_set_ring
+    per: sound
+    present: "own_served and own.calls_ring"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  # Mute: for an hour, until tomorrow morning, until turned off; and taken off again.
+  - id: own_mute_hour
+    present: "own_served and not own.muted"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_mute_morning
+    present: "own_served and not own.muted"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_mute_on
+    present: "own_served and not own.muted"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_unmute
+    present: "own_served and own.muted"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  # A person only: gets through do not disturb in CIRIS. One switch, as the two it is.
+  - id: own_always_turn_on
+    present: "own_served and subject = person and not own.always"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
+  - id: own_always_turn_off
+    present: "own_served and subject = person and own.always"
+    enabled: "not own_saving"
+    reason: mobile.settings_saving
+    effect:
+      - issue: save_own
+        on_ok: [{set: {write_result: none}}, {ask: own}]
+        on_refused: [{set: {write_result: refused}}, {ask: own}]
+        on_fail: [{set: {write_result: not_known}}, {ask: own}]
 ```
 
 ## 3. Contracts (who)
@@ -597,6 +796,15 @@ to silent, no sound and the notice; with do not disturb in CIRIS, the same; with
 notifications off, nothing at all. The stream there was the one of `e4c218e24`,
 whose `message` is the same as today's.
 
+**One person's page between the same two apps** (the same day). From the chat's
+menu, Notifications opened the other person's page, every row "Like everything
+else". A sound of their own was held by the device under that person and nowhere
+else, and their next message made that sound and not the general one. The general
+page listed them by the name the contact has, and the row opened the same page.
+Muted, their message made no sound. With do not disturb in CIRIS on, their message
+was silent, and after "Always gets through" it made their sound. Set back to "Like
+everything else", nobody was left in the document and the list was gone.
+
 **Read from source or from tests here**: every `where:` of §2.1; the page itself,
 drawn and pressed against a stand-in for the device (`NotificationsPageDrawnTest`,
 `NotificationSettingsViewModelTest`, `NotificationSettingsTest`); the ring doing
@@ -605,7 +813,9 @@ the app then does (`IncomingAlertsTest`, `IncomingWatcherTest`); the desktop's s
 written once and whole to a recorder in place of the loudspeaker
 (`DesktopOnceSoundTest`); requests set to "Off" (`WaitingRequestsViewModelTest`);
 the line for what the phone allows against a stand-in for the phone, and Android's
-rule for which of the three it says (`NotificationsPageDrawnTest`).
+rule for which of the three it says (`NotificationsPageDrawnTest`); one person's and
+one chat's page, drawn and pressed against the same stand-in for the device
+(`NotificationsOwnPageDrawnTest`).
 
 **Not done.** A ring between two devices with the machine as the ear (a test must
 hear what the loudspeaker plays). Then:
@@ -614,7 +824,8 @@ hear what the loudspeaker plays). Then:
   shows nothing; the caller's screen is the same each time;
 * do not disturb in CIRIS: a first call is silent, a second within three minutes
   rings; a person set to silent stays silent on the second call;
-* a person's own sound in a chat of two and in a group that makes a sound;
+* a person's own ring on a call, and their own sound in a group that makes a sound
+  (in a chat of two it was heard, above); a chat of more than two, muted;
 * a message with the app in front: nothing in the open chat, the sound alone on
   another page (in tests here; a run cannot say which window a desk has in front);
   a muted chat; a request and an invitation on the candidate's stream, with `waiting`;
@@ -626,7 +837,7 @@ hear what the loudspeaker plays). Then:
 
 ## 6. Status and asks
 
-Building: the general page is drawn and modelled (§2.1), on a device that serves it; what comes in is told while CIRIS runs; five gaps say what is not built (CIRISClient#759). Open, each with who decides:
+Building: the general page, and the page of one person or one chat, are drawn and modelled (§2.1), on a device that serves them; what comes in is told while CIRIS runs; five gaps say what is not built (CIRISClient#759). Open, each with who decides:
 
 1. **Do "Start over" and "Erase everything" take the settings along?** They lie in
    the store both empty, so they should. Decides: CIRISServer, which tests it before
@@ -652,9 +863,9 @@ Building: the general page is drawn and modelled (§2.1), on a device that serve
    `pulse`, `soft`; for messages `default`, `chime`, `tick`, `soft`; `none` for
    vibration only. Made from numbers, so no file comes from anywhere else. Decides:
    the client lead; the owner hears them before they ship.
-5. **The two doors.** A row on a person's page (CSD-005) and in a chat's menu
-   (CSD-091), each a change to a gated card; not built (gap
-   `notifications-own-settings-not-built`).
+5. **The doors.** The line in a chat's menu (CSD-091) is built. A row on a person's
+   page on People (CSD-005) is not (gap `notifications-no-door-on-people`): a change
+   to a gated card whose model is the largest here. Decides: the client lead.
 6. **Where the row stands under Me.** After My devices, an entry of its own.
    Decided: the client lead, in CSD-149's map (§2.7, §2.11).
 
