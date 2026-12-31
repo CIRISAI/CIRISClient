@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "f46431ca31afaaeb630cf0ba426ff1b8ec7bab16",
+  "commit": "99154a2106e5df6c45839c64ca87973c6174d901",
   "date": "2026-12-28",
   "client_version": "0.8.2"
  },
@@ -99,21 +99,21 @@
   }
  ],
  "totals": {
-  "cards": 108,
+  "cards": 109,
   "stages": {
    "envisioned": 9,
-   "sketched": 19,
+   "sketched": 20,
    "building": 74,
    "testable": 6,
    "verified": 0,
    "shipped": 0
   },
   "model_checked": 88,
-  "model_draft": 20,
+  "model_draft": 21,
   "cases": 1962,
   "cases_tested": 1409,
-  "gaps": 234,
-  "cards_with_gaps": 84,
+  "gaps": 235,
+  "cards_with_gaps": 85,
   "flows_running": 10,
   "flows_agent": 3,
   "flows_draft": 35,
@@ -4777,6 +4777,34 @@
     "tested": 26
    },
    "gaps": [],
+   "flows": [],
+   "proof": {
+    "linux": null,
+    "windows": null,
+    "macos": null,
+    "android": null,
+    "ios": null
+   }
+  },
+  {
+   "id": "CSD-156",
+   "title": "Manager (the AI agents a person runs on servers of their own)",
+   "file": "FSD/CSD/CSD-156-manager.md",
+   "group": "unplaced",
+   "where": "no screen of its own yet",
+   "stage": "sketched",
+   "model": {
+    "kind": "draft"
+   },
+   "cases": null,
+   "gaps": [
+    {
+     "id": "manager-not-built",
+     "card": "the list of the agents a manager server runs, their log, a start, a stop and a restart for each, and the updates in progress and waiting (the draft's reads `agents`, `log` and `updates` and its three writes)",
+     "code": "no screen draws this card and the client makes no call for it (nothing under client/ names a /v1/manager path). The node's routes are a draft (CIRISManager#53), and a node can't name the feature yet (CIRISServer#1169). A node without the add-on answers a bare 404, which the draft's read `agents` carries as `not_served` and nothing here reads",
+     "issue": "CIRISClient#767"
+    }
+   ],
    "flows": [],
    "proof": {
     "linux": null,
