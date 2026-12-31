@@ -232,6 +232,7 @@ internal class Mdf(
         if (k == 0) return
         if (abs(k) >= partitions) { reset(); restart = "the delay moved past the filter's length"; return }
         epoch++
+        val learned = weight()
         if (k > 0) {
             for (m in 0 until partitions) {
                 if (m + k < partitions) { wRe[m + k].copyInto(wRe[m]); wIm[m + k].copyInto(wIm[m]) } else { wRe[m].fill(0.0); wIm[m].fill(0.0) }
@@ -260,6 +261,17 @@ internal class Mdf(
             held /= partitions
             if (power[k2] < held) power[k2] = held
         }
+        // A move that carried most of what was learned out of the filter leaves a new filter behind, and a new
+        // filter needs first steps again: the adapted step follows the echo estimate's own power, and a filter
+        // with next to no weights has next to none (after a stall the echo stayed for up to 50 seconds).
+        if (weight() < 0.5 * learned) { adapted = false; sumAdapt = 0.0 }
+    }
+
+    /** How much the filter holds: the sum of its weights' power. */
+    private fun weight(): Double {
+        var sum = 0.0
+        for (m in 0 until partitions) for (k in 0 until size) sum += wRe[m][k] * wRe[m][k] + wIm[m][k] * wIm[m][k]
+        return sum
     }
 
     /** [mic] and [far] are [n] samples; [outE] gets the echo-cancelled microphone, [outY] the echo estimate. */
