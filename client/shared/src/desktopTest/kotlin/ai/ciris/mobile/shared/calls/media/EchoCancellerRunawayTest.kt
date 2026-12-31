@@ -109,4 +109,19 @@ class EchoCancellerRunawayTest {
         }
         assertTrue(put <= given * 1.01, "the microphone gave $given, $put went out")
     }
+
+    /** A restart is a count in the ten-second line, never a line of its own: a headset call has several a minute. */
+    @Test fun restartsAreCountedInTheReport() {
+        val rnd = Random(5)
+        val lines = mutableListOf<String>()
+        val canceller = EchoCanceller().also { it.report = { l -> lines += l } }
+        // Two sounds that have nothing to do with each other: the search finds delays that are not there.
+        for (tick in 0 until 60 * 50) {
+            canceller.farEnd(ShortArray(frame) { (gaussian(rnd) * 3000).toInt().toShort() })
+            canceller.capture(ShortArray(frame) { (gaussian(rnd) * 1000).toInt().toShort() })
+        }
+        assertTrue(lines.all { it.startsWith("[echo] ") || it.startsWith("[noise] ") }, lines.joinToString("\n"))
+        assertTrue(lines.count { it.startsWith("[echo] ") } == 6, "one line in ten seconds")
+        assertTrue(lines.any { Regex("""restarts: .* \d+x""").containsMatchIn(it) }, lines.joinToString("\n"))
+    }
 }

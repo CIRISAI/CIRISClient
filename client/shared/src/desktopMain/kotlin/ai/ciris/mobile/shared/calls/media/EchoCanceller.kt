@@ -780,6 +780,8 @@ class EchoCanceller internal constructor(
 
     /** Whether the speaker played anything in the current report window. */
     private var reportFarCount = 0L
+    /** How often the filter started over in the current report window, by reason. */
+    private val restarts = linkedMapOf<String, Int>()
     /** Where each report goes; the log by default, a test passes its own. */
     internal var report: (String) -> Unit = { PlatformLogger.i("EchoCanceller", it) }
 
@@ -858,7 +860,7 @@ class EchoCanceller internal constructor(
                 slide += drift.applied * n
             }
             mdf.process(micBlock, farBlock, eBlock, yBlock)
-            mdf.takeRestart()?.let { report("[echo-restart] the filter started over: $it") }
+            mdf.takeRestart()?.let { restarts[it] = (restarts[it] ?: 0) + 1 }
             res.process(eBlock, yBlock, micBlock, mdf.leak, outBlock)
             for (i in 0 until n) {
                 val v = outBlock[i].roundToInt()
@@ -883,8 +885,9 @@ class EchoCanceller internal constructor(
      * the noise gain took off. A reduction near 0 dB with a floor above about
      * -60 dBFS means the noise is being sent.
      *
-     * Beside these, at once and not every ten seconds: `[echo-restart]`, when the
-     * filter threw away what it had learned, with the reason.
+     * `[echo]` ends with how often the filter threw away what it had learned in
+     * these ten seconds, by reason, when it did. On a headset the delay search
+     * finds delays that are not there, so a count of moves is ordinary there.
      */
     private fun reportWindow() {
         val far = farCount > reportFarCount
@@ -893,8 +896,10 @@ class EchoCanceller internal constructor(
         report(
             "[echo] speaker=${if (far) "playing" else "silent"} delay=${measuredDelayMs?.let { "${it}ms" } ?: "unmeasured"} " +
                 "leak=${"%.2f".format(mdf.leak)} reduction=${reduction?.let { "%.1fdB".format(it) } ?: "n/a"} " +
-                "drift=${"%.0f".format((drift?.applied ?: 0.0) * 1e6)}ppm",
+                "drift=${"%.0f".format((drift?.applied ?: 0.0) * 1e6)}ppm" +
+                if (restarts.isEmpty()) "" else restarts.entries.joinToString(", ", " restarts: ") { "${it.key} ${it.value}x" },
         )
+        restarts.clear()
         if (noise != null) {
             val measured = noise.report()
             report(
