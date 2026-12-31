@@ -1,6 +1,6 @@
 {
  "built": {
-  "commit": "8f98a9102ce194ed23c904c1996f416f40bf4ee7",
+  "commit": "aa728fba1a9246d07dd3e1ad6751ed0ffe47d28a",
   "date": "2026-12-30",
   "client_version": "0.8.2"
  },
@@ -4829,8 +4829,8 @@
     },
     {
      "id": "notifications-iphone-not-woken",
-     "card": "an iPhone is woken while CIRIS is closed: Apple's service gives the app a device token, and the alert it brings says \"Something new in CIRIS\"",
-     "code": "the iPhone has no push source (platform/PushSource.ios.kt), so no switch is drawn and the page says that a closed phone is not told, and that on an iPhone CIRIS has to be open on the screen",
+     "card": "an iPhone is woken while CIRIS is closed: Apple's service gives the app a device token, and the alert it brings says \"Something new in CIRIS\" in the phone's language",
+     "code": "the shared half is built (platform/PushSource.ios.kt: the token as hex, the sandbox read from the profile, asked only after the switch is on). The app's shell does not have its half: no delegate passes Apple's answer on (`IosPush.shellForwards` is called nowhere), the app has no push entitlement, and it carries no `push_wake_title` and `push_wake_body` for the alert. So no switch is drawn, and the page says that a closed phone is not told and that on an iPhone CIRIS has to be open on the screen",
      "issue": "CIRISClient#759"
     },
     {
