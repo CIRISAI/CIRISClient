@@ -30,6 +30,7 @@ Falsifiable:
 * **A manager that can't be reached is never an empty list**, and neither is one that ended the sign-in. Each says which.
 * **An agent that runs in several places is several rows**, each with its server and its instance, and a press acts on
   that one only.
+* **Restart and Stop ask first**, naming the agent and its server. Nothing is sent before the person confirms.
 * **No setting's value and no token is on this page.**
 
 ## 2. Surface (what)
@@ -112,9 +113,12 @@ observed. Everything else is read from source. Nothing was tried against a real 
 * **Two reads when the page opens**, and on Refresh: the agents, and the updates. The log is read when it is asked for.
 * **One row stands for each** (`CSD5.md` §6, item 3). A closed row draws the name and the state. An opened row adds what
   the agent is doing, the log, and the buttons.
-* **Start is offered on an agent that does not run, Stop and Restart on one that does.** Each is one step: none of them
-  signs a row, and each has its way back (a stopped agent is started again), so the law puts no sheet in front (L6).
-  Stop is reached by choosing to go to this page, so it is `reach: navigated`. §6, 2 asks whether that is right for Restart.
+* **Start is offered on an agent that does not run, Stop and Restart on one that does.** Start takes one step.
+* **Stop and Restart ask first** (the owner, 2026-12-31). An answer the agent is giving when it is stopped is lost, and
+  starting it again does not bring it back: each is `way_back: none`, which L6 confirms, a stop too, wherever it is drawn.
+  Each sheet has three facts: *which agent* (its name, server and instance), *what is lost* (an answer it is giving now)
+  and *what comes after* (Stop: it stays off until somebody starts it; Restart: it is away until it is up again). A sheet
+  goes when the agent is read as no longer running.
 * **After any press the list is read again**, also after one with no answer.
 
 ```yaml csd:code_gaps
@@ -173,8 +177,9 @@ reads:
 writes:
   # POST /v1/manager/agents/{agent_id}/start | stop | restart with the row's server and instance. Each puts no row down.
   start:   {sends: [], row: null, confirm: false, in_flight: true, observed_by: agents}
-  stop:    {sends: [], row: null, reach: navigated, confirm: false, in_flight: true, observed_by: agents}
-  restart: {sends: [], row: null, confirm: false, in_flight: true, observed_by: agents}
+  # Stop and Restart end an answer the agent is giving, and nothing brings that answer back.
+  stop:    {sends: [], row: null, reach: navigated, way_back: none, confirm: true, in_flight: true, observed_by: agents}
+  restart: {sends: [], row: null, way_back: none, confirm: true, in_flight: true, observed_by: agents}
 defs:
   listed:   "agents = ok and agents.kind = listed"
   has_rows: "agents = ok and agents.kind = listed and agents.rows"
@@ -222,6 +227,24 @@ instances:
   - {id: acting, primitive: FieldRow, per: agent, present: "open_row and acting"}
   - {id: not_done, primitive: FieldRow, per: agent, present: "open_row and write_result = refused"}
   - {id: not_known, primitive: FieldRow, per: agent, present: "open_row and write_result = not_known"}
+  - id: stop_agent
+    primitive: ConfirmSheet
+    while: "open_row and agents.running"
+    shows: []
+    confirm:
+      - issue: stop
+        on_ok:      [{set: {write_result: none}}, {ask: agents}]
+        on_refused: [{set: {write_result: refused}}, {ask: agents}]
+        on_fail:    [{set: {write_result: not_known}}, {ask: agents}]
+  - id: restart_agent
+    primitive: ConfirmSheet
+    while: "open_row and agents.running"
+    shows: []
+    confirm:
+      - issue: restart
+        on_ok:      [{set: {write_result: none}}, {ask: agents}]
+        on_refused: [{set: {write_result: refused}}, {ask: agents}]
+        on_fail:    [{set: {write_result: not_known}}, {ask: agents}]
 ```
 
 ```yaml csd5-draft:acts
@@ -246,21 +269,13 @@ acts:
     present: "open_row and agents.running"
     enabled: "not acting"
     reason: mobile.state_loading
-    effect:
-      - issue: stop
-        on_ok:      [{set: {write_result: none}}, {ask: agents}]
-        on_refused: [{set: {write_result: refused}}, {ask: agents}]
-        on_fail:    [{set: {write_result: not_known}}, {ask: agents}]
+    effect: [{open: stop_agent}]
   - id: restart
     per: agent
     present: "open_row and agents.running"
     enabled: "not acting"
     reason: mobile.state_loading
-    effect:
-      - issue: restart
-        on_ok:      [{set: {write_result: none}}, {ask: agents}]
-        on_refused: [{set: {write_result: refused}}, {ask: agents}]
-        on_fail:    [{set: {write_result: not_known}}, {ask: agents}]
+    effect: [{open: restart_agent}]
 ```
 
 ### 2.2 What this page leaves out
@@ -296,7 +311,8 @@ Every tag is `proposed:`, derived from §2.1 (flow `manager`).
 1. More › this device › Manager, drawn only where the node names the feature.
 2. The page reads the agents and the updates.
 3. The owner opens an agent's row: what it is doing, its log, and its buttons.
-4. They press Restart. The page says so while it is out, then reads the list again.
+4. They press Restart. A sheet names the agent and its server and says what is lost. They confirm. The page says so while
+   it is out, then reads the list again.
 
 On a node without the add-on the entry is absent. Reached all the same:
 
@@ -318,6 +334,7 @@ Not drivable: no screen. A stand-in manager server is enough for all of it, so n
 | the manager server down | `unknown`, never an empty list |
 | no agents | `empty` |
 | one agent on two servers | two rows; a press names its server and instance |
+| Stop or Restart, then Cancel | nothing sent; the agent as it was |
 | stop, and the manager refuses | the state as it was, and the reason |
 | stop, and no answer | the list read again, and "may not have been done" |
 
@@ -326,8 +343,7 @@ Not drivable: no screen. A stand-in manager server is enough for all of it, so n
 Sketched, with a CSD5 draft (§2.1).
 
 1. **Placement**, and the person's word for the page (the client lead).
-2. **Whether Restart, and Stop of an agent other people talk to, should ask first** (CIRISConstitution, with the owner).
-   The law reads each as one step. An answer an agent was giving when it is restarted is lost.
+2. **Restart and Stop ask first**: answered by the owner, 2026-12-31 (§2.1).
 3. **How the owner signs in to the manager from here** (the owner). Today the command-line tool does it. The owner has
    ruled that the manager will accept their CIRIS identity; how is not designed, and this page then needs no sign-in of
    its own.
