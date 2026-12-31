@@ -73,14 +73,18 @@ publisher's Firebase settings are there (`androidApp/google-services.json`, whic
 is never committed); without them the app asks Google nothing and the page says
 that a closed CIRIS tells nothing.
 
-**Of the iPhone's half, the shared part is built** (`platform/PushSource.ios.kt`,
+**The iPhone's half is built** (`platform/PushSource.ios.kt`,
 `notifications/ApnsAddress.kt`): Apple is asked only after the switch is on, the
 token goes to the device as hex, and whether Apple's sandbox takes it is read from
-the profile the app was signed with, not from how it was compiled. The shell's part
-is not built (a gap): the delegate that passes Apple's answer on, the push
-entitlement, and the two sentences of the alert, which Apple shows by itself and
-so must lie in the app in every language (`push_wake_title`, `push_wake_body`). The
-open standard's half is not built (a gap).
+the profile the app was signed with, not from how it was compiled. The app's shell
+has its part (`client/iosApp/iosApp/PushDelegate.swift`): the delegate that passes
+Apple's answer on, the push entitlement, and the two sentences of the alert, which
+Apple shows by itself and so lie in the app in every language (`push_wake_title`,
+`push_wake_body`; `client/tools/gen_ios_push.py` makes them from the locale bundles
+and its `--check` fails when one is missing or stale). While CIRIS is in front, a wake
+shows nothing on an iPhone either. The store app is built from CIRISAgent's own Xcode
+project and needs the same part there (CIRISAgent#1495). No iPhone has been woken yet.
+The open standard's half is not built (a gap).
 
 ## 2. Surface (what)
 
@@ -352,13 +356,6 @@ the gaps below, each followed by CIRISClient#759.
   issue: 'CIRISClient#759'
   where: client/shared/src/commonMain/kotlin/**/*.kt
   open_until: 'btn_notifications_vibrate'
-- id: notifications-iphone-not-woken
-  card: 'an iPhone is woken while CIRIS is closed: Apple''s service gives the app a device token, and the alert it brings says "Something new in CIRIS" in the phone''s language'
-  code: 'the shared half is built (platform/PushSource.ios.kt: the token as hex, the sandbox read from the profile, asked only after the switch is on). The app''s shell does not have its half: no delegate passes Apple''s answer on (`IosPush.shellForwards` is called nowhere), the app has no push entitlement, and it carries no `push_wake_title` and `push_wake_body` for the alert. So no switch is drawn, and the page says that a closed phone is not told and that on an iPhone CIRIS has to be open on the screen'
-  issue: 'CIRISClient#759'
-  where: client/iosApp/iosApp/*.swift
-  open_until: 'didRegisterForRemoteNotificationsWithDeviceToken'
-  blocked_on: 'the push capability on the app id and a new profile, which are the owner''s; CIRISAgent#1495 for the store app''s project'
 - id: notifications-open-standard-not-woken
   card: 'a phone without Apple''s or Google''s service is woken through the open standard (Web Push, RFC 8030 and 8291; on Android a UnifiedPush distributor): the address is an https endpoint with the two keys the wake is sealed to'
   code: 'the address type carries them (`PushAddress.p256dh`, `auth`) and the device takes `platform: web`; no platform gives such an address, and the app does not ask who wakes phones and with which key a subscription is made (GET /v1/self/notifications/push/gateways)'

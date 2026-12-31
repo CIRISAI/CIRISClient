@@ -414,6 +414,11 @@ jobs:
       - name: The glyph table is the design's path data, and it is current
         run: python3 client/tools/gen_glyphs.py --check
 
+      - name: The iPhone's wake has its words in every language, and its place in the app
+        run: |
+          python3 client/tools/gen_ios_push.py --self-test
+          python3 client/tools/gen_ios_push.py --check
+
       - name: Every CSD validates against the pinned registry
         # packaging/check_csd_v3.py existed but nothing ran it: there was no
         # registry in the tree to run it against. Now there is.

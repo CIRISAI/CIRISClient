@@ -71,6 +71,8 @@ python3 client/tools/check_test_page_thread.py
 python3 client/tools/check_colour_literals.py
 python3 client/tools/gen_dimension_table.py --check
 python3 client/tools/gen_glyphs.py --check
+python3 client/tools/gen_ios_push.py --self-test
+python3 client/tools/gen_ios_push.py --check
 for f in FSD/CSD/CSD-*.md; do
     python3 packaging/check_csd_v3.py "$f" --registry client/ceg/namespace_registry.json
 done
