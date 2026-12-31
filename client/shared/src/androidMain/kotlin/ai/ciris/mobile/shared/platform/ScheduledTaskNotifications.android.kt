@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.platform
 
+import ai.ciris.mobile.shared.notifications.SystemIncomingNotice
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -42,6 +43,9 @@ actual object ScheduledTaskNotifications {
 
     private var applicationContext: Context? = null
     private val taskIdToNotificationId = mutableMapOf<String, Int>()
+
+    /** The number of the one notice of what came in: the same in every run of the app, so that one takes back what another showed. */
+    private const val SOMETHING_NEW_ID = 999
     private var nextNotificationId = 1000
 
     /**
@@ -241,7 +245,8 @@ actual object ScheduledTaskNotifications {
         WorkManager.getInstance(context).cancelUniqueWork("ciris_notify_$taskId")
 
         // Cancel displayed notification
-        taskIdToNotificationId[taskId]?.let { notificationId ->
+        val shown = if (taskId == SystemIncomingNotice.ID) SOMETHING_NEW_ID else taskIdToNotificationId[taskId]
+        shown?.let { notificationId ->
             NotificationManagerCompat.from(context).cancel(notificationId)
             taskIdToNotificationId.remove(taskId)
         }
@@ -518,6 +523,7 @@ actual object ScheduledTaskNotifications {
     }
 
     private fun getOrCreateNotificationId(taskId: String): Int {
+        if (taskId == SystemIncomingNotice.ID) return SOMETHING_NEW_ID
         return taskIdToNotificationId.getOrPut(taskId) { nextNotificationId++ }
     }
 }

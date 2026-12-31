@@ -1673,7 +1673,7 @@
     "setup_private_lead": "Wer Sie finden kann und wo Sie sind.",
     "setup_private_question": "Wer kann Sie finden?",
     "setup_private_place": "Wo sind Sie?",
-    "setup_private_place_detail": "Für Wetter, Wegbeschreibungen und lokale Communities. Der Ort bleibt auf diesem Gerät, bis Sie etwas nutzen, das ihn braucht.",
+    "setup_private_place_detail": "Für Wetter, Wegbeschreibungen und lokale Communities. Ihr KI-Assistent erfährt diesen Ort, daher sieht Ihr KI-Anbieter ihn zusammen mit Ihren Fragen. Andere Dienste bekommen ihn nur, wenn Sie etwas nutzen, das ihn braucht.",
     "setup_private_place_detail_here": "Für lokale Communities, die demnächst kommen. Was Sie eingeben, bleibt auf diesem Gerät und wird nirgendwohin gesendet.",
     "setup_private_place_pick": "Wählen Sie Ihre Stadt aus der Liste.",
     "setup_private_place_picked": "Ihr Ort: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Dieses Gerät hat diese Einstellung nicht angenommen.",
     "not_a_push_address": "Auf diesem Weg ist dieses Gerät nicht zu erreichen.",
     "store_unavailable": "Die Benachrichtigungseinstellungen können gerade nicht gelesen oder gespeichert werden. Versuchen Sie es erneut."
+  },
+  "this_device": {
+    "no_hardware_store": "Die Schlüssel dieses Geräts liegen hier in Software, nicht unter seinem Sicherheitschip. Deshalb wurde kein Schlüssel erstellt.",
+    "not_asked": "Kein Schlüssel dieses Geräts wartet auf Ihre Unterschrift. Starten Sie erneut.",
+    "not_what_was_asked": "Was unterschrieben wurde, betrifft nicht den Schlüssel dieses Geräts. Deshalb wurde nichts hinzugefügt."
   }
 }

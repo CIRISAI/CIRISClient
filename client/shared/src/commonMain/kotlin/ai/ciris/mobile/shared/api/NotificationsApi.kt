@@ -4,6 +4,7 @@ import ai.ciris.mobile.shared.models.notifications.NotificationSettings
 import ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer
 import ai.ciris.mobile.shared.models.notifications.PushAddress
 import ai.ciris.mobile.shared.models.notifications.PushStanding
+import ai.ciris.mobile.shared.notifications.WakeSound
 
 /**
  * What the notifications page asks a device (CSD-155). An interface of its own, like [ContactRequestsApi], so the view
@@ -28,8 +29,8 @@ interface NotificationsApi {
 
 /** [NotificationsApi] over the real client, with the client's session. */
 class ClientNotificationsApi(private val client: CIRISApiClient) : NotificationsApi {
-    override suspend fun read(nodeUrl: String) = client.getNotificationSettings(nodeUrl)
-    override suspend fun write(nodeUrl: String, settings: NotificationSettings) = client.putNotificationSettings(settings, nodeUrl)
+    override suspend fun read(nodeUrl: String) = client.getNotificationSettings(nodeUrl).also { WakeSound.keep(it.settings) }
+    override suspend fun write(nodeUrl: String, settings: NotificationSettings) = client.putNotificationSettings(settings, nodeUrl).also { WakeSound.keep(it.settings) }
     override suspend fun push(nodeUrl: String) = client.getPushStanding(nodeUrl)
     override suspend fun handOver(nodeUrl: String, address: PushAddress) = client.putPushAddress(address, nodeUrl)
     override suspend fun forget(nodeUrl: String) = client.deletePushAddress(nodeUrl)

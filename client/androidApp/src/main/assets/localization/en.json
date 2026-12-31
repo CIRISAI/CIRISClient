@@ -5611,7 +5611,7 @@
     "setup_private_lead": "Who can find you, and where you are.",
     "setup_private_question": "Who can find you?",
     "setup_private_place": "Where are you?",
-    "setup_private_place_detail": "For weather, directions and local communities. It stays on this device until you use something that needs it.",
+    "setup_private_place_detail": "For weather, directions and local communities. Your AI assistant is told this place, so your AI provider sees it with your questions. Other services get it only when you use something that needs it.",
     "setup_private_place_detail_here": "For local communities, which are coming soon. What you type stays on this device and isn't sent anywhere.",
     "setup_private_place_pick": "Pick your city from the list.",
     "setup_private_place_picked": "Your place: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "This device didn't take that setting.",
     "not_a_push_address": "That isn't a way to reach this device.",
     "store_unavailable": "The notification settings can't be read or saved right now. Try again."
+  },
+  "this_device": {
+    "no_hardware_store": "This device's keys are kept in software here, not under its security chip, so no key was made.",
+    "not_asked": "No key of this device is waiting for your signature. Start again.",
+    "not_what_was_asked": "What was signed isn't about this device's key, so nothing was added."
   }
 }

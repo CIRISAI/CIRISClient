@@ -1452,7 +1452,7 @@
     "setup_private_lead": "Ta ni ó lè rí ọ, àti ibi tí o wà.",
     "setup_private_question": "Ta ni ó lè rí ọ?",
     "setup_private_place": "Níbo ni o wà?",
-    "setup_private_place_detail": "Fún ojú ọjọ́, ìtọ́sọ́nà ọ̀nà àti àwọn àgbègbè ìbílẹ̀. Ibi náà máa wà lórí ẹ̀rọ yìí títí o ó fi lo ohun kan tó nílò rẹ̀.",
+    "setup_private_place_detail": "Fún ojú ọjọ́, ìtọ́sọ́nà ọ̀nà àti àwọn àgbègbè ìbílẹ̀. A máa ń sọ ibi yìí fún olùrànlọ́wọ́ AI rẹ, nítorí náà olùpèsè AI rẹ máa ń rí i pẹ̀lú àwọn ìbéèrè rẹ. Àwọn iṣẹ́ mìíràn máa ń rí i gbà nìkan nígbà tí o bá lo ohun kan tó nílò rẹ̀.",
     "setup_private_place_detail_here": "Fún àwọn àgbègbè ìbílẹ̀ tó ń bọ̀ láìpẹ́. Ohun tí o bá tẹ̀ máa wà lórí ẹ̀rọ yìí, a kò sì ní fi ránṣẹ́ síbikíbi.",
     "setup_private_place_pick": "Yan ìlú rẹ nínú àkójọ náà.",
     "setup_private_place_picked": "Ibi tí o wà: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Ẹ̀rọ yìí kò gba ètò yẹn.",
     "not_a_push_address": "Ìyẹn kì í ṣe ọ̀nà láti dé ẹ̀rọ yìí.",
     "store_unavailable": "A kò lè ka tàbí tọ́jú àwọn ètò ìfitónilétí ní báyìí. Gbìyànjú lẹ́ẹ̀kan sí i."
+  },
+  "this_device": {
+    "no_hardware_store": "Inú sọ́fítíwíà ni a ń tọ́jú àwọn kọ́kọ́rọ́ ẹ̀rọ yìí sí níbí, kì í ṣe lábẹ́ chip ààbò rẹ̀, nítorí náà a kò ṣe kọ́kọ́rọ́ kankan.",
+    "not_asked": "Kò sí kọ́kọ́rọ́ ẹ̀rọ yìí tó ń dúró de ìbuwọ́lù rẹ. Bẹ̀rẹ̀ lẹ́ẹ̀kan sí i.",
+    "not_what_was_asked": "Ohun tí a buwọ́ lù kì í ṣe nípa kọ́kọ́rọ́ ẹ̀rọ yìí, nítorí náà a kò fi ohunkóhun kún un."
   }
 }

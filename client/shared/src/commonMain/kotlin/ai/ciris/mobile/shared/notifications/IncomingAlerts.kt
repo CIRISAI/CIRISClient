@@ -56,7 +56,6 @@ class IncomingAlerts(
     private val nowMs: () -> Long,
 ) {
     private var lastSoundMs = Long.MIN_VALUE
-    private var noticed = false
 
     fun on(event: IncomingEvent) {
         val tell = event.tell
@@ -72,16 +71,13 @@ class IncomingAlerts(
             runCatching { sound.play(named) }.onFailure { PlatformLogger.w(TAG, "[incoming] sound failed: ${it::class.simpleName}") }
         }
         if (front || event is IncomingEvent.Request) return
-        noticed = true
         val where = if (event is IncomingEvent.Message) IncomingNotice.Where.CHATS else IncomingNotice.Where.PEOPLE
         PlatformLogger.i(TAG, "[incoming] system notice")
         runCatching { notice.show(where) }.onFailure { PlatformLogger.w(TAG, "[incoming] notice failed: ${it::class.simpleName}") }
     }
 
-    /** The app is in front again. */
+    /** The app is in front again. A notice may be there that this run of the app did not show: a wake's. */
     fun cameToFront() {
-        if (!noticed) return
-        noticed = false
         runCatching { notice.takeBack() }
     }
 

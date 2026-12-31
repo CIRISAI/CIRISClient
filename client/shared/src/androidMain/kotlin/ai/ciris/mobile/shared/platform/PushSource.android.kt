@@ -2,10 +2,14 @@ package ai.ciris.mobile.shared.platform
 
 import ai.ciris.mobile.shared.localization.LocalizationHelper
 import ai.ciris.mobile.shared.localization.LocalizationManager
+import ai.ciris.mobile.shared.localization.LocalizationResourceLoader
 import ai.ciris.mobile.shared.localization.createLocalizationResourceLoader
 import ai.ciris.mobile.shared.models.notifications.PushAddress
 import ai.ciris.mobile.shared.notifications.SystemIncomingNotice
 import ai.ciris.mobile.shared.notifications.WakeNotice
+import ai.ciris.mobile.shared.notifications.WakeSound
+import ai.ciris.mobile.shared.notifications.platformOnceSound
+import ai.ciris.mobile.shared.sounds.Sounds
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -78,21 +82,36 @@ class CirisPushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) = AndroidPush.newToken(token)
 
     override fun onMessageReceived(message: RemoteMessage) {
-        val inFront = AppVisibility.state.value.visible
+        val inFront = AppVisibility.isOnScreen()
         if (!WakeNotice.shows(message.data, inFront)) {
             PlatformLogger.i(TAG, "[push] a message that shows nothing (wake=${WakeNotice.isWake(message.data)}, in front=$inFront)")
             return
         }
-        // Woken with no screen of the app alive: the words are loaded here, in the person's language.
-        if (ScheduledTaskNotifications.appContext() == null) ScheduledTaskNotifications.initialize(applicationContext)
+        // Woken with no screen of the app alive: the words are loaded here, in the person's language, and before the
+        // channels are made, which take their names from them.
         val text = somethingNew()
+        if (ScheduledTaskNotifications.appContext() == null) ScheduledTaskNotifications.initialize(applicationContext)
         PlatformLogger.i(TAG, "[push] woken: the notice is shown")
         SystemIncomingNotice { "CIRIS" to text }.show(ai.ciris.mobile.shared.notifications.IncomingNotice.Where.CHATS)
+        sound()
+    }
+
+    /** The notice itself is silent. Google lets a woken app run until this returns, so the sound is waited for. */
+    private fun sound() {
+        val nowMs = System.currentTimeMillis()
+        val name = runCatching { runBlocking { WakeSound.now(nowMs, java.util.TimeZone.getDefault().getOffset(nowMs) / 60_000) } }.getOrNull()
+        val sound = name?.let { Sounds.message(it) }
+        PlatformLogger.i(TAG, "[push] sound ${sound?.name ?: "none"}")
+        if (sound == null || !ScheduledTaskNotifications.hasNotificationPermission()) return
+        platformOnceSound().play(sound)
+        Thread.sleep(sound.lengthMs + 500L)
     }
 
     private fun somethingNew(): String {
         val key = "mobile.notifications_something_new"
         if (LocalizationHelper.getManager() == null) {
+            // The main screen does this for the rest of the app, and a wake opens no screen.
+            LocalizationResourceLoader.init(applicationContext)
             runCatching {
                 runBlocking {
                     val manager = LocalizationManager(CoroutineScope(SupervisorJob() + Dispatchers.Default), createSecureStorage(), createLocalizationResourceLoader())

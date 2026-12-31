@@ -1608,7 +1608,7 @@
     "setup_private_lead": "Siapa yang dapat menemukan Anda, dan di mana Anda berada.",
     "setup_private_question": "Siapa yang dapat menemukan Anda?",
     "setup_private_place": "Di mana Anda berada?",
-    "setup_private_place_detail": "Untuk cuaca, petunjuk arah, dan komunitas lokal. Tempat ini tetap di perangkat ini sampai Anda menggunakan sesuatu yang membutuhkannya.",
+    "setup_private_place_detail": "Untuk cuaca, petunjuk arah, dan komunitas lokal. Asisten AI Anda diberi tahu tempat ini, sehingga penyedia AI Anda melihatnya bersama pertanyaan Anda. Layanan lain hanya menerimanya saat Anda menggunakan sesuatu yang membutuhkannya.",
     "setup_private_place_detail_here": "Untuk komunitas lokal, yang segera hadir. Yang Anda ketik tetap di perangkat ini dan tidak dikirim ke mana pun.",
     "setup_private_place_pick": "Pilih kota Anda dari daftar.",
     "setup_private_place_picked": "Tempat Anda: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Perangkat ini tidak menerima pengaturan itu.",
     "not_a_push_address": "Itu bukan cara untuk menjangkau perangkat ini.",
     "store_unavailable": "Pengaturan notifikasi tidak dapat dibaca atau disimpan saat ini. Coba lagi."
+  },
+  "this_device": {
+    "no_hardware_store": "Kunci perangkat ini disimpan di sini dalam perangkat lunak, bukan di bawah chip keamanannya, jadi tidak ada kunci yang dibuat.",
+    "not_asked": "Tidak ada kunci perangkat ini yang menunggu tanda tangan Anda. Mulai lagi.",
+    "not_what_was_asked": "Yang ditandatangani bukan tentang kunci perangkat ini, jadi tidak ada yang ditambahkan."
   }
 }

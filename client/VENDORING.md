@@ -21,7 +21,7 @@ upstream's last merged state** — the branch point the next pull starts from:
 
 | Upstream | Last merged state | Input commit | Pulled |
 |---|---|---|---|
-| `CIRISAI/CIRISServer` | `v0.7.12` (`e7cc64518b100871757f4f15d82a911fa0c806c7`) | `v0.7.12` (tag object e3c1ce68: edge v47.11.0, persist v63.9.0, verify v27.4.0; the store is changed at the first open, V318 to V320, and 0.7.10 does not open it after that. For this client, read by feature or by member and never by the version, beside what v0.7.10 brought: `self:notifications` in `features` of `GET /v1/federation/conformance` (`GET` and `PUT /v1/self/notifications`, `GET /v1/self/notifications/events`, `/v1/self/notifications/push`); `contacts:requests_paged` (a page and a number of contact requests and invitations); a group nobody moderates is read only (`community.locked`); wrong passwords have to wait (`auth.login.too_many_tries`)) | 2026-12-31 |
+| `CIRISAI/CIRISServer` | `v0.7.13` (`d803fef82aa9a973525d7b13eee59359df889452`) | `v0.7.13` (tag object b186825a: edge v47.11.1, persist v63.10.1, verify v27.4.1; corrections, and two routes for the operator's `identity add-device`, no new screen. Since v0.7.11 the store is changed at the first open, V318 to V320, and 0.7.10 does not open it after that. For this client, read by feature or by member and never by the version, beside what v0.7.10 brought: `self:notifications` in `features` of `GET /v1/federation/conformance` (`GET` and `PUT /v1/self/notifications`, `GET /v1/self/notifications/events`, `/v1/self/notifications/push`); `contacts:requests_paged` (a page and a number of contact requests and invitations); a group nobody moderates is read only (`community.locked`); wrong passwords have to wait (`auth.login.too_many_tries`)) | 2026-12-31 |
 | `CIRISAI/CIRISAgent` | `v2.9.36-stable` (`c211a9ff330ab5821002a159c13741cdd74609bb`) | `merge/agent-v2.9.36` | 2026-08-24 |
 
 The §2 exclusion set (extended: `.ciris_keys/`, `__pycache__/`, `*.pyc`,
@@ -40,7 +40,7 @@ source is the pair a bisect wants:
 The tree's current recorded state — sha256-of-sha256s over every git-tracked
 file under `client/` except this one:
 
-**state digest:** `8fbb4e59871b0a1e1f6f9ff047e0970604ae6af4be86cdc4bc4efebd7e80147e`
+**state digest:** `c81c5bec2096eb928a56b3b49916e44d3c915e0b33b5cae8ba63b8598fbdbf53`
 
 `packaging/check_vendoring.py` asserts it on every push, and refuses any
 tracked file matching a §2 never-vendor class. **Any commit that touches

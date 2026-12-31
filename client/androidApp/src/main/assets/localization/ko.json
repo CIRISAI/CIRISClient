@@ -1819,7 +1819,7 @@
     "setup_private_lead": "누가 사용자를 찾을 수 있는지, 그리고 사용자가 어디에 있는지입니다.",
     "setup_private_question": "누가 사용자를 찾을 수 있나요?",
     "setup_private_place": "어디에 계신가요?",
-    "setup_private_place_detail": "날씨, 길 안내, 지역 커뮤니티를 위한 것입니다. 이 장소가 필요한 기능을 사용할 때까지 이 기기에만 남아 있습니다.",
+    "setup_private_place_detail": "날씨, 길 안내, 지역 커뮤니티를 위한 것입니다. 이 장소는 AI 어시스턴트에게 전달되므로 AI 제공업체가 질문과 함께 볼 수 있습니다. 다른 서비스는 이 장소가 필요한 기능을 사용할 때만 받습니다.",
     "setup_private_place_detail_here": "곧 출시될 지역 커뮤니티를 위한 것입니다. 입력한 내용은 이 기기에 남아 있으며 어디로도 전송되지 않습니다.",
     "setup_private_place_pick": "목록에서 도시를 선택하세요.",
     "setup_private_place_picked": "내 장소: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "이 기기가 그 설정을 받아들이지 않았습니다.",
     "not_a_push_address": "그것은 이 기기에 연락할 수 있는 방법이 아닙니다.",
     "store_unavailable": "지금은 알림 설정을 읽거나 저장할 수 없습니다. 다시 시도하세요."
+  },
+  "this_device": {
+    "no_hardware_store": "이 기기의 키는 여기에서 보안 칩이 아니라 소프트웨어에 보관되므로 키를 만들지 않았습니다.",
+    "not_asked": "서명을 기다리는 이 기기의 키가 없습니다. 다시 시작하세요.",
+    "not_what_was_asked": "서명된 내용이 이 기기의 키에 관한 것이 아니어서 아무것도 추가되지 않았습니다."
   }
 }

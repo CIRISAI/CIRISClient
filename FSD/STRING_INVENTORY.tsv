@@ -7619,6 +7619,9 @@ system_data.ownership_end_failed	server	client,server	literal	-	-	-	-
 system_data.ownership_not_ended	server	client,server	literal	-	-	-	-
 task_id	client	client	literal	-	-	-	-
 telemetry_online	client	client	literal	-	413	differs:4	-
+this_device.no_hardware_store	server	server	-	-	-	-	-
+this_device.not_asked	server	server	-	-	-	-	-
+this_device.not_what_was_asked	server	server	-	-	-	-	-
 title	client	client	literal	-	-	-	-
 traces.delegated_session	server	server	-	-	-	-	-
 traces.not_held	server	server	-	-	-	-	-

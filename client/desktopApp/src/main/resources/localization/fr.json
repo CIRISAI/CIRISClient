@@ -1569,7 +1569,7 @@
     "setup_private_lead": "Qui peut vous trouver, et où vous êtes.",
     "setup_private_question": "Qui peut vous trouver ?",
     "setup_private_place": "Où êtes-vous ?",
-    "setup_private_place_detail": "Pour la météo, les itinéraires et les communautés locales. Le lieu reste sur cet appareil jusqu'à ce que vous utilisiez quelque chose qui en a besoin.",
+    "setup_private_place_detail": "Pour la météo, les itinéraires et les communautés locales. Votre assistant IA connaît ce lieu, donc votre fournisseur d'IA le voit avec vos questions. Les autres services ne le reçoivent que lorsque vous utilisez quelque chose qui en a besoin.",
     "setup_private_place_detail_here": "Pour les communautés locales, qui arrivent bientôt. Ce que vous saisissez reste sur cet appareil et n'est envoyé nulle part.",
     "setup_private_place_pick": "Choisissez votre ville dans la liste.",
     "setup_private_place_picked": "Votre lieu : {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Cet appareil n'a pas accepté ce réglage.",
     "not_a_push_address": "Ce n'est pas un moyen de joindre cet appareil.",
     "store_unavailable": "Les réglages de notification ne peuvent pas être lus ni enregistrés pour le moment. Réessayez."
+  },
+  "this_device": {
+    "no_hardware_store": "Les clés de cet appareil sont conservées ici dans le logiciel, et non sous sa puce de sécurité. Aucune clé n'a donc été créée.",
+    "not_asked": "Aucune clé de cet appareil n'attend votre signature. Recommencez.",
+    "not_what_was_asked": "Ce qui a été signé ne concerne pas la clé de cet appareil. Rien n'a donc été ajouté."
   }
 }

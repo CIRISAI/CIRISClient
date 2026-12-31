@@ -1428,7 +1428,7 @@
     "setup_private_lead": "Wa zai iya nemo ku, da kuma inda kuke.",
     "setup_private_question": "Wa zai iya neman ku?",
     "setup_private_place": "Ina kuke?",
-    "setup_private_place_detail": "Don yanayi, kwatancen hanya da al'ummomin gida. Wurin yana zama a kan wannan na'ura har sai kun yi amfani da abin da ke buƙatarsa.",
+    "setup_private_place_detail": "Don yanayi, kwatancen hanya da al'ummomin gida. Ana gaya wa mataimakin AI ɗinku wannan wurin, don haka mai bayarwa na AI ɗinku yana ganinsa tare da tambayoyinku. Sauran ayyuka suna samunsa ne kawai idan kun yi amfani da abin da ke buƙatarsa.",
     "setup_private_place_detail_here": "Don al'ummomin gida, waɗanda ke zuwa nan ba da daɗewa ba. Abin da kuka rubuta yana zama a kan wannan na'ura kuma ba a aika shi ko'ina ba.",
     "setup_private_place_pick": "Zaɓi birninku daga jerin.",
     "setup_private_place_picked": "Wurinku: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Wannan na'urar ba ta karɓi wannan saitin ba.",
     "not_a_push_address": "Wannan ba hanya ce ta isa ga wannan na'ura ba.",
     "store_unavailable": "Ba za a iya karanta ko adana saitunan sanarwa a yanzu ba. Sake gwadawa."
+  },
+  "this_device": {
+    "no_hardware_store": "Ana ajiye maɓallan wannan na'ura a nan cikin software, ba a ƙarƙashin guntun tsaronta ba, don haka ba a ƙirƙiri wani maɓalli ba.",
+    "not_asked": "Babu wani maɓallin wannan na'ura da ke jiran sa hannunku. Ku sake farawa.",
+    "not_what_was_asked": "Abin da aka sa wa hannu ba game da maɓallin wannan na'ura ba ne, don haka ba a ƙara komai ba."
   }
 }

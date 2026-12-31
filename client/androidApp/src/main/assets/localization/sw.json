@@ -1223,7 +1223,7 @@
     "setup_private_lead": "Nani anaweza kukupata, na mahali ulipo.",
     "setup_private_question": "Nani anaweza kukupata?",
     "setup_private_place": "Uko wapi?",
-    "setup_private_place_detail": "Kwa hali ya hewa, maelekezo ya njia na jumuiya za ndani. Mahali hapo hubaki kwenye kifaa hiki hadi utumie kitu kinachopahitaji.",
+    "setup_private_place_detail": "Kwa hali ya hewa, maelekezo ya njia na jumuiya za ndani. Msaidizi wako wa AI huambiwa mahali hapa, kwa hivyo mtoa huduma wako wa AI hupaona pamoja na maswali yako. Huduma nyingine hupapata tu unapotumia kitu kinachopahitaji.",
     "setup_private_place_detail_here": "Kwa jumuiya za ndani, zinazokuja hivi karibuni. Unachoandika hubaki kwenye kifaa hiki na hakitumwi popote.",
     "setup_private_place_pick": "Chagua mji wako kwenye orodha.",
     "setup_private_place_picked": "Mahali pako: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Kifaa hiki hakikukubali mpangilio huo.",
     "not_a_push_address": "Hiyo si njia ya kufikia kifaa hiki.",
     "store_unavailable": "Mipangilio ya arifa haiwezi kusomwa wala kuhifadhiwa kwa sasa. Jaribu tena."
+  },
+  "this_device": {
+    "no_hardware_store": "Funguo za kifaa hiki huwekwa hapa katika programu, si chini ya chip yake ya usalama, kwa hivyo hakuna ufunguo uliotengenezwa.",
+    "not_asked": "Hakuna ufunguo wa kifaa hiki unaosubiri sahihi yako. Anza tena.",
+    "not_what_was_asked": "Kilichotiwa sahihi hakihusu ufunguo wa kifaa hiki, kwa hivyo hakuna kilichoongezwa."
   }
 }

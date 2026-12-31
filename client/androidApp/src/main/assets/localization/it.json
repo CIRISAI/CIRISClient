@@ -1304,7 +1304,7 @@
     "setup_private_lead": "Chi può trovarti e dove sei.",
     "setup_private_question": "Chi può trovarti?",
     "setup_private_place": "Dove sei?",
-    "setup_private_place_detail": "Per il meteo, le indicazioni stradali e le community locali. Il luogo resta su questo dispositivo finché non usi qualcosa che ne ha bisogno.",
+    "setup_private_place_detail": "Per il meteo, le indicazioni stradali e le community locali. Questo luogo viene comunicato al tuo assistente IA, quindi il tuo provider IA lo vede insieme alle tue domande. Gli altri servizi lo ricevono solo quando usi qualcosa che ne ha bisogno.",
     "setup_private_place_detail_here": "Per le community locali, che sono in arrivo. Ciò che scrivi resta su questo dispositivo e non viene inviato da nessuna parte.",
     "setup_private_place_pick": "Scegli la tua città dall'elenco.",
     "setup_private_place_picked": "Il tuo luogo: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Questo dispositivo non ha accettato quell'impostazione.",
     "not_a_push_address": "Quello non è un modo per raggiungere questo dispositivo.",
     "store_unavailable": "Le impostazioni di notifica non possono essere lette o salvate in questo momento. Riprova."
+  },
+  "this_device": {
+    "no_hardware_store": "Le chiavi di questo dispositivo sono conservate qui nel software, non sotto il suo chip di sicurezza, quindi non è stata creata alcuna chiave.",
+    "not_asked": "Nessuna chiave di questo dispositivo è in attesa della tua firma. Ricomincia.",
+    "not_what_was_asked": "Ciò che è stato firmato non riguarda la chiave di questo dispositivo, quindi non è stato aggiunto nulla."
   }
 }

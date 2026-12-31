@@ -1458,7 +1458,7 @@
     "setup_private_lead": "Sizi kimlerin bulabileceği ve nerede olduğunuz.",
     "setup_private_question": "Sizi kim bulabilir?",
     "setup_private_place": "Neredesiniz?",
-    "setup_private_place_detail": "Hava durumu, yol tarifi ve yerel topluluklar için. Yeriniz, ona ihtiyaç duyan bir şey kullanana kadar bu cihazda kalır.",
+    "setup_private_place_detail": "Hava durumu, yol tarifi ve yerel topluluklar için. Bu yer yapay zeka asistanınıza bildirilir, bu yüzden yapay zeka sağlayıcınız onu sorularınızla birlikte görür. Diğer hizmetler onu yalnızca ona ihtiyaç duyan bir şey kullandığınızda alır.",
     "setup_private_place_detail_here": "Çok yakında sunulacak yerel topluluklar için. Yazdığınız bu cihazda kalır ve hiçbir yere gönderilmez.",
     "setup_private_place_pick": "Listeden şehrinizi seçin.",
     "setup_private_place_picked": "Yeriniz: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Bu cihaz o ayarı kabul etmedi.",
     "not_a_push_address": "Bu, bu cihaza ulaşmanın bir yolu değil.",
     "store_unavailable": "Bildirim ayarları şu anda okunamıyor veya kaydedilemiyor. Tekrar deneyin."
+  },
+  "this_device": {
+    "no_hardware_store": "Bu cihazın anahtarları burada güvenlik çipinin altında değil, yazılımda tutuluyor; bu yüzden anahtar oluşturulmadı.",
+    "not_asked": "Bu cihazın imzanızı bekleyen bir anahtarı yok. Yeniden başlayın.",
+    "not_what_was_asked": "İmzalanan şey bu cihazın anahtarıyla ilgili değil, bu yüzden hiçbir şey eklenmedi."
   }
 }

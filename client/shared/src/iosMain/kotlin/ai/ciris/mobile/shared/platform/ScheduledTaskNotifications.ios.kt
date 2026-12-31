@@ -182,7 +182,9 @@ actual object ScheduledTaskNotifications {
     actual fun cancelNotification(taskId: String) {
         val identifier = taskIdToNotificationId[taskId] ?: "ciris_task_$taskId"
         notificationCenter.removePendingNotificationRequestsWithIdentifiers(listOf(identifier))
-        notificationCenter.removeDeliveredNotificationsWithIdentifiers(listOf(identifier, "ciris_immediate_$taskId"))
+        // Apple shows a wake by itself, under the name every gateway gives it (`apns-collapse-id`, CIRISServer `src/wake/senders.rs`).
+        val wake = if (taskId == ai.ciris.mobile.shared.notifications.SystemIncomingNotice.ID) listOf("ciris-wake") else emptyList()
+        notificationCenter.removeDeliveredNotificationsWithIdentifiers(listOf(identifier, "ciris_immediate_$taskId") + wake)
         taskIdToNotificationId.remove(taskId)
     }
 

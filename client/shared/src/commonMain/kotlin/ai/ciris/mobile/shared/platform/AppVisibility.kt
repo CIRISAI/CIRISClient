@@ -62,6 +62,15 @@ object AppVisibility {
     private val _state = MutableStateFlow(State(visible = true, changedAtMs = 0L))
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** Whether a screen of the app is really there: false until the platform said so, which it never does in a process Google started. */
+    private val shown = MutableStateFlow(false)
+
+    /**
+     * Is a screen of the app in front of the person? Not [state]: that begins as visible, so that a starting app's
+     * requests go at once, and stays so in a process that a wake started and that has no screen at all.
+     */
+    fun isOnScreen(): Boolean = shown.value
+
     /** What keeps the gate open in the background: a live call, a ring. */
     private val holds = MutableStateFlow<Set<Any>>(emptySet())
 
@@ -79,6 +88,7 @@ object AppVisibility {
     fun reportBackground() = set(visible = false)
 
     private fun set(visible: Boolean) {
+        shown.value = visible
         while (true) {
             val prev = _state.value
             if (prev.visible == visible) return
@@ -163,6 +173,7 @@ object AppVisibility {
         this.clock = clock
         this.enforced = enforced
         holds.value = emptySet()
+        shown.value = false
         announced.value = false
         _state.value = State(visible = true, changedAtMs = clock())
     }

@@ -5585,7 +5585,7 @@
     "setup_private_lead": "Ai có thể tìm thấy bạn và bạn đang ở đâu.",
     "setup_private_question": "Ai có thể tìm thấy bạn?",
     "setup_private_place": "Bạn đang ở đâu?",
-    "setup_private_place_detail": "Dùng cho thời tiết, chỉ đường và các cộng đồng địa phương. Địa điểm này ở lại trên thiết bị này cho đến khi bạn dùng thứ gì đó cần đến nó.",
+    "setup_private_place_detail": "Dùng cho thời tiết, chỉ đường và các cộng đồng địa phương. Trợ lý AI của bạn được cho biết địa điểm này, nên nhà cung cấp AI của bạn thấy nó cùng với các câu hỏi của bạn. Các dịch vụ khác chỉ nhận được khi bạn dùng thứ gì đó cần đến nó.",
     "setup_private_place_detail_here": "Dùng cho các cộng đồng địa phương sắp ra mắt. Nội dung bạn nhập ở lại trên thiết bị này và không được gửi đi đâu.",
     "setup_private_place_pick": "Chọn thành phố của bạn trong danh sách.",
     "setup_private_place_picked": "Địa điểm của bạn: {place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "Thiết bị này không nhận cài đặt đó.",
     "not_a_push_address": "Đó không phải là một cách để liên lạc với thiết bị này.",
     "store_unavailable": "Hiện không thể đọc hoặc lưu cài đặt thông báo. Hãy thử lại."
+  },
+  "this_device": {
+    "no_hardware_store": "Khóa của thiết bị này được giữ ở đây trong phần mềm, không nằm dưới chip bảo mật của thiết bị, nên không có khóa nào được tạo.",
+    "not_asked": "Không có khóa nào của thiết bị này đang chờ chữ ký của bạn. Hãy bắt đầu lại.",
+    "not_what_was_asked": "Nội dung đã ký không phải về khóa của thiết bị này, nên không có gì được thêm vào."
   }
 }

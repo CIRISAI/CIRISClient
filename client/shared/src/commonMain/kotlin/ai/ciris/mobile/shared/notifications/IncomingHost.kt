@@ -43,7 +43,7 @@ fun IncomingHost(
     val alerts = remember {
         IncomingAlerts(
             sound = platformOnceSound(),
-            notice = if (TestAutomation.isEnabled()) IncomingNotice.None else SystemIncomingNotice {
+            notice = SystemIncomingNotice(shows = !TestAutomation.isEnabled()) {
                 // The app's name, and that there is something: never who or what (a locked screen is read by whoever holds the phone).
                 "CIRIS" to LocalizationHelper.getString("mobile.notifications_something_new")
             },

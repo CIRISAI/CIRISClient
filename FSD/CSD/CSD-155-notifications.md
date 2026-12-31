@@ -64,11 +64,18 @@ written once.
 
 **Android's half is built** (`platform/PushSource.android.kt`): Google's service
 gives the address, asked only after the switch is on (the library's own asking at
-every start is turned off in the manifest), and a data message that carries a
-sealed body shows the app's one notice, "Something new in CIRIS", unless CIRIS is in
-front. Anything else sent to the app's address shows nothing, so no text of a
-stranger's is ever shown. The sealed body is not opened in this step. Turning the
-switch off also tells Google to drop the address. A build has this only where the
+every start is turned off in the manifest), and a data message marked as a wake
+(`ciris: wake`) shows the app's one notice, "Something new in CIRIS", unless a screen
+of CIRIS is in front; the process a wake starts has none. Anything else sent to the
+app's address shows nothing, so no text of a stranger's is ever shown. A gateway adds
+a sealed body only for an app that hands it `p256dh` and `auth`, which this one does
+not in this step. So a wake here does not say who it is from, nor whether it is a
+message or a call, and it sounds (`notifications/WakeSound.kt`) only where that is
+right whatever it is: not in do not disturb, not where messages or calls or any one
+person or chat are silent, and with the general sound, not a person's own. The app
+keeps that part of the settings, with no person or chat in it, because the device's
+node does not run then. Opening CIRIS takes the notice away, on both phones. Turning
+the switch off also tells Google to drop the address. A build has this only where the
 publisher's Firebase settings are there (`androidApp/google-services.json`, which
 is never committed); without them the app asks Google nothing and the page says
 that a closed CIRIS tells nothing.
@@ -83,7 +90,12 @@ Apple shows by itself and so lie in the app in every language (`push_wake_title`
 `push_wake_body`; `client/tools/gen_ios_push.py` makes them from the locale bundles
 and its `--check` fails when one is missing or stale). While CIRIS is in front, a wake
 shows nothing on an iPhone either. The store app is built from CIRISAgent's own Xcode
-project and needs the same part there (CIRISAgent#1495). No iPhone has been woken yet.
+project and needs the same part there (CIRISAgent#1495).
+
+**Both have been woken** (2026-12-31, one iPhone 14 and one Galaxy S21, closed, over a
+canonical on CIRISServer 0.7.13): the notice came 4 to 7 seconds after a message or a
+call, once 17 seconds on the iPhone. A development-signed iPhone app got no address
+from Apple on that phone; one signed as a released app is did.
 The open standard's half is not built (a gap).
 
 ## 2. Surface (what)

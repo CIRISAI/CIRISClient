@@ -5504,7 +5504,7 @@
     "setup_private_lead": "谁可以找到您，以及您在哪里。",
     "setup_private_question": "谁可以找到您？",
     "setup_private_place": "您在哪里？",
-    "setup_private_place_detail": "用于天气、路线和本地社区。在您使用需要它的功能之前，该地点会保留在此设备上。",
+    "setup_private_place_detail": "用于天气、路线和本地社区。您的 AI 助手会得知该地点，因此您的 AI 提供商会随您的问题一起看到它。其他服务只有在您使用需要它的功能时才会获得它。",
     "setup_private_place_detail_here": "用于即将推出的本地社区。您输入的内容会保留在此设备上，不会发送到任何地方。",
     "setup_private_place_pick": "从列表中选择您的城市。",
     "setup_private_place_picked": "您的地点：{place}",
@@ -8237,5 +8237,10 @@
     "not_settings": "此设备未接受该设置。",
     "not_a_push_address": "这不是能联系到此设备的方式。",
     "store_unavailable": "目前无法读取或保存通知设置。请重试。"
+  },
+  "this_device": {
+    "no_hardware_store": "此设备的密钥在这里保存在软件中，而不是受其安全芯片保护，因此没有创建密钥。",
+    "not_asked": "此设备没有正在等待您签名的密钥。请重新开始。",
+    "not_what_was_asked": "所签署的内容与此设备的密钥无关，因此未添加任何内容。"
   }
 }
