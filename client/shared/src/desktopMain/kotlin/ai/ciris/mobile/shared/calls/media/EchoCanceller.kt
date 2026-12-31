@@ -108,6 +108,9 @@ internal class Mdf(
     private var count = 0L
     private var screwedUp = 0
 
+    /** The far-end energy of each block the filter still holds, newest first: what an echo of it can be made of. */
+    private val farEnergies = DoubleArray(partitions)
+
     /** Counts every [reset] and [shift]: the filter before one is not comparable with the filter after. */
     var epoch = 0L
         private set
@@ -161,6 +164,11 @@ internal class Mdf(
         return sqrt(eb * en) / size
     }
 
+    private var restart: String? = null
+
+    /** Why the filter started over since the last call, for the log; null when it did not. */
+    fun takeRestart(): String? = restart.also { restart = null }
+
     /** How much of the echo estimate's power is still in the output (0..1): Valin's leak estimate. */
     var leak = 1.0
         private set
@@ -168,7 +176,16 @@ internal class Mdf(
     /** The echo estimate's power per bin of the last block, for the suppressor: |FFT([0, y])|². */
     val echoPower = DoubleArray(size)
 
+    /** Starts over and hands the microphone through as it is: this block is not the filter's to change. */
+    private fun startOver(why: String, mic: DoubleArray, outE: DoubleArray, outY: DoubleArray) {
+        reset()
+        restart = why
+        mic.copyInto(outE)
+        outY.fill(0.0)
+    }
+
     fun reset() {
+        farEnergies.fill(0.0)
         for (m in 0 until partitions) {
             xRe[m].fill(0.0); xIm[m].fill(0.0); wRe[m].fill(0.0); wIm[m].fill(0.0)
         }
@@ -213,7 +230,7 @@ internal class Mdf(
      */
     fun shift(k: Int, past: (j: Int) -> DoubleArray) {
         if (k == 0) return
-        if (abs(k) >= partitions) { reset(); return }
+        if (abs(k) >= partitions) { reset(); restart = "the delay moved past the filter's length"; return }
         epoch++
         if (k > 0) {
             for (m in 0 until partitions) {
@@ -230,8 +247,19 @@ internal class Mdf(
             val prev = past(m + 2)
             for (i in 0 until n) { bufRe[i] = prev[i]; bufRe[n + i] = cur[i] }
             fft.forward(bufRe, zeroIm, xRe[m], xIm[m])
+            farEnergies[m] = cur.sumOf { it * it }
         }
         past(1).copyInto(farPrev)
+        // The step's normaliser has only seen each block as it was first read. The history was just
+        // read again, and may hold sound where silence was read before (not written yet then). A
+        // normaliser under what the history holds makes the next steps hundreds of times too wide,
+        // and the filter runs away to full scale within a few blocks (CIRISClient#766).
+        for (k2 in 0 until size) {
+            var held = 0.0
+            for (m in 0 until partitions) held += xRe[m][k2] * xRe[m][k2] + xIm[m][k2] * xIm[m][k2]
+            held /= partitions
+            if (power[k2] < held) power[k2] = held
+        }
     }
 
     /** [mic] and [far] are [n] samples; [outE] gets the echo-cancelled microphone, [outY] the echo estimate. */
@@ -266,10 +294,16 @@ internal class Mdf(
             sxx += far[i] * far[i]; sdd += mic[i] * mic[i]; see += e * e; syy += y * y
         }
 
-        // A filter that makes things worse than no filter, for half a second, starts over.
-        if (!see.isFinite() || !syy.isFinite()) { reset(); mic.copyInto(outE); outY.fill(0.0); return }
+        farEnergies.copyInto(farEnergies, 1, 0, partitions - 1)
+        farEnergies[0] = sxx
+
+        // A filter that has run away starts over at its first such block: what it puts out is 20 dB
+        // over the microphone and over everything it was played, which no echo is.
+        if (!see.isFinite() || !syy.isFinite()) return startOver("a number was not finite", mic, outE, outY)
+        if (see > RUNAWAY * maxOf(sdd, farEnergies.max()) + n * 10_000.0) return startOver("it ran away", mic, outE, outY)
+        // One that only makes things worse than no filter, for half a second, starts over too.
         screwedUp = if (see > sdd + n * 10_000.0) screwedUp + 1 else 0
-        if (screwedUp >= 50) { reset(); mic.copyInto(outE); outY.fill(0.0); return }
+        if (screwedUp >= 50) return startOver("half a second worse than no filter", mic, outE, outY)
 
         // Error and echo estimate in the zero-padded form the gradient needs.
         for (i in 0 until n) { bufRe[i] = 0.0; bufRe[n + i] = outE[i] }
@@ -367,6 +401,8 @@ internal class Mdf(
 
     private companion object {
         const val MIN_LEAK = 0.005
+        /** 20 dB: how far over the microphone and over all it was played a filter's output is taken for a run-away. */
+        const val RUNAWAY = 100.0
     }
 }
 
@@ -486,8 +522,10 @@ internal class ResidualEchoSuppressor(
             // which matches the estimate and so would pass as speech. (AEC3 makes the
             // same choice by block: it sends the input when that is quieter.)
             val pd = dRe[k] * dRe[k] + dIm[k] * dIm[k]
-            if (pe > 0.0 && g * pe > pd) g = pd / pe
+            // This limit comes after the floor: before it, the floor undid it for any
+            // bin more than 40 dB over the microphone (CIRISClient#766).
             if (g < FLOOR_POWER) g = FLOOR_POWER
+            if (pe > 0.0 && g * pe > pd) g = pd / pe
             g = sqrt(g)
             gain[k] = if (g < gain[k]) g else RELEASE * gain[k] + (1 - RELEASE) * g
             micEnergy += pd
@@ -820,6 +858,7 @@ class EchoCanceller internal constructor(
                 slide += drift.applied * n
             }
             mdf.process(micBlock, farBlock, eBlock, yBlock)
+            mdf.takeRestart()?.let { report("[echo-restart] the filter started over: $it") }
             res.process(eBlock, yBlock, micBlock, mdf.leak, outBlock)
             for (i in 0 until n) {
                 val v = outBlock[i].roundToInt()
@@ -843,6 +882,9 @@ class EchoCanceller internal constructor(
      * `[noise]`: the steady noise at the microphone in dBFS, and how many dB of it
      * the noise gain took off. A reduction near 0 dB with a floor above about
      * -60 dBFS means the noise is being sent.
+     *
+     * Beside these, at once and not every ten seconds: `[echo-restart]`, when the
+     * filter threw away what it had learned, with the reason.
      */
     private fun reportWindow() {
         val far = farCount > reportFarCount
