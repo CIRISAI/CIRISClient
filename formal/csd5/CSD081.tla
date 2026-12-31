@@ -5,7 +5,7 @@
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
    w_ is a write in flight: idle, pending, failed or done.
-   The Python explorer reaches 31336 distinct states with this model; TLC
+   The Python explorer reaches 8440 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -15,7 +15,6 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_federation(s) == [s EXCEPT !.r_federation = "pending", !.c_federation_held = "-"]
 Ask_hint(s) == [s EXCEPT !.r_hint = "pending"]
 Ask_providers(s) == [s EXCEPT !.r_providers = "pending", !.c_providers_offered = "-"]
 Ask_signin(s) == [s EXCEPT !.r_signin = "pending"]
@@ -37,7 +36,6 @@ Drop_reset(s) == [s EXCEPT !.w_reset = "idle"]
 Match_providers(s) == TRUE
 Match_hint(s) == TRUE
 Match_signin(s) == TRUE
-Match_federation(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -54,8 +52,6 @@ Init == st \in {
          c_providers_offered |-> "-",
          r_hint |-> "idle",
          r_signin |-> "idle",
-         r_federation |-> "idle",
-         c_federation_held |-> "-",
          w_login |-> "idle",
          w_provider |-> "idle",
          w_reset |-> "idle",
@@ -82,13 +78,6 @@ Answer_signin ==
     /\ st.r_signin = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_signin = "failed"])
        \/ \E a \in Answers_signin : st' = Norm([st EXCEPT !.r_signin = "ok"])
-
-Answers_federation == {a \in [held : {"false", "true"}] : TRUE}
-
-Answer_federation ==
-    /\ st.r_federation = "pending"
-    /\ \/ st' = Norm([st EXCEPT !.r_federation = "failed"])
-       \/ \E a \in Answers_federation : st' = Norm([st EXCEPT !.r_federation = "ok", !.c_federation_held = a.held])
 
 Outcome_login ==
     /\ st.w_login = "pending"
@@ -128,9 +117,9 @@ Edit_password ==
 
 Press_entry ==
     /\ st.sheet = "none"
-    /\ ((((st.r_providers = "idle") /\ (st.r_hint = "idle")) /\ (st.r_signin = "idle")) /\ (st.r_federation = "idle"))
+    /\ (((st.r_providers = "idle") /\ (st.r_hint = "idle")) /\ (st.r_signin = "idle"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_federation(Ask_signin(Ask_hint(Ask_providers(st))))}}
+    /\ st' \in {Norm(t) : t \in {Ask_signin(Ask_hint(Ask_providers(st)))}}
 
 Press_language ==
     /\ st.sheet = "none"
@@ -141,12 +130,6 @@ Press_language ==
 Press_server ==
     /\ st.sheet = "none"
     /\ (st.w_reset # "pending")
-    /\ TRUE
-    /\ st' \in {Norm(t) : t \in {st}}
-
-Press_create_id ==
-    /\ st.sheet = "none"
-    /\ ((((~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending"))) /\ (~(st.l_elsewhere = "true"))) /\ (st.r_federation = "ok")) /\ (~(st.c_federation_held = "true")))
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {st}}
 
@@ -208,7 +191,6 @@ Next ==
     \/ Answer_providers
     \/ Answer_hint
     \/ Answer_signin
-    \/ Answer_federation
     \/ Outcome_login
     \/ Outcome_provider
     \/ Outcome_reset
@@ -219,7 +201,6 @@ Next ==
     \/ Press_entry
     \/ Press_language
     \/ Press_server
-    \/ Press_create_id
     \/ Press_this_device
     \/ Press_with_provider
     \/ Press_local
@@ -235,7 +216,6 @@ Inv_L11_answer_is_about_its_question ==
     (st.r_providers # "idle" => Match_providers(st))
     /\ (st.r_hint # "idle" => Match_hint(st))
     /\ (st.r_signin # "idle" => Match_signin(st))
-    /\ (st.r_federation # "idle" => Match_federation(st))
 Inv_L12_login_from_submit_shown_is_sent ==
     (st.sheet = "none" /\ ((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))) /\ ((st.l_username # "blank") /\ (st.l_password # "blank"))) =>
     /\ (((st.l_form = "true") /\ (~(((st.w_login = "pending") \/ (st.w_provider = "pending")) \/ (st.w_reset = "pending")))))

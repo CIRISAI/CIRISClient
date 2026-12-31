@@ -7,7 +7,7 @@
  "card": "CSD-081",
  "surface": "login",
  "registry_draft": 7,
- "distinct_states": 31336,
+ "distinct_states": 8440,
  "context": [],
  "locals": {
   "after_setup": {
@@ -75,27 +75,13 @@
     "verb": "GET",
     "path": "/v1/auth/signin-state"
    }
-  },
-  "federation": {
-   "of": [],
-   "carries": {
-    "held": {
-     "type": "bool",
-     "facet": "data"
-    }
-   },
-   "where": [],
-   "via": {
-    "verb": "GET",
-    "path": "/v1/setup/owned-nodes"
-   }
   }
  },
  "previews": {},
  "defs": {
   "busy": "login = pending or provider = pending or reset = pending",
   "chooser": "not form and not busy",
-  "fresh": "providers = idle and hint = idle and signin = idle and federation = idle"
+  "fresh": "providers = idle and hint = idle and signin = idle"
  },
  "writes": {
   "login": {

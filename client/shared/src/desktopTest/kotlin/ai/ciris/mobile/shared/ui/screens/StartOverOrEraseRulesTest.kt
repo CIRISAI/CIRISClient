@@ -99,8 +99,8 @@ class StartOverOrEraseRulesTest {
     @Test
     fun withTheFeatureBothConfirmsSayTheOwnershipEnds() {
         val (start, erase) = thirdFacts(ends = true)
-        assertEquals("This also ends your ownership of this device. You can claim it again during setup. It can't be undone.", start)
-        assertEquals("This also ends your ownership of this device. It can't be undone.", erase)
+        assertEquals("This also ends your ownership of this device. You can claim it again during setup. Afterwards this device has no owner: whoever sets it up next owns it. It can't be undone.", start)
+        assertEquals("This also ends your ownership of this device. Afterwards this device has no owner: whoever sets it up next owns it. It can't be undone.", erase)
     }
 
     @Test
@@ -365,6 +365,24 @@ class StartOverOrEraseRulesTest {
         changes(Platform.IOS).forEach { assertTrue(closes in it, it) }
         for (other in Platform.entries - Platform.IOS) changes(other).forEach { assertFalse("CIRIS closes" in it, "$other: $it") }
         assertFalse(closesAfterwards(), "a computer")
+        fun signIn(on: Platform): String = FirstRunKit.Scene(411, 900, 1f) {
+            FirstRunKit.Themed { EraseEverythingDialog(skillsStay = false, onConfirm = {}, onDismiss = {}, closes = closesAfterwards(on)) }
+        }.use { s -> s.frames(60); text("txt_erase_dialog_body") }
+        assertTrue(signIn(Platform.IOS).endsWith(closes))
+        assertFalse("CIRIS closes" in signIn(Platform.ANDROID))
+    }
+
+    /** Neither act keeps the device for the person who pressed it: said at each door, before the press. */
+    @Test
+    fun everyDoorSaysThatWhoeverSetsTheDeviceUpNextOwnsIt() {
+        val said = FirstRunKit.english.getString("mobile.data_no_owner_after")
+        for (wipe in listOf(true, false)) {
+            assertTrue(NO_OWNER_AFTER in ownerFact(wipe, endsOwnership = true).second, "wipe=$wipe")
+            assertFalse(NO_OWNER_AFTER in ownerFact(wipe, endsOwnership = false).second, "a node that ends no ownership")
+        }
+        FirstRunKit.Scene(411, 900, 1f) {
+            FirstRunKit.Themed { EraseEverythingDialog(skillsStay = false, onConfirm = {}, onDismiss = {}) }
+        }.use { s -> s.frames(60); assertTrue(said in text("txt_erase_dialog_body")) }
     }
 
     @Test

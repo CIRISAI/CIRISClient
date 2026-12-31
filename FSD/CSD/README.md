@@ -32,7 +32,7 @@ reads is not stored (`FSD/CSD5.md` §7.4), and `check_csd5.py` prints both count
 **Cases** is one per member and outcome the card
 declares, and **Covered** is how many a test claims with a `csd-case:` marker. A card
 that is not modelled has no cases, whatever its Flow column says.
-**89 of 109 cards are modelled**, with **2014 cases, 1461 covered**.
+**89 of 109 cards are modelled**, with **2012 cases, 1459 covered**.
 
 `draft` in the CSD/5 column is a whole-card draft: the card's screen is not built, so the gate
 cannot read it (the gate's tie to the code is the tags the Kotlin draws), and its three blocks
@@ -97,7 +97,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-070](CSD-070-commons.md) | Commons (1-of-N to protect, m-of-n to undo — and eight distinct zeroes) | `building` | yes | 134,928 | 13 | 0 | — | none yet |
 | [CSD-071](CSD-071-audit.md) | Audit (one card, five homes, and one list) | `building` | yes | 10,354 | 14 | 14 | **1** | none yet |
 | [CSD-080](CSD-080-startup.md) | Startup (the screen before there is a shell) | `building` | yes | 1,262 | 20 | 20 | **2** | none yet |
-| [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 31,336 | 27 | 24 | **1** | `testing/flows/drafts/csd-081-login.yaml` |
+| [CSD-081](CSD-081-login.md) | Login (the one door, and which one it is) | `building` | yes | 8,440 | 25 | 22 | **1** | `testing/flows/drafts/csd-081-login.yaml` |
 | [CSD-083](CSD-083-setup.md) | First run: You, Secure, Private, Your agent | `building` | yes | 2,579,304 | 27 | 26 | **11** | `testing/flows/drafts/` |
 | [CSD-084](CSD-084-server-connection.md) | Server connection (which node this client is talking to) | `building` | yes | 1,046 | 22 | 18 | **1** | none yet |
 | [CSD-085](CSD-085-claim-node.md) | Claim a node (binding a responsible party to an unowned key) | `building` | yes | 4,048 | 27 | 16 | — | `testing/flows/drafts/csd-085-claim-node.yaml` |

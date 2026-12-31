@@ -76,3 +76,10 @@ internal fun eraseHome(home: HomeEntries): Boolean {
     }
     return others()?.isEmpty() == true
 }
+
+/**
+ * Ends the app after an erase, where the node runs in the app's own process and can't start a second time in it: an
+ * iPhone. Its confirm said so before the press (`mobile.data_closes_iphone`). Elsewhere nothing: a computer's app starts
+ * its node again, and Android's relaunches itself (`AppRestarter`).
+ */
+expect fun closeAfterErase()

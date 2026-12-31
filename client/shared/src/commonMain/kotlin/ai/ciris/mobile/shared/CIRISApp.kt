@@ -13,7 +13,6 @@ import ai.ciris.mobile.shared.platform.testableClickable
 import ai.ciris.mobile.shared.platform.testableVerticalScroll
 
 import ai.ciris.mobile.shared.api.CIRISApiClient
-import ai.ciris.mobile.shared.api.probeFederationIdentity
 import ai.ciris.mobile.shared.auth.keepSession
 import ai.ciris.mobile.shared.auth.keepsUnknownSession
 import ai.ciris.mobile.shared.auth.keptSession
@@ -778,48 +777,9 @@ private fun CIRISAppSession(
         )
     }
 
-    // Federation-ID-first startup. The owner's federation identity lives in this
-    // device's LOCAL node (its keyring/substrate), NOT the app — the app holds no
-    // keys and signs nothing. We probe the LOCAL node at launch:
-    //  - present → Login offers "Sign in as <key_id>"
-    //  - absent  → Login offers "Create a new federation ID" (the wizard's
-    //              FEDERATION_IDENTITY_SETUP step drives the local node).
-    // federationProbed gates rendering so the Login section only appears once we
-    // actually know which case we're in.
-    var federationIdentityKeyId by remember { mutableStateOf<String?>(null) }
-    var federationProbed by remember { mutableStateOf(false) }
     // Bumped when Login is shown while the node has not answered; restarts
     // both node probes below (CIRISClient#254).
     var nodeReprobeEpoch by remember { mutableStateOf(0) }
-    LaunchedEffect(nodeReprobeEpoch) {
-        // Three outcomes, not two. A probe that could not REACH the node has
-        // learned nothing, and "nothing" must not render as "no identity". Only
-        // a probe that got an answer sets federationProbed, so an unreachable
-        // node renders no section at all, rather than inviting the owner to
-        // create an identity they already have.
-        //
-        // AND ASKED AGAIN UNTIL IT ANSWERS (CIRISClient#254). A cold launch on
-        // a slow phone composes Login before the node binds; probing once left
-        // a healthy, unclaimed node with no claim section for good.
-        var lastLine: String? = null
-        ai.ciris.mobile.shared.api.NodeReprobe.untilAnswered<ai.ciris.mobile.shared.api.FederationProbe>(
-            answered = { it.reached },
-            onResult = { probe ->
-                // A transient miss never hides a section an earlier answer drew.
-                if (probe.reached || !federationProbed) {
-                    federationIdentityKeyId = probe.keyId
-                    federationProbed = probe.reached
-                }
-                val line = "[INFO][federation] startup probe: " + when {
-                    !probe.reached -> "node unreachable — no federation section rendered (will ask again)"
-                    probe.keyId != null -> "owner identity key_id=${probe.keyId}"
-                    else -> "reached the node; owner has no federation identity yet"
-                }
-                if (line != lastLine) platformLog(TAG, line)
-                lastLine = line
-            },
-        ) { apiClient.probeFederationIdentity() }
-    }
 
     // OAuth auth state for token exchange after setup (works for both Google and Apple)
     var pendingIdToken by remember { mutableStateOf<String?>(null) }
@@ -1576,7 +1536,7 @@ private fun CIRISAppSession(
     // Login shown or shown again while the node has not answered: ask now,
     // rather than at the backoff's next tick (CIRISClient#254).
     LaunchedEffect(currentScreen) {
-        if (currentScreen == Screen.Login && (!federationProbed || nodeCapabilities.unreachable)) {
+        if (currentScreen == Screen.Login && nodeCapabilities.unreachable) {
             nodeReprobeEpoch++
         }
     }
@@ -5744,7 +5704,7 @@ private fun CIRISAppSession(
 
                             var stillRunning: String? = null
                             if (wiped && attachedLive != null) {
-                                // Desktop and iOS return to Startup below and the person
+                                // A desktop returns to Startup below and the person
                                 // reads this on Login; Android relaunches and it is a log
                                 // line. Either way the record says what was reset and what
                                 // was not.
@@ -5771,19 +5731,13 @@ private fun CIRISAppSession(
                             } else {
                                 settingsViewModel.logout {
                                     currentAccessToken = null
-                                    // DESKTOP AND iOS DO NOT EXIT. The app starts again at Startup (startAgain),
+                                    // A DESKTOP DOES NOT EXIT. The app starts again at Startup (startAgain),
                                     // which calls startServer(): it re-attaches to a
                                     // backend that is still serving, or relaunches the one
                                     // this app had stopped above, now from a wiped home —
                                     // so the next screen is a genuine first run, which is
                                     // what the dialog promises. Android relaunches itself
                                     // through AppRestarter and lands in the same place.
-                                    //
-                                    // iOS had to work this way from the start: restartApp()
-                                    // there checked for `Documents/ciris/.server_ready`,
-                                    // treated its absence as a dead runtime and fell back to
-                                    // exit(0) — and the wipe had just deleted that directory,
-                                    // so Reset ALWAYS killed the app (Codex, PR #9).
                                     //
                                     // Desktop's restartApp() is exitProcess(0) with a
                                     // "please restart manually" on stdout, and until 0.5.220
@@ -5800,9 +5754,15 @@ private fun CIRISAppSession(
                                     // person than one that shows them the first-run screen,
                                     // and under the launcher (CIRISClient#61) it also throws
                                     // away the Login line that names the still-running node.
-                                    if (ai.ciris.mobile.shared.platform.isIOS() ||
-                                        ai.ciris.mobile.shared.platform.isDesktop()
-                                    ) {
+                                    //
+                                    // An iPhone's node runs in the app's own process and can't start a second time in it
+                                    // (CIRISAgent#1152). Left running it answered over the files the erase had removed that
+                                    // the device was still owned, and the person landed on the sign-in screen (seen
+                                    // 2026-12-31). So the app closes, and the confirm said so before the press.
+                                    if (ai.ciris.mobile.shared.platform.isIOS()) {
+                                        platformLog(TAG, "[INFO][onResetSetup] erased — closing; the next opening is a first run")
+                                        ai.ciris.mobile.shared.platform.closeAfterErase()
+                                    } else if (ai.ciris.mobile.shared.platform.isDesktop()) {
                                         platformLog(TAG, "[INFO][onResetSetup] returning to Startup rather than exiting")
                                         startAgain(stillRunning)
                                     } else {
@@ -5862,34 +5822,6 @@ private fun CIRISAppSession(
                     // could never do anything but refuse. The original note at
                     // this spot was right: the fedID is reached through the
                     // account session, never as a credential-less login.
-                    federationIdentityKeyId = federationIdentityKeyId,
-                    federationProbed = federationProbed,
-                    onCreateFederationIdentity = {
-                        // A CONFIGURED NODE IS NOT A FRESH ONE (Codex, PR #6).
-                        //
-                        // Screen.Setup is the FIRST-RUN wizard, and its completion
-                        // path self-claims the node and reconfigures the runtime.
-                        // Sending a returning owner of an already-configured node
-                        // through it — because they happen to lack a fed-ID — runs
-                        // a one-time claim against a node that is already claimed.
-                        // Screen.AddFederationId is the catch-up flow that exists
-                        // for exactly this state, and the same routing already
-                        // happens automatically at fed-id-catchup.
-                        //
-                        // It is session-authenticated, which is the right gate:
-                        // minting an identity for an owner requires proving you
-                        // are that owner, the same rule as entering as one.
-                        loginSignIn.outcome = null
-                        if (isFirstRun ?: true) {
-                            platformLog(TAG, "[INFO][onCreateFederationIdentity] fresh node — first-run wizard")
-                            currentScreen = Screen.Setup
-                        } else {
-                            platformLog(TAG, "[INFO][onCreateFederationIdentity] configured node — fed-ID catch-up")
-                            // It interrupts and does not relocate (CSD-086): its Back and its Done come back here.
-                            addFederationIdReturnScreen = Screen.Login
-                            currentScreen = Screen.AddFederationId
-                        }
-                    },
                 )
 
                     // Non-blocking node-vs-client VERSION-MISMATCH banner. The node

@@ -287,4 +287,4 @@ private fun clearSecurePreferences(): Boolean = runCatching {
     false
 }
 
-
+actual fun closeAfterErase() = Unit

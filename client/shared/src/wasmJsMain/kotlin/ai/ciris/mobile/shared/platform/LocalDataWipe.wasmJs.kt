@@ -7,4 +7,4 @@ package ai.ciris.mobile.shared.platform
  */
 actual fun wipeLocalData(declaredNodeHome: String?): Boolean = false
 
-
+actual fun closeAfterErase() = Unit

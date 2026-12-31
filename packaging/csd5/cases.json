@@ -57,7 +57,7 @@
   "CSD-070": 13,
   "CSD-071": 14,
   "CSD-080": 20,
-  "CSD-081": 27,
+  "CSD-081": 25,
   "CSD-083": 27,
   "CSD-084": 22,
   "CSD-085": 27,
@@ -10183,26 +10183,6 @@
    "id": "CSD-081 signin=failed",
    "card": "CSD-081",
    "member": "signin",
-   "kind": "read",
-   "outcome": "failed",
-   "confirm_before": false,
-   "view_tags": []
-  },
-  {
-   "id": "CSD-081 federation=ok",
-   "card": "CSD-081",
-   "member": "federation",
-   "kind": "read",
-   "outcome": "ok",
-   "confirm_before": false,
-   "view_tags": [
-    "btn_login_create_id"
-   ]
-  },
-  {
-   "id": "CSD-081 federation=failed",
-   "card": "CSD-081",
-   "member": "federation",
    "kind": "read",
    "outcome": "failed",
    "confirm_before": false,

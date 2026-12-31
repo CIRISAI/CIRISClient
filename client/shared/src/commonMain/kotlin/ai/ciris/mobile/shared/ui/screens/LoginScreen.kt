@@ -124,21 +124,6 @@ fun LoginScreen(
     setupNoticeKey: String? = null,
     /** The device a sign-in goes to, where it isn't this one. It answers a provider's sign-in only on itself. */
     elsewhere: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere? = null,
-    // Federation-ID-first startup (CIRISAgent#887). The owner's federation
-    // identity lives in the LOCAL node's keyring, not the app. CIRISApp probes
-    // the node's self-key-record once and passes the result here: absent ->
-    // "Create a new federation ID", which runs the FEDERATION_IDENTITY_SETUP
-    // wizard. Present -> nothing; the fedID is reached through the account
-    // session, so there is no sign-in counterpart to offer (CIRISClient#23).
-    // The classic OAuth/local options remain below, unchanged.
-    // The OWNER's fed-ID (owned-nodes `owner`), never the node's own signer.
-    federationIdentityKeyId: String? = null,
-    // The probe REACHED the node and got an answer. False also covers "could not
-    // ask" — a cold launch can compose before the node is up, and a question that
-    // was never answered must not render as "you have no identity" and invite the
-    // owner to create a second one.
-    federationProbed: Boolean = false,
-    onCreateFederationIdentity: () -> Unit = {},
     // What an account this node has never seen would get if it signed in now,
     // from GET /v1/auth/signin-state (CSD-081). Null = the node did not say.
     newIdentityOutcome: ai.ciris.mobile.shared.models.NewIdentityOutcome? = null,
@@ -298,18 +283,7 @@ fun LoginScreen(
                 // credential-less "sign in as <fedID>" door was a security hole.
                 // First-run users are auto-routed to the setup wizard upstream.
 
-                // Above the classic OAuth/local options, so the founder's
-                // long-lived identity is the primary way in. Only once the probe
-                // has landed, and never while a login is in flight, so it does
-                // not compete with the progress indicator.
-                if (progress == null && federationProbed && elsewhere == null) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    FederationIdentitySection(
-                        keyId = federationIdentityKeyId,
-                        onCreate = onCreateFederationIdentity,
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                }
+                Spacer(modifier = Modifier.height(20.dp))
 
                 if (progress != null) {
                     // Progress indicator
@@ -676,6 +650,7 @@ internal fun EraseEverythingDialog(
     onDismiss: () -> Unit,
     /** Is a halt in force on this device? An erase keeps its records, so it is said, and only then. */
     readHalted: suspend () -> Boolean = { false },
+    closes: Boolean = closesAfterwards(),
 ) {
     val halted by androidx.compose.runtime.produceState(false) { value = readHalted() }
     AlertDialog(
@@ -689,6 +664,8 @@ internal fun EraseEverythingDialog(
             val said = listOfNotNull(
                 if (skillsStay) localizedString("mobile.data_imported_skills_stay") else null,
                 localizedString("mobile.login_erase_all_body"),
+                localizedString(NO_OWNER_AFTER),
+                if (closes) localizedString(CLOSES) else null,
             ).joinToString(" ") + if (halted) "\n\n" + localizedString("mobile.constitutional_halt_active") else ""
             Column(Modifier.testableVerticalScroll(name = "erase_dialog")) {
                 Text(said, modifier = Modifier.testable("txt_erase_dialog_body", said))
@@ -1051,63 +1028,6 @@ internal fun ownerLine(said: OwnerSaid): Words =
 /** The privacy policy the footer's link opens. */
 const val PRIVACY_POLICY_URL = "https://ciris.ai/privacy"
 
-/**
- * Offers to CREATE a federation identity when this device has none. There is
- * deliberately no counterpart that signs in as an existing one: the fedID is
- * not a login method, and a "sign in as <key_id>" button could never do
- * anything but refuse (CIRISClient#23).
- */
-@Composable
-private fun FederationIdentitySection(
-    keyId: String?,
-    onCreate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Nothing to offer once the device HAS an identity: it is reached through
-    // the account session below, not from here. Returning early rather than
-    // rendering an empty Column keeps the "or" separator from floating alone
-    // under nothing.
-    if (keyId != null) return
-
-    Column(
-        modifier = modifier.width(280.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(
-            text = localizedString("mobile.login_federation_none"),
-            color = LoginColors.White.copy(alpha = 0.8f),
-            fontSize = 12.sp,
-            textAlign = TextAlign.Center,
-        )
-        Button(
-            onClick = onCreate,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = LoginColors.Accent,
-                contentColor = LoginColors.White,
-            ),
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testableClickable("btn_federation_create") { onCreate() },
-        ) {
-            Text(
-                text = localizedString("mobile.login_federation_create"),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-
-        Text(
-            text = localizedString("mobile.login_federation_or"),
-            color = LoginColors.White.copy(alpha = 0.5f),
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
-}
 
 internal fun nameOfProvider(id: String): String = if (id == "apple") "Apple" else "Google"
 

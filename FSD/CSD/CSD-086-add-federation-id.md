@@ -41,7 +41,7 @@ for the other.
 surface: null
 screen: AddFederationId
 flow_only: true
-entry: "Login `btn_federation_create` on a configured node (CIRISApp.kt:6004-6029); the post-login catch-up effect, AUTOMATIC with no control (CIRISApp.kt:1458-1473); ManageNodes `btn_add_federation_id` (ManageNodesScreen.kt:535 → CIRISApp.kt:4638-4641)"
+entry: "the post-login catch-up effect, AUTOMATIC with no control (CIRISApp.kt:1458-1473); ManageNodes `btn_add_federation_id` (ManageNodesScreen.kt:535 → CIRISApp.kt:4638-4641)"
 exit: "`addFederationIdReturnScreen` — wherever it was called from (CIRISApp.kt:543, :6269-6279). It interrupts; it does not relocate"
 ```
 
@@ -50,11 +50,9 @@ and the destinations shell holds it under no destination
 (`ShellDestination.kt:74-76`). CSD-080 §2 records why `flow_only:` is a checked
 key.
 
-**Three entries**, and only two of them are controls:
+**Two entries**, and only one of them is a control (Login offered a third until
+2026-12-31, CSD-081; it held no session, so every write was refused from there):
 
-1. Login `btn_federation_create` on a configured node (`CIRISApp.kt:6004-6029`;
-   on a fresh node the same button opens the wizard). Login holds no owner
-   session, so every write below is refused from there.
 2. The post-login catch-up effect — **automatic, no control**
    (`CIRISApp.kt:1458-1473`).
 3. ManageNodes `btn_add_federation_id` (`ManageNodesScreen.kt:535` →
@@ -63,7 +61,7 @@ key.
 No nav hop — `AddFederationId` is flow-only (`screen_atlas.flow_only()`, held by
 `testing/test_nav_map.py`). Unlike
 every other card here it returns to wherever it was called from
-(`addFederationIdReturnScreen`, `CIRISApp.kt:543`): Login for entry 1,
+(`addFederationIdReturnScreen`, `CIRISApp.kt`):
 `homeTarget()` (Chats, `CIRISApp.kt:487`) for entry 2, Manage Nodes for entry 3.
 That is the shape a catch-up should have: it interrupts, it does not relocate.
 
@@ -89,7 +87,7 @@ screen only when that answer says the node has no owner binding
 It is keyed on the **probed landing screen**, not on `Screen.Interact`: a node
 install's home is not Interact, and keyed on Interact a legacy owner with no
 fed-ID would never be offered the catch-up (`CIRISApp.kt:1446-1457`). A flow
-that only drives `btn_federation_create` never touches it.
+that only drives Manage Nodes never touches it.
 
 ```yaml csd:shows
 registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
@@ -475,15 +473,8 @@ A flow that cannot assert this step cannot tell "the catch-up fired" from "the
 catch-up was silently skipped and the owner is sitting on a surface their node
 cannot serve".
 
-Then the pressed entry. Sign in as an owner whose node has no fed-ID; Login
-offers the door.
-
-```yaml
-expect:
-  visible: [btn_federation_create]
-```
-
-Click it and land here.
+Then the pressed entry: `btn_add_federation_id` in Manage Nodes, as an owner whose
+node has no fed-ID, lands here.
 
 ```yaml
 expect:
@@ -492,9 +483,7 @@ expect:
 ```
 
 `btn_add_fedid_back` is drawn on every window: the shell has no back of its own
-for this screen, which is under no destination. Opened from Login there is no
-owner session, so the confirm below can only be refused; a flow drives the press
-from Login and the upgrade from the catch-up.
+for this screen, which is under no destination.
 
 Type a generic label (`ciris-client-user`): the line under the name says it is
 too generic and Add is greyed (a greyed press is a no-op, §5). This is not the
@@ -572,9 +561,8 @@ not (CSD-082 §5, CSD-083 §5), which is the client half of CIRISAgent#1193.
    owned-nodes answer is not "this node reads an owner binding": before the read,
    after a failed read and after a refusal too (`ownerHasFedId == null`). The view
    model's own rule for that value is fail-closed (`NodeSwitcherViewModel.kt:
-   575-578`, "don't offer an upgrade we can't reason about"), and Login's door
-   does not look at it, so Login can open the form over a node that already has
-   its ID. A confirm there makes a second key and repoints the node's active owner
+   575-578`, "don't offer an upgrade we can't reason about"). A confirm over a node that
+   already has its ID makes a second key and repoints the node's active owner
    alias to it (`src/identity.rs:1525-1531`) before the re-root is refused. Should
    the form wait for an answer, and what does the screen say meanwhile? The owner
    (CIRISClient) decides; §2.1 models the code until then.

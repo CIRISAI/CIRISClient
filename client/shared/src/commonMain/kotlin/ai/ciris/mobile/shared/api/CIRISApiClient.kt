@@ -16366,6 +16366,8 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw answered(response, "Location search failed: ${response.status}")
 
             val body = response.body<LocationSearchApiResponse>()
+            // No list is no answer about the city: said as a search that did not work, never as "no such place".
+            if (!body.available) throw IllegalStateException("this AI assistant has no list of cities")
             logDebug(method, "Found ${body.count} places")
 
             LocationSearchResponse(
@@ -18977,7 +18979,9 @@ data class WipeSigningKeyApiData(
 data class LocationSearchApiResponse(
     val results: List<LocationResultApiData> = emptyList(),
     val query: String,
-    val count: Int
+    val count: Int,
+    /** False where the AI assistant has no list of cities to look in; absent from one that does not say. */
+    val available: Boolean = true,
 )
 
 /**
