@@ -127,7 +127,7 @@ CIRISClient#547.) The visible title is "People"; the screen class, the nav id
 and every `contacts_*` tag keep the Contacts name.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: "consent:{kind}"
     bind: {kind: replication}
@@ -475,9 +475,11 @@ peers are not part of it.
   so that the contact's node can find them and seal an invitation to them (v0.7.5
   `src/contacts_chat.rs:1171`, `:1180`; `src/rooms.rs:4464-4543`). Once this node
   holds a key of the contact's, it sends them those rows, sealed
-  (`send_contact_rows_sealed`, `src/rooms.rs:5111`). The pinned table has no cell
-  for an addressed row (CIRISConstitution#290). Read by scope, `identity:occurrence`
-  attest confirms, so the model holds Add and Try again to that cell. The sheet in
+  (`send_contact_rows_sealed`, `src/rooms.rs:5111`). A row addressed to one
+  recipient is placed at that recipient too, so it widens unless it is entered on
+  a surface of that recipient alone (registry draft 8, CIRISConstitution#290),
+  and the write says `addressed: true`. `identity:occurrence` attest confirms at
+  every scope, so the model holds Add and Try again to that cell either way. The sheet in
   front of each says who is added (the name this device knows for a pasted ID, else the
   head of the code: a code holds no name to show), what their devices learn ("Which
   devices are yours, and how to reach them.", and that they are sent a request to chat)
@@ -617,12 +619,13 @@ reads:
 writes:
   # POST /v1/contacts. 0.6: writes dial hints into this node's own directory (add_contact_for_owner, v0.7.5
   # src/contacts_chat.rs:1024) and, for a person, when the person's key is open here or on another node of theirs, signs two
-  # rows addressed to the contact, both at `self`: the owner binding of that node and the device occurrence (section 2.1,
-  # CIRISConstitution#290).
-  add:     {via: {verb: POST, path: /v1/contacts}, sends: [add_key], row: {family: "identity:occurrence", verb: attest, scope: self}, confirm: true, answers: [user, node]}
+  # rows addressed to the contact, both at `self`: the owner binding of that node and the device occurrence (section 2.1).
+  # A row addressed to one recipient says so (`addressed: true`, registry draft 8, CIRISConstitution#290): it is read at
+  # that recipient, so it widens wherever it is entered.
+  add:     {via: {verb: POST, path: /v1/contacts}, sends: [add_key], row: {family: "identity:occurrence", verb: attest, scope: self, addressed: true}, confirm: true, answers: [user, node]}
   # The same route again for a held code (Try again). The code it sends is the one the person
   # already pasted and the pending row names; nothing new is typed. Writes what Add writes.
-  retry:   {via: {verb: POST, path: /v1/contacts}, sends: [], row: {family: "identity:occurrence", verb: attest, scope: self}, confirm: true}
+  retry:   {via: {verb: POST, path: /v1/contacts}, sends: [], row: {family: "identity:occurrence", verb: attest, scope: self, addressed: true}, confirm: true}
   # DELETE /v1/contacts/{key_id}, signed by the person (0.5.218). 0.6: removes this node's
   # dial-hint records for that key; up to 0.7.6 it answers {key_id, removed} and signs
   # nothing, from 0.7.7 on it also signs the withdrawals of what was addressed to them
@@ -1250,6 +1253,12 @@ against the tree by `packaging/check_csd_code_gaps.py`, and is deleted in the
 commit that closes it.
 
 ```yaml csd:code_gaps
+- id: group-pill-folds-scopes
+  card: 'the pill on a group''s row names the scope the read serves by its own name, one of the seven values of `cohort_scope`; the three scopes of the Commons are three pills and never one (registry draft 8, ScopePill; CSD-149 section 2.3)'
+  code: 'GroupRow takes its pill from cohortScopeOf, which has five circles: a group at `species` or `biosphere` (or NodeCore''s `planet`) wears the pill of `federation`, and `community` and `affiliations` wear one pill. The app offers no way to make a group at the three widest scopes today'
+  issue: 'CIRISClient#772'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt
+  open_while: '"species", "biosphere", "planet", "federation" -> CohortScope\.GLOBAL_COMMONS'
 - id: add-sends-request
   card: 'the first open of the pair room is the confirmed step (membership:{stage} attest, confirm true, CC 4.5.13; CSD-091 section 2.3.1): the four-fact sheet comes before it, also where the add or Try again is what sends it'
   code: 'an answered add sends it with no four-fact sheet of its own: the add''s own sheet (btn_contacts_add_confirm) is the only one, and says of the request that adding someone also sends them one. Try again on the row of a request that did not leave, or may not have (btn_contacts_request_retry), sends it again and asks nothing. Whether the four-fact sheet comes before these two is open (CIRISClient#646)'
@@ -1258,7 +1267,7 @@ commit that closes it.
   open_while: 'if \(added\.readsAsAdded\) sendRequest\('
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list empties on every quiet read, and a failed one would draw the list''s error state. The model also polls only a list with rows; the code polls an answered empty list too'
-  code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after a removal or a new name keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model cannot say so (CSD5 §6, asked in CIRISConstitution#284)'
+  code: 'ContactsViewModel.poll keeps the rows and the invitations, never sets loading, and a failed or refused quiet read changes nothing on screen. The read after a removal or a new name keeps the rows too while it is out; one that fails is said, with no rows. The code is right for both; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 §6, asked in CIRISConstitution#284)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactsViewModel.kt
   open_while: '\[poll\] quiet read'
@@ -1268,9 +1277,10 @@ commit that closes it.
 
 1. **What does 0.6's add write? Closed:** the dial hints in this node's own
    directory and, for a person, two signed rows addressed to them: this person's
-   owner binding and device occurrence (§2.1). Which cell reads an addressed row
-   is CIRISConstitution's to say (CIRISConstitution#290); until then the model
-   holds the add to the stricter one.
+   owner binding and device occurrence (§2.1). **Which cell reads an addressed
+   row: closed** (registry draft 8, CIRISConstitution#290): such a row states
+   `scope: self` and `addressed: true`, and is read as widening. Add and Try
+   again say so and stay confirmed.
 2. **Is declining an invitation to talk a way out? Closed:** yes, one step (CC 4.5.13),
    written as a `membership:{stage}` attest at stage `decline` (CC's ruling). The
    pinned attest cell answers by stage, and the decline is gated in §2.1.

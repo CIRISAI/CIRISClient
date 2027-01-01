@@ -58,7 +58,7 @@ on one with no agent the list is the device's lines and Download writes the
 device's own file (§2.3).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:log_origin
     use: display-only
@@ -648,18 +648,18 @@ the last row is visible after a refresh, not that the animation ran.
   open_while: 'if \(!listed\) return'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the lines go and the blocks are loading on every timed read'
-  code: 'load(isAutoRefresh = true) keeps the lines, or the last failure, drawn while the read is out, and the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-020 have it)'
+  code: 'load(isAutoRefresh = true) keeps the lines, or the last failure, drawn while the read is out, and the answer replaces them. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-005, CSD-016 and CSD-020 have it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LogsViewModel.kt
   open_while: 'load\(isAutoRefresh = true\)'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: refresh-keeps-lines
   card: 'while a pressed Refresh is out no line is drawn, and after a failed one the error stands alone: the model''s `ask` drops the old answer first, and a failed read holds none (CSD/5 L3)'
   code: 'the lines stay drawn until the new answer lands, and a failed Refresh leaves them under logs_error: they answered the same question, and what was logged before a failure is what a person came for. The blocks themselves say loading, then error. The model cannot say so, as for the timed read; a changed filter does let go of them at the press'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/LogsViewModel.kt
   open_while: 'it\.copy\(isLoading = true, error = null, answered = emptyMap\(\), silent = emptySet\(\), unread = emptySet\(\), origins'
-  blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 ```
 
 ## 7. Review — runtime group

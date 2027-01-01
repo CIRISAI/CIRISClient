@@ -20,7 +20,7 @@ reserved. **A retired number is never reused.**
 **Code gaps** counts the places a card and the code are known to disagree, each
 declared in the card's `csd:code_gaps` block and proven against the tree by
 `packaging/check_csd_code_gaps.py` (`--list` prints them). A card with gaps is
-ahead of, or behind, its code: **85 cards, 247 gaps** today.
+ahead of, or behind, its code: **85 cards, 249 gaps** today.
 
 **CSD/5** says whether the card is modelled: it carries `csd:inputs`, `csd:view` and
 `csd:acts`, `packaging/check_csd5.py` walks every state they allow, and a TLA+ module
@@ -45,7 +45,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-002](CSD-002-environment-card.md) | Around you (where you are, what is around you now, and what is here) | `building` | yes | 19,086 (5 parts) | 33 | 33 | **5** | `testing/flows/around_you.yaml` |
 | [CSD-003](CSD-003-constitutional-card.md) | Constitutional card — is the halt authority armed, and who holds it | `building` | yes | 4,401 | 14 | 1 | — | none yet |
 | [CSD-004](CSD-004-capacity-attestations.md) | Federation capacity attestations (Health & Reputation) | `building` | yes | 8 | 2 | 2 | **1** | none yet |
-| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 1,263,440 | 38 | 38 | **2** | `testing/flows/csd-005-people.yaml` |
+| [CSD-005](CSD-005-people.md) | People (the Contacts surface, rebuilt on the primitives) | `testable` | yes | 1,263,440 | 38 | 38 | **3** | `testing/flows/csd-005-people.yaml` |
 | [CSD-006](CSD-006-receipt.md) | The receipt (the template every CEG item asserts) | `testable` | yes | 6 | 2 | 2 | **1** | `testing/flows/csd-006-receipt.yaml` |
 | [CSD-007](CSD-007-files.md) | Files (the drive plane) | `building` | yes | 2,688,519 | 20 | 20 | **3** | `testing/flows/drafts/csd-007-files.yaml` |
 | [CSD-008](CSD-008-notes-to-self.md) | Notes to self (the chat of one, in Just me › Chats) | `testable` | yes | 3,556 | 41 | 41 | — | `testing/flows/csd-008-notes-to-self.yaml` |
@@ -83,7 +83,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-046](CSD-046-network-trust-graph.md) | The peer set as a graph (the Trust graph tile; the Map tile folded in) | `building` | yes | 16 | 4 | 4 | **2** | `testing/flows/drafts/csd-046-network-trust-graph.yaml` |
 | [CSD-047](CSD-047-network-content.md) | Fetch content from a peer by its digest (the Content tile) | `testable` | yes | 98 | 10 | 10 | **1** | `testing/flows/csd-047-network-content.yaml` |
 | [CSD-048](CSD-048-network-interfaces.md) | The transports this node carries traffic on (the Interfaces tile) | `building` | yes | 13 | 2 | 2 | **2** | `testing/flows/drafts/csd-048-network-interfaces.yaml` |
-| [CSD-049](CSD-049-network-queue.md) | What this node has sent, received and is still carrying (the Queue tile) | `building` | yes | 8 | 2 | 2 | **1** | `testing/flows/drafts/csd-049-network-queue.yaml` |
+| [CSD-049](CSD-049-network-queue.md) | What this node has sent, received and is still carrying (the Queue tile) | `building` | yes | 24 | 2 | 2 | **1** | `testing/flows/drafts/csd-049-network-queue.yaml` |
 | [CSD-050](CSD-050-layer-hub.md) | The layer hub (one card, four scopes) | `building` | yes | 8 | 0 | 0 | **1** | `testing/flows/drafts/` |
 | [CSD-051](CSD-051-layer-global-commons.md) | Everyone's Rules card opens the radio settings | `building` | yes | 40 | 9 | 9 | — | none yet |
 | [CSD-052](CSD-052-trust.md) | Trust (the attestation ladder, misnamed and misplaced) | `building` | yes | 64,546 | 9 | 2 | **3** | none yet |
@@ -119,7 +119,7 @@ same laws with no baseline. A draft is not modelled: it has no TLA+ module and n
 | [CSD-107](CSD-107-file-custody.md) | Where is this file (file custody, one card from every file surface) | `building` | yes | 2,325 | 7 | 1 | — | `testing/flows/drafts/csd-107-file-custody.yaml` |
 | [CSD-108](CSD-108-steward-purge.md) | Steward purge (remove rows that never belonged, under the global trust root) | `sketched` | draft | — | — | — | **1** | none yet |
 | [CSD-109](CSD-109-contact-requests.md) | Contact requests (someone added you; you say yes, or ignore it) | `building` | yes | 21,713 | 52 | 52 | **3** | `testing/flows/drafts/csd-109-contact-requests.yaml` |
-| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 913,980 | 27 | 23 | **4** | none yet |
+| [CSD-110](CSD-110-community-chats.md) | Chats (every conversation the person is in, the first page of the app) | `building` | yes | 913,980 | 27 | 23 | **5** | none yet |
 | [CSD-120](CSD-120-affiliation.md) | Affiliation (an organization is a community gathered by necessity) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-121](CSD-121-members-and-roles.md) | Members and roles (a role is a delegation, a member is a person who said yes) | `envisioned` | draft | — | — | — | **1** | none yet |
 | [CSD-122](CSD-122-licensure.md) | Licensure (any authority, under its own key, says who may practise) | `envisioned` | draft | — | — | — | **1** | none yet |

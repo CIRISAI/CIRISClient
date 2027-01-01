@@ -34,7 +34,7 @@ Two steps: pick a peer (a searchable list of this node's peers), then a digest
 and a timeout.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:peer_key_id
     use: emit

@@ -245,7 +245,7 @@ acts:
 ```
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: config:{scope}
     use: display-only
@@ -349,7 +349,7 @@ has ended.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the section goes on every timed read'
-  code: 'the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005 and CSD-094 have it)'
+  code: 'the timed read keeps the section drawn while it is out, and one with no answer changes nothing. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-005 and CSD-094 have it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/shell/DirectConnect.kt
   open_while: 'pace\.pause\(DirectConnect\.ASK_AGAIN_MS\)'

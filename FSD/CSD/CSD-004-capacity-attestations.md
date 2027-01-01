@@ -48,7 +48,7 @@ page itself is offered with or without an assistant. (The deleted grid reached
 it from three circles' Decisions tabs, CSD-044 §2, until CIRISClient#547.)
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: capacity:core_identity
     use: display-only
@@ -369,7 +369,7 @@ instances:
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the 15 min read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the block is loading and the numbers are em dashes on every timed read'
-  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
+  code: 'the timed read keeps the last answer while it is out. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, asked in CIRISConstitution#284). Build the code''s behaviour, not the flicker'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/InteractViewModel.kt
   open_while: 'refreshCapacity\(\)\s+delay\(15 \* 60_000L\)'
@@ -553,10 +553,11 @@ assistant's own score only from an answer.
    source names; the assistant calls the index unbounded. Should the index be
    drawn whenever the lens sends one? Who decides: the client lead, with
    CIRISLensCore for what the index means.
-3. **What a timed read leaves on screen while it is out.** The model drops the
-   answer; the code keeps it (gap `poll-keeps-answer`). Raised with
-   CIRISConstitution (CSD5 §6) for CSD-094's 3 s read. Who decides: the
-   CIRISConstitution owner; a ruling for that read would cover this one.
+3. **What a timed read leaves on screen while it is out.** The model, as this
+   card writes the read, drops the answer; the code keeps it (gap
+   `poll-keeps-answer`). **Closed for the grammar** (registry draft 8,
+   CIRISConstitution#284): `reask` asks again and keeps what the read holds.
+   This card is not rewritten to it yet.
 4. **The attester on 0.6.** Whether a 0.6 node will serve the assistant's
    capacity with an attester per row, or the attester will come from the lens's
    own answer. Who decides: CIRISServer, with CIRISLensCore.

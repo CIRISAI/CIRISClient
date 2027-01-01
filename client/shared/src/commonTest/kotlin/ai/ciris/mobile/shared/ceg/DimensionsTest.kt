@@ -16,12 +16,12 @@ class DimensionsTest {
     @Test
     fun oneRowPerFamilyAndNoDuplicates() {
         assertEquals(REGISTRY_FAMILY_COUNT, Dim.all.size)
-        assertEquals(195, Dim.all.size, "rc24-pre1 @ac10449b has 195 families (rc23 had 194; it adds provenance:file_manifest:{target})")
+        assertEquals(202, Dim.all.size, "rc25 @18e06e3a has 202 families (rc24 had 195; it adds the four study rows, ballot:moderator_decline, duty_seat:end and observation:result:{kind})")
         assertEquals(Dim.all.size, Dim.all.map { it.prefix }.toSet().size)
         assertEquals(Dim.all.size, Dim.all.map { it.slug }.toSet().size)
-        assertEquals("462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0", REGISTRY_SHA256,
-            "the rc24-pre1 grammar hash every CSD pins (CIRISConstitution#112)")
-        assertEquals("1.0-rc24", REGISTRY_CC_VERSION)
+        assertEquals("2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da", REGISTRY_SHA256,
+            "the rc25 grammar hash every CSD pins (CIRISConstitution#112)")
+        assertEquals("1.0-rc25", REGISTRY_CC_VERSION)
     }
 
     @Test

@@ -5,8 +5,10 @@
 `csd:acts` blocks. Edit the card, not these files: the gate regenerates each
 module in memory on every run and fails if the committed one differs.
 
-The standard is `FSD/CSD5.md`. The registry and its thirteen laws are
-`packaging/csd5/ui_primitives.json`.
+The standard is `FSD/CSD5.md`. The registry and its laws are
+`packaging/csd5/ui_primitives.json`: thirteen held in every state, which a
+module's invariants state, and L15, an order on the drawn screen that no module
+states (the `order` member of a card's `.join.json` carries it for a runner).
 
 ## What is here
 

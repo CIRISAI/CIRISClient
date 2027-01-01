@@ -49,7 +49,7 @@ both ways back close it and go nowhere else (`turnedAway`): the app opens where
 its start stood, or that page is drawn again.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: "peer_reachability:{network}"
     bind: {network: loopback}
@@ -446,7 +446,7 @@ answer (`poll-keeps-answer`).
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the five-second read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the status block is loading for every quiet read'
-  code: 'the round asks every POLL_INTERVAL_MS (5 s) and keeps the old word until the next answer or failure lands; nothing says a read is out. The code is right for a timed read; the model cannot say so (CSD5 §6, item 1, the reading CSD-005 carries)'
+  code: 'the round asks every POLL_INTERVAL_MS (5 s) and keeps the old word until the next answer or failure lands; nothing says a read is out. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 §6, item 1, the reading CSD-005 carries)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ServerConnectionViewModel.kt
   open_while: 'while \(watched\) \{\s*\n\s*readNode\(\)\s*\n\s*pace\.pause\(roundMs\)'

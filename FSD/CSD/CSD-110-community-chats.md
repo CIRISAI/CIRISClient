@@ -325,7 +325,7 @@ A pick is never the confirm, and the sheet is where "who will see it" is said
 (CSD-149 §2.4, 3).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:community_room_kind
     use: display-only
@@ -1066,6 +1066,12 @@ the circle alone, because the row's title is the group's name. Both are proposed
 (2026-12-19) for the client lead to accept, and CSD-149 cites this section.
 
 ```yaml csd:code_gaps
+- id: room-pill-folds-scopes
+  card: 'the pill on a conversation''s row names the scope the row''s own read serves by its own name, one of the seven values of `cohort_scope`, and never a grouping of the client''s own (registry draft 8, ScopePill; CSD-149 section 2.3)'
+  code: 'circleOf has a circle for `self`, `family`, `community` and `federation`, and gives every other scope the Communities pill: a conversation at `affiliations`, `species` or `biosphere` wears the name of communities. The app offers no way to make a conversation at the three widest scopes today'
+  issue: 'CIRISClient#772'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
+  open_while: '\?: CohortScope\.GLOBAL_COMMUNITIES'
 - id: chat-roster-from-chat-answer
   card: 'a pair names the other person from the room row''s chat_with; a room says member_count and names the members whose person it knows, from members[].person (section 2.3)'
   code: 'on a 0.5 node (edition 1) the room row is not read: the top bar says the count of the chat answer''s member_key_ids. On every other node, and before the edition is known, it reads the room row'
@@ -1074,7 +1080,7 @@ the circle alone, because the row's title is the group's name. Both are proposed
   open_while: 'if \(!readsRoomRow\) return'
 - id: poll-keeps-answer
   card: 'a re-read is pending until the node answers, and each read is drawn in its own state while it is (CSD/5 L3)'
-  code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails keeps them under a line that says the list could not be refreshed. The code is right for a timed read; the model cannot say so (CSD5 section 6)'
+  code: 'the list reads itself again 10 s after its last answer with the rows kept while the read is out, and a quiet read that fails keeps them under a line that says the list could not be refreshed. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ChatsViewModel.kt
   open_while: 'private suspend fun <T> quiet\('

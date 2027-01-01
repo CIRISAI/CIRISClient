@@ -49,7 +49,7 @@ entry: More, this device (CSD-149 §2.7) → the Network hub, the row labelled G
 ```
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:durable_queue_depth
     use: display-only
@@ -104,8 +104,8 @@ fields:
 ```yaml csd:states
 populated: {tag: text_queue_depth, renders: "the page: the three top figures, the replication card, the two failure counts and the throughput card"}
 empty:     {tag: text_replication_not_reported, renders: "'This device does not report replication yet … not the same as nothing moving' — the replication card on a node that sends no replication standing (every node on 0.6 or later, and a 0.5.x node older than the plane fields); the counters above still render"}
-loading:   {tag: state_federation_queue_snapshot__loading, renders: "a read is out: the first, and every refresh. The read every 5 s leaves what is drawn until it has ended (section 2.2, poll-keeps-answer)"}
-error:     {tag: federation_queue_error, renders: "the read-failure block in place of the whole page: 'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), for no answer, a 404 or a 5xx, or a body that does not decode. No figure of an earlier answer stays beside it"}
+loading:   {tag: state_federation_queue_snapshot__loading, renders: "a read is out: the first, and every refresh the person asks for. The read every 5 s asks again and leaves what is drawn until it has ended (section 2.1, `reask`)"}
+error:     {tag: federation_queue_error, renders: "the read-failure block in place of the whole page: 'Couldn't read this' (mobile.state_read_failed, mobile.state_read_failed_body), for no answer, a 404 or a 5xx, or a body that does not decode, when no answer is held. A timed read that gets no answer while figures are drawn leaves them, marked as old (section 2.1); the code draws this block instead (section 2.2, stale-figures-go)"}
 refused:   {tag: state_federation_queue_snapshot__refused, renders: "the operator gate's 401 or 403, to a caller that is off the node's host and holds no owner session: auth.not_signed_in, auth.session_expired or auth.not_the_owner (section 3.3)"}
 idle:      {tag: state_federation_queue_snapshot__idle, renders: "before the screen's first ask. The read is asked as the screen opens, so nothing rests here; no figure and no dash is drawn"}
 ```
@@ -231,9 +231,12 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # The screen asks when it is composed, and again every 5 s while it is drawn. Neither is a control.
+  # The screen asks when it is composed, and again every 5 s while it is drawn. Neither is a control. The timed read asks
+  # AGAIN (`reask`, registry draft 8): what is drawn stays until the new answer lands. One that gets no answer leaves a
+  # failure as it was and the figures as they were, now old, and the block draws its `freshness` slot until a read is
+  # answered.
   - {id: entry, present: "snapshot = idle", effect: [{ask: snapshot}]}
-  - {id: poll, present: "snapshot in [ok, failed]", effect: [{ask: snapshot}]}
+  - {id: poll, present: "snapshot in [ok, failed]", effect: [{reask: snapshot}]}
   # The top bar's refresh: always drawn and always enabled. It asks again and sends nothing.
   - {id: refresh, effect: [{ask: snapshot}]}
 ```
@@ -252,10 +255,14 @@ failure count above zero, and the proportions of the sent and received bar. A
 standing's token beyond sent or not: the screen
 draws a known token in words and an unknown one as sent. Each standing apart:
 the model has one fact for both, and the code draws the body when either is
-sent and "—" for the other. Asking again drops the answer first, so between
-two answers of the 5 s read the model draws `loading`; the code does so for the
-person's refresh and keeps the page for a timed read, and there the code is
-right (§2.2, `poll-keeps-answer`). Past its
+sent and "—" for the other. The person's refresh is an `ask`: it drops the
+answer first, and the block is `loading` until the new one lands, in the model
+and in the code. The 5 s read is a `reask` (registry draft 8,
+CIRISConstitution#284): the page stays while it is out, in the model and in
+the code. Where they part is a timed read that gets no answer while figures
+are drawn: the model keeps them and marks them as old (the block's `freshness`
+slot, `state_federation_queue_snapshot__freshness`), and the code draws the
+error state and no figure (§2.2, `stale-figures-go`). Past its
 background grace the app holds every request until it is visible again
 (`AppVisibilityGate`, `CIRISApiClient.kt`), so the 5 s read does not leave then.
 
@@ -290,12 +297,12 @@ when an entry's pattern stops holding, so closing a gap means deleting its
 entry in the same commit.
 
 ```yaml csd:code_gaps
-- id: poll-keeps-answer
-  card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the figures go and the block is loading on every timed read'
-  code: 'the timed read keeps the snapshot while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. A timed read that fails draws the error state and no figure, as the model has it (section 6.3 question 2)'
+- id: stale-figures-go
+  card: 'a timed read that gets no answer while figures are drawn leaves them drawn and marks them as old: the block stays in the answer''s state and draws its `freshness` slot until a read is answered (CSD/5 L3, registry draft 8)'
+  code: 'the timed read puts whatever it got in place of what was held, so one that gets no answer draws the error state and no figure, and nothing on the page ever says that a figure is old'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkQueueViewModel.kt
-  open_while: 'while \(isActive\) \{\s*// A timed read keeps[^\n]*\n\s*_metrics\.value = readingOf \{'
-  blocked_on: 'CIRISConstitution#284: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  open_while: '_metrics\.value = readingOf \{ apiClient\.getFederationMetrics\(\) \}\.servedEverywhere\(\)'
+  issue: 'CIRISClient#771'
 ```
 
 ## 3. Contracts (who)
@@ -471,12 +478,13 @@ matters. The `onIssueClick` parameter is taken and never used.
    then. Decides: the client lead, once CIRISServer says whether edge 47 will
    report carriage and receive standings. Until then this card draws what the
    code draws: "—" for the depth and the not-reported line.
-2. **What a timed read leaves on screen.** CSD-048 §6.3 question 3, the same
-   for this screen: as modelled, and as the code does, a timed read that fails
-   draws the error state and no figure; the other answers are written there.
-   Decides: CIRISConstitution for the grammar and StateBlock's `freshness`
-   slot (CIRISConstitution#284); the client lead for what this screen draws
-   meanwhile.
+2. **What a timed read leaves on screen. Closed for the grammar** (registry
+   draft 8, CIRISConstitution#284): a read asked again keeps what it holds, and
+   an answer whose re-read got no answer is stale and marked by the block's
+   `freshness` slot. This card follows it (§2.1). The code still draws the error
+   state and no figure there (§2.2, `stale-figures-go`). The mark says when the
+   figures were read and that the last read got no answer (CSD/5 L3); its
+   words and its look are the client lead's.
 
 ### 6.4 Asks to other repositories
 

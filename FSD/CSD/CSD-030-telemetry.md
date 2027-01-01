@@ -35,7 +35,7 @@ every route is `/v1/telemetry/overview` or `/v1/telemetry/export/*`, and
 outside its `agentOnly` set, until CIRISClient#547.)
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:export_destination_endpoint
     use: read
@@ -595,11 +595,11 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the 5 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the overview goes and the block is loading on every timed read'
-  code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  code: 'startPolling asks every POLL_INTERVAL_MS (5 s) and keeps the last overview, or the last failure, drawn while the read is out; Refresh stays enabled while a timed read is out. Right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-016 has it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/TelemetryViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: test-sent-without-confirm
   card: 'Test opens a sheet that says a request reaches the endpoint now, with the stored credential when there is one, whether the destination is on or off; the test is sent from its confirm (CSD/5 L6, way_back none). Whether a test deserves the sheet is open, for the owner (Eric) to rule'
   code: 'the row''s test IconButton sends the POST at the press'

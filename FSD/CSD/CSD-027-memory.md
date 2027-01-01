@@ -34,7 +34,7 @@ with or without an AI assistant: every route this screen calls is served by the
 node, and `MORE_DEVICE` has no agent-only card. See §6.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:memory_node_id
     use: display-only

@@ -8,7 +8,9 @@ Read its three blocks once before writing your own.
 CSD/5 adds one thing to a card: which control is drawn, in which state, with what
 enabled, for each answer the node can give and each thing the person can type. A
 tool then walks every state your declarations allow and checks thirteen laws in
-each one. Adoption is per card. A card with no `csd:inputs` block is not checked.
+each one. A fourteenth in the registry, L15, is the order of two lines on the
+drawn screen: you declare it (`before:`), the tool checks that it can be run,
+and a runner holds it. Adoption is per card. A card with no `csd:inputs` block is not checked.
 
 ## Where the laws come from, and what a card closes
 
@@ -56,6 +58,7 @@ than CC proves.
 | L12 shown is sent | **carried from data, no theorem** | `answer.shown_digest` in `choice_item.cddl` binds an answer to the item the node served | "every value sent is drawn" is the card's claim on top of the digest. No CC text says who checks the digest |
 | L11 an answer is about its question | **method** | none; `shown_digest` is its natural anchor, since an answer to a stale item carries another digest | all of it. L7 and L12 mean nothing without it |
 | L1, L2, L8, L9 | **method** | none. L8 resembles "the queue is a pure function of view and standing"; that is analogy | all of it |
+| L15 declared order is drawn order | **stated in the registry (draft 8), not sorted** | the registry's L15; CC `csd/CSD.md` (CIRISConstitution#283). Held on the drawn screen by a runner | which two instances, and that some state draws both |
 | L13 Stop is an exit | **stated in the registry (draft 4), not sorted** | the registry's L13 and `write_outcomes`; CC `formal/screen` property 7 runs it over writes in flight. This table's sorting predates it | what a Stop leaves, read from the server's source |
 
 **Carried** laws are obligations: breaking one breaks something the constitution
@@ -102,8 +105,9 @@ change is listed here so a card is not written against something stale.
 
 | thing | owner | state |
 |---|---|---|
-| the registry, `manifests/ui_primitives.json` | CC | **pinned** byte for byte at the commit `packaging/csd5/PIN.tsv` names; the draft is `_meta.draft` in the pinned file. The gate fails on a local edit: change it in CC, then re-vendor with `check_csd5.py --vendor <full sha>`. Draft 4 added `write_outcomes`, L13 and a sentence each to L3, L6 and L12 for a write in flight. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
+| the registry, `manifests/ui_primitives.json` | CC | **pinned** byte for byte at the commit `packaging/csd5/PIN.tsv` names; the draft is `_meta.draft` in the pinned file. The gate fails on a local edit: change it in CC, then re-vendor with `check_csd5.py --vendor <full sha>`. Draft 8 (rc25) added the context key `platform`, the effect `reask` with the `freshness` slot of a StateBlock, a write's `refusals:`, a row `addressed` to one recipient, the seven scopes a row is placed at, `before:` with L15, and `member:` on a `csd:shows` row (`CSD5.md` §4, "Draft 8"). Draft 4 added `write_outcomes`, L13 and a sentence each to L3, L6 and L12 for a write in flight. Draft 3 added the states `withheld`, `lapsed`, `ended` and `locked`; `closed` and `locked` are also wire values a `populated` view may carry |
 | the `confirm` cell, `manifests/transitions.json` | CC | **pinned** in `packaging/model/` (`check_csd_model.py --vendor`). The gate holds each write's `confirm:` to its cell (`CSD5.md` §4) |
+| the members a `csd:shows` row's `member:` may name | CC | **pinned, derived** in `packaging/model/row_members.json`: `check_csd_model.py --vendor` writes the names from CC's `manifests/signed_object_v2.cddl` and the `body` cell of `manifests/family_model.json` at the pinned commit, and `--verify-pin` holds its bytes. `check_csd_v3.py` resolves a `member:` against it |
 | the families a `row:` may name, `manifests/namespace_registry.json` | CC | **pinned at rc22** in `client/ceg/namespace_registry.json` (187 families). rc19 folded families that differed only in their last segment (`capacity:{factor}`, `detection:{detector}`, `accord:lifecycle:{kind}`), so a `row:` names the folded family |
 | the block grammar (`csd:inputs`, `csd:view`, `csd:acts`, guards, effects) | this repo | unchanged |
 | the normative text of the laws | not decided | no Part of the CC states them. **Do not cite a CC section number for CSD/5**: none is assigned, and rc19 re-cuts the decimals. Cite `FSD/CSD5.md` |
@@ -152,7 +156,7 @@ cards, and a tag that two cards derive fails the gate.
 
 A screen is decided by three kinds of input and nothing else (L8).
 
-1. **`context:`** which of `circle`, `window`, `mode`, `camera` the screen reads.
+1. **`context:`** which of `circle`, `window`, `mode`, `camera`, `platform` the screen reads.
    Leave out the ones it ignores; each one multiplies the states. A context value
    is settled before the screen opens and is never a node's answer (`CSD5.md` §1).
 2. **`local:`** everything the person types, picks or opens. Types are `bool`,
@@ -174,12 +178,22 @@ A screen is decided by three kinds of input and nothing else (L8).
    - `previewed_by:` if a dry run stands in front of it.
    - `row: {family, verb, scope}` the row it puts on the node. The family must
      exist in the pinned namespace registry; the verb is one of `attest`,
-     `authorize`, `recant`, `supersede`, `withdraw`. `scope` is the circle the
-     row is put down at: one of `self`, `family`, `community`, `affiliations`,
-     `federation`, or the name of the enum local the person picks it with (its
-     values must all be circles, and the write must send it). The door judges a
-     row at one scope, and a wider scope can change whether it is confirmed.
-     `row: null` only for a write that puts down no row.
+     `authorize`, `recant`, `supersede`, `withdraw`. `scope` is the scope the
+     row is put down at: one of the seven, `self`, `family`, `community`,
+     `affiliations`, `species`, `biosphere`, `federation` (draft 8: the Commons'
+     three are three, and a row at `species` from the federation's surface
+     widens), or the name of the enum local the person picks it with (its
+     values must all be among the seven, and the write must send it). The door
+     judges a row at one scope, and a wider scope can change whether it is
+     confirmed. `row: null` only for a write that puts down no row.
+   - `addressed: true` inside `row:` for a row addressed to one recipient (a
+     contact request, an invitation to one person). It states `scope: self`, and
+     it is read at the recipient: where the cell is `if_widens` the write is
+     `confirm: true`, wherever it is entered (draft 8).
+   - `refusals: [id, ...]` when the screen does something different for some
+     reason ids the node refuses with. Every `on_refused` of the write is then a
+     mapping, one entry per listed id and one `other`, and each entry is walked
+     as its own branch (draft 8). Without it, `on_refused` stays one list.
    - `entered_at:` the scope of the surface the write is entered on: one circle,
      `circle` (the circle the card is opened in, when the card reads it), or
      `item` (draft 6). Never a local: a pick chooses the row's scope, not where
@@ -281,6 +295,15 @@ One entry per button or menu item: `id`, `present:`, `enabled:`, `reason:`,
   §6 item 9.
 - Give every node-reaching effect its three branches: `on_ok`, `on_refused`,
   `on_fail`. Leaving out `on_refused` is a claim that a refusal changes nothing.
+- A refresh that keeps what is on screen is `reask:`, not `ask:` (draft 8). The
+  read keeps its answer, its StateBlock stays in that answer's state, and if the
+  refresh gets no answer the StateBlock draws its `freshness` slot
+  (`state_<surface>_<id>__freshness`) until a refresh is answered. You write no
+  guard for that slot. Keep a StateBlock of the read present wherever its
+  answer is drawn, or the stale answer has nowhere to say it is stale.
+- Say `before: <id>` on an instance that must come before another in reading
+  order (the newest message before an older one). Both must be drawn together
+  in some state, and an order may not run in a circle (L15).
 
 ### Step 5. Run it, and read what it says
 
@@ -305,6 +328,10 @@ screen that is wrong.
 | L12: sent but not drawn | a sent value is on no present Field and not under `shows:` |
 | L6: entered on one circle, sent in another | the Action's `present:` does not pin the circle its write names as `entered_at` |
 | L13: present while the write is done | the Stop's `present:` forgot `write = pending` |
+| L3: shows `loading` while the read is asked again | a StateBlock guard reads a "refreshing" local; a re-read keeps the answer's state |
+| L3: no StateBlock is present to draw `freshness` | the read's StateBlock goes away while its lines stay |
+| L3: `on_refused` is a mapping with exactly one entry per listed id | an id in `refusals:` has no entry, an entry has no id, or `other` is missing |
+| L15: no reachable state draws the two together | the two `present:` guards never hold at once, or the `before:` names the wrong instance |
 | a Kotlin tag the model does not account for | an instance is missing, or a `was:` is |
 
 ### Step 6. Generate the model and finish

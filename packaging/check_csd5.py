@@ -20,7 +20,9 @@ which state, with which controls enabled, as a function of three declared inputs
 (context, local values, read outcomes) and nothing else. A card writes that down in
 three typed blocks, `csd:inputs`, `csd:view` and `csd:acts`. This tool derives every
 tag from them, walks every state the card can reach, and checks the thirteen laws of
-packaging/csd5/ui_primitives.json in each one.
+packaging/csd5/ui_primitives.json that hold in a state in each one. The registry's L15 is an order
+on the drawn screen: this tool holds that a declared order can be run (`before:`), and a runner
+holds the order itself.
 
 WHAT IT IS NOT. It reads the card, not the Kotlin. The only tie to the code is the
 tags: every tag literal in the files a card names must be accounted for by the
@@ -73,6 +75,30 @@ TAG_ARG = re.compile(r"\btag\s*=\s*\"([A-Za-z0-9_$.{}]+)\"")
 TAG_PREFIX_ARG = re.compile(r"\btagPrefix\s*=\s*\"([a-z0-9_]+)\"")
 OUTCOMES = ("idle", "pending", "failed", "ok")
 LAWS = tuple(f"L{i}" for i in range(1, 14))
+#: Laws the registry lists that no exploration of a card holds (registry draft 8): L15, a declared order, is held by a
+#: runner on the drawn screen. This tool holds only that the declaration is well formed (`Model._order`, L15).
+RUNNER_LAWS = ("L15",)
+#: The seven values of `cohort_scope` (CC 2.1), which a row's scope is one of (registry draft 8). The registry's
+#: `context.circle` is five of them: a circle is a place of the shell, and the `federation` circle is where the three
+#: scopes of the Commons are read (CC 5.2). Each of the three is a scope of its own.
+SCOPES = ("self", "family", "community", "affiliations", "species", "biosphere", "federation")
+COMMONS = ("species", "biosphere", "federation")
+#: Every effect this tool explores. The registry's `model.effects` must name exactly these (`check_registry`).
+EFFECTS = ("set", "toggle", "ask", "reask", "call", "drop", "open", "issue", "leave")
+#: Breaks of the registry's `model.breaks` switched on, to plant a defect (as CC `formal/screen` switches its `MUT`):
+#: the self-test turns each on and must see it caught. Empty in every other run.
+#:   reread_as_loading      draw `loading` while a read that holds an answer or a failure is asked again
+#:   stale_unmarked         draw a held answer whose last re-read got no answer without `freshness`
+#:   freshness_kept         keep `freshness` drawn once a re-read is answered
+#:   refusal_remedy_crossed take the entry of one listed reason id for a refusal that carries another id or none
+#:   pill_folds_commons     draw the pill of `federation` on a row placed at `species` or `biosphere`
+BREAKS: set[str] = set()
+#: The breaks of registry draft 8 this tool refuses by name; the registry must still list each (`check_registry`).
+BREAKS_REFUSED = frozenset({"commons_one_scope", "addressed_as_self", "pill_folds_commons", "reread_as_loading",
+                            "stale_unmarked", "freshness_kept", "refusal_remedy_crossed"})
+#: A reason id a write lists under `refusals:` (registry draft 8), and the entry every other refusal takes.
+REASON_ID = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)*$")
+OTHER = "other"
 #: What a write in flight can be, from the registry's `write_outcomes`; `idle` is none in flight.
 WRITE_OUTCOMES = ("pending", "failed", "done")
 #: Primitives that show something and are not a control, so a `btn_` tag is not theirs. (A sheet, a code, a step flow
@@ -104,12 +130,12 @@ class CardError(Exception):
 #: branch is then not explored, and it is the card's claim that it cannot differ.
 BRANCHES = ("on_ok", "on_refused", "on_fail")
 #: keys of an effect that are not what it does (`_ok_kinds`: the per-kind branches of an `on_ok` mapping)
-NOT_THE_THING = BRANCHES + ("_ok_kinds",)
+NOT_THE_THING = BRANCHES + ("_ok_kinds", "_refused_kinds")
 #: Everything a write may declare. `row.scope` is the scope the row is placed at; `entered_at`
 #: the scope of the surface it is entered on; `stage` the stage of a family that has them.
 WRITE_KEYS = frozenset({"answers", "sends", "adds", "previewed_by", "row", "confirm", "entered_at", "stage",
                         "in_flight", "stop", "observed_by", "via", "confirmed_at", "way_back", "reach",
-                        "delay_harms"})
+                        "delay_harms", "refusals"})
 #: Where a stop's control is drawn (registry draft 7, `model.writes`): `landing`, on a surface the person reaches without
 #: choosing to go to it (the opening surface, or anything that persists across surfaces: a bar, a widget, a notification
 #: action, a lock-screen control); `navigated`, otherwise. A write is a stop exactly when it declares `reach:`.
@@ -138,6 +164,9 @@ CONFIRM_MODES = ("step", "held")
 #: The scope of the item of the ItemRow a write is drawn on (registry draft 6, L6): `entered_at: item`, and `row.scope`
 #: may be `item` too. A checker reads `item` as equal to `item` alone.
 ITEM = "item"
+#: Where a row addressed to one recipient is read for widening (registry draft 8): at that recipient, which is
+#: neither `self` nor the scope of any surface an `entered_at` can name.
+ADDRESSED = "one recipient (addressed)"
 UNANSWERED = ("unanswered", "none", "unset", "blank")
 HTTP_VERBS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 _ROUTE_KEYS: set[str] | None = None
@@ -195,7 +224,7 @@ def via_export(via) -> dict | str:
 def _has_leave(effs) -> bool:
     for e in effs or []:
         if isinstance(e, dict):
-            if "leave" in e or any(_has_leave(e.get(b)) for b in BRANCHES):
+            if "leave" in e or any(_has_leave(lst) for lst in _effect_lists(e)):
                 return True
     return False
 
@@ -203,6 +232,62 @@ def _has_leave(effs) -> bool:
 def _kind(e: dict) -> str:
     """The one thing an effect does: its only key that is not a branch."""
     return next(k for k in e if k not in NOT_THE_THING)
+
+
+def pill(scope: str) -> str:
+    """What a ScopePill draws for a row placed at `scope` (L6, registry draft 8): the scope's own name, one of the
+    seven values of `cohort_scope`. The three scopes of the Commons have one audience (CC 5.2) and are three scopes
+    still, so a row at `species` is never drawn under the pill of `federation`. A card does not say which scope a pill
+    draws (a read serves it), so no exploration holds this: a runner reads the drawn pill against this function."""
+    if scope not in SCOPES:
+        raise CardError(f"L6: `{scope}` is no scope a ScopePill names; a scope is one of {', '.join(SCOPES)}")
+    if "pill_folds_commons" in BREAKS and scope in COMMONS:
+        return "federation"
+    return scope
+
+
+def refusal_entry(listed, reason) -> str:
+    """The entry of `on_refused` a refusal takes (L3, registry draft 8): the entry of the reason id it carries where
+    the write lists that id, and `other` for every other refusal, one that carries no id included. A write that lists
+    none has one entry."""
+    if not listed:
+        return "refused"
+    if "refusal_remedy_crossed" in BREAKS:
+        return listed[0]
+    return reason if reason in listed else OTHER
+
+
+def _effect_lists(e: dict):
+    """The effect lists an effect carries under its branches. An `on_ok` or `on_refused` still written as a mapping
+    (before `Model._kinds_of_ok` flattens it) gives one list per entry."""
+    for b in BRANCHES:
+        v = e.get(b)
+        if isinstance(v, dict):
+            yield from (x for x in v.values() if isinstance(x, list))
+        elif isinstance(v, list):
+            yield v
+
+
+def reasked_reads(blocks: dict) -> set[str]:
+    """Every read some effect of the card asks again (`reask:`), read from the raw blocks before a Model exists: such
+    a read keeps two more facts in the state (registry draft 8, `model.state`)."""
+    out: set[str] = set()
+
+    def walk(effs):
+        for e in effs or []:
+            if not isinstance(e, dict):
+                continue
+            if isinstance(e.get("reask"), str):
+                out.add(e["reask"])
+            for lst in _effect_lists(e):
+                walk(lst)
+    for group, key in (("view", "instances"), ("acts", "acts")):
+        for inst in (blocks.get(group) or {}).get(key) or []:
+            if isinstance(inst, dict):
+                for k in ("effect", "on_change", "confirm", "cancel"):
+                    if isinstance(inst.get(k), list):
+                        walk(inst[k])
+    return out
 
 
 # ─── guards ──────────────────────────────────────────────────────────────────
@@ -419,7 +504,11 @@ def cc_confirm(family: str, verb: str, places: list[tuple[str, str | None]] | No
             if places is None:
                 answers.add(True)
                 continue
-            widen = {sc != "self" and (su is None or sc != su) for sc, su in places}
+            # commons_one_scope (registry draft 8): the Commons' three scopes are three, so a row placed at `species`
+            # from a surface at `federation` widens. Under the break they are read as one, which the self-test shows
+            # this reading refuses.
+            one = (lambda x: "federation" if x in COMMONS else x) if "commons_one_scope" in BREAKS else (lambda x: x)
+            widen = {sc != "self" and (su is None or one(sc) != one(su)) for sc, su in places}
             if len(widen) != 1:
                 return None, (f"`{family}` {verb} is confirmed only when it widens, and this write can be "
                               "placed where it widens and where it does not: one boolean `confirm:` cannot "
@@ -455,12 +544,26 @@ def check_registry(reg: dict) -> list[str]:
     for st, body in reg.get("states", {}).items():
         if body.get("outcome") not in OUTCOMES:
             problems.append(f"registry: state `{st}` names outcome `{body.get('outcome')}`")
-    for law in LAWS:
+    for law in LAWS + RUNNER_LAWS:
         if law not in reg.get("laws", {}):
             problems.append(f"registry: law {law} is missing")
     for law in reg.get("laws", {}):
-        if law not in LAWS:
+        if law not in LAWS + RUNNER_LAWS:
             problems.append(f"registry: law {law} is in the registry and this tool does not check it")
+    effects = set((reg.get("model") or {}).get("effects") or {})
+    for e in sorted(effects - set(EFFECTS)):
+        problems.append(f"registry: effect `{e}` is in the registry and this tool does not explore it")
+    for e in sorted(set(EFFECTS) - effects):
+        problems.append(f"registry: effect `{e}` is missing from `model.effects`")
+    for b in sorted(BREAKS_REFUSED - set((reg.get("model") or {}).get("breaks") or {})):
+        problems.append(f"registry: break `{b}` is missing from `model.breaks`")
+    circles = (reg.get("context") or {}).get("circle") or []
+    for c in circles:
+        if c not in SCOPES:
+            problems.append(f"registry: circle `{c}` is none of the seven values of `cohort_scope` this tool reads "
+                            f"({', '.join(SCOPES)})")
+    if "freshness" not in (prims.get("StateBlock") or {}).get("slots", []):
+        problems.append("registry: StateBlock has no `freshness` slot (L3, a read asked again)")
     if not reg.get("write_verbs"):
         problems.append("registry: no `write_verbs`")
     if set(reg.get("write_outcomes", {})) != set(WRITE_OUTCOMES):
@@ -892,10 +995,17 @@ class Model:
 
         self.reads: dict[str, dict] = {}
         self.answers: dict[str, list[str]] = {}   # read or preview -> the locals it was taken over
+        #: reads some effect asks again (`reask:`, registry draft 8). Each keeps two more facts, which no guard can
+        #: name: `<read>?again`, an ask again is pending while the read is answered or failed, and `<read>?stale`, the
+        #: last ask again of the held answer got no answer (L3: `freshness` is drawn exactly while it is `yes`).
+        self.reasked: set[str] = reasked_reads(blocks) & set(inputs.get("reads") or {})
         for name, body in (inputs.get("reads") or {}).items():
             body = dict(body or {})
             self.reads[name] = body
             slot(name, "read", OUTCOMES, "idle", f"r_{name}")
+            if name in self.reasked:
+                slot(f"{name}?again", "again", ["no", "yes"], "no", f"a_{name}")
+                slot(f"{name}?stale", "stale", ["no", "yes"], "no", f"f_{name}")
             for carry, cb in (body.get("carries") or {}).items():
                 typ = (cb or {}).get("type")
                 if typ == "bool":
@@ -1189,6 +1299,10 @@ class Model:
         slots = [""]
         if prim == "StateBlock":
             slots += list(inst.get("_states", {}))
+            if inst.get("of") in self.reasked:
+                # L3, registry draft 8: the slot is drawn while the read's held answer is stale, and only a read the
+                # card asks again can hold one. The card gives it no guard.
+                slots.append("freshness")
         elif prim == "ConfirmSheet":
             slots += [s for s in self.reg["primitives"][prim]["slots"]]
         else:
@@ -1296,7 +1410,7 @@ class Model:
                     out[name] = (f"{iid} issues it without {', '.join(gone)}: `on_ok` is applied, `on_refused` is the "
                                  "node saying no, `on_fail` is no answer, 5xx or a timeout")
                     break
-                asked = {str(x["ask"]) for x in self._walk(e.get("on_fail")) if _kind(x) == "ask"}
+                asked = {str(x[_kind(x)]) for x in self._walk(e.get("on_fail")) if _kind(x) in ("ask", "reask")}
                 dead = self.collapsed_reads()
                 if not asked & set(self.reads):
                     out[name] = (f"{iid}: its `on_fail` (unknown) does not `ask:` a read again; an answer that never "
@@ -1351,9 +1465,83 @@ class Model:
                     e["on_ok"] = [x for k in declared for x in (ok[k] or [])]
                 elif isinstance(ok, dict):
                     raise CardError(f"{self.card}: `on_ok` of `{e['issue']}` is a mapping and the write declares no `answers:`")
+            for verb, group in (("issue", self.writes), ("call", self.previews)):
+                if verb in e and e[verb] in group and "_refused_kinds" not in e:
+                    self._refusal_entries(e, verb, group[e[verb]])
             for b in BRANCHES:
                 if isinstance(e.get(b), list):
                     self._kinds_of_ok(e[b])
+
+    def _refusal_entries(self, e: dict, verb: str, decl: dict) -> None:
+        """`refusals: [id, ...]` on a write or a preview (L3, registry draft 8): the `on_refused` of each `issue` or
+        `call` of it is then a mapping with exactly one entry per listed id and one `other`. The flat list (every
+        entry's effects) is what the static checks read; the explorer and the TLA take each entry as its own branch
+        (`_refused_kinds`). That a listed id is one the node sends is the author's claim, as `keyed_on:` is."""
+        what = f"{'write' if verb == 'issue' else 'preview'} `{e[verb]}`"
+        listed = decl.get("refusals")
+        ref = e.get("on_refused")
+        if listed is None:
+            if isinstance(ref, dict):
+                raise CardError(f"L3 {self.card}: `on_refused` of {what} is a mapping and it lists no `refusals:`")
+            return
+        if (not isinstance(listed, list) or not listed or len(set(listed)) != len(listed)
+                or not all(isinstance(k, str) and REASON_ID.match(k) and k != OTHER for k in listed)):
+            raise CardError(f"L3 {self.card}: {what} `refusals:` must be a list of reason ids, each once and none "
+                            f"`{OTHER}` (that is the entry of every refusal the card does not list)")
+        want = set(listed) | {OTHER}
+        if not isinstance(ref, dict) or set(map(str, ref)) != want:
+            found = sorted(map(str, ref)) if isinstance(ref, dict) else ("a list" if ref is not None else "none")
+            raise CardError(f"L3 {self.card}: {what} lists refusals {listed}, so its `on_refused` is a mapping with "
+                            f"exactly one entry per listed id and one `{OTHER}` (found {found})")
+        ref = {str(k): list(v or []) for k, v in ref.items()}
+        e["_refused_kinds"] = {k: ref[k] for k in list(listed) + [OTHER]}
+        e["on_refused"] = [x for k in list(listed) + [OTHER] for x in ref[k]]
+        fail = list(e.get("on_fail") or [])
+        for k, effs in e["_refused_kinds"].items():
+            if "on_fail" in e and effs == fail:
+                self.problems.append(
+                    f"L3 {self.card}: {what} draws no answer (`on_fail`) exactly as it draws the refusal `{k}` "
+                    "(failed_as_refused); `failed` is never drawn as a refusal, nor as any entry of one")
+
+    def _order(self) -> None:
+        """L15 (registry draft 8), the half a checker holds: a `before:` names one other instance of the card, and no
+        order runs in a circle. That some reachable state draws the two together is the explorer's (`unreachable`).
+        The order on the drawn screen is a runner's: the card model has no layout."""
+        card = self.card
+        #: (the instance drawn first, the instance drawn second), by position in `self.instances`
+        self.order: list[tuple[int, int]] = []
+        for i, inst in enumerate(self.instances):
+            if "before" not in inst:
+                continue
+            ref = inst["before"]
+            where = f"{inst['primitive']} {inst['id']}"
+            others = [j for j, o in enumerate(self.instances) if o["id"] == ref and j != i]
+            if not isinstance(ref, str) or not others:
+                self.problems.append(
+                    f"L15 {card}: {where} is `before: {ref}`, which "
+                    + ("is itself" if ref == inst["id"] else "names no instance of the card"))
+                continue
+            if len(others) > 1:
+                self.problems.append(f"L15 {card}: {where} is `before: {ref}`, and {len(others)} instances have that "
+                                     "id; an order is between two instances")
+                continue
+            self.order.append((i, others[0]))
+        after: dict[int, set[int]] = {}
+        for a, b in self.order:
+            after.setdefault(a, set()).add(b)
+        for a, _ in self.order:
+            seen, todo = set(), list(after.get(a, ()))
+            while todo:
+                n = todo.pop()
+                if n == a:
+                    msg = (f"L15 {card}: the order declared from {self.instances[a]['primitive']} "
+                           f"{self.instances[a]['id']} runs in a circle")
+                    if not any(p.startswith(f"L15 {card}: the order declared from") for p in self.problems):
+                        self.problems.append(msg)
+                    break
+                if n not in seen:
+                    seen.add(n)
+                    todo.extend(after.get(n, ()))
 
     def _static(self):
         card = self.card
@@ -1441,7 +1629,7 @@ class Model:
                             self.problems.append(
                                 f"L6 {card}: {where} puts a confirm in front of the write `{arg}`, which takes one "
                                 "step (it narrows and has a way back)")
-                    elif kind == "ask":
+                    elif kind in ("ask", "reask"):
                         if arg not in self.reads:
                             raise CardError(f"{card}: {where} asks `{arg}`, which is not a read")
                     elif kind == "call":
@@ -1466,7 +1654,7 @@ class Model:
                             raise CardError(f"{card}: {where} toggles `{arg}`, which is not a bool")
                     elif kind != "leave":
                         raise CardError(f"{card}: {where} has effect `{kind}`; the standard has "
-                                        "set, toggle, ask, call, drop, open, issue, leave")
+                                        + ", ".join(EFFECTS))
         #: write -> every instance that sends it (a sheet from its confirm, an Action from its effect)
         self.issued_by: dict[str, list[dict]] = {}
         #: write -> the one circle it says it is entered on, on a card that reads the circle it is opened in
@@ -1494,6 +1682,11 @@ class Model:
             for e in self._walk(inst.get(key)) if key else []:
                 if "issue" in e and inst not in self.issued_by.setdefault(e["issue"], []):
                     self.issued_by[e["issue"]].append(inst)
+        self._order()
+        for name, b in self.previews.items():
+            if b.get("refusals") is not None and not any(
+                    e.get("call") == name for i in self.instances for _, effs in self._effects(i) for e in self._walk(effs)):
+                self.problems.append(f"L9 {card}: preview `{name}` lists `refusals:` and nothing calls it")
         for name, w in self.writes.items():
             for v in list(w.get("sends") or []) + list(w.get("adds") or []):
                 if v not in self.locals:
@@ -1512,10 +1705,11 @@ class Model:
             row = w["row"]
             circles = self.reg["context"]["circle"]
 
-            def scope_values(sc, what):
-                """The circles a scope can be: one circle, the circle the card is opened in, a local the person picks,
-                or `item`, the scope of the item of the ItemRow the write is drawn on (registry draft 6), which a
-                checker reads as equal to `item` alone."""
+            def scope_values(sc, what, among=tuple(circles)):
+                """The scopes a scope can be: one of `among`, the circle the card is opened in, a local the person
+                picks, or `item`, the scope of the item of the ItemRow the write is drawn on (registry draft 6), which
+                a checker reads as equal to `item` alone. A row is placed at one of the seven values of `cohort_scope`
+                (registry draft 8); a surface is a circle, one of the registry's five."""
                 if sc == "circle" and "circle" in self.context:
                     return list(circles)
                 if sc == ITEM:
@@ -1523,27 +1717,40 @@ class Model:
                 if sc in self.locals:
                     body = self.locals[sc]
                     vals = [str(v) for v in body.get("values") or []]
-                    if body["type"] != "enum" or not vals or any(v not in circles for v in vals):
+                    if body["type"] != "enum" or not vals or any(v not in among for v in vals):
                         raise CardError(f"L6 {card}: write `{name}` takes its {what} from `{sc}`, "
-                                        f"whose values are not all circles of the registry {circles}")
+                                        f"whose values are not all among {list(among)}")
                     return vals
-                if sc not in circles:
-                    raise CardError(f"L6 {card}: write `{name}` has {what} `{sc}`, which is neither a circle "
-                                    f"of the registry {circles}, the card's context `circle`, nor a local value")
+                if sc not in among:
+                    raise CardError(f"L6 {card}: write `{name}` has {what} `{sc}`, which is neither one of "
+                                    f"{list(among)}, the card's context `circle`, nor a local value")
                 return [sc]
 
             if row is None and ("entered_at" in w or "stage" in w):
                 raise CardError(f"L6 {card}: write `{name}` puts down no row and names a stage or a surface for one")
             if row is not None:
-                if not isinstance(row, dict) or not {"family", "verb"} <= set(row) <= {"family", "verb", "scope"}:
-                    raise CardError(f"L6 {card}: write `{name}` `row:` must be {{family, verb, scope}} or null")
+                if not isinstance(row, dict) or not {"family", "verb"} <= set(row) <= {"family", "verb", "scope", "addressed"}:
+                    raise CardError(f"L6 {card}: write `{name}` `row:` must be {{family, verb, scope}} or null "
+                                    "(and `addressed: true` where the row is addressed to one recipient)")
+                addressed = row.get("addressed", False)
+                if not isinstance(addressed, bool):
+                    raise CardError(f"L6 {card}: write `{name}` `row.addressed:` must be true or false")
+                if addressed and row.get("scope") != "self":
+                    raise CardError(f"L6 {card}: write `{name}` signs a row addressed to one recipient and places it at "
+                                    f"`{row.get('scope')}`; such a row states `scope: self` (CC 2.1)")
                 # The door judges a row at one scope. A row says the scope it is placed at: one circle,
                 # the circle the card is opened in, or the local value the person picks it with. A write
                 # says the scope of the surface it is entered on with `entered_at:` (L6, registry draft 4).
                 places = None
                 if "scope" in row:
                     sc = row["scope"]
-                    scopes = scope_values(sc, "scope")
+                    scopes = scope_values(sc, "scope", SCOPES)
+                    if addressed and "addressed_as_self" not in BREAKS:
+                        # addressed_as_self (registry draft 8): a row addressed to one recipient states `self` and is
+                        # placed at that recipient too, so it widens unless it is entered on a surface of that
+                        # recipient alone, and no `entered_at` names one. It is read at the recipient, which equals
+                        # no surface.
+                        scopes = [ADDRESSED]
                     if sc in self.locals and sc not in (w.get("sends") or []):
                         raise CardError(f"L6 {card}: write `{name}` takes its scope from `{sc}` and does not send it")
                     if sc == ITEM and w.get("entered_at") != ITEM:
@@ -1766,7 +1973,8 @@ class Model:
             for _, effs in self._effects(inst):
                 for e in self._walk(effs):
                     if e.get("issue") == name:
-                        found.append({**{b: e[b] for b in BRANCHES if b in e}, **({"_ok_kinds": e["_ok_kinds"]} if "_ok_kinds" in e else {})})
+                        found.append({**{b: e[b] for b in BRANCHES if b in e},
+                                      **{k: e[k] for k in ("_ok_kinds", "_refused_kinds") if k in e}})
                         for b in BRANCHES:
                             for inner in self._walk(e.get(b)):
                                 if "issue" in inner:
@@ -1920,7 +2128,7 @@ def _changes(obj) -> set[str]:
         for k, v in obj.items():
             if k == "set" and isinstance(v, dict):
                 out |= {str(x) for x in v}
-            elif k in ("toggle", "ask", "call") and isinstance(v, str):
+            elif k in ("toggle", "ask", "reask", "call") and isinstance(v, str):
                 out.add(v)
             elif k == "drop":
                 out |= {str(x) for x in (v if isinstance(v, (list, tuple)) else [v])}
@@ -1937,7 +2145,7 @@ def _asks(obj) -> set[str]:
     out: set[str] = set()
     if isinstance(obj, dict):
         for k, v in obj.items():
-            if k == "ask" and isinstance(v, str):
+            if k in ("ask", "reask") and isinstance(v, str):
                 out.add(v)
             if k not in PARTS_SKIP:
                 out |= _asks(v)
@@ -2123,6 +2331,13 @@ def slice_blocks(m: "Model", pid: str, mem: set, crossings: set, free: bool = Tr
         b["view"]["instances"] = [i for i in b["view"].get("instances") or [] if i.get("id") in insts]
     if "acts" in b:
         b["acts"]["acts"] = [i for i in b["acts"].get("acts") or [] if i.get("id") in insts]
+    for group, key in (("view", "instances"), ("acts", "acts")):
+        for i in (b.get(group) or {}).get(key) or []:
+            # L15: an order between two instances of different parts is not a part's to explore. The whole card holds
+            # that it is well formed (`Model._order`); the parts are independent, so each instance's own L9 says that
+            # a state draws it, and the two are drawn together wherever both are.
+            if i.get("before") is not None and i["before"] not in insts:
+                i.pop("before")
     els = part_elements(m)
     for c in sorted(crossings & names):
         outside = any(c in e.get("changes", ()) and k not in mem for k, e in els.items())
@@ -2135,6 +2350,10 @@ def slice_blocks(m: "Model", pid: str, mem: set, crossings: set, free: bool = Tr
             really = any(c in e.get("asks", ()) and k not in mem for k, e in els.items())
             if really or free:
                 acts.append({"id": f"free_ask_{c}", "effect": [{"ask": c}], **({} if really and not free else {"_free": True})})
+                if c in m.reasked:
+                    # another part asks it again (registry draft 8): the part sees it asked again at any time too
+                    acts.append({"id": f"free_reask_{c}", "effect": [{"reask": c}],
+                                 **({} if really and not free else {"_free": True})})
             if free:
                 acts.append({"id": f"free_drop_{c}", "effect": [{"drop": [c]}], "_free": True})
         if free and c in (inp.get("local") or {}):
@@ -2568,6 +2787,8 @@ class Explorer:
             s[self.ix[name]] = "idle"
             for c in m.reads[name].get("carries") or {}:
                 s[self.ix[f"{name}.{c}"]] = "-"
+            if name in m.reasked:
+                s[self.ix[f"{name}?again"]] = s[self.ix[f"{name}?stale"]] = "no"
             self._unsnap(s, name)
         elif name in m.previews:
             s[self.ix[name]] = "none"
@@ -2576,6 +2797,41 @@ class Explorer:
             s[self.ix[name]] = "idle"
         else:
             self._reset_local(s, name)
+
+    # ── a read asked again (registry draft 8, L3) ────────────────────────────
+
+    def again(self, s, r) -> bool:
+        """An ask again of `r` is pending, while `r` is answered or failed."""
+        return r in self.m.reasked and s[self.ix[f"{r}?again"]] == "yes"
+
+    def stale(self, s, r) -> bool:
+        """The answer `r` holds is one whose last ask again got no answer."""
+        return r in self.m.reasked and s[self.ix[f"{r}?stale"]] == "yes"
+
+    def draw(self, s, inst) -> tuple[list[str], bool]:
+        """A StateBlock as it is drawn in `s`: (the states whose guards hold, whether `freshness` is drawn). A read
+        asked again keeps its outcome, so the guards see `ok` or `failed` while an ask again is pending; `freshness`
+        has no guard and is drawn exactly while the held answer is stale."""
+        r = inst.get("of")
+        v = s
+        if "reread_as_loading" in BREAKS and self.again(s, r):
+            v = list(s)
+            v[self.ix[r]] = "pending"
+        on = [st for st, g in inst["_states"].items() if self.m.fn(g)(v)]
+        return on, self.stale(s, r) and "stale_unmarked" not in BREAKS
+
+    def refused(self, e, s, label: str = "") -> list[tuple]:
+        """The states a refusal leads to, as (label suffix, state): one branch per entry of `on_refused` where the
+        write or preview lists `refusals:`, each listed reason id and `other`, and one branch otherwise."""
+        kinds = e.get("_refused_kinds")
+        if not kinds:
+            return [("", t) for t in self.run(e.get("on_refused") or [], s)]
+        listed = [k for k in kinds if k != OTHER]
+        out = []
+        for reason in listed + [None]:
+            entry = refusal_entry(listed, reason)
+            out += [(f" ({reason or 'another reason, or none'})", t) for t in self.run(kinds[entry], s)]
+        return out
 
     def matches(self, s, ans) -> bool:
         for v in self.m.answers[ans]:
@@ -2606,6 +2862,17 @@ class Explorer:
             self._drop(t, arg)
             t[self.ix[arg]] = "pending"
             self._snap(t, arg)
+        elif kind == "reask":
+            # Ask again over the same inputs: the read keeps its outcome, `ok` with its answer or `failed`, until a new
+            # answer lands. From `idle` or `pending` it is `ask`.
+            if arg in self.collapsed:
+                return [tuple(t)]
+            if t[self.ix[arg]] in ("ok", "failed"):
+                t[self.ix[f"{arg}?again"]] = "yes"
+            else:
+                self._drop(t, arg)
+                t[self.ix[arg]] = "pending"
+                self._snap(t, arg)
         elif kind == "call":
             # A preview is asked of the node: whatever was held is let go first,
             # then it is taken, or it fails or is refused and none is held.
@@ -2615,7 +2882,7 @@ class Explorer:
             self._snap(t, arg)
             out = self.run(e.get("on_fail") or [], none) + self.run(e.get("on_ok") or [], tuple(t))
             if "on_refused" in e:
-                out += self.run(e["on_refused"] or [], none)
+                out += [u for _, u in self.refused(e, none)]
             return out
         elif kind == "drop":
             for n in arg:
@@ -2631,7 +2898,7 @@ class Explorer:
                 return [tuple(t)]
             out = self.run(e.get("on_fail") or [], tuple(t)) + self.run_ok(e, tuple(t))
             if "on_refused" in e:
-                out += self.run(e["on_refused"] or [], tuple(t))
+                out += [u for _, u in self.refused(e, tuple(t))]
             return out
         return [tuple(t)]
 
@@ -2694,6 +2961,24 @@ class Explorer:
                         t[ix[n]] = v
                     label = ", ".join(f"{n.split('.')[1]}={v}" for n, v in combo.items())
                     out.append((f"{r} answered ({label})", tuple(t)))
+            elif self.again(s, r):
+                # A read asked again while it is answered or failed (registry draft 8): no answer leaves a failure as
+                # it was and a held answer stale; an answer replaces what was held, and nothing is stale after it.
+                t = list(s)
+                t[ix[f"{r}?again"]] = "no"
+                if s[ix[r]] == "ok":
+                    t[ix[f"{r}?stale"]] = "yes"
+                out.append((f"{r}, asked again, gets no answer", tuple(t)))
+                for combo in combos[r]:
+                    t = list(s)
+                    t[ix[r]] = "ok"
+                    t[ix[f"{r}?again"]] = "no"
+                    if "freshness_kept" not in BREAKS:
+                        t[ix[f"{r}?stale"]] = "no"
+                    for n, v in combo.items():
+                        t[ix[n]] = v
+                    label = ", ".join(f"{n.split('.')[1]}={v}" for n, v in combo.items())
+                    out.append((f"{r}, asked again, answered ({label})", tuple(t)))
         for w in m.flights:
             if s[ix[w]] == "pending":
                 br = m.branches[w]
@@ -2703,7 +2988,7 @@ class Explorer:
                 t[ix[w]] = "done"
                 out += [(f"{w} is done", u) for u in self.run_ok(br, tuple(t))]
                 if "on_refused" in br:
-                    out += [(f"{w} is refused", u) for u in self.run(br["on_refused"] or [], tuple(t))]
+                    out += [(f"{w} is refused{why}", u) for why, u in self.refused(br, tuple(t))]
         open_sheet = s[self.sheet_i]
         if open_sheet != "none":
             inst = next(i for i in m.instances if i["primitive"] == "ConfirmSheet" and i["id"] == open_sheet)
@@ -2772,6 +3057,12 @@ class Explorer:
         if msg not in self.violations:
             self.violations[msg] = s
 
+    def _here(self, s, inst) -> bool:
+        """This instance is drawn in `s`: present, or for a ConfirmSheet open."""
+        if inst["primitive"] == "ConfirmSheet":
+            return s[self.sheet_i] == inst["id"]
+        return self.m.fn(inst["_present"])(s)
+
     def can_send(self, s, inst) -> bool:
         """This instance could send its write from state `s`: its sheet is open,
         or it is an Action that is present and enabled with no sheet over it."""
@@ -2819,6 +3110,16 @@ class Explorer:
                 self.flag(f"L11 {card}: the {what} `{ans}` is held after an input it was taken over changed", s)
         if s[self.sheet_i] != "none":
             self.seen_flags.add(("open", s[self.sheet_i]))
+        for r in m.reasked:
+            if self.again(s, r):
+                self.seen_flags.add(("again", r))
+            if (self.again(s, r) and s[ix[r]] not in ("ok", "failed")) or (self.stale(s, r) and s[ix[r]] != "ok"):
+                self.flag(f"L3 {card}: the read `{r}` is {s[ix[r]]} and is "
+                          + ("asked again" if self.again(s, r) else "stale")
+                          + ": only a read that holds an answer or a failure is asked again, and only an answer is stale", s)
+        for a, b in m.order:
+            if all(self._here(s, m.instances[i]) for i in (a, b)):
+                self.seen_flags.add(("together", a, b))
         for owner_, w_, ca_ in EXT_HELD.get(card, []):
             ask_ = {i["id"]: i for i in m.instances}.get(ca_.get("instance"))
             if ask_ is not None and m.fn(ask_["_present"])(s):
@@ -2888,7 +3189,7 @@ class Explorer:
             self.seen_flags.add(("present", iid))
             of = inst.get("of")
             if prim == "StateBlock":
-                on = [st for st, g in inst["_states"].items() if m.fn(g)(s)]
+                on, fresh = self.draw(s, inst)
                 if len(on) != 1:
                     self.flag(f"L2 {card}: StateBlock {iid} is in {len(on)} states at once "
                               f"({', '.join(on) or 'none'})", s)
@@ -2896,7 +3197,14 @@ class Explorer:
                     self.seen_flags.add(("state", iid, st))
                     want = m.reg["states"][st]["outcome"]
                     if s[ix[of]] != want:
-                        self.flag(f"L3 {card}: StateBlock {iid} shows `{st}` while the read `{of}` is {s[ix[of]]}", s)
+                        self.flag(f"L3 {card}: StateBlock {iid} shows `{st}` while the read `{of}` is {s[ix[of]]}"
+                                  + (" and is asked again (reread_as_loading: a read asked again keeps what it holds)"
+                                     if self.again(s, of) else ""), s)
+                if fresh:
+                    self.seen_flags.add(("fresh", iid))
+                if of in m.reasked and fresh != (s[ix[of]] == "ok" and s[ix[f"{of}?stale"]] == "yes"):
+                    self.flag(f"L3 {card}: StateBlock {iid} holds an answer of `{of}` whose last ask again got no answer "
+                              "and draws no `freshness` (stale_unmarked)", s)
             elif prim == "Metric":
                 if m.fn(inst["_shown"])(s):
                     self.seen_flags.add(("shown", iid))
@@ -2907,7 +3215,17 @@ class Explorer:
                                       f"`{of}` has sent while that write is {s[ix[of]]}", s)
                     elif s[ix[of]] != "ok" or (sent and s[ix[sent]] != "true"):
                         self.flag(f"L4 {card}: Metric {iid} shows a value the read `{of}` did not send", s)
+                    elif self.stale(s, of) and not any(
+                            b["primitive"] == "StateBlock" and b.get("of") == of and m.fn(b["_present"])(s) and self.draw(s, b)[1]
+                            for b in m.instances):
+                        self.flag(f"L3 {card}: Metric {iid} shows a value of `{of}` whose last ask again got no answer, "
+                                  f"and no StateBlock of `{of}` is present to draw `freshness` (stale_unmarked)", s)
             elif of is not None:
+                if self.stale(s, of) and not any(
+                        b["primitive"] == "StateBlock" and b.get("of") == of and m.fn(b["_present"])(s) and self.draw(s, b)[1]
+                        for b in m.instances):
+                    self.flag(f"L3 {card}: {prim} {iid} is drawn from an answer of `{of}` whose last ask again got no "
+                              f"answer, and no StateBlock of `{of}` is present to draw `freshness` (stale_unmarked)", s)
                 if of in m.flights and s[ix[of]] != "pending":
                     self.flag(f"L3 {card}: {prim} {iid} is drawn from the progress of the write `{of}` "
                               f"while that write is {s[ix[of]]}", s)
@@ -3025,6 +3343,9 @@ class Explorer:
                 for st in inst["_states"]:
                     if ("state", iid, st) not in self.seen_flags:
                         out.append(f"L9 {m.card}: StateBlock {iid} never reaches `{st}`")
+                if inst.get("of") in m.reasked and inst["of"] not in self.collapsed and ("fresh", iid) not in self.seen_flags:
+                    out.append(f"L9 {m.card}: StateBlock {iid} never draws `freshness`, and its read `{inst['of']}` is "
+                               "asked again")
             if prim == "Metric" and ("shown", iid) not in self.seen_flags:
                 out.append(f"L9 {m.card}: Metric {iid} never shows its value")
             if prim in ("Action", "Choice") or (prim == "Field" and inst.get("var")):
@@ -3035,6 +3356,15 @@ class Explorer:
         for w in m.writes:
             if w in m.issued_by and ("issue", w) not in self.seen_flags:
                 out.append(f"L9 {m.card}: write `{w}` is never issued")
+        for r in sorted(m.reasked - self.collapsed):
+            if ("again", r) not in self.seen_flags:
+                out.append(f"L9 {m.card}: the read `{r}` is never asked again while it holds an answer or a failure: "
+                           "every `reask:` of it is an `ask:`")
+        for a, b in m.order:
+            if ("together", a, b) not in self.seen_flags:
+                ia, ib = m.instances[a], m.instances[b]
+                out.append(f"L15 {m.card}: {ia['primitive']} {ia['id']} is `before: {ib['id']}`, and no reachable "
+                           "state draws the two together")
         return out
 
     def trace(self, s) -> list[str]:
@@ -4269,6 +4599,8 @@ class Tla:
         if name in m.reads:
             return ([f'!.{self.f(name)} = "idle"']
                     + [f'!.{self.f(f"{name}.{c}")} = "-"' for c in m.reads[name].get("carries") or {}]
+                    + ([f'!.{self.f(f"{name}?again")} = "no"', f'!.{self.f(f"{name}?stale")} = "no"']
+                       if name in m.reasked else [])
                     + self._unsnap_pairs(name))
         if name in m.previews:
             return [f'!.{self.f(name)} = "none"'] + self._unsnap_pairs(name)
@@ -4298,6 +4630,12 @@ class Tla:
         if kind == "ask":
             self.used.add(("ask", arg))
             return f"Ask_{arg}({s})"
+        if kind == "reask" and arg in self.m.collapsed_reads():
+            return s
+        if kind == "reask":
+            self.used.add(("ask", arg))
+            self.used.add(("reask", arg))
+            return f"Reask_{arg}({s})"
         if kind == "drop":
             for n in arg:
                 self.used.add(("drop", n))
@@ -4326,7 +4664,9 @@ class Tla:
                 oks = list((e.get("_ok_kinds") or {"": e.get("on_ok") or []}).values())
                 parts = [self.seq(list(e.get("on_fail") or []) + rest, bad)] + [self.seq(list(o) + rest, good) for o in oks]
                 if "on_refused" in e:
-                    parts.append(self.seq(list(e["on_refused"] or []) + rest, bad))
+                    # one branch per entry where the write lists `refusals:` (registry draft 8), one otherwise
+                    for r in (e.get("_refused_kinds") or {"": e["on_refused"] or []}).values():
+                        parts.append(self.seq(list(r) + rest, bad))
                 return "(" + " \\cup ".join(parts) + ")"
             s = self.eff(e, s)
         return "{" + s + "}"
@@ -4371,6 +4711,19 @@ class Tla:
                 f"    /\\ \\/ st' = {failed_st}\n"
                 f"       \\/ \\E a \\in Answers_{r} : st' = {answered_st}")
             actions.append(f"Answer_{r}")
+            if r in m.reasked:
+                # A read asked again (registry draft 8): its pending ask again gets no answer, which leaves a failure
+                # as it was and a held answer stale, or is answered, which replaces what was held.
+                ag, fr = self.f(f"{r}?again"), self.f(f"{r}?stale")
+                unanswered_st = nk('[st EXCEPT !.' + ag + ' = "no", !.' + fr
+                                   + ' = IF st.' + self.f(r) + ' = "ok" THEN "yes" ELSE "no"]')
+                reanswered_st = nk('[st EXCEPT ' + sets + ', !.' + ag + ' = "no", !.' + fr + ' = "no"]')
+                body.append(
+                    f"Reanswer_{r} ==\n"
+                    f"    /\\ st.{ag} = \"yes\"\n"
+                    f"    /\\ \\/ st' = {unanswered_st}\n"
+                    f"       \\/ \\E a \\in Answers_{r} : st' = {reanswered_st}")
+                actions.append(f"Reanswer_{r}")
         # writes in flight ended by the node
         for w in m.flights:
             br = m.branches[w]
@@ -4378,7 +4731,8 @@ class Tla:
             ends += [self.seq(o, f'[st EXCEPT !.{self.f(w)} = "done"]')
                      for o in (br.get("_ok_kinds") or {"": br.get("on_ok")}).values()]
             if "on_refused" in br:
-                ends.append(self.seq(br["on_refused"], f'[st EXCEPT !.{self.f(w)} = "done"]'))
+                for r in (br.get("_refused_kinds") or {"": br["on_refused"]}).values():
+                    ends.append(self.seq(r, f'[st EXCEPT !.{self.f(w)} = "done"]'))
             body.append(f"Outcome_{w} ==\n    /\\ st.{self.f(w)} = \"pending\"\n    /\\ "
                         + into("(" + " \\cup ".join(ends) + ")"))
             actions.append(f"Outcome_{w}")
@@ -4435,6 +4789,9 @@ class Tla:
                 pairs[0] = f'!.{self.f(u[1])} = "pending"'
                 pairs = [p for p in pairs if not p.startswith("!.q_")] + self._snap_pairs(u[1])
                 helpers.append(f"Ask_{u[1]}(s) == " + self._ex("s", pairs))
+            elif u[0] == "reask":
+                helpers.append(f'Reask_{u[1]}(s) == IF s.{self.f(u[1])} \\in {{"ok", "failed"}} THEN '
+                               f'[s EXCEPT !.{self.f(u[1] + "?again")} = "yes"] ELSE Ask_{u[1]}(s)')
             elif u[0] == "call":
                 helpers.append(f"Call_{u[1]}(s) == "
                                + self._ex("s", [f'!.{self.f(u[1])} = "taken"'] + self._snap_pairs(u[1])))
@@ -4544,6 +4901,20 @@ class Tla:
                 drawn.append(f"({present} => st.{self.f(of)} = {want})")
         if drawn:
             invs.append(("Inv_L3_drawn_only_when_answered", "\n    /\\ ".join(drawn)))
+        for r in sorted(m.reasked - m.collapsed_reads()):
+            ag, fr = self.f(f"{r}?again"), self.f(f"{r}?stale")
+            invs.append((f"Inv_L3_{r}_asked_again_keeps_what_it_holds",
+                         f'(st.{ag} = "yes" => st.{self.f(r)} \\in {{"ok", "failed"}})\n'
+                         f'    /\\ (st.{fr} = "yes" => st.{self.f(r)} = "ok")'))
+            blocks = [self.g(b["_present"], "st") for b in m.instances
+                      if b["primitive"] == "StateBlock" and b.get("of") == r]
+            lines = [self.g(i["_present"], "st") + ((" /\\ " + self.g(i["_shown"], "st")) if i["primitive"] == "Metric" else "")
+                     for i in m.instances
+                     if i.get("of") == r and i["primitive"] not in ("StateBlock", "ConfirmSheet")]
+            if lines:
+                invs.append((f"Inv_L3_{r}_stale_answer_draws_freshness",
+                             f'(st.{fr} = "yes" /\\ (' + " \\/ ".join(f"({x})" for x in lines) + ")) =>\n    "
+                             + ("(" + " \\/ ".join(blocks) + ")" if blocks else "FALSE")))
         for w, stop in m.stops.items():
             invs.append((f"Inv_L13_{w}_stop_only_while_pending",
                          f'{self.g(stop["_present"], "st")} => st.{self.f(w)} = "pending"'))
@@ -4572,6 +4943,9 @@ class Tla:
         add("   carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.")
         if m.flights:
             add("   w_ is a write in flight: idle, pending, failed or done.")
+        if m.reasked:
+            add("   a_ is an ask again pending on a read that holds an answer or a failure,")
+            add("   f_ a held answer whose last ask again got no answer (its freshness is drawn).")
         add(f"   The Python explorer reaches {states} distinct states with this model; TLC")
         add("   should report the same number. See formal/csd5/README.md. *)")
         add("VARIABLE st")
@@ -4710,6 +5084,10 @@ def join_export(m: "Model", n: int) -> str:
             writes[name]["observed_by"] = str(w["observed_by"])
         if w.get("via") is not None:
             writes[name]["via"] = via_export(w["via"])
+        if (row or {}).get("addressed"):
+            writes[name]["addressed"] = True
+        if w.get("refusals"):
+            writes[name]["refusals"] = list(w["refusals"])
         if name in m.flights:
             writes[name]["in_flight"] = True
             stop = m.stops.get(name)
@@ -4743,7 +5121,10 @@ def join_export(m: "Model", n: int) -> str:
                     "The join is not built. Guards are the card's text; `defs` names what they use. "
                     "A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, "
                     "`observed_by` (the read, or the value one carries, in which the written row's state shows "
-                    "afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+                    "afterwards), `in_flight` and `stop`: each is present only where the card declares it. "
+                    "Registry draft 8 adds, each only where the card declares it: a write's `addressed` and "
+                    "`refusals`, a read's `asked_again` (some effect asks it again, so its StateBlock has a "
+                    "`freshness` tag), and `order`, the pairs a runner holds in reading order (L15).",
             "format": 1,
         },
         "card": m.card,
@@ -4760,12 +5141,19 @@ def join_export(m: "Model", n: int) -> str:
                       "carries": {c: dict(cb) for c, cb in (v.get("carries") or {}).items()},
                       "where": list(v.get("where") or []),
                       **({"tracked": False} if k in m.collapsed_reads() else {}),
+                      **({"asked_again": True} if k in m.reasked else {}),
                       **({"via": via_export(v["via"])} if v.get("via") not in (None, "none") else {})} for k, v in m.reads.items()},
-        "previews": {k: {"covers": list(v.get("covers") or []), "lives_while": v.get("lives_while")}
+        "previews": {k: {"covers": list(v.get("covers") or []), "lives_while": v.get("lives_while"),
+                         **({"refusals": list(v["refusals"])} if v.get("refusals") else {})}
                      for k, v in m.previews.items()},
         "defs": dict(m.defs_src),
         "writes": writes,
         "drawn": drawn,
+        **({"order": [{"first": {"id": m.instances[a]["id"], "primitive": m.instances[a]["primitive"],
+                                 "per": m.instances[a].get("per"), "tags": tags(m.instances[a])},
+                       "second": {"id": m.instances[b]["id"], "primitive": m.instances[b]["primitive"],
+                                  "per": m.instances[b].get("per"), "tags": tags(m.instances[b])}}
+                      for a, b in m.order]} if m.order else {}),
     }
     return json.dumps(out, indent=1, ensure_ascii=False) + "\n"
 
@@ -5010,8 +5398,15 @@ def derive_cases(m: "Model") -> list[dict]:
         # a write that declares the kinds of its answer has one `done:<kind>` case per kind, in place of `done`
         for v in [f"done:{k}" for k in w["answers"]] if w.get("answers") else ["done"]:
             add(member, "write", v, w.get("confirm"), w.get("reasons"))
-        for v in ("refused", "failed"):
-            add(member, "write", v, w.get("confirm"), w.get("reasons"))
+        # a write that lists `refusals:` has one case per listed id and one `other`, in place of its `refused`
+        # (registry draft 8); an id that `reasons:` lists too is one case
+        if w.get("refusals"):
+            ids = list(w["refusals"]) + [r for r in (w.get("reasons") or []) if r not in w["refusals"]] + [OTHER]
+            for r in ids:
+                add(member, "write", f"refused:{r}", w.get("confirm"))
+        else:
+            add(member, "write", "refused", w.get("confirm"), w.get("reasons"))
+        add(member, "write", "failed", w.get("confirm"), w.get("reasons"))
     cb = (m.blocks.get("inputs") or {}).get("cited_by") or {}
     if cb:
         # A completion chain several wizards hand off to: every case exists once per citing card, with the context
@@ -5691,6 +6086,297 @@ def export(out: Path, cards_dir: Path | None = None, reg: dict | None = None, al
 
 # ─── self-test ───────────────────────────────────────────────────────────────
 
+def draft8_card() -> dict:
+    """Registry draft 8 on a small card written here, tied to no Kotlin: a read the screen asks again, a write whose
+    refusals it draws apart, an order between two lines, a line drawn on a computer only, a row placed at a scope of
+    the Commons from the federation's surface, and a row addressed to one recipient."""
+    said = lambda v: [{"set": {"said": v}}]                                           # noqa: E731
+    sheet = lambda w: {"id": f"{w}_sheet", "primitive": "ConfirmSheet", "confirm": [{   # noqa: E731
+        "issue": w, "on_ok": said("done"), "on_refused": said("other"), "on_fail": said("failed")}]}
+    return {
+        "inputs": {
+            "context": ["platform"],
+            "local": {"body": {"type": "text"},
+                      "said": {"type": "enum", "values": ["none", "done", "full", "taken", "other", "failed"]}},
+            "reads": {"feed": {"carries": {"kind": {"type": "enum", "values": ["some", "nothing"]}}}},
+            "writes": {
+                "join": {"sends": [], "confirm": False, "row": None, "refusals": ["room.full", "room.taken"]},
+                "tell": {"sends": ["body"], "confirm": True, "entered_at": "self",
+                         "row": {"family": "chat:*", "verb": "attest", "scope": "self", "addressed": True}},
+                "publish": {"sends": ["body"], "confirm": True, "entered_at": "federation",
+                            "row": {"family": "chat:*", "verb": "attest", "scope": "species"}},
+            }},
+        "view": {"flow": "selftest", "instances": [
+            {"id": "feed", "primitive": "StateBlock", "of": "feed", "states": {
+                "idle": "feed = idle", "loading": "feed = pending", "error": "feed = failed",
+                "populated": "feed = ok and feed.kind = some", "empty": "feed = ok and feed.kind = nothing"}},
+            {"id": "newest", "primitive": "FieldRow", "of": "feed", "present": "feed = ok and feed.kind = some",
+             "before": "older"},
+            {"id": "older", "primitive": "FieldRow", "of": "feed", "present": "feed = ok and feed.kind = some"},
+            {"id": "body", "primitive": "Field", "var": "body"},
+            {"id": "said_full", "primitive": "FieldRow", "present": "said = full"},
+            {"id": "said_taken", "primitive": "FieldRow", "present": "said = taken"},
+            {"id": "said_other", "primitive": "FieldRow", "present": "said = other"},
+            {"id": "said_failed", "primitive": "FieldRow", "present": "said = failed"},
+            {"id": "on_a_computer", "primitive": "FieldRow", "present": "platform = desktop"},
+            sheet("tell"), sheet("publish"),
+        ]},
+        "acts": {"acts": [
+            {"id": "load", "present": "feed = idle", "effect": [{"ask": "feed"}]},
+            {"id": "refresh", "present": "feed != idle", "effect": [{"reask": "feed"}]},
+            {"id": "forget", "present": "feed != idle", "effect": [{"drop": ["feed"]}]},
+            {"id": "join", "effect": [{
+                "issue": "join", "on_ok": said("done"),
+                "on_refused": {"room.full": said("full"), "room.taken": said("taken"), "other": said("other")},
+                "on_fail": said("failed")}]},
+            {"id": "tell", "effect": [{"open": "tell_sheet"}]},
+            {"id": "publish", "effect": [{"open": "publish_sheet"}]},
+        ]}}
+
+
+def read_truth(events) -> tuple[str, bool]:
+    """What a StateBlock draws after these events on its read, written apart from the explorer (as CC
+    `formal/screen/check_screen.py` states it): (the state, whether `freshness` is drawn). An ask drops what the read
+    holds, and an ask again keeps it: an answer in its own state, a failure as `error`. An answer or a failure ends a
+    pending ask and is nothing otherwise. A re-read with no answer leaves the held answer stale until a re-read is
+    answered, or until the answer is let go."""
+    kind, pending, failed, stale = None, False, False, False
+    for e, k in events:
+        if e == "ask" or (e == "reask" and kind is None and not failed):
+            kind, pending, failed, stale = None, True, False, False
+        elif e == "reask":
+            pending = True
+        elif e == "answer" and pending:
+            kind, pending, failed, stale = k, False, False, False
+        elif e == "fail" and pending:
+            pending = False
+            if kind is None:
+                failed = True
+            else:
+                stale = True
+        elif e == "drop":
+            kind, pending, failed, stale = None, False, False, False
+    if kind is not None:
+        return ({"some": "populated", "nothing": "empty"}[kind], stale)
+    return ("error" if failed else "loading" if pending else "idle", False)
+
+
+def reread_disagreements(reg: dict, depth: int = 6) -> list[str]:
+    """Every sequence of up to `depth` events on the read of `draft8_card` (ask, ask again, an answer of each kind, no
+    answer, let go), run through the Explorer's own steps, with what its StateBlock draws after each compared with
+    `read_truth`. Returns the sequences that disagree (CC formal/screen, the property of a read asked again)."""
+    m = Model("CSD-000", draft8_card(), reg)
+    ex = Explorer(m)
+    block = next(i for i in m.instances if i["primitive"] == "StateBlock")
+    events = [("ask", None), ("reask", None), ("answer", "some"), ("answer", "nothing"), ("fail", None), ("drop", None)]
+    step_memo: dict[tuple, tuple] = {}
+
+    def step(s, ev):
+        key = (s, ev)
+        if key not in step_memo:
+            e, k = ev
+            if e == "ask":
+                t = ex.apply({"ask": "feed"}, s)[0]
+            elif e == "reask":
+                t = ex.apply({"reask": "feed"}, s)[0]
+            elif e == "drop":
+                t = ex.apply({"drop": ["feed"]}, s)[0]
+            else:
+                want = (f"answered (kind={k})" if e == "answer" else ("fails", "gets no answer"))
+                t = s
+                for label, u in ex.successors(s):
+                    if label.startswith("feed") and (label.endswith(want) if isinstance(want, str)
+                                                    else label.endswith(want)):
+                        t = u
+                        break
+            step_memo[key] = t
+        return step_memo[key]
+
+    start = ex.initial({"platform": "desktop"})
+    out: list[str] = []
+    frontier = [((), start)]
+    for _ in range(depth):
+        nxt = []
+        for seq, s in frontier:
+            for ev in events:
+                t = step(s, ev)
+                seq2 = seq + (ev,)
+                on, fresh = ex.draw(t, block)
+                got = (on[0] if len(on) == 1 else f"{len(on)} states", fresh)
+                if got != read_truth(seq2):
+                    out.append(f"L3 after {' '.join(e + (':' + k if k else '') for e, k in seq2)}: the explorer draws "
+                               f"{got} and the reading of CC formal/screen is {read_truth(seq2)}")
+                    if len(out) >= 3:
+                        return out
+                nxt.append((seq2, t))
+        frontier = nxt
+    return out
+
+
+def draft8_self_test(run, reg: dict, inst, tlc: str | None = None) -> tuple[list, int, int]:
+    """Registry draft 8, planted: (planted defects as `(law, what, problems)`, how many permitted cards were refused,
+    how many permitted cards there are)."""
+    mod = sys.modules[__name__]
+    d8 = draft8_card()
+    refused, accepted = 0, 0
+
+    def permitted(what: str, problems: list[str]) -> None:
+        nonlocal refused, accepted
+        accepted += 1
+        refused += 1 if problems else 0
+        print(f"[{'REFUSED' if problems else 'accepted'}] {what}")
+        for line in problems[:3]:
+            print(f"        {line.splitlines()[0]}")
+
+    clean = run(lambda b: None, base=d8)
+    permitted("L3, L6, L15: a read asked again, a write whose refusals are drawn apart, an order between two lines, "
+              "a line on a computer only, a row at `species` and a row addressed to one recipient behind their sheets",
+              clean)
+    out: list[tuple[str, str, list[str]]] = []
+
+    def plant(law, what, mutate, regm=None):
+        out.append((law, what, [] if clean else run(mutate, regm, law, base=d8)))
+
+    def one_step(b, w):
+        b["inputs"]["writes"][w]["confirm"] = False
+        e = inst(b, f"{w}_sheet")["confirm"]
+        b["view"]["instances"] = [i for i in b["view"]["instances"] if i["id"] != f"{w}_sheet"]
+        next(a for a in b["acts"]["acts"] if a["id"] == w)["effect"] = e
+
+    def refusal(b):
+        return next(a for a in b["acts"]["acts"] if a["id"] == "join")["effect"][0]
+
+    def block(b):
+        return b["view"]["instances"][0]
+
+    def busy_draws_loading(b):
+        b["inputs"]["local"]["busy"] = {"type": "bool"}
+        next(a for a in b["acts"]["acts"] if a["id"] == "refresh")["effect"] = [{"set": {"busy": True}}, {"reask": "feed"}]
+        block(b)["states"]["loading"] = "feed = pending or busy"
+
+    plant("L6", "a row placed at `species` from the federation's surface is sent in one step (commons_one_scope)",
+          lambda b: one_step(b, "publish"))
+    plant("L6", "a row addressed to one recipient, entered on the person's own surface, is sent in one step (addressed_as_self)",
+          lambda b: one_step(b, "tell"))
+    plant("L6", "a row addressed to one recipient that does not state `self`",
+          lambda b: b["inputs"]["writes"]["tell"]["row"].update({"scope": "community"}))
+    plant("L6", "a write entered on a surface that is no circle: `species` is a scope a row is placed at",
+          lambda b: b["inputs"]["writes"]["publish"].update({"entered_at": "species"}))
+    plant("L3", "`loading` is drawn while a read that holds an answer is asked again (reread_as_loading)", busy_draws_loading)
+    plant("L3", "a line is drawn from a stale answer where no StateBlock of its read is present (stale_unmarked)",
+          lambda b: block(b).update({"present": "feed != ok or feed.kind = nothing"}))
+    plant("L3", "a write lists `refusals:` and its `on_refused` is one list",
+          lambda b: refusal(b).update({"on_refused": [{"set": {"said": "other"}}]}))
+    plant("L3", "a write lists a refusal its `on_refused` has no entry for",
+          lambda b: refusal(b)["on_refused"].pop("room.taken"))
+    plant("L3", "an `on_refused` has an entry for a refusal the write does not list",
+          lambda b: refusal(b)["on_refused"].update({"room.closed": []}))
+    plant("L3", "an `on_refused` mapping with no entry `other`", lambda b: refusal(b)["on_refused"].pop("other"))
+    plant("L3", "an `on_refused` mapping on a write that lists no `refusals:`",
+          lambda b: b["inputs"]["writes"]["join"].pop("refusals"))
+    plant("L3", "no answer is drawn exactly as one listed refusal is (failed_as_refused)",
+          lambda b: refusal(b).update({"on_fail": [{"set": {"said": "full"}}]}))
+    plant("L15", "a `before:` that names no instance of the card", lambda b: inst(b, "newest").update({"before": "oldest"}))
+    plant("L15", "a `before:` that names its own instance", lambda b: inst(b, "newest").update({"before": "newest"}))
+    plant("L15", "an order that runs in a circle", lambda b: inst(b, "older").update({"before": "newest"}))
+    plant("L15", "an order between two instances no reachable state draws together",
+          lambda b: inst(b, "older").update({"present": "feed = ok and feed.kind = nothing"}))
+    plant("L9", "a `reask:` that is only ever an `ask:`, so the read is never asked again",
+          lambda b: next(a for a in b["acts"]["acts"] if a["id"] == "refresh").update({"present": "feed = pending"}))
+    plant("L8", "a context value the registry does not have for `platform`",
+          lambda b: inst(b, "on_a_computer").update({"present": "platform = watch"}))
+    plant("registry", "the registry has lost L15", lambda b: None, lambda r: r["laws"].pop("L15"))
+    plant("registry", "the registry has no effect `reask`", lambda b: None, lambda r: r["model"]["effects"].pop("reask"))
+    plant("registry", "the registry names an effect this tool does not explore", lambda b: None,
+          lambda r: r["model"]["effects"].update({"poll": "ask a read on a timer"}))
+    plant("registry", "the registry's StateBlock has no `freshness` slot", lambda b: None,
+          lambda r: r["primitives"]["StateBlock"]["slots"].remove("freshness"))
+    plant("registry", "the registry has lost the break `stale_unmarked`", lambda b: None,
+          lambda r: r["model"]["breaks"].pop("stale_unmarked"))
+
+    # The breaks that are readings, not cards: each is switched on, as CC formal/screen switches its MUT, and the same
+    # clean card must then fail.
+    def under(brk: str, fn):
+        mod.BREAKS.add(brk)
+        try:
+            return fn()
+        finally:
+            mod.BREAKS.discard(brk)
+
+    out.append(("L6", "with the Commons read as one scope, the clean card's confirmed row at `species` fails (commons_one_scope)",
+                [] if clean else under("commons_one_scope", lambda: run(lambda b: None, None, "L6", base=d8))))
+    out.append(("L6", "with an addressed row read as `self`, the clean card's confirmed addressed row fails (addressed_as_self)",
+                [] if clean else under("addressed_as_self", lambda: run(lambda b: None, None, "L6", base=d8))))
+    out.append(("L3", "with `loading` drawn during a re-read, the clean card fails (reread_as_loading)",
+                [] if clean else under("reread_as_loading", lambda: run(lambda b: None, None, "L3", base=d8))))
+    out.append(("L3", "with a stale answer drawn without `freshness`, the clean card fails (stale_unmarked)",
+                [] if clean else under("stale_unmarked", lambda: run(lambda b: None, None, "L3", base=d8))))
+    out.append(("L9", "with one refusal's entry taken for every refusal, the other entries are never drawn (refusal_remedy_crossed)",
+                [] if clean else under("refusal_remedy_crossed", lambda: run(lambda b: None, None, "L9", base=d8))))
+    agree = reread_disagreements(reg)
+    permitted("L3: over every sequence of up to six events on a read, the explorer draws what CC formal/screen reads", agree)
+    for brk in ("reread_as_loading", "stale_unmarked", "freshness_kept"):
+        out.append(("L3", f"over those sequences, the reading `{brk}` disagrees with CC formal/screen",
+                    [] if agree else under(brk, lambda: reread_disagreements(reg))))
+    names = [p for p in (f"L6 the pill of `{sc}` names `{pill(sc)}`" for sc in SCOPES) if not p.endswith(f"names `{p.split('`')[1]}`")]
+    permitted("L6: a ScopePill names each of the seven scopes by its own name", names)
+    out.append(("L6", "with the Commons folded, the pill of `species` names `federation` (pill_folds_commons)",
+                under("pill_folds_commons", lambda: [f"L6 the pill of `{sc}` names `{pill(sc)}`"
+                                                    for sc in SCOPES if pill(sc) != sc])))
+    entries = [(listed, reason) for listed in ([], ["a"], ["a", "b"]) for reason in (None, "a", "b", "c")]
+    truth = lambda listed, reason: "refused" if not listed else (reason if reason in listed else "other")   # noqa: E731
+    wrong = [f"L3 a refusal `{reason}` of a write that lists {listed} takes `{refusal_entry(listed, reason)}`"
+             for listed, reason in entries if refusal_entry(listed, reason) != truth(listed, reason)]
+    permitted("L3: a refusal takes the entry of its own reason id where the write lists it, and `other` otherwise", wrong)
+    out.append(("L3", "with one entry taken for every refusal, a refusal that carries another id takes it (refusal_remedy_crossed)",
+                under("refusal_remedy_crossed", lambda: [
+                    f"L3 a refusal `{reason}` of a write that lists {listed} takes `{refusal_entry(listed, reason)}`"
+                    for listed, reason in entries if refusal_entry(listed, reason) != truth(listed, reason)])))
+    # What the card generates: one case per listed refusal and one `other`, in place of `refused`; a `freshness` tag on
+    # the StateBlock of the read asked again; the order in the join.
+    m8 = Model("CSD-000", draft8_card(), reg)
+    ids = {c["id"] for c in derive_cases(m8)}
+    gen = []
+    for want in ("CSD-000 join=refused:room.full", "CSD-000 join=refused:room.taken", "CSD-000 join=refused:other"):
+        if want not in ids:
+            gen.append(f"cases: `{want}` is missing")
+    if "CSD-000 join=refused" in ids:
+        gen.append("cases: `join=refused` stands beside its listed refusals")
+    if "state_selftest_feed__freshness" not in m8.all_tags():
+        gen.append("tags: the StateBlock of a read asked again derives no `__freshness`")
+    ex8 = Explorer(m8)
+    n8 = ex8.explore()
+    j8 = json.loads(join_export(m8, n8))
+    if (j8.get("order") or [{}])[0].get("first", {}).get("id") != "newest" or not j8["reads"]["feed"].get("asked_again") \
+            or j8["writes"]["join"].get("refusals") != ["room.full", "room.taken"] or not j8["writes"]["tell"].get("addressed"):
+        gen.append("join: the order, the read asked again, the listed refusals or the addressed row is not exported")
+    permitted("cases, tags and the join carry the listed refusals, `freshness`, the order and the addressed row", gen)
+    if tlc:
+        with tempfile.TemporaryDirectory() as tmp:
+            write_tla(m8, ex8, n8, Path(tmp))
+            try:
+                dist, violated, tail = run_tlc(Path(tlc), Path(tmp), "CSD000")
+            except (CardError, subprocess.TimeoutExpired) as e:
+                dist, violated = None, [str(e)]
+        permitted(f"TLC: a read asked again and refusals drawn apart: TLC {dist} states, explorer {n8}",
+                  [] if dist == n8 and not violated else [f"TLC finds {dist} states, violates {violated}; the explorer {n8}"])
+        tb = draft8_card()
+        tb["view"]["instances"][0]["present"] = "feed != ok or feed.kind = nothing"
+        tb["view"]["instances"][0]["states"].pop("populated")
+        tm = Model("CSD-000", tb, reg)
+        tex = Explorer(tm)
+        tn = tex.explore()
+        with tempfile.TemporaryDirectory() as tmp:
+            write_tla(tm, tex, tn, Path(tmp))
+            try:
+                _, violated, tail = run_tlc(Path(tlc), Path(tmp), "CSD000")
+            except (CardError, subprocess.TimeoutExpired) as e:
+                violated = []
+        out.append(("TLC", "TLC on a module generated from a card that draws a stale answer with no StateBlock present",
+                    [f"TLC violates {v}" for v in violated if "stale_answer_draws_freshness" in v]))
+    return out, refused, accepted
+
+
 def self_test(tlc: str | None = None) -> int:
     reg = load_registry()
     path = next((p for p in csd5_cards() if p.name.startswith("CSD-070")), None)
@@ -6283,9 +6969,13 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
+    # Registry draft 8: a read asked again, refusals drawn apart, a declared order, the seven scopes, an addressed row.
+    d8_extra, d8_refused, d8_accepted = draft8_self_test(run, reg, inst, tlc)
+    bad += d8_refused
+    accepted += d8_accepted
     # The three checks that compare against something on disk, each run on a tampered copy.
     probs, m, ex, n = check_card(path, reg)
-    extra = []
+    extra = list(d8_extra)
     # Constant tags: the same laws as a written literal, shown red on a planted defect each.
     derived = [t for t in m.all_tags() if TAGCHARS.match(t)]
     olds = [o for o, _ in m.was_map() if TAGCHARS.match(o)]
@@ -7623,7 +8313,7 @@ def self_test(tlc: str | None = None) -> int:
         print(f"[{'red' if got else 'STAYED GREEN'}] {law}: {what}")
         if got:
             print(f"        {got[0].splitlines()[0]}")
-    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (2 if got_list else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + facet_refused + helper_refused + exp_bad
+    refused = (1 if got_exit else 0) + (1 if got_mini else 0) + (2 if got_list else 0) + (1 if got_via else 0) + (1 if got_why else 0) + (0 if outcome_green else 1) + collapse_refused + facet_refused + helper_refused + exp_bad + d8_refused
     total = len(planted) + len(draft4) + len(draft6) + len(extra)
     red = total - (bad - refused)
     print(f"export self-test: {len(exp_res) - exp_bad}/{len(exp_res)} cases held")

@@ -83,7 +83,7 @@ screen: Feed
 ```
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:feed_tier
     use: read
@@ -107,7 +107,7 @@ fields:
     use: display-only
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "community"
-    renders: "the scope pill on the row, in the circle's words, for an item at one of the registry's five circles (self, family, community, affiliations, federation). An item at `species` or `biosphere`, or at NodeCore's `planet`, has no circle to be named by: the row says its scope in words, as the node sent it, and draws no pill (section 2.1; section 6, question 5)"
+    renders: "the scope pill on the row, naming the item's scope by its own name, one of the seven values of `cohort_scope` (self, family, community, affiliations, species, biosphere, federation; registry draft 8). An item at NodeCore's `planet`, which is none of the seven, has no pill: the row says its scope in words, as the node sent it (section 2.1; section 6, questions 5 and 6)"
     tag: "proposed:scope_feed_entry_scope.<contribution_id>"
   - ceg: x_private:author_id
     use: display-only
@@ -198,16 +198,18 @@ of any version serves a feed to observe.
   `feed-screen-not-built`, and the depth's by `admission-depth-not-read`; each
   leaves the model when a server serves its route and every node this card
   meets has it.
-* **`entries.named`.** The registry's ScopePill draws "a scope that a read
-  serves, named by one of the circles of `context`, and never a grouping of the
-  client's own", and the registry has five circles
-  (`packaging/csd5/ui_primitives.json`, `context.circle`). CC 2.1's
-  `cohort_scope` has seven values, and the Global feed holds two that no circle
-  names, `species` and `biosphere`. An item at one of those, or at NodeCore's
-  `planet`, draws its scope in words (`entry_reach`), not as a pill. Folding
-  them into `federation`, as the client's `cohortScopeOf` folds them into one
-  circle of its own (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt:209-215`),
-  would be the grouping the registry forbids. CIRISConstitution decides (§6, question 5).
+* **`entries.named`.** The registry's ScopePill draws the scope a row is placed
+  at, as a read serves it: one of the seven values of `cohort_scope` (CC 2.1) by
+  its own name, and never a grouping of the client's own, so the three scopes of
+  the Commons are three pills (`packaging/csd5/ui_primitives.json`, registry
+  draft 8; CIRISConstitution#292). An item at `species` or `biosphere` therefore
+  wears its own pill. Only NodeCore's `planet`, which is none of the seven,
+  draws its scope in words (`entry_reach`), not as a pill (§6, question 6).
+  Folding the Commons' scopes into `federation`, as the client's `cohortScopeOf`
+  folds them into one circle of its own
+  (`client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ceg/Formatters.kt:209-215`),
+  is the grouping the registry forbids (`pill_folds_commons`); where the app
+  draws a pill from that fold today is declared on CSD-005 and CSD-110.
 * **`entries.opens`.** A row opens the card written for its kind:
   `encyclopedia_article` CSD-136, `news_article` CSD-137, `blog_post` CSD-139,
   `image`, `audio`, `video`, `film` and `model_3d` CSD-140, `event_listing`
@@ -296,7 +298,7 @@ reads:
       kind:  {type: enum, values: [listed, refused, unreadable, not_served], keyed_on: reason_id}
       # At least one item is in the feed.
       any:   {type: bool, facet: data}
-      # This item's scope is one of the registry's five circles: not `species`, `biosphere` or NodeCore's `planet`.
+      # This item's scope is one of the seven values of `cohort_scope` (registry draft 8): not NodeCore's `planet`.
       named: {type: bool, facet: data}
       # This item's kind has a card this app opens it with (section 2.1).
       opens: {type: bool, facet: data}
@@ -353,9 +355,9 @@ instances:
   - {id: label, primitive: FieldRow, of: entries, per: entry, present: has_rows}
   # The item's kind: its word, or the token as the node sent it.
   - {id: entry_kind, primitive: Chip, of: entries, per: entry, present: has_rows}
-  # The item's scope, named by its circle.
+  # The item's scope, named by its own name, one of the seven.
   - {id: entry_scope, primitive: ScopePill, of: entries, per: entry, present: "has_rows and entries.named"}
-  # A scope no circle of the registry names (`species`, `biosphere`, `planet`), in words, as the node sent it.
+  # A scope that is none of the seven (`planet`), in words, as the node sent it.
   - {id: entry_reach, primitive: FieldRow, of: entries, per: entry, present: "has_rows and not entries.named"}
   # "You" where the author's key is the person's own (never an AI assistant's), else the author's name as the
   # node serves it, else "someone you haven't named yet". Never the key.
@@ -507,11 +509,10 @@ Open questions, each with who decides:
    mute changes no row), and whether this page draws them or opens CSD-065.
    Decides: CIRISConstitution for what a mute is, CIRISNodeCore for the
    functions, CSD-065's owner and the client lead for where they are drawn.
-5. **The scope of an item at `species` or `biosphere`.** The registry's
-   ScopePill names a scope by one of the five circles of `context.circle`, and
-   CC 2.1's `cohort_scope` has seven values, so two of the Global feed's three
-   scopes have no circle to be named by. The draft draws them in words.
-   Decides: CIRISConstitution (the registry; CIRISConstitution#292).
+5. **The scope of an item at `species` or `biosphere`. Closed** (registry draft
+   8, CIRISConstitution#292): a ScopePill names a scope by its own name, one of
+   the seven values of `cohort_scope`, and the three scopes of the Commons are
+   three pills. The draft draws a pill for each of the seven (§2.1).
 6. **`planet` and `biosphere`.** NodeCore's Global feed (`compose.rs:1202`) and
    `is_promotable_scope` (`ingest.rs:2843-2848`) say `planet`; CC 2.1 closes
    `cohort_scope` at seven values with `biosphere`, and CC 3.1.9.7 says `planet`
@@ -523,9 +524,14 @@ Open questions, each with who decides:
    CIRISConstitution, whether `planet` is an alias at all
    (CIRISConstitution#294); then CIRISNodeCore, for its feed and its scope check
    (CIRISNodeCore#45).
-7. **How a card binds a Contribution payload field** (every field on this card
-   but the AI marking is `x_private:` for that reason). Decides:
-   CIRISConstitution (CIRISConstitution#293).
+7. **How a card binds a Contribution payload field. Closed for the grammar**
+   (registry draft 8, CIRISConstitution#293): a `csd:shows` row may carry
+   `member:` beside `ceg:`, a member CIRISConstitution types for a row of that
+   family, and `x_private:` stays for a value no registered row carries or a
+   member whose shape CIRISConstitution does not publish. Every field on this
+   card but the AI marking is still `x_private:`; which of them the pinned
+   members type (`packaging/model/row_members.json`) is read when the screen is
+   built.
 8. **Which reason ids say the node could not compose a feed**, as against a
    refusal. The draft calls that answer `unreadable`. Decides: CIRISServer,
    when it serves the feeds.
@@ -567,8 +573,7 @@ Asks, one repo each:
   trust walk of CC 4.1.1 or an intake policy of its own (question 3).
   **CIRISServer**: then a read of it, so a card can show it; NodeCore holds no
   node config.
-* **CIRISConstitution**: say how a card binds a Contribution payload field (every
-  field on this card but the AI marking is `x_private:` for that reason); say
-  how a ScopePill names a scope at `species` or `biosphere`, which no circle of
-  the registry's `context.circle` names (question 5); and write the `planet`
-  note CC 2.5 points to in CC 4.1, or take the pointer out (question 6).
+* **CIRISConstitution**: write the `planet` note CC 2.5 points to in CC 4.1, or
+  take the pointer out (question 6). Its two other asks are answered in registry
+  draft 8: how a card binds a member of a row (question 7) and how a ScopePill
+  names a scope at `species` or `biosphere` (question 5).
