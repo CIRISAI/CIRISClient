@@ -56,7 +56,7 @@ More's "This device" opens (CSD-149 §2.2: one page, two doors). No other row ha
 it: this app shows no page of another device's.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:owned_device
     use: display-only

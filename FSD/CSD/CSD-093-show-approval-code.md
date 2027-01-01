@@ -129,7 +129,7 @@ device first.' stands under it (`btn_add_device_send__reason`), and under Send a
 (`txt_setup_you_contact_missing`, CSD-083).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:identity_path
     use: emit
@@ -459,7 +459,8 @@ row either and stops this device's side only, so the model has it as one step. T
   match code and the owner through a poll that is pending or fails, and `pathLocked`
   depends on the phase, not on the last read. That is the code's right behaviour; the
   model's blanking would be a model limit, not behaviour to build, and is why `poll`
-  is left out. Asked in CIRISConstitution#284 (§6): a re-read that keeps the answer drawn.
+  is left out. Registry draft 8 answers it (CIRISConstitution#284): `reask` is a re-read that keeps the
+  answer drawn. The poll is not written into this card yet.
 * **A refused send replaces the progress** (the code's phase becomes REFUSED): the
   status, the match code, the owner line and Cancel go, and Try again (the same
   `btn_add_device_send`) is drawn with the refusal, the model's `shown` guard.

@@ -40,7 +40,7 @@ showing (`showSidebar`, `CIRISApp.kt:2741`). CSD-080 §2 records why `flow_only:
 checked key rather than a spelling convention.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: "ownership:{relation}:{target_kind}:{version}"
     bind: {relation: responsible_party, target_kind: node, version: v1}
@@ -359,8 +359,9 @@ acts:
   # (`ui/components/LanguageSelector.kt`, whose tags are that file's); a pick changes the words, which the model does not follow.
   - {id: language, effect: [], was: login_language_selector}
   # The status badge: Connected, Connecting or Disconnected, and a press opens Server connection (CSD-084). Drawn on a computer
-  # only (`isDesktopMode`, `LoginScreen.kt:610-618`); the registry has no context for the kind of device
-  # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out). It stays under a
+  # only (`isDesktopMode`, `LoginScreen.kt:610-618`). The registry has the context key `platform` since draft 8
+  # (CIRISConstitution#291); this card does not read it yet, so the model draws the badge on every platform (section 2.1,
+  # what the model leaves out). It stays under a
   # sign-in, and not under an erase: from Server connection CIRIS could be started in the home that is being erased.
   - {id: server, present: "reset != pending", effect: [{leave: true}], was: btn_server_status}
   # The provider's button. Off, with its reason drawn, only when the node answered and does not offer the provider.
@@ -429,7 +430,11 @@ acts:
   `owner_pending_held`, `src/auth/oauth.rs:2653`); should one come all the same,
   a phone and a computer both say that it is kept
   (`mobile.signin_held_until_owner`), on the refusal's line.
-* *The platform.* The registry has no context for it (CIRISConstitution#291), so
+* *The platform.* The registry has a context key for it since draft 8
+  (`platform`: android, ios, desktop, web; CIRISConstitution#291). This card does
+  not read it yet: the card runner settles `mode` and `window` for a run and has
+  no way yet to say which platform it drives, so a card that read `platform`
+  could not be run. Until then
   the status badge (a computer's only) is drawn everywhere, and the provider's
   button is one control whichever provider it opens. **On a computer** there is a button for each
   sign-in the node can complete in the browser: `signin-state` `web_login` (CIRISServer#981, 0.7.10), from
@@ -769,7 +774,11 @@ only part a run presses, on every run that signs in; no run drives a state of
   card's ruling) or for every refused provider sign-in (what the model can
   draw)? And can the standard tell two refusals of one write apart, as
   `answers:` tells two answers apart? The first is this card's ruling, for the
-  owner (CIRISClient) to overrule; CIRISConstitution decides the second.
+  owner (CIRISClient) to overrule. The second is answered in registry draft 8
+  (CIRISConstitution#295): a write lists `refusals:` and its `on_refused` has an
+  entry per listed id and `other`. This card does not list its refusals yet:
+  its cases would be renamed (`refused:<id>`, `refused:other`), and the card
+  runner does not plan a refusal by its entry yet.
 * `after_setup` is a `takes:` local on a card that no chain cites: is `takes:`
   meant for an input set before the screen is drawn, outside a chain? The CSD/5
   standard's owner (CIRISConstitution) decides.

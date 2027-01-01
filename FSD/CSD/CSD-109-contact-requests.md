@@ -161,7 +161,7 @@ note; not re-read, the server checkout here is v0.7.5). A v0.7.5 node serves
 the list (§3).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:contact_request
     use: display-only
@@ -389,7 +389,7 @@ writes:
   # route writes the person's `consent:replication:v1` grant at `federation`, which is confirmed too.
   # Shows afterwards as the request gone from the list read again. `added`: a 2xx with no reason id. `held`: a 2xx
   # with one (0.5: 202 `contacts.awaiting_key_body`); v0.7.5 has no such arm on this path.
-  accept:   {via: {verb: POST, path: /v1/contacts}, sends: [], row: {family: "identity:occurrence", verb: attest, scope: self}, confirm: true, answers: [added, held], observed_by: requests.waiting}
+  accept:   {via: {verb: POST, path: /v1/contacts}, sends: [], row: {family: "identity:occurrence", verb: attest, scope: self, addressed: true}, confirm: true, answers: [added, held], observed_by: requests.waiting}
   # Ignore: POST /v1/contacts/requests/{grant_attestation_id}/ignore. On 0.5.237 it is the owner's own local row
   # citing the grant, never promoted and never served (`contact:request:ignored:v1`, a dimension the pinned
   # registry does not name), so it puts down no row of a registered family: `row: null`. Un-ignore undoes it, so it
@@ -597,11 +597,11 @@ in the commit that closes it.
 ```yaml csd:code_gaps
 - id: requests-poll-keeps-answer
   card: 'the 15 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go on every quiet read, a failed one draws the error state, a refused one the refusal, and an open accept sheet closes'
-  code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model cannot say so (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
+  code: 'ContactRequestsViewModel.reload keeps the rows across a quiet read and after one that failed or was refused (a refusal with an id is then drawn nowhere), and sets loading only over a list it has not read yet; only a bare 404, or a 503 naming `awaits_persist`, replaces them. The code is right for a timed read that failed; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-005 `poll-keeps-answer`)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ContactRequestsViewModel.kt
   open_while: 'before is ContactRequestsRead\.Loaded -> before'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: requests-name-not-sent
   card: 'the row and the line name the person as they named themselves, marked as their claim'
   code: 'the device sends `requester_label: null` with every request (0.7.10 too), so both say "Someone wants to connect". A sealed name is planned (`requester_label` with `requester_label_claimed: true`); the words for it are in place'
@@ -793,13 +793,14 @@ is served, and only the ignore still answers that way, up to v0.7.6.
    0.6 node up to v0.7.6 refuses every one with 503 `contacts.store_unavailable`
    and offers none, and this card draws Ignore only where the entry offers it
    (§2.1).
-2. **Which cell rules a row addressed to one person.** On 0.6 the accept signs
-   the person's owner binding of this node and their device occurrence, both at
-   `self`, both addressed to the new contact. The pinned table has no cell for
-   an addressee: read by scope, `ownership:*` authorize at `self` takes one
-   step and `identity:occurrence` attest always confirms. This card holds the
-   write to the stricter cell. CSD-005 holds its Add, the same route, to the
-   same cell. Decides: CIRISConstitution (CIRISConstitution#290).
+2. **Which cell rules a row addressed to one person. Closed** (registry draft
+   8, CIRISConstitution#290). On 0.6 the accept signs the person's owner binding
+   of this node and their device occurrence, both at `self`, both addressed to
+   the new contact. A row addressed to one recipient states `scope: self` and
+   `addressed: true`, and is placed at that recipient too, so it widens unless
+   it is entered on a surface of that recipient alone. The accept says so, and
+   `identity:occurrence` attest confirms at every scope. CSD-005 holds its Add,
+   the same route, to the same cell.
 3. **The row's receipt.** This card said a request's row opens the grant's
    receipt (CSD-006). It was never built (the row has no press), and a 0.6
    entry carries no envelope to draw one from: such a receipt would name the

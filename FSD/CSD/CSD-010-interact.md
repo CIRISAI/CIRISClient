@@ -39,7 +39,7 @@ assistant is attached (CSD-110 §2.0; CSD-149 §2.7, §2.11). The bar and the ra
 also draw its own item, `destination_assistant` (CSD-149 §2.2), which opens it.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:agent_reply_text
     use: display-only

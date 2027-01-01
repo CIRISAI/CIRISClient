@@ -1,12 +1,12 @@
 {
  "_meta": {
   "generated_by": "packaging/check_csd5.py --write-tla",
-  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it.",
+  "what": "One CSD/5 card as data for a model joining it to CIRISConstitution formal/event_lifecycle. The join is not built. Guards are the card's text; `defs` names what they use. A write may also carry `entered_at` (the scope of the surface it is entered on), `stage`, `observed_by` (the read, or the value one carries, in which the written row's state shows afterwards), `in_flight` and `stop`: each is present only where the card declares it. Registry draft 8 adds, each only where the card declares it: a write's `addressed` and `refusals`, a read's `asked_again` (some effect asks it again, so its StateBlock has a `freshness` tag), and `order`, the pairs a runner holds in reading order (L15).",
   "format": 1
  },
  "card": "CSD-066",
  "surface": "child_safety",
- "registry_draft": 7,
+ "registry_draft": 8,
  "distinct_states": 98992,
  "context": [],
  "locals": {

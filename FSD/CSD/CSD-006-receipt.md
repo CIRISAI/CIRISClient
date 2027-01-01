@@ -31,7 +31,7 @@ the checker has a hop to derive; a card CSD binding the receipt names its own
 surface and reuses these fields verbatim.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:subject_key_ids
     use: display-only
@@ -49,7 +49,7 @@ fields:
     use: display-only
     type: "enum[self,family,community,affiliations,species,biosphere,federation]"
     example: "family"
-    renders: "Who can see it: a ScopePill that names the circle the node sent (self, family, community, affiliations or federation). A row at species or biosphere has no circle of its own and is said in words, without a pill (CIRISConstitution#292); any other word is drawn as it was sent"
+    renders: "Who can see it: a ScopePill that names the circle the node sent (self, family, community, affiliations or federation). A row at species or biosphere is said in words, by its own name and under no other scope's pill; since registry draft 8 a pill may name each of the seven (CIRISConstitution#292), and this sheet does not draw one for these two yet. Any other word is drawn as it was sent"
     tag: receipt_scope
   - ceg: x_private:dimension
     use: display-only

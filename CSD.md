@@ -135,7 +135,7 @@ Account, a second route to `Screen.Settings`; the row was deleted in #93, and #9
 > identifier, so the constitutional vocabulary and the UI contract are one table.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: capacity:composite
     use: display-only            # read | display-only | emit
@@ -167,6 +167,15 @@ fields:
 | `renders` | what the user sees for that example | prose; the sentence a designer would write |
 | `tag` | the §2 tag carrying it, `proposed:` prefixed until a PR names it | must appear in a §4 step by `testable` |
 | `assert` | the predicate §4 must enforce (below) | the DSL |
+| `member` | optional: the member of a row of that family that the value is | the members CIRISConstitution types for the row (below) |
+
+**A member of a row** (CIRISConstitution `csd/CSD.md` 3.5, rc25; CIRISConstitution#293). A row may carry `member:`
+beside `ceg:`. The value drawn is then that member of a row of the family, so `ceg` is a registered family and never
+the `x_private:` prefix, and the name is one CIRISConstitution types for the row: a member of the envelope every row
+carries, or one the family's own rule carries. `check_csd_v3.py` resolves it against `packaging/model/row_members.json`,
+pinned with the model, and fails a name that neither carries. `x_private:<name>` marks a value no row of a registered
+family carries (a node's composed answer, a card's own local) or a member whose shape CIRISConstitution does not
+publish; nothing is checked after the prefix, and a card should not use it for a member that is typed.
 
 ### 2.1.2 Parameterised families
 
@@ -271,6 +280,7 @@ finds the paragraph describing the defect. Typed blocks make "what executes" and
 * `stage:` requirements are met, or the advance is refused naming the missing row;
 * every `ceg:` resolves in the registry pinned by `registry_sha256`, or is
   `x_private:`; parameterised binds validate per segment class;
+* a `member:` beside a `ceg:` is a member CIRISConstitution types for a row of that family;
 * no `use: emit` on a `reserved` family whose `reserved_rule` excludes this
   component;
 * every `shows:` row is asserted in §4 or disclaimed in §5 — at `testable`;

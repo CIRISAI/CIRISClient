@@ -155,7 +155,7 @@ node refuses nothing on such a room, since `community.pair_room_fixed` is for a
 pair. What the row is, the node does not say (CIRISServer#1027).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:community_member_key_id
     use: display-only

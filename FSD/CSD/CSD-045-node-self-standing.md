@@ -59,7 +59,7 @@ the six `self*` acts). An agent older than 2.12.1 does not forward
 `/v1/admin/*` to the node; the node address works on every agent version.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:self_standing_load_shed
     use: display-only

@@ -38,7 +38,7 @@ nav_epistemic_wise_authority` (CSD-149 §2.7), agent-only there
 (`ShellEntry.MORE_DECISIONS`'s `agentOnly`): `/v1/wa/*` is the agent's alone.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:deferral_id
     use: display-only
@@ -854,11 +854,11 @@ with a pattern that holds while it is so.
   blocked_on: 'CIRISAgent#1206; the owner decides'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the list goes, and an open dialog''s content with it, on every timed read'
-  code: 'startPolling asks every POLL_INTERVAL_MS and keeps the last answers drawn while the read is out, and an open dialog keeps the deferral or proposal it was opened on. Right for a timed read; the model cannot say so (CSD5 section 6, as CSD-016 has it)'
+  code: 'startPolling asks every POLL_INTERVAL_MS and keeps the last answers drawn while the read is out, and an open dialog keeps the deferral or proposal it was opened on. Right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-016 has it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/WiseAuthorityViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: answer-outlives-visit
   card: 'each time the screen opens it has asked nothing yet, and draws no list until the read of this visit answers'
   code: 'the view model is the app''s, and the session-wide watch (startApprovalWatch, every WATCH_INTERVAL_MS, for the nav badge and the notifications) reads the same three routes off-screen, so the screen opens on the last answers of the watch'

@@ -57,7 +57,7 @@ menu's `menu_sessions` (`CIRISApp.kt:7305`) belongs to a bar that neither shell
 draws.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:cognitive_state
     use: display-only
@@ -380,7 +380,7 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the 3 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the banner goes and the block is loading on every timed read'
-  code: 'the timed read keeps the last state drawn while it is out and replaces it when the answer lands. The code is right for a timed read; the model cannot say so (CSD5 section 6, item 1, as CSD-048 and CSD-084 carry it). Build the code''s behaviour, not the flicker'
+  code: 'the timed read keeps the last state drawn while it is out and replaces it when the answer lands. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, item 1, as CSD-048 and CSD-084 carry it). Build the code''s behaviour, not the flicker'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SessionsViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)'

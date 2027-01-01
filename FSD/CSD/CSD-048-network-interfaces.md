@@ -42,7 +42,7 @@ entry: More, this device (CSD-149 §2.7) → the transport hub (CSD-051) → the
 ```
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:transport_id
     use: display-only
@@ -448,7 +448,7 @@ deleted in the commit that closes it.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
-  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. A timed read that fails draws the error state and no row, as the model has it (section 6.3 question 3)'
+  code: 'the timed read keeps the rows while it is out. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, CIRISConstitution#284). Build the code''s behaviour, not the flicker. A timed read that fails draws the error state and no row, as the model has it (section 6.3 question 3)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/federation/NetworkInterfacesViewModel.kt
   open_while: 'while \(isActive\) \{\s*// A timed read keeps[^\n]*\n\s*_transports\.value = readingOf \{'
@@ -495,20 +495,22 @@ Two states of §2.1 say something no other screen's sentence says.
    sent. If it stays it needs a label that says whose reading it is, and a rule
    for "Degraded" that the node owns and not a cut the client chose. Decides:
    the client lead.
-3. **What a timed read leaves on screen.** The grammar drops an answer when it
-   asks again, so a card with a timed read draws `loading` between two answers
-   or leaves the read out of its model. CSD-005, CSD-091 and CSD-094 carry the
-   same gap (CIRISConstitution#284). This card follows them for a read that is
-   out: the rows stay. Still open for this screen is a timed read that fails.
-   As modelled, and as the code does, it draws the error state and no row. The
-   other answer is the
-   last rows under a line that says when they were read and that the last read
-   failed; the registry names a `freshness` slot on StateBlock and gives it no
-   meaning, and this answer carries no time to put in it. A third answer is
-   already written down for other screens: CSD-005 and CSD-091 record that a
-   failed quiet read changes nothing on screen, which leaves the last rows
-   with no sign that they are old. Decides: CIRISConstitution for the grammar
-   and the slot; the client lead for what this screen draws meanwhile.
+3. **What a timed read leaves on screen.** When this card was written the
+   grammar dropped an answer whenever it asked again, so a card with a timed
+   read draws `loading` between two answers or leaves the read out of its
+   model; CSD-005, CSD-091 and CSD-094 carry the same gap. **The grammar is
+   closed** (registry draft 8, CIRISConstitution#284): `reask` asks again and
+   keeps what the read holds, and an answer whose re-read got no answer is
+   stale and marked by the block's `freshness` slot. This card is not rewritten
+   to it yet (§2.2, `poll-keeps-answer`; CSD-049 is, and is the worked
+   example). A timed read that fails is ruled with it: the last rows stay,
+   marked as old by the `freshness` slot, until a read is answered. As this
+   card is written, and as the code does, such a read draws the error state
+   and no row; CSD-005 and CSD-091 record that a failed quiet read changes
+   nothing on screen, which leaves the last rows with no sign that they are
+   old. Each is a rewrite to `reask` and then a change of the screen
+   (CIRISClient#735). What the mark looks like, and whether it carries a time,
+   are the client lead's.
 
 ### 6.4 Asks to other repositories
 
@@ -540,8 +542,6 @@ Two states of §2.1 say something no other screen's sentence says.
    `metrics_totals` being there, which is what this screen does. The server's FSD
    leaves the move of the client's reads to the client (its §7, "move the
    metrics reads to the 47 tokens … or keep summing the families").
-3. **CIRISConstitution#284: the `freshness` slot of StateBlock has no meaning in
-   the registry** (`manifests/ui_primitives.json`, the StateBlock entry's `slots`),
-   and no card can say "the last answer stands while the next is asked" (§6.3,
-   question 3). The second half is the question CSD-094 records as raised; the slot
-   is what this card adds to it.
+3. **CIRISConstitution#284: answered in registry draft 8.** The `freshness` slot
+   of StateBlock is drawn exactly while a held answer is stale, and `reask` says
+   "the last answer stands while the next is asked" (§6.3, question 3).

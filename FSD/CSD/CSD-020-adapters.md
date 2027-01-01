@@ -42,7 +42,7 @@ agent entry, every card of which is agent-only (`ShellEntry.MORE_AGENT`,
 offered it (§6, item 1).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: "agent_files:{kind}:{platform_or_target}"
     bind: {kind: adapter, platform_or_target: discord}
@@ -1226,25 +1226,25 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: refresh-keeps-rows
   card: 'while a read of the list is out the block is loading (state_adapters_list__loading), whatever an earlier read listed: the model''s `ask` drops the old answer first (CSD/5 L3)'
-  code: 'adaptersBody() puts held rows before isLoading, so while Refresh''s read is out the rows stay drawn and pressable and only the disabled Refresh says a read is out; adapters_loading is drawn only while no rows are held. Keeping the rows is the better screen; the model cannot say so, as for the timed read (poll-keeps-answer)'
+  code: 'adaptersBody() puts held rows before isLoading, so while Refresh''s read is out the rows stay drawn and pressable and only the disabled Refresh says a read is out; adapters_loading is drawn only while no rows are held. Keeping the rows is the better screen; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet, as for the timed read (poll-keeps-answer)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'adapterCount > 0 -> AdaptersBody\.LIST\s*\n\s*isLoading -> AdaptersBody\.LOADING'
-  blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: failed-reread-keeps-rows
   card: 'a read of the list that failed is the error block (state_adapters_list__error) and draws no rows: the model''s failed read holds no answer'
-  code: 'fetchAdaptersInternal keeps the rows when a read fails, so with rows held a failed read, timed or pressed, leaves them drawn and pressable under a ReadFailureBlock line (adapters_refresh_error, adapters_refresh_not_on_this_node). The code is right for a timed read; the model cannot say so (as poll-keeps-answer)'
+  code: 'fetchAdaptersInternal keeps the rows when a read fails, so with rows held a failed read, timed or pressed, leaves them drawn and pressable under a ReadFailureBlock line (adapters_refresh_error, adapters_refresh_not_on_this_node). The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (as poll-keeps-answer)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/AdaptersScreen.kt
   open_while: 'tagPrefix = "adapters_refresh"'
-  blocked_on: 'CIRISConstitution: a read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 - id: poll-keeps-answer
   card: 'the 10 s read is an `ask`, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled the rows go and the block is loading on every timed read'
-  code: 'startPolling asks every POLL_INTERVAL_MS (10 s) through fetchAdaptersInternal, which sets no loading, so the last rows, or the last failure, stay drawn while the read is out and Refresh stays on; the answer replaces them. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
+  code: 'startPolling asks every POLL_INTERVAL_MS (10 s) through fetchAdaptersInternal, which sets no loading, so the last rows, or the last failure, stay drawn while the read is out and Refresh stays on; the answer replaces them. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/AdaptersViewModel.kt
   open_while: 'pace\.pause\(POLL_INTERVAL_MS\)\s*\n\s*try \{\s*\n\s*fetchAdaptersInternal\(\)'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 ```
 
 ## 3. Contracts (who)

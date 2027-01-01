@@ -3,14 +3,14 @@
 // Re-run `python3 client/tools/gen_dimension_table.py --write` after changing any of them.
 package ai.ciris.mobile.shared.ceg
 
-const val REGISTRY_CC_VERSION = "1.0-rc24"
-const val REGISTRY_FAMILY_COUNT = 195
+const val REGISTRY_CC_VERSION = "1.0-rc25"
+const val REGISTRY_FAMILY_COUNT = 202
 /** `_meta.registry_sha256` — the grammar hash (CIRISConstitution#112); what every CSD `registry_sha256:` pins. */
-const val REGISTRY_SHA256 = "462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0"
+const val REGISTRY_SHA256 = "2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da"
 /** `_meta.source_sha256` — hash of the CC Part 3 prose; moves on a wording edit, so nothing pins it. */
-const val REGISTRY_SOURCE_SHA256 = "edca96b6947a482705a062d9422a291ba8fbb0fa575df1acee6d6b1e298ffa97"
+const val REGISTRY_SOURCE_SHA256 = "c029c8cce7c37d379fd608f087d89ad2385ead1a25894dd7b55904a91f33ed3d"
 /** sha256 of client/ceg/namespace_registry.json itself; the currency gate compares this. */
-const val REGISTRY_FILE_SHA256 = "b4056c24b4a4b8664bb3d2db76f1de6c7b93b7839a4a490ed72cdac8a0c5654b"
+const val REGISTRY_FILE_SHA256 = "13de1fc6a03a54546ec2733843869ac937c04459ac1925e0e12314c0a9d80def"
 
 /** Every CEG family in the pinned registry, one `val` each. A screen names these; it never builds a Dimension. */
 object Dim {
@@ -212,7 +212,7 @@ object Dim {
         renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "a member of the roster the election names, one ballot a person; never a substrate self-report",
         segments = listOf(Segment("ballot", SegmentClass.LITERAL), Segment("moderator", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "A member's ballot in a moderator election (CC 4.5.13): community_id, the election id (digest of the community id and the last seating row, or of the roster's genesis for an unseated room), ranks (up to three member keys in order).",
+        description = "A member's ballot in a moderator election (CC 4.5.13): community_id, election_id (the digest of the community id and the latest seating rows, or of the founding record for a room never seated), ranks (one to three members in order, best fir",
     )
     val ballotModeratorAcceptance: Dimension = Dimension(
         prefix = "ballot:moderator_acceptance", slug = "ballot_moderator_acceptance", ccSection = "3.1.3",
@@ -220,7 +220,15 @@ object Dim {
         renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "the count's winner over the bound ballot set; never a substrate self-report",
         segments = listOf(Segment("ballot", SegmentClass.LITERAL), Segment("moderator_acceptance", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
-        description = "The winner's acceptance, binding the ballot set it was seated on: community_id, the election id, the digest of the ballot and withdrawal rows counted and the signer's own key.",
+        description = "The winner's acceptance, binding the ballot set it was seated on: community_id and election_id.",
+    )
+    val ballotModeratorDecline: Dimension = Dimension(
+        prefix = "ballot:moderator_decline", slug = "ballot_moderator_decline", ccSection = "3.1.3",
+        polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
+        renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "a candidate of the election, declining the seat by their own row; never a substrate self-report",
+        segments = listOf(Segment("ballot", SegmentClass.LITERAL), Segment("moderator_decline", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "A candidate's decline of the seat in one election (CC 4.5.13): community_id and election_id.",
     )
     val ballotTallyPollId: Dimension = Dimension(
         prefix = "ballot:tally:{poll_id}", slug = "ballot_tally_poll_id", ccSection = "3.1.3",
@@ -718,6 +726,14 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "An obligation attached to a permission — the thing a permission-and-prohibition grammar cannot express, and the thing every widely-used content licence rests on (attribution, share-alike, carry-restrictions-downstream).",
     )
+    val dutySeatEnd: Dimension = Dimension(
+        prefix = "duty_seat:end", slug = "duty_seat_end", ccSection = "3.1.3",
+        polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
+        renderer = Renderer.SIGNED_SCORE, owningComponent = "persist", reserved = true, reservedRule = "the members of the room, or its duty holders, as voices of one counted row; never a substrate self-report",
+        segments = listOf(Segment("duty_seat", SegmentClass.LITERAL), Segment("end", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "The end of one duty seat by a count (CC 4.5.13): community_id, holder (the one key the seat names) and duty (one duty in force in the room).",
+    )
     val encyclopedia: Dimension = Dimension(
         prefix = "encyclopedia:*", slug = "encyclopedia_any", ccSection = "3.1.9",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -1140,7 +1156,7 @@ object Dim {
         renderer = Renderer.SIGNED_SCORE, owningComponent = "accord-agent", reserved = false, reservedRule = null,
         segments = listOf(Segment("non_maleficence", SegmentClass.LITERAL), Segment("{aspect}", SegmentClass.VOCAB)),
         labelKey = null, glossKey = null,
-        description = "\"Avoid Harm.\" Apophatic-bound failures (the 22 prohibited categories) are -1 only.",
+        description = "\"Avoid Harm.\" Apophatic-bound failures (the 22 prohibited categories) score −1 or −0.5 and no other value (below).",
     )
     val objectionState: Dimension = Dimension(
         prefix = "objection:{state}", slug = "objection_state", ccSection = "3.1.9.2",
@@ -1165,6 +1181,14 @@ object Dim {
         segments = listOf(Segment("observation", SegmentClass.LITERAL), Segment("reachability", SegmentClass.LITERAL)),
         labelKey = null, glossKey = null,
         description = "A first-person probe result: \"from here, at this instant, a request to this target answered, or did not.\" The monitoring node (ciris-status) signs one scores row per observed target per change-or-heartbeat: observed names the target by a st",
+    )
+    val observationResultKind: Dimension = Dimension(
+        prefix = "observation:result:{kind}", slug = "observation_result_kind", ccSection = "3.1.9.4",
+        polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
+        renderer = Renderer.SIGNED_SCORE, owningComponent = "node", reserved = true, reservedRule = "first-person observation (attesting_key_id == attested_key_id; witness_relation self; subject_key_ids empty)",
+        segments = listOf(Segment("observation", SegmentClass.LITERAL), Segment("result", SegmentClass.LITERAL), Segment("{kind}", SegmentClass.VOCAB, values = listOf("llm", "search", "http"))),
+        labelKey = null, glossKey = null,
+        description = "What a node's adapter was answered: \"this node sent this request to this endpoint at this instant, and these bytes came back.\" {kind} ∈ llm | search | http, a closed set; wire observation:result:{kind}:v1.",
     )
     val ownershipRelationTargetKindVersion: Dimension = Dimension(
         prefix = "ownership:{relation}:{target_kind}:{version}", slug = "ownership_relation_target_kind_version", ccSection = "3.1.1",
@@ -1430,6 +1454,38 @@ object Dim {
         labelKey = null, glossKey = null,
         description = "A stream's signed head (registered under CC 3.1.7 R2(a); CC 5.3.3.5, CC 5.3.3.8): the stream's epoch, its tree size and its root at one instant, with the room where the stream is accountable.",
     )
+    val studyComparison: Dimension = Dimension(
+        prefix = "study:comparison", slug = "study_comparison", ccSection = "3.1.12",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "study", reserved = false, reservedRule = null,
+        segments = listOf(Segment("study", SegmentClass.LITERAL), Segment("comparison", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "The same, for one comparison of what a stake expected with what was found.",
+    )
+    val studyLink: Dimension = Dimension(
+        prefix = "study:link", slug = "study_link", ccSection = "3.1.12",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "study", reserved = false, reservedRule = null,
+        segments = listOf(Segment("study", SegmentClass.LITERAL), Segment("link", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "The same, for one relation between two records.",
+    )
+    val studyStatement: Dimension = Dimension(
+        prefix = "study:statement", slug = "study_statement", ccSection = "3.1.12",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "study", reserved = false, reservedRule = null,
+        segments = listOf(Segment("study", SegmentClass.LITERAL), Segment("statement", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "A signer's statement that the checks of the Study format held for one statement over the digests the row cites.",
+    )
+    val studyUse: Dimension = Dimension(
+        prefix = "study:use", slug = "study_use", ccSection = "3.1.12",
+        polarity = Polarity.BOOLEAN_VIA_SCORE, polarityRaw = "boolean-via-score", indeterminateAllowed = false,
+        renderer = Renderer.BOOLEAN_VIA_SCORE, owningComponent = "study", reserved = false, reservedRule = null,
+        segments = listOf(Segment("study", SegmentClass.LITERAL), Segment("use", SegmentClass.LITERAL)),
+        labelKey = null, glossKey = null,
+        description = "The same, for one use of a statement by a task, under a method of CC 3.1.9.7.",
+    )
     val system: Dimension = Dimension(
         prefix = "system:*", slug = "system_any", ccSection = "3.1.3",
         polarity = Polarity.SIGNED, polarityRaw = "signed", indeterminateAllowed = false,
@@ -1602,6 +1658,7 @@ object Dim {
         ballotModerationAction,
         ballotModerator,
         ballotModeratorAcceptance,
+        ballotModeratorDecline,
         ballotTallyPollId,
         benchmarkHe300CategoryVersion,
         beneficenceAspect,
@@ -1664,6 +1721,7 @@ object Dim {
         dmaIdma,
         dmaPdma,
         dutyKind,
+        dutySeatEnd,
         encyclopedia,
         eventAttendance,
         eventLifecycleState,
@@ -1720,6 +1778,7 @@ object Dim {
         objectionState,
         observationAccessAssumption,
         observationReachability,
+        observationResultKind,
         ownershipRelationTargetKindVersion,
         partnerRoleRole,
         peerReachabilityNetwork,
@@ -1753,6 +1812,10 @@ object Dim {
         settlement,
         slashingOutcome,
         streamHead,
+        studyComparison,
+        studyLink,
+        studyStatement,
+        studyUse,
         system,
         takedownNoticeBasis,
         testimonialWitnessKind,

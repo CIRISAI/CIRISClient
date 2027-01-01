@@ -48,7 +48,7 @@ System is under More, this device (CSD-149 §2.7): `nav_map.hops_for` derives
 are the node's, and the node's reading is the reason this screen exists.
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: "system:*"
     use: display-only
@@ -529,11 +529,11 @@ entry in the same commit.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'the timed reads are `ask`s, and the model''s `ask` drops the old answer first (CSD/5 L3): as modelled each block is loading on every timed read'
-  code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model cannot say so (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
+  code: 'startPolling asks the health and the AI assistant''s reads every REFRESH_INTERVAL_MS (5 s) and the node''s state every NODE_STATE_EVERY_N_POLLS-th time, and keeps the last answer drawn while a read is out; the answer replaces it, and Refresh stays enabled while a timed read is out. The code is right for a timed read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet (CSD5 section 6, as CSD-005, CSD-016 and CSD-084 have it)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SystemViewModel.kt
   open_while: 'pace\.pause\(REFRESH_INTERVAL_MS\)'
-  blocked_on: 'CIRISConstitution: a timed read that keeps its answer cannot be written in CSD/5 yet'
+  blocked_on: 'the rewrite of this card to `reask`, which registry draft 8 has for a read that keeps its answer (CSD5 section 4)'
 ```
 
 **Strings these need that the English bundle does not hold.** A sentence for a

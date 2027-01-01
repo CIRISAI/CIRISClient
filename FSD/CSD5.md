@@ -24,7 +24,9 @@ in the Kotlin and in nobody's head, and it is where the Commons screen went wron
 
 CSD/5 writes that part down. A card declares its inputs, what it draws from them,
 and what the person can do. A tool then walks every state those declarations
-allow and checks thirteen laws in each one.
+allow and checks thirteen laws in each one. One more law, L15, is an order of
+reading on the drawn screen: the tool holds what a card can state of it, and a
+runner holds the rest (§4).
 
 It is **not** a proof about the Kotlin. The model reads the card. The only tie to
 the code is the tags, which the five-platform flows also drive. A screen whose
@@ -41,7 +43,7 @@ What a screen draws is decided by exactly these (law L8):
 
 | input | what it is | values |
 |---|---|---|
-| **context** | where the screen sits; fixed for a run | `circle` (self, family, community, affiliations, federation), `window` (compact, wide), `mode` (node, agent), `camera` (ready, none) |
+| **context** | where the screen sits; fixed for a run | `circle` (self, family, community, affiliations, federation), `window` (compact, wide), `mode` (node, agent), `camera` (ready, none), `platform` (android, ios, desktop, web) |
 | **local** | what the person has typed, picked or opened on this screen | `bool`, `text` (the model keeps only blank or filled), `enum` (listed values) |
 | **read outcome** | what the node said | `idle` not asked · `pending` asked · `failed` no answer or unreadable · `ok` the node answered |
 
@@ -52,6 +54,8 @@ can be used (`camera`), is context. A change of a context value ends the run, an
 the screen opens again under the new value with its locals at their start.
 Anything a node says is a read, and a capability the shell must ask a node about
 stays a read. Another capability is another key, by a registry change.
+`platform` (registry draft 8, CIRISConstitution#291) is the platform the app was
+built for, for a line or a step that only one of them has.
 
 A refusal is an answer. A non-2xx status with a body is an answer. `failed` means
 nothing readable arrived. This is the distinction CSD/3's `error` and `empty`
@@ -67,9 +71,10 @@ Two more things are derived from those three:
   named local values;
 * a **write** names the local values it `sends:`, the preview that covers it
   (`previewed_by:`) if it has one, the row it puts on the node (`row:`, a family,
-  a verb and the scope it is placed at), the scope of the surface it is entered on
-  (`entered_at:`), its stage where the family has stages (`stage:`), and whether
-  that row is confirmed (`confirm:`, L6);
+  a verb and the scope it is placed at, and `addressed: true` when it is addressed
+  to one recipient), the scope of the surface it is entered on (`entered_at:`), its
+  stage where the family has stages (`stage:`), the refusals it draws apart
+  (`refusals:`, draft 8), and whether that row is confirmed (`confirm:`, L6);
 * a **write in flight** (`in_flight: true`, draft 4) runs past its press: an
   upload, a join. It is `pending` from the press and then `done` (the node
   answered; a refusal is an answer) or `failed` (no answer). A write that declares
@@ -152,7 +157,11 @@ way to clear tags the instance does not model. `--tags` prints each such merge.
 
 Two more things a `was:` may not claim, because three writers invented `btn_...__reason` and the gate found nothing wrong with it: a `btn_` tag as the root tag of an instance that is only shown (a FieldRow, an ItemRow, a Chip, a Metric, a StateBlock, a CardShell, a ScopePill, a Document, a Transcript, a ReceiptSheet, Media, a LineageChain, a GraphView or a PolicyLens; `btn_` is the prefix of an Action, and a button inside a sheet or a code is a slot of it); and a `__` anywhere but between a root and one of the instance's own slots (the text after `__` must be the slot's name, and a root has none). An id with `__` in it was already refused as not a lower-case id.
 
-## 4. The thirteen laws
+## 4. The laws
+
+Thirteen are held in every reachable state (L1 to L13). L14 is this gate's own
+ratchet (§5, "Dead ends") and is not in the registry. L15 is held on the drawn
+screen by a runner; the gate holds that its declaration can be run.
 
 | | law | what it refuses |
 |---|---|---|
@@ -169,6 +178,7 @@ Two more things a `was:` may not claim, because three writers invented `btn_..._
 | L11 | **An answer is about its question.** A read's answer, and a preview, are held only while every input they were taken over still has the value it had when asked | a standing drawn beside a cohort key it was not read for |
 | L12 | **Shown is sent.** A write is sent only from something the person answered, a ConfirmSheet's confirm or an Action, and at that moment every value it sends is drawn: by a present Field or Choice bound to it, or by the sheet or Action, which lists it under `shows:`. A write in flight is sent at the press that starts it | a write that carries a value the person could not see when they pressed; a write sent when another is answered |
 | L13 | **Stop is an exit.** A write in flight may carry one Action, its Stop, present only while the write is `pending`. Stop takes one step. The card states what a Stop leaves: nothing, rows that remain, or the withdraw that follows | a Stop left on screen after the write ended; a confirm in front of Stop; a Stop that does not say what it leaves |
+| L15 | **Declared order is drawn order.** An instance may say `before: <instance>`. Where both are on screen, the first comes before the second in reading order, in every text direction. The gate fails a `before:` that names no instance of the card or names its own, an order that runs in a circle, and a pair that no reachable state draws together. The order on the screen is a runner's to hold: the model has no layout | the newest message drawn under an older one; an order no run can ever observe |
 
 Where the laws come from. CIRISConstitution `formal/event_lifecycle` proves that
 the queue, the preview and the door are one function over the rows a node holds,
@@ -252,6 +262,60 @@ laws.
   both additions from the registry (a context key's values, a shell prefix's
   owner) and needed no change for them; a notice is drawn outside every card, so
   no card's walk holds the notice rule.
+
+  **Draft 8 (CIRISConstitution#283, #284, #290 to #293 and #295; rc25
+  `18e06e3a`, the pin).** Seven additions, each held by the gate where a card can
+  state it.
+  * **`platform`** is a context key (§1).
+  * **A row is placed at one of seven scopes**, the values of `cohort_scope`:
+    `self`, `family`, `community`, `affiliations`, `species`, `biosphere`,
+    `federation`. The Commons' three scopes are three, so a row placed at
+    `species` or `biosphere` from a surface at `federation` widens
+    (`commons_one_scope`). `row.scope` is one of the seven, the context `circle`,
+    an enum local whose values are all among the seven, or `item`. `entered_at`
+    stays one circle (the registry's five), the context `circle`, or `item`. A
+    ScopePill names the scope by its own name, one of the seven
+    (`pill_folds_commons`); a card does not say which scope a pill draws, so on
+    a card this stays a claim that only the drawn screen can show.
+  * **A row addressed to one recipient** states `scope: self` and
+    `addressed: true` (here: `row: {family, verb, scope: self, addressed: true}`).
+    It is read at that recipient and not at the signer, so it widens unless it is
+    entered on a surface of that recipient alone, and no `entered_at` names such a
+    surface in this draft. Where its cell's `when` is `if_widens`, the write is
+    therefore `confirm: true` (`addressed_as_self`). An addressed row at any other
+    scope fails.
+  * **`reask:`** starts a read again over the same inputs, and the read keeps its
+    outcome until a new answer lands (§5.4). While an answer is held, its
+    StateBlock stays in that answer's state and never draws `loading` or `error`
+    (`reread_as_loading`); a failed read asked again stays `error`. A re-read that
+    gets no answer leaves the held answer **stale** until a re-read is answered
+    or the answer is let go (`freshness_kept`). A StateBlock has a slot
+    `freshness`, tag `state_<surface>_<id>__freshness`, with no guard: it is
+    drawn exactly while the held answer is stale (`stale_unmarked`), and says
+    when that answer was read and that the last re-read got no answer (the
+    words are the screen's; the model holds the slot). The gate
+    derives the tag only for a read some effect asks again, and fails a line or
+    a Metric drawn from a stale answer where no StateBlock of that read is
+    present to draw it. A `reask:` that can never meet an answer or a failure is
+    an `ask:` and fails L9.
+  * **`refusals: [id, ...]`** on a write or a preview lists the reason ids the
+    card draws apart. Each `on_refused` of it is then a mapping with exactly one
+    entry per listed id and one `other`; a plain list, a missing or an extra id,
+    no `other`, or a mapping where none is listed fails. Every entry is explored
+    as its own branch, so an entry whose line is never drawn fails L9
+    (`refusal_remedy_crossed`), and `on_fail` may not have the same effects as
+    any entry (`failed_as_refused`). The cases are `<write>=refused:<id>` and
+    `<write>=refused:other`, in place of `refused`. That a listed id is one the
+    node sends is the author's claim, as `keyed_on:` is.
+  * **`before:`** on an instance, and L15 (the table above).
+  * **A `csd:shows` row may carry `member:`** beside `ceg:`. The value is then
+    that member of a row of the family; `ceg` is a registered family, never the
+    `x_private:` prefix, and the name is one CC types for the row: a member of
+    the envelope every row carries, or one of the family's own. `check_csd_v3.py`
+    resolves it against `packaging/model/row_members.json`, which
+    `check_csd_model.py --vendor` writes from CC's `signed_object_v2.cddl` and the
+    `body` cell of `family_model.json` at the pinned commit. Nothing is checked
+    after `x_private:`.
 
   **A cell may answer by stage.** `membership:{stage}` attest is confirmed, and
   not at stages `decline` and `resignation`. A write names its `stage:`, and the
@@ -363,6 +427,17 @@ gate refuses them as: `progress_after_end` and `failed_as_refused` (L3),
 `progress_unanswered` (L4, a Metric bound to a write that is not `count: sent`), `stop_after_end`,
 `stop_unnamed` and `stop_confirmed` (L13), `resend_at_answer` (L12).
 
+Draft 8 names seven more. Two are L6 on a card: `commons_one_scope` and
+`addressed_as_self`. Four are readings of a read asked again or of a refusal,
+and no card can write them, so the gate proves its own reading instead:
+`reread_as_loading`, `stale_unmarked` and `freshness_kept` against an independent
+statement of CC's rule over every sequence of up to six events on a read (ask,
+ask again, an answer of each kind, no answer, let go), and
+`refusal_remedy_crossed` on a card whose entries each draw their own line. The
+seventh, `pill_folds_commons`, is what a pill names; the gate holds the seven
+names and a runner holds the pill. `--self-test` switches each of the seven on
+and fails unless the same clean card then fails.
+
 L5 has a recorded debt. A card writes `reason: null` for a disabled Action that
 draws no reason today. Each is counted in `packaging/csd5/baseline.json` and the
 count may only fall.
@@ -456,7 +531,7 @@ A guard may name a write in flight and compare it with `idle`, `pending`,
 which the written row's state shows afterwards; it is exported for the join
 (§7.0) and checks nothing.
 
-**Three outcomes (L3).** Every write whose `via:` is not a GET or `local` (a write with no `via:` is held to it too: it is a write) says what happens when it is applied, refused and unknown. Each `issue:` of it carries all three branches: `on_ok` (applied), `on_refused` (the node answered no, drawn with its id) and `on_fail` (unknown: no answer, a 5xx, a timeout, which is never drawn as a refusal). The `on_fail` branch must `ask:` a read again, so the screen re-reads what it may or may not have written; when the write names `observed_by:`, it is that read. A write no act or sheet issues fails too, since its outcomes are drawn nowhere. The failure is `L3 CSD-NNN: write `x` ...`, naming the act and what is missing. Cards not yet uplifted are ratcheted by NAME: `writes_without_outcomes` in the baseline lists, per card, the writes allowed to lack it, and may only shrink; a card the baseline does not list may carry none, and a baseline without the key fails the gate.
+**Three outcomes (L3).** Every write whose `via:` is not a GET or `local` (a write with no `via:` is held to it too: it is a write) says what happens when it is applied, refused and unknown. Each `issue:` of it carries all three branches: `on_ok` (applied), `on_refused` (the node answered no, drawn with its id) and `on_fail` (unknown: no answer, a 5xx, a timeout, which is never drawn as a refusal). The `on_fail` branch must `ask:` a read again (`reask:` is asking again too, and keeps what the screen holds), so the screen re-reads what it may or may not have written; when the write names `observed_by:`, it is that read. A write no act or sheet issues fails too, since its outcomes are drawn nowhere. The failure is `L3 CSD-NNN: write `x` ...`, naming the act and what is missing. Cards not yet uplifted are ratcheted by NAME: `writes_without_outcomes` in the baseline lists, per card, the writes allowed to lack it, and may only shrink; a card the baseline does not list may carry none, and a baseline without the key fails the gate.
 
 **A write confirmed by the step, or by a held answer (`confirm: step`, `confirm: held`).** L6 says a write that widens or has no way back is confirmed. Usually a ConfirmSheet confirms it (`confirm: true`); some writes are confirmed another way by a ruling, and the card says which. `confirm: step` is a write whose Action IS the signing act and which draws what it does beside it (the YOU step's Next, for the mint); `confirm: held` is an answer given on an earlier step, held, and signed by a later Action once an outcome stands (announce, asked on JOIN and signed at the claim; it lapses without the claim). Both need `confirmed_at:` and CC's cell must still say confirm (`confirm: false` against it still fails):
 
@@ -560,7 +635,8 @@ interpreter as written.
 | `set` | give a bool or enum local a value, or blank a text |
 | `toggle` | flip a bool |
 | `ask` | start a read; the old answer is dropped first |
-| `call` | ask the node for a preview; branches `on_ok` / `on_refused` / `on_fail` |
+| `reask` | start a read again over the same inputs; the read keeps its outcome, and what it holds, until a new answer lands. From `idle` or `pending` it is `ask` (draft 8) |
+| `call` | ask the node for a preview; branches `on_ok` / `on_refused` / `on_fail`. Where the preview lists `refusals:`, `on_refused` is a mapping, one entry per listed id and `other` |
 | `drop` | let go of a read, a preview, a local value, or a write in flight (its Stop, or closing its result) |
 | `open` | open a ConfirmSheet |
 | `issue` | send a write: from a sheet's confirm when the write is `confirm: true`, from an Action's effect when it is not (L6, L12); same three branches. A write in flight is `pending` until the node ends it, and its branches are taken then |
@@ -576,7 +652,10 @@ The model is explicit-state and small on purpose. These are not checked, and a
 card that passes says nothing about them:
 
 1. **Time.** How long anything takes; ordering between two requests in flight
-   beyond "an answer for an older question is not drawn".
+   beyond "an answer for an older question is not drawn". A read asked on a
+   timer is an act with no control; whether it keeps what is drawn is the
+   card's choice of `ask` or `reask` (draft 8). How old a stale answer is, and
+   any time drawn in its `freshness` slot, are not modelled.
 2. **What a write's answer says** beyond done, refused, or unanswered.
 3. **More than one element.** A `per:` instance is checked for one element. That
    two elements do not interfere is carried by the key in the tag, not by the
@@ -626,7 +705,8 @@ card that passes says nothing about them:
    server's source. A card says which of them were observed on a node.
 8. **Whether the scope is right.** `confirm:` is compared with CC's cell (§4),
    and the comparison trusts the card's `scope:` for the row and its
-   `entered_at:` for the surface. Both are circles. L6 reads the surface as the
+   `entered_at:` for the surface. The surface is a circle, and the row's scope
+   one of the seven. L6 reads the surface as the
    circle "and its group where the circle has more than one"; that a row lands in
    the same room as the surface, and not another room of the same circle, is the
    card's claim. Forwarding from one room to another in one circle widens, and
@@ -679,10 +759,15 @@ What the gate fails on:
 * a write whose `confirm:` is not what CC's transition table says for its row;
 * a write that does not say `confirm:` and `row:`, or whose row names a family
   the pinned namespace registry does not have, a verb outside the five, a
-  scope that is neither a circle, the context `circle`, a local whose values are
-  circles nor `item`, an `entered_at` that is neither a circle, the context
-  `circle` nor `item`, an `entered_at: item` whose conditions fail (draft 6), or a
-  `stage:` the table does not name;
+  scope that is neither one of the seven scopes, the context `circle`, a local
+  whose values are all among the seven nor `item`, an `entered_at` that is neither
+  a circle, the context `circle` nor `item`, an `entered_at: item` whose
+  conditions fail (draft 6), a row that is `addressed: true` at another scope
+  than `self`, or a `stage:` the table does not name;
+* a write or a preview lists `refusals:` and an `on_refused` of it is not a
+  mapping with exactly one entry per listed id and one `other`; a `before:` that
+  names no other instance, an order in a circle, or an ordered pair no reachable
+  state draws together (draft 8);
 * a CSD/5 card breaks any law in any reachable state. The failure prints the
   shortest sequence of edits, presses and answers that reaches it;
 * a tag in the card's Kotlin files that carries its surface word and that the model does not account for, a reference to a
@@ -712,7 +797,7 @@ What the gate fails on:
   refuses (rc 1, nothing written) when any card does not load or has a law
   problem, or when it is given one card.
 
-`--self-test` plants 185 defects, one or more per law plus the Kotlin, TLA+ and
+`--self-test` plants 221 defects, one or more per law plus the Kotlin, TLA+ and
 ratchet checks, a `confirm:` that disagrees with CC's table, a registry
 edited here instead of re-vendored, and four against the display-only facets
 and their bound (§7.4). It fails unless every one goes red. Twenty-two
@@ -728,7 +813,13 @@ are draft 6's, on a list opened in no one circle: five of the six breaks CC's
 `carried_as_row_entry` two ways, `pick_as_entry`, `group_ignored`,
 `list_as_undeclared`), a row placed in a circle from a row in one step, and a row
 at `item` from a write not entered there; the list itself, with a note to self
-and an on-row act each in one step, must stay green. It also plants two
+and an on-row act each in one step, must stay green. Thirty-six are draft 8's,
+on a card with a read asked again, a write whose refusals are drawn apart, an
+order between two lines, a line on a computer only, a row at `species` and a row
+addressed to one recipient: the seven breaks of draft 8, each as a card where a
+card can make it and each as a reading switched on; the shapes of `refusals:`
+and `on_refused`; the four failures of a `before:`; and a registry without L15,
+`reask`, the `freshness` slot or one of the breaks. It also plants two
 things that must stay green: an exit sent in one step from an Action, with no
 sheet; and that small card as written, where a message at the scope of its
 surface, a decline and a write in flight with its Stop each take one step.
@@ -756,7 +847,10 @@ with the circles it can hold. Four more members are present only where the card
 declares them (added at draft 4; the format number stays 1, since no member
 changed its meaning): `entered_at`, encoded as `scope` is; `stage`;
 `in_flight` with `stop` (the Stop's id, guard, tags and what it leaves); and
-`observed_by`.
+`observed_by`. Draft 8 adds, in the same way: a write's `addressed` and
+`refusals`, a preview's `refusals`, a read's `asked_again` (its StateBlock then
+has the `freshness` tag among its tags), and at the top `order`, the pairs a
+runner holds in reading order, each with both instances' tags (L15).
 
 It is an export, not a proof. Nothing reads it yet. CC asked for this data to
 build the join, and the gate holds it to the card so that it cannot go stale
@@ -768,7 +862,11 @@ while it waits.
 variable, one action per edit, press, answer, confirm and cancel, and one
 invariant per law instance. A write in flight is a field `w_<write>`, an
 `Outcome_<write>` action for the node ending it, and an `Inv_L13_` invariant for
-its Stop. The module's header states how many distinct states
+its Stop. A read asked again has two more fields, `a_<read>` (an ask again is
+pending) and `f_<read>` (the held answer is stale), a `Reanswer_<read>` action,
+and two invariants: it keeps what it holds, and a stale answer is drawn only
+beside a StateBlock of its read. Each entry of a listed refusal is its own
+branch of the action that sends the write. The module's header states how many distinct states
 the Python explorer reached (CSD-070: 134,928). `--tlc` runs TLC 2.19
 (`tla2tools.jar` v1.7.4, the release CIRISConstitution's `formal/` uses) on the
 committed module and requires the same number and no violated invariant. That

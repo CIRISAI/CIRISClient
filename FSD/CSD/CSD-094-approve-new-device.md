@@ -104,7 +104,7 @@ nothing against the person, and the approval goes out. A device added by an app 
 this check reads the row itself once it has the person's session (CSD-147 §2.2).
 
 ```yaml csd:shows
-registry_sha256: 462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0
+registry_sha256: 2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da
 fields:
   - ceg: x_private:add_device_window
     use: display-only
@@ -317,7 +317,8 @@ instances:
 acts:
   # The card's own 3 s read (awaited, never overlapping); it is not a control and no tag is drawn for it. NOTE: the model's
   # `ask` drops the old answer, so as modelled a read empties the list and closes the sheet. The code keeps the rows and the
-  # sheet across a read, and that is what to build (gap `poll-keeps-answer`; a model limit, CSD5 §6, CIRISConstitution#284).
+  # sheet across a read, and that is what to build (gap `poll-keeps-answer`). Registry draft 8 has `reask` for it
+  # (CIRISConstitution#284); this card is not rewritten to it yet.
   - {id: device_poll, effect: [{ask: requests}]}
   # Try again: a list that got no answer, or none with a reason id, is read again by hand.
   - {id: device_retry, present: "requests = failed or (requests = ok and requests.kind = refused)", effect: [{ask: requests}]}
@@ -391,7 +392,7 @@ the source cited beside them.
 ```yaml csd:code_gaps
 - id: poll-keeps-answer
   card: 'a re-read drops the old answer first (CSD/5 L3, and the model''s `ask`); the model therefore draws loading and closes the sheet on every read'
-  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model cannot say so. Build the code''s behaviour, not the flicker; CIRISConstitution#284 (CSD5 §6)'
+  code: 'refreshNow sets only loading = true and keeps the rows and the open confirm across a read. The code is right for a 3 s read; the model, as this card writes the read with `ask`, cannot say so; registry draft 8 has `reask` for a read that keeps what it holds, and this card is not rewritten to it yet. Build the code''s behaviour, not the flicker; CIRISConstitution#284 (CSD5 §6)'
   issue: 'CIRISClient#735'
   where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/ApproveDeviceViewModel.kt
   open_while: '_state.value = _state.value.copy\(loading = true\)'

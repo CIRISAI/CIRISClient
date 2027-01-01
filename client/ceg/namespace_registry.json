@@ -182,7 +182,7 @@
         {
           "cc_ref": "CC 3.1.9.4",
           "kind": "gated",
-          "rule": "closed: observation:reachability and observation:access_assumption:v1 are the only leaves",
+          "rule": "closed: observation:reachability, observation:access_assumption:v1 and observation:result:{kind}:v1 are the only leaves",
           "stem": "observation:"
         },
         {
@@ -249,15 +249,16 @@
         "note": "A family ending in `*` covers every dimension sharing its stem segments with at least one further segment: `accord:*` covers `accord:invoke:notify:{notify_id}`. A consumer that requires len(segments) == len(parts) for a wildcard family has misread the registry. The segments below the wildcard are classed by the leaf's own row where one exists, else `vocab` unless the leaf row says otherwise."
       }
     },
-    "cc_version": "1.0-rc24",
+    "cc_version": "1.0-rc25",
     "components_outside_normative": [
       "cirisbench",
-      "holon"
+      "holon",
+      "study"
     ],
     "generator": "tools/build_cc_namespace.py",
-    "n_components": 10,
+    "n_components": 11,
     "n_components_normative": 8,
-    "n_families": 195,
+    "n_families": 202,
     "per_component": {
       "accord-agent": 36,
       "anti-sybil": 6,
@@ -265,9 +266,10 @@
       "cirisbench": 1,
       "holon": 2,
       "lens": 9,
-      "node": 53,
-      "persist": 38,
+      "node": 54,
+      "persist": 40,
       "registry": 20,
+      "study": 4,
       "transport-delivery": 11
     },
     "polarity_classes": {
@@ -328,7 +330,7 @@
       }
     },
     "private_use_prefix": "x_private:",
-    "registry_sha256": "462942f4c48584e0a5f9e73195a1fbee93c05bb3b0da7f93c71c69b86113b4a0",
+    "registry_sha256": "2143184473b97c5f807422276788a54a78a41798e68b720decd4dea968e125da",
     "row_types": {
       "carriers": [],
       "cc_ref": "CC 2.4",
@@ -343,7 +345,7 @@
       ]
     },
     "source": "constitution/part_3_the_namespace.md",
-    "source_sha256": "edca96b6947a482705a062d9422a291ba8fbb0fa575df1acee6d6b1e298ffa97"
+    "source_sha256": "c029c8cce7c37d379fd608f087d89ad2385ead1a25894dd7b55904a91f33ed3d"
   },
   "families": [
     {
@@ -948,7 +950,7 @@
     },
     {
       "cc_section": "3.1.3",
-      "description": "A member's ballot in a moderator election (CC 4.5.13): community_id, the election id (digest of the community id and the last seating row, or of the roster's genesis for an unseated room), ranks (up to three member keys in order).",
+      "description": "A member's ballot in a moderator election (CC 4.5.13): community_id, election_id (the digest of the community id and the latest seating rows, or of the founding record for a room never seated), ranks (one to three members in order, best fir",
       "owning_component": "persist",
       "owning_repo": "CIRISPersist",
       "polarity": "signed",
@@ -971,7 +973,7 @@
     },
     {
       "cc_section": "3.1.3",
-      "description": "The winner's acceptance, binding the ballot set it was seated on: community_id, the election id, the digest of the ballot and withdrawal rows counted and the signer's own key.",
+      "description": "The winner's acceptance, binding the ballot set it was seated on: community_id and election_id.",
       "owning_component": "persist",
       "owning_repo": "CIRISPersist",
       "polarity": "signed",
@@ -989,6 +991,29 @@
         {
           "class": "literal",
           "segment": "moderator_acceptance"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.3",
+      "description": "A candidate's decline of the seat in one election (CC 4.5.13): community_id and election_id.",
+      "owning_component": "persist",
+      "owning_repo": "CIRISPersist",
+      "polarity": "signed",
+      "prefix": "ballot:moderator_decline",
+      "reserved": true,
+      "reserved_rule": {
+        "cc_ref": "CC 4.5.13",
+        "rule": "a candidate of the election, declining the seat by their own row; never a substrate self-report"
+      },
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "ballot"
+        },
+        {
+          "class": "literal",
+          "segment": "moderator_decline"
         }
       ]
     },
@@ -2550,6 +2575,29 @@
       ]
     },
     {
+      "cc_section": "3.1.3",
+      "description": "The end of one duty seat by a count (CC 4.5.13): community_id, holder (the one key the seat names) and duty (one duty in force in the room).",
+      "owning_component": "persist",
+      "owning_repo": "CIRISPersist",
+      "polarity": "signed",
+      "prefix": "duty_seat:end",
+      "reserved": true,
+      "reserved_rule": {
+        "cc_ref": "CC 4.5.13",
+        "rule": "the members of the room, or its duty holders, as voices of one counted row; never a substrate self-report"
+      },
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "duty_seat"
+        },
+        {
+          "class": "literal",
+          "segment": "end"
+        }
+      ]
+    },
+    {
       "cc_section": "3.1.9",
       "description": "Catalogue row (CC 3.1.7 R1); encyclopedia-content claims, semantics at CC 3.3.11.",
       "leaves": [],
@@ -3785,7 +3833,7 @@
     },
     {
       "cc_section": "3.1.5.2",
-      "description": "\"Avoid Harm.\" Apophatic-bound failures (the 22 prohibited categories) are -1 only.",
+      "description": "\"Avoid Harm.\" Apophatic-bound failures (the 22 prohibited categories) score \u22121 or \u22120.5 and no other value (below).",
       "owning_component": "accord-agent",
       "owning_repo": "CIRISAgent",
       "polarity": "signed",
@@ -3869,6 +3917,39 @@
         {
           "class": "literal",
           "segment": "reachability"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.9.4",
+      "description": "What a node's adapter was answered: \"this node sent this request to this endpoint at this instant, and these bytes came back.\" {kind} \u2208 llm | search | http, a closed set; wire observation:result:{kind}:v1.",
+      "owning_component": "node",
+      "owning_repo": "CIRISNodeCore",
+      "polarity": "signed",
+      "prefix": "observation:result:{kind}",
+      "reserved": true,
+      "reserved_rule": {
+        "cc_ref": "CC 3.1.9.4",
+        "rule": "first-person observation (attesting_key_id == attested_key_id; witness_relation self; subject_key_ids empty)"
+      },
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "observation"
+        },
+        {
+          "class": "literal",
+          "segment": "result"
+        },
+        {
+          "class": "vocab",
+          "open": false,
+          "segment": "{kind}",
+          "values": [
+            "llm",
+            "search",
+            "http"
+          ]
         }
       ]
     },
@@ -4649,6 +4730,82 @@
         {
           "class": "literal",
           "segment": "head"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.12",
+      "description": "The same, for one comparison of what a stake expected with what was found.",
+      "owning_component": "study",
+      "owning_repo": "CIRISStudy",
+      "polarity": "boolean-via-score",
+      "prefix": "study:comparison",
+      "reserved": false,
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "study"
+        },
+        {
+          "class": "literal",
+          "segment": "comparison"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.12",
+      "description": "The same, for one relation between two records.",
+      "owning_component": "study",
+      "owning_repo": "CIRISStudy",
+      "polarity": "boolean-via-score",
+      "prefix": "study:link",
+      "reserved": false,
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "study"
+        },
+        {
+          "class": "literal",
+          "segment": "link"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.12",
+      "description": "A signer's statement that the checks of the Study format held for one statement over the digests the row cites.",
+      "owning_component": "study",
+      "owning_repo": "CIRISStudy",
+      "polarity": "boolean-via-score",
+      "prefix": "study:statement",
+      "reserved": false,
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "study"
+        },
+        {
+          "class": "literal",
+          "segment": "statement"
+        }
+      ]
+    },
+    {
+      "cc_section": "3.1.12",
+      "description": "The same, for one use of a statement by a task, under a method of CC 3.1.9.7.",
+      "owning_component": "study",
+      "owning_repo": "CIRISStudy",
+      "polarity": "boolean-via-score",
+      "prefix": "study:use",
+      "reserved": false,
+      "segments": [
+        {
+          "class": "literal",
+          "segment": "study"
+        },
+        {
+          "class": "literal",
+          "segment": "use"
         }
       ]
     },

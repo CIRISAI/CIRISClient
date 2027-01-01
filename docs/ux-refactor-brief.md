@@ -296,7 +296,7 @@ These are read from the registry's list of parts, slots and states. Each needs c
 3. Setup cut to one screen, and scan-to-link for a second device. These are Tasks 1 and 2 and never depended on #278.
 4. Wording, measured by the check in CIRISClient#381, alongside each of the above.
 
-The registry now allows steps 1 and 2 (since draft 6 at `a6405c2c`; the client pins draft 7 at `6fb9daef` since 2026-12-19). They can still be built behind a variant and compared first.
+The registry now allows steps 1 and 2 (since draft 6 at `a6405c2c`; the client pinned draft 7 at `6fb9daef` on 2026-12-19 and pins draft 8 at `18e06e3a` since 2027-01-01). They can still be built behind a variant and compared first.
 
 ## The cards this touches, and the mission each states
 
@@ -376,7 +376,7 @@ Pages opened on 2026-12-13. On-screen wording for Element X, Telegram, SimpleX, 
 **Ours**
 
 - CIRISClient issues #385 (the refactor), #381 (wording), #382 (conversations), #383 (group members); CIRISConstitution#278 (the registry ruling)
-- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 7 (draft 6 when this was written); plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
+- The CSD/5 registry, `packaging/csd5/ui_primitives.json`, draft 8 (draft 6 when this was written); plans `new_id` and `add_device` from cards CSD-083, CSD-093 and CSD-147
 
 ## Decisions and follow-ups, 2026-12-13
 

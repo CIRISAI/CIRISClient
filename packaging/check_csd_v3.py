@@ -180,6 +180,48 @@ TOPOLOGY_PENDING: dict[str, str] = {}
 NOTES: list[str] = []
 
 
+#: The members CC types for a row, pinned with the model (check_csd_model.py --vendor writes it from CC's
+#: manifests/signed_object_v2.cddl and the `body` cell of manifests/family_model.json, at the pinned commit).
+ROW_MEMBERS = Path(__file__).resolve().parent / "model" / "row_members.json"
+_MEMBERS: tuple[set[str], dict[str, set[str]]] | None = None
+
+
+def row_members(path: Path | None = None) -> tuple[set[str], dict[str, set[str]]]:
+    """(the members every row's envelope carries, family -> the members its own rule carries). A file that is not
+    there, or that parses to next to nothing, is an error and never "no members": every `member:` would then fail
+    for the wrong reason, or a blinded reader pass them all."""
+    global _MEMBERS
+    if path is None and _MEMBERS is not None:
+        return _MEMBERS
+    doc = json.loads((path or ROW_MEMBERS).read_text(encoding="utf-8"))
+    envelope = set(doc.get("envelope") or [])
+    own = {f: set(v) for f, v in (doc.get("families") or {}).items()}
+    if len(envelope) < 5 or sum(bool(v) for v in own.values()) < 5:
+        raise SystemExit(f"{path or ROW_MEMBERS}: {len(envelope)} members of the envelope and "
+                         f"{sum(bool(v) for v in own.values())} families with their own; "
+                         "re-vendor with packaging/check_csd_model.py --vendor <commit>")
+    if path is None:
+        _MEMBERS = (envelope, own)
+    return envelope, own
+
+
+def _member(ceg: str, member: object, fam: dict | None, members: tuple | None = None) -> list[str]:
+    """`member:` beside `ceg:` on a `csd:shows` row (CSD/5 section 3.5, CIRISConstitution#293): the value drawn is
+    that member of a row of the family. The family is a registered one, never the private-use prefix, and the name
+    is one CC types for the row: a member every row's envelope carries, or one the family's own rule carries."""
+    if not isinstance(member, str) or not member:
+        return [f"{ceg}: `member:` is {member!r}; it names one member of a row of the family"]
+    if fam is None:
+        return [f"{ceg}: `member: {member}` beside the private-use prefix; a member is of a row of a registered "
+                f"family, and nothing is checked after the prefix"]
+    envelope, own = members or row_members()
+    if member not in envelope and member not in own.get(fam["prefix"], ()):
+        theirs = sorted(own.get(fam["prefix"], ()))
+        return [f"{ceg}: a row of `{fam['prefix']}` carries no member `{member}`: it is not in the envelope every "
+                f"row carries, and not among the family's own ({', '.join(theirs) or 'CC lists none'})"]
+    return []
+
+
 def check_topology(topo: object) -> list[str]:
     """Structural checks on a CSD/4 `csd:topology` block — NOT realizability.
 
@@ -381,6 +423,9 @@ def check(doc: Path, reg: dict) -> list[str]:
                     f"{ceg}: segment {got!r} for {{{placeholder}}} fails vocab_pattern "
                     f"— {reg['refusal']}"
                 )
+
+        if "member" in field:
+            problems += _member(ceg, field["member"], fam)
 
         use = field.get("use")
         if use not in USES:

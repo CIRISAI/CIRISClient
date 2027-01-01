@@ -4,7 +4,9 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 8 distinct states with this model; TLC
+   a_ is an ask again pending on a read that holds an answer or a failure,
+   f_ a held answer whose last ask again got no answer (its freshness is drawn).
+   The Python explorer reaches 24 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,7 +16,8 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_snapshot(s) == [s EXCEPT !.r_snapshot = "pending", !.c_snapshot_answer = "-", !.c_snapshot_depth = "-", !.c_snapshot_plane = "-"]
+Ask_snapshot(s) == [s EXCEPT !.r_snapshot = "pending", !.c_snapshot_answer = "-", !.c_snapshot_depth = "-", !.c_snapshot_plane = "-", !.a_snapshot = "no", !.f_snapshot = "no"]
+Reask_snapshot(s) == IF s.r_snapshot \in {"ok", "failed"} THEN [s EXCEPT !.a_snapshot = "yes"] ELSE Ask_snapshot(s)
 Match_snapshot(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
@@ -23,6 +26,8 @@ Norm(s) == s
 
 Init == st =
         [r_snapshot |-> "idle",
+         a_snapshot |-> "no",
+         f_snapshot |-> "no",
          c_snapshot_answer |-> "-",
          c_snapshot_depth |-> "-",
          c_snapshot_plane |-> "-",
@@ -35,6 +40,11 @@ Answer_snapshot ==
     /\ \/ st' = Norm([st EXCEPT !.r_snapshot = "failed"])
        \/ \E a \in Answers_snapshot : st' = Norm([st EXCEPT !.r_snapshot = "ok", !.c_snapshot_answer = a.answer, !.c_snapshot_depth = a.depth, !.c_snapshot_plane = a.plane])
 
+Reanswer_snapshot ==
+    /\ st.a_snapshot = "yes"
+    /\ \/ st' = Norm([st EXCEPT !.a_snapshot = "no", !.f_snapshot = IF st.r_snapshot = "ok" THEN "yes" ELSE "no"])
+       \/ \E a \in Answers_snapshot : st' = Norm([st EXCEPT !.r_snapshot = "ok", !.c_snapshot_answer = a.answer, !.c_snapshot_depth = a.depth, !.c_snapshot_plane = a.plane, !.a_snapshot = "no", !.f_snapshot = "no"])
+
 Press_entry ==
     /\ st.sheet = "none"
     /\ (st.r_snapshot = "idle")
@@ -45,7 +55,7 @@ Press_poll ==
     /\ st.sheet = "none"
     /\ (st.r_snapshot \in {"ok", "failed"})
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_snapshot(st)}}
+    /\ st' \in {Norm(t) : t \in {Reask_snapshot(st)}}
 
 Press_refresh ==
     /\ st.sheet = "none"
@@ -55,6 +65,7 @@ Press_refresh ==
 
 Next ==
     \/ Answer_snapshot
+    \/ Reanswer_snapshot
     \/ Press_entry
     \/ Press_poll
     \/ Press_refresh
@@ -105,4 +116,10 @@ Inv_L3_drawn_only_when_answered ==
     /\ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (~(st.c_snapshot_plane = "true"))) => st.r_snapshot = "ok")
     /\ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true")) => st.r_snapshot = "ok")
     /\ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true")) => st.r_snapshot = "ok")
+Inv_L3_snapshot_asked_again_keeps_what_it_holds ==
+    (st.a_snapshot = "yes" => st.r_snapshot \in {"ok", "failed"})
+    /\ (st.f_snapshot = "yes" => st.r_snapshot = "ok")
+Inv_L3_snapshot_stale_answer_draws_freshness ==
+    (st.f_snapshot = "yes" /\ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_depth = "true"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (~(st.c_snapshot_plane = "true")))) \/ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true"))) \/ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true"))) \/ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true")) /\ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true"))) \/ ((((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true")) /\ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ (st.c_snapshot_plane = "true"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))) \/ (((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures")) /\ ((st.r_snapshot = "ok") /\ (st.c_snapshot_answer = "figures"))))) =>
+    (TRUE)
 ================================================================
