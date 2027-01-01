@@ -128,9 +128,8 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
     val local = changes.signIn as? SignInChoice.Local
     val traces = changes.traces.share == true
     val enabledAdapters = buildList {
-        addAll(agent.enabledAdapterIds)
+        addAll(agent.adapters)
         if (traces) add("ciris_accord_metrics")
-        if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) { add("navigation"); add("weather") }
         if (llm.provider == LOCAL_ON_DEVICE_PROVIDER_ID || llm.provider == LOCAL_ON_DEVICE_DISPLAY_NAME) add("mobile_local_llm")
     }.distinct()
     val adapterConfig = buildMap {
@@ -138,7 +137,6 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
             put("CIRIS_ACCORD_METRICS_CONSENT", "true")
             put("CIRIS_ACCORD_METRICS_TRACE_LEVEL", "detailed")
         }
-        if (agent.publicApiServices && agent.publicApiEmail.isNotBlank()) put("PUBLIC_API_CONTACT_EMAIL", agent.publicApiEmail)
     }
     val oauthProvider = when {
         build.haAddon -> "home_assistant"
@@ -152,6 +150,8 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
     }
     val hosted = agent.wantsAssistant == true && llm.mode == LlmMode.HOSTED && provider != null
     val providerId = canonicalProviderId(llm.provider)
+    // Only a picked place: a name typed and not picked could be any of several cities.
+    val place = changes.place.found
     return CompleteSetupRequest(
         llm_provider = if (hosted) "other" else providerId,
         llm_api_key = when {
@@ -178,6 +178,12 @@ fun completeSetupRequest(build: SetupBuild, changes: SetupChanges, adminPassword
         oauth_external_id = provider?.subject,
         oauth_email = provider?.email,
         preferred_language = agent.preferredLanguage,
+        location_country = place?.country,
+        location_region = place?.region,
+        location_city = place?.city,
+        location_latitude = place?.latitude,
+        location_longitude = place?.longitude,
+        timezone = place?.timezone,
         trace_analyze = changes.traces.scored,
         run_without_ai = agent.runWithoutAi,
         signing_key_provisioned = false,

@@ -20,15 +20,8 @@ class SettingsPlanesTest {
     }
 
     @Test
-    fun aNodeBuildIsNotOfferedAGroundSearchItsNodeCannotServe() {
-        // /v1/setup/location* is served by CIRISAgent only (setup/location.py).
-        assertFalse(SettingsPlanes.showsGroundSearch(hasAgent = false))
-    }
-
-    @Test
-    fun anAgentBuildKeepsBoth() {
+    fun anAgentBuildKeepsIt() {
         assertTrue(SettingsPlanes.showsAgentPlane(hasAgent = true))
-        assertTrue(SettingsPlanes.showsGroundSearch(hasAgent = true))
     }
 
     /** The assistant's settings are a file in this device's own home, and its steps open for the signed-in owner. */

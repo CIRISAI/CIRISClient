@@ -175,7 +175,10 @@ private fun OverCard(
     }
 }
 
-private const val CLOSES = "mobile.data_closes_iphone"
+internal const val CLOSES = "mobile.data_closes_iphone"
+
+/** What both acts mean for whose device it is: said before the press, at every door. */
+internal const val NO_OWNER_AFTER = "mobile.data_no_owner_after"
 
 /**
  * Whether the app goes with the act, said before the press. On an iPhone this device's CIRIS runs in the app and ends its process
@@ -265,6 +268,7 @@ internal fun ownerFact(wipe: Boolean, endsOwnership: Boolean): Pair<String, List
     } else {
         "mobile.data_fact_ownership" to listOf(
             if (wipe) "mobile.data_erase_all_ends_ownership" else "mobile.data_start_over_ends_ownership",
+            NO_OWNER_AFTER,
             "mobile.data_no_undo",
         )
     }

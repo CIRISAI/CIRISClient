@@ -7,7 +7,7 @@
  "card": "CSD-109",
  "surface": "contacts",
  "registry_draft": 7,
- "distinct_states": 1253,
+ "distinct_states": 21713,
  "context": [],
  "locals": {
   "show_ignored": {
@@ -31,7 +31,11 @@
     "ignore_refused",
     "ignore_failed",
     "unignore_refused",
-    "unignore_failed"
+    "unignore_failed",
+    "ignored_all",
+    "brought_back",
+    "all_refused",
+    "all_failed"
    ],
    "lives_while": null
   }
@@ -61,12 +65,27 @@
     "ignorable": {
      "type": "bool",
      "facet": "data"
+    },
+    "many": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "ignored_many": {
+     "type": "bool",
+     "facet": "data"
+    },
+    "for_all": {
+     "type": "bool",
+     "facet": "data"
     }
    },
    "where": [
     "requests.kind = listed or not requests.waiting",
     "requests.kind = listed or not requests.ignored",
-    "requests.waiting or not requests.ignorable"
+    "requests.waiting or not requests.ignorable",
+    "requests.waiting or not requests.many",
+    "requests.ignored or not requests.ignored_many",
+    "requests.kind = listed or not requests.for_all"
    ],
    "via": {
     "verb": "GET",
@@ -86,6 +105,20 @@
     "verb": "GET",
     "path": "/v1/self/invites"
    }
+  },
+  "who": {
+   "of": [],
+   "carries": {
+    "nobody": {
+     "type": "bool",
+     "facet": "data"
+    }
+   },
+   "where": [],
+   "via": {
+    "verb": "GET",
+    "path": "/v1/contacts/requests/settings"
+   }
   }
  },
  "previews": {},
@@ -95,7 +128,9 @@
   "has_unproven": "unproven = ok and unproven.waiting",
   "has_ignored": "has_list and requests.ignored",
   "ignored_open": "has_ignored and show_ignored",
-  "can_ignore": "has_waiting and requests.ignorable"
+  "can_ignore": "has_waiting and requests.ignorable",
+  "takes_none": "has_list and who = ok and who.nobody",
+  "takes_any": "has_list and who = ok and not who.nobody"
  },
  "writes": {
   "accept_unproven": {
@@ -279,6 +314,108 @@
     "verb": "DELETE",
     "path": "/v1/contacts/requests/{}/ignore"
    }
+  },
+  "ignore_all": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_ignore_all",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_ignore_all"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "has_waiting and requests.many and requests.for_all",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "requests.ignored",
+   "via": {
+    "verb": "POST",
+    "path": "/v1/contacts/requests/ignore-all"
+   }
+  },
+  "bring_back": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_bring_back",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_bring_back"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "ignored_open and requests.for_all",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "requests.waiting",
+   "via": {
+    "verb": "DELETE",
+    "path": "/v1/contacts/requests/ignore-all"
+   }
+  },
+  "who_set": {
+   "family": null,
+   "verb": null,
+   "scope": null,
+   "confirm": false,
+   "confirm_mode": "none",
+   "sends": [],
+   "adds": [],
+   "previewed_by": null,
+   "preview_covers": [],
+   "senders": [
+    {
+     "id": "request_who_nobody",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_who_nobody"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "takes_any and (requests.waiting or requests.ignored)",
+     "enabled": null,
+     "per": null
+    },
+    {
+     "id": "request_who_anyone",
+     "primitive": "Action",
+     "tags": {
+      "root": "btn_contacts_request_who_anyone"
+     },
+     "shows": [],
+     "sent_from": "action",
+     "present": "takes_none",
+     "enabled": null,
+     "per": null
+    }
+   ],
+   "observed_by": "who.nobody",
+   "via": {
+    "verb": "PUT",
+    "path": "/v1/contacts/requests/settings"
+   }
   }
  },
  "drawn": [
@@ -320,6 +457,18 @@
    "present": "has_waiting",
    "tags": {
     "root": "row_contacts_request.<request>"
+   }
+  },
+  {
+   "id": "request_count",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": "has_waiting and requests.many",
+   "tags": {
+    "root": "txt_contacts_request_count"
    }
   },
   {
@@ -371,11 +520,35 @@
    }
   },
   {
+   "id": "request_bring_back_hint",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "requests"
+   },
+   "per": null,
+   "present": "ignored_open and requests.for_all",
+   "tags": {
+    "root": "txt_contacts_request_bring_back_hint"
+   }
+  },
+  {
+   "id": "request_nobody_now",
+   "primitive": "FieldRow",
+   "bound_to": {
+    "read": "who"
+   },
+   "per": null,
+   "present": "takes_none",
+   "tags": {
+    "root": "txt_contacts_request_nobody_now"
+   }
+  },
+  {
    "id": "request_notice",
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accepted or result = held or result = ignored or result = unignored or result = unproven_accepted or result = unproven_declined",
+   "present": "result = accepted or result = held or result = ignored or result = unignored or result = unproven_accepted or result = unproven_declined or result = ignored_all or result = brought_back",
    "tags": {
     "root": "txt_contacts_request_notice"
    }
@@ -385,7 +558,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accept_refused or result = ignore_refused or result = unignore_refused or result = unproven_refused",
+   "present": "result = accept_refused or result = ignore_refused or result = unignore_refused or result = unproven_refused or result = all_refused",
    "tags": {
     "root": "txt_contacts_request_refusal"
    }
@@ -395,7 +568,7 @@
    "primitive": "FieldRow",
    "bound_to": null,
    "per": null,
-   "present": "result = accept_failed or result = ignore_failed or result = unignore_failed or result = unproven_failed",
+   "present": "result = accept_failed or result = ignore_failed or result = unignore_failed or result = unproven_failed or result = all_failed",
    "tags": {
     "root": "txt_contacts_request_not_known"
    }

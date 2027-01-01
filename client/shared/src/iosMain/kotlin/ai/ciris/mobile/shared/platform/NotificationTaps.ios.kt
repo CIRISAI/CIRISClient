@@ -5,8 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
+import platform.UserNotifications.UNNotificationPresentationOptionNone
 import platform.UserNotifications.UNNotificationPresentationOptions
 import platform.UserNotifications.UNNotificationResponse
+import platform.UserNotifications.UNPushNotificationTrigger
 import platform.UserNotifications.UNUserNotificationCenter
 import platform.UserNotifications.UNUserNotificationCenterDelegateProtocol
 import platform.darwin.NSObject
@@ -29,6 +31,8 @@ private val presses = Presses()
 
 private class Presses : NSObject(), UNUserNotificationCenterDelegateProtocol {
     override fun userNotificationCenter(center: UNUserNotificationCenter, willPresentNotification: UNNotification, withCompletionHandler: (UNNotificationPresentationOptions) -> Unit) {
+        // A wake from Apple's service while the app is in front: the app tells what came in by itself, as on Android (WakeNotice.shows).
+        if (willPresentNotification.request.trigger is UNPushNotificationTrigger) return withCompletionHandler(UNNotificationPresentationOptionNone)
         withCompletionHandler(UNNotificationPresentationOptionBanner or UNNotificationPresentationOptionList)
     }
 

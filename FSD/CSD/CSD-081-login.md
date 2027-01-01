@@ -31,7 +31,7 @@ surface: null
 screen: Login
 flow_only: true
 entry: "Startup routes here on a device that has been set up when no session opens (none kept, or the node refused it and no remember token answered, section 4.2); Setup routes here on completion, after the node restart kills the session; a sign-out comes back here. A device with no owner opens the wizard, never this screen (CIRISClient#384)"
-exit: "homeTarget on success (Chats under the destinations shell every app draws, CSD-149); Server connection from the status badge (CSD-084); the catch-up from Create (CSD-086); Startup after Erase everything"
+exit: "homeTarget on success (Chats under the destinations shell every app draws, CSD-149); Server connection from the status badge (CSD-084); after Erase everything Startup, or on an iPhone the app closes"
 ```
 
 No nav hop: `Login` is flow-only (`screen_atlas.flow_only()`, `testing/gate/screen_atlas.py:43`,
@@ -104,12 +104,6 @@ fields:
     example: "CONNECTED_LOCAL"
     renders: "a pressable status chip — Connected / Connecting / Disconnected — that opens ServerConnection (CSD-084)"
     tag: btn_server_status
-  - ceg: x_private:federation_identity_key_id
-    use: display-only
-    type: string
-    example: "null"
-    renders: "absent entirely once the device HAS one. When it is null: 'This device has no federation identity' plus Create — which routes to the catch-up screen on a configured node, never back through the wizard. The catch-up interrupts and comes back here (CSD-086), and its upgrade needs the owner's session, which this screen does not hold (whether Login offers Create at all is open, section 5)"
-    tag: btn_federation_create
   - ceg: x_private:signin_outcome
     use: display-only
     type: "enum[claims_this_node,admitted_as_observer,refused]"
@@ -117,6 +111,12 @@ fields:
     renders: "what an account this node has never seen would get if it signed in NOW, said as a supposition, one sentence per outcome (`preAttemptLineKey`): `refused` is `mobile.login_new_account_refused` and never the outcome's reason id, which told the node's own owner their account was refused before they had tried (CIRISClient#174); `admitted_as_observer` and `claims_this_node` one sentence each; nothing when the node does not say, and nothing over an attempt's outcome. Read from `GET /v1/auth/signin-state` `new_identity`, never inferred from the provider list and the owner hint"
     tag: txt_login_signin_outcome
 ```
+
+**A new CIRIS ID is not offered here** (removed 2026-12-31, the owner's word: "not
+show a Create a new federation ID button"). It is made in setup. Create opened the
+catch-up (CSD-086), whose every write needs the session this screen does not hold,
+and it stood beside "already set up" on an iPhone that had just been erased. On a
+device nobody owns both ways in lead to setup.
 
 **There is deliberately no federation sign-in option.** A fed-ID is an identity,
 not a credential; a "sign in as `<key_id>`" door cannot work (CIRISClient#23):
@@ -149,10 +149,9 @@ beside each number is the anchor. A sign-in is `LoginSignIn` (`auth/LoginSignIn.
 and what it leaves is a `LoginOutcome` (`auth/LoginOutcome.kt`): which outcome it
 was, with its sentence, and never a text to guess from.
 
-**What the person meets.** When the screen is drawn it asks the node four things,
+**What the person meets.** When the screen is drawn it asks the node three things,
 none with a session: which sign-ins it offers (`providers`), who owns it (`hint`),
-what an account it has never seen would get (`signin`), and whether an identity
-key is on record (`federation`). The chooser then draws the owner line, the line
+and what an account it has never seen would get (`signin`). The chooser then draws the owner line, the line
 that says what a new account would get, the provider's button (Google on Android,
 Apple on an iPhone; on a computer one for each sign-in its node can complete), Local Login, the privacy link, Erase everything
 and the line that says where Start over is. Local Login opens the form in the chooser's place, under the owner line;
@@ -194,7 +193,9 @@ Start over under Data." (`txt_login_start_over_hint`). Both doors, the footer
 link and the card's button, open one confirmation. It says that all CIRIS data
 on this device goes, the key included, that first-time setup runs again, that
 other devices, other apps and other files are not affected, and that it can't be
-undone. On a computer it says first that imported skills stay on this device; on
+undone. It says whose the device is afterwards: nobody's, until somebody sets it
+up, and then theirs (`mobile.data_no_owner_after`). On an iPhone it says that CIRIS
+closes and has to be opened again. On a computer it says first that imported skills stay on this device; on
 a phone they go with the rest, so nothing is said of them. The halt records stay on
 every platform (CSD-039 section 1.1); with a halt in force on this device, read
 when the confirm opens, it also says that the AI assistants on it are paused. Its confirm erases
@@ -205,7 +206,7 @@ erase goes ahead whatever it answers). An erase cannot be undone, so it is
 confirmed (`way_back: none`, CSD5 §5). It is pending from that press, as a
 sign-in is: "Erasing…" is drawn in the chooser's place (`txt_login_erasing`), and
 nothing but the language picker can be pressed, the status badge neither. Done,
-the app goes to Startup (a phone on Android restarts); not done, the screen says
+the app goes to Startup (Android's restarts, an iPhone's closes); not done, the screen says
 the erase did not complete.
 
 ```yaml csd:inputs
@@ -265,15 +266,6 @@ reads:
   signin:
     via: {verb: GET, path: /v1/auth/signin-state}
     of: []
-  # GET /v1/setup/owned-nodes on this device's node, then GET /v1/federation/self-key-record when no owner is on record
-  # (`probeFederationIdentity`, `api/NodeReprobe.kt:78-100`), asked from the app's start until one answers
-  # (`NodeReprobe.untilAnswered`, `CIRISApp.kt:738`). `held`: a key id came back, the owner's (0.7.5
-  # `src/auth/bootstrap.rs:1753`) or, where no owner is on record, the node's own (`src/federation_admin.rs:151`).
-  federation:
-    via: {verb: GET, path: /v1/setup/owned-nodes}
-    of: []
-    carries:
-      held: {type: bool, facet: data}
 writes:
   # POST /v1/auth/login {username, password} on the node (`CIRISApiClient.login`; `CIRISApp.kt:5579-5597`). 0.7.5
   # `src/auth/session.rs:939`: 200 a session `{access_token, token_type, expires_in, role, user_id}`; 401
@@ -305,7 +297,7 @@ defs:
   busy:    "login = pending or provider = pending or reset = pending"
   chooser: "not form and not busy"
   # The screen has just been drawn and has asked nothing yet.
-  fresh:   "providers = idle and hint = idle and signin = idle and federation = idle"
+  fresh:   "providers = idle and hint = idle and signin = idle"
 ```
 
 ```yaml csd:view
@@ -353,7 +345,7 @@ instances:
     confirm:
       - set: {result: none}
       - issue: reset
-        # Erased: Startup (a computer, an iPhone) or a restart (Android).
+        # Erased: Startup (a computer), a restart (Android), or the app closes (an iPhone).
         on_ok:   [{leave: true}, {drop: [reset]}]
         on_fail: [{set: {result: reset_failed}}, {drop: [reset]}]
     was: {root: txt_erase_dialog_title, fact_1: txt_erase_dialog_body, confirm: btn_reset_device_confirm, cancel: btn_reset_device_cancel}
@@ -361,9 +353,8 @@ instances:
 
 ```yaml csd:acts
 acts:
-  # The screen asks its four questions when it is drawn (`LaunchedEffect(Unit)`, `CIRISApp.kt:5348-5363`; the federation
-  # question since the app's start). Not a control.
-  - {id: entry, present: fresh, effect: [{ask: providers}, {ask: hint}, {ask: signin}, {ask: federation}]}
+  # The screen asks its three questions when it is drawn (`LaunchedEffect(Unit)`, `CIRISApp.kt`). Not a control.
+  - {id: entry, present: fresh, effect: [{ask: providers}, {ask: hint}, {ask: signin}]}
   # The language picker, drawn first on every frame (`LoginScreen.kt:179-183`). It opens the list of languages
   # (`ui/components/LanguageSelector.kt`, whose tags are that file's); a pick changes the words, which the model does not follow.
   - {id: language, effect: [], was: login_language_selector}
@@ -372,9 +363,6 @@ acts:
   # (CIRISConstitution#291), so the model draws it on every one (section 2.1, what the model leaves out). It stays under a
   # sign-in, and not under an erase: from Server connection CIRIS could be started in the home that is being erased.
   - {id: server, present: "reset != pending", effect: [{leave: true}], was: btn_server_status}
-  # "This device has no federation identity", and Create: the catch-up (CSD-086) on a device with an owner. Over the form and
-  # the chooser, never under a sign-in in flight.
-  - {id: create_id, present: "not busy and not elsewhere and federation = ok and not federation.held", effect: [{leave: true}], was: btn_federation_create}
   # The provider's button. Off, with its reason drawn, only when the node answered and does not offer the provider.
   # Each branch of a sign-in ends by letting it go (`drop`): once its outcome is drawn the screen keeps nothing of it
   # but `result`, as the code keeps nothing but `LoginSignIn.outcome` once its `progress` is null.
@@ -468,8 +456,7 @@ acts:
   computer the browser leg waits up to three minutes (`auth/BrowserSignIn.kt:69`) with nothing to
   press but the language picker and the status badge (§5).
 * *Time.* The wait for the assistant after a sign-in (up to 30 s), the reset's
-  wait for an attached backend to stop (up to 30 s), and the federation
-  question asked again until it is answered are each one step.
+  wait for an attached backend to stop (up to 30 s) are each one step.
 * *Words and other files.* Which sentence a line says (who is named, which
   outcome a new account would get, which progress message, which reason) is
   the words of one line. The language list, the backend banner and the debug
@@ -532,7 +519,6 @@ It is §4's.
 | Android: native Google token exchange | `POST /v1/auth/native/google` | CIRISServer 0.7.5 `src/auth/oauth.rs:3819` (handler `:3407`, then `native_login` `:2589`) | **live** — `googleAuth` (`CIRISApiClient.kt`), and `AuthManager.android.kt:226`; a refusal is thrown typed (`AnsweredError`) and said by its id |
 | iOS: native Apple token exchange | `POST /v1/auth/native/apple` | CIRISServer 0.7.5 `src/auth/oauth.rs:3820` (handler `:3414`, then `native_login`) | **live** — `appleAuth` (`CIRISApiClient.kt:9581`, the post at `:9605`), and `AuthManager.ios.kt:138`; a refusal is thrown typed (`AnsweredError`) and said by its id |
 | **what signing in would do, right now** | `GET /v1/auth/signin-state` | CIRISServer 0.7.5 `src/auth/oauth.rs:3828` (handler `:3069`, CIRISServer#439); unauthenticated | **read** (CIRISClient#110) — `getSigninState` (`CIRISApiClient.kt:4028`), asked when the screen is drawn (`CIRISApp.kt:5349`), drawn as `txt_login_signin_outcome`. It answers `claimed`, `managed`, `web_signin`, `web_hold`, `callback_base`, `exchange_query_key`, `providers`, `session_delivery`, `caller_is_loopback`, `owner_signin` (§4.2 reads `owner_signin.remember`) and `new_identity.{outcome, reason_id, remedy}`, from the same predicates the sign-in gates on; this screen draws `new_identity.outcome`. A node that does not answer yields null, and the screen says nothing rather than guess. The `refused` remedy names two ways out (sign in as the owner, or a node of one's own, `:3113-3121`) and not the link by email that the browser's next step offers (`BROWSER_NEXT_STEP`, `:2979`); the app draws its own sentence for either (`preAttemptLineKey`) |
-| is an identity key on record (drives `btn_federation_create`) | `GET /v1/setup/owned-nodes`, then `GET /v1/federation/self-key-record` | CIRISServer 0.7.5 `src/auth/bootstrap.rs:1867` (handler `:1753`, loopback only); `src/federation_admin.rs:987` (handler `:151`, 404 `federation.self_key_record_not_held`) | live — `probeFederationIdentity` (`api/NodeReprobe.kt:78-100`), asked from the app's start until one answers (`CIRISApp.kt:738`) and again on Login while unanswered (`:1429`); the self-key-record leg is not called by this screen's code, the app's start calls it. `GET /v1/setup/owned-nodes` is also the decisive half of the first-run check after a native sign-in (`askOwnerOnce`, `viewmodels/FirstRunCheck.kt`): an owner on record means claimed, skip the wizard |
 | link an OAuth identity onto the owner's existing certificate | `POST /v1/self/oauth-link` | CIRISServer 0.7.5 `src/auth/oauth_link.rs:49` (ROUTE), registered `:465` | live, **not called** here — two client methods post it, `preprovisionOAuthEmail` (`CIRISApiClient.kt:1341`, called only by `NodeRoutesTableTest`) and `linkOAuthIdentity` (`:4128`, no caller). A sign-in is linked to the owner at setup (CSD-147 `run_link`) |
 | sign in AS a federation identity | `POST /v1/self/login` | CIRISServer 0.7.5 `src/auth/self_login.rs:158` (handler `:85`) | live, **not called, and the client's shape is wrong** — the server takes an x-ciris hybrid-SIGNED body `{identity_key_id, app, agent, bilateral_pair_id, delegation_scope?}` (`:75-81`) and answers partnership/delegation ids (no access token); `selfLogin`'s `SelfLoginRequest` (`models/federation/SelfLogin.kt:36`) sends an unsigned `{identity_key_id, occurrences[], hardware_attestation}`. Consistent with "there is deliberately no federation sign-in option" (§2, CIRISClient#23): the method is dead and should be deleted with its model, not wired |
 | a web page redeems `?ciris_code=` | `POST /v1/auth/oauth/exchange` | CIRISServer 0.7.5 `src/auth/oauth.rs:3824-3827` (handler `:3191`) | live, not a KMP leg, not called — browser-only, deliberately not loopback-gated |
@@ -792,7 +778,3 @@ only part a run presses, on every run that signs in; no run drives a state of
   is an answer. The owner (CIRISClient) decides.
 * The browser door's refusals: closed by 0.7.7 (CIRISServer#1062, §3). On an
   older node the app still says the browser never arrived.
-* Should Login offer Create at all? The catch-up it opens (CSD-086) upgrades
-  the owner on the owner's session, which Login by definition does not hold,
-  and the catch-up that follows a sign-in (CSD-086, entry 2) offers the same
-  upgrade once the owner is in. The owner (CIRISClient) decides.

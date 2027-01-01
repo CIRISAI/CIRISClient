@@ -21,9 +21,17 @@ internal interface PcmOut {
  */
 internal class DesktopRingSound(
     /** What is written: the ring's pattern, or a test's silence on the real line. */
-    private val bytes: (at: Long, count: Int) -> ByteArray = RingPattern::bytes,
+    private val bytes: ((at: Long, count: Int) -> ByteArray)? = null,
     private val open: () -> PcmOut? = ::defaultLine,
 ) : RingSound {
+    /** The ring the person chose (CSD-155), for the ring that starts next; today's where none was named. */
+    @Volatile private var chosen: (at: Long, count: Int) -> ByteArray = RingPattern::bytes
+
+    @Synchronized override fun start(sound: ai.ciris.mobile.shared.sounds.Sound) {
+        chosen = sound::bytes
+        start()
+    }
+
     /**
      * One ring: its thread and the flag that ends it. The flag is what stops the ring; the
      * interrupt only hurries it. The real line's `write` waits inside the JDK
@@ -39,6 +47,7 @@ internal class DesktopRingSound(
     @Synchronized override fun start() {
         if (ring?.on?.get() == true && ring?.thread?.isAlive == true) return
         val on = java.util.concurrent.atomic.AtomicBoolean(true)
+        val bytes = bytes ?: chosen
         val thread = Thread({
             val out = runCatching { open() }.getOrNull()
             if (out == null) {

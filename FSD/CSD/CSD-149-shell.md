@@ -139,8 +139,8 @@ is one place, `ui/primitives/ReadingDirection.kt`, and `client/tools/check_readi
 | **Chats** | every conversation the person is in: people, groups, the household, community rooms, the agent, notes to self | one list, newest first, with what waits for the person above it (§2.5) |
 | **People** | contacts; and groups (household, community, affiliation), each with **one** page that owns its members and its invitations | contacts and groups |
 | **Files** | files across every circle | one list |
-| **Me** | what is about the person: their ID, My devices, sign-in and lock, age and safety, privacy and consent, their data | those entries |
-| **More** | what is about this device and the system: this device, the agent's configuration, rules, decisions, the record, help | six rows, each a list (below) |
+| **Me** | what is about the person: their ID, My devices, notifications, sign-in and lock, age and safety, privacy and consent, their data | those entries |
+| **More** | what is about this device and the system: what is around the person, this device, the agent's configuration, rules, decisions, the record, help | seven rows (below) |
 
 Each of the five is a `destination` of the registry's `shell_prefixes`, "a
 top-level place of the shell that is not a circle" (registry draft 6, the
@@ -188,9 +188,12 @@ Bengali on Linux CI's fonts.
 app's and this device's preferences. These are the client lead's placements (§2.7, §2.8),
 added to the owner's list in the table.
 
-**More is six rows, never one list.** It opens on the agent, this device,
-rules, decisions, the record and help. Each is a list of its own, so the 32
-map rows under More are never drawn flat: 10, 13, 3, 4, 1 and 1 (§2.7). A
+**More is seven rows, never one list.** It opens on Around you, the agent, this
+device, rules, decisions, the record and help. Around you is first and on every
+build (the owner, CIRISClient#757: "make it easier to find"): where the person is
+and what is around them now is looked at often, and it is one page, so its row
+opens it. The others are lists of their own, so the 32
+map rows under More are never drawn flat: 1, 10, 13, 3, 3, 1 and 1 (§2.7). A
 person who only chats never needs More: the stop is in the top bar, and
 anything under More that needs their answer comes to Chats (§2.5).
 
@@ -398,6 +401,8 @@ Every `Placement(...)` row and every My things row of `CirclesNav.kt` at
 `0a0f94e6`, with where it goes. Totals: **Chats 4, People 8, Files 1, Me 11,
 More 32, no row 2, removed 1**, of 59 rows. Three cards are drawn in two places
 (CSD-022, CSD-065, CSD-066); each is counted once, at the place named first.
+One page is newer than that commit and has its row here too: Notifications
+(CSD-155), an entry of its own under Me, which makes Me 12.
 Eight of these placements were not settled by the rules above. Seven are the
 client lead's calls and one, Wallet, is Eric's ruling (both 2026-12-13); §2.8
 lists them.
@@ -428,7 +433,7 @@ lists them.
 | Billing | CSD-056 | Rules: Communities | **Me**, Billing | what a person pays is about the person |
 | Wallet | CSD-057 (retired) | Rules: Communities | removed | removed (Eric, 2026-12-13). The row was in `CirclesNav.kt` at `0a0f94e6`; it, the screen and the card have since gone together (`numbers.tsv`). Not placed, and not under Me |
 | HealthReputation | CSD-004, CSD-044 | Decisions: Local community, Communities, Everyone | **More**, decisions | |
-| EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, decisions | |
+| EnvironmentGraph | CSD-002 | Decisions: Local community | **More**, around you | the one place where the person's location is managed, and what is around them now (CIRISClient#757). It was under decisions until then |
 | Commons | CSD-070 | Decisions: Everyone | **More**, decisions | a ballot also waits in Chats (§2.5). A row only on a device that serves its routes, the 0.5 line (CSD-070 §3) |
 | Audit | CSD-071 | Record: every circle | **More**, the record | one list with the circle filter |
 | HouseholdMembers | CSD-101 | People: Family | **People**, the household's page | |
@@ -443,6 +448,7 @@ lists them.
 |---|---|---|---|---|
 | IdentityManagement | CSD-037, CSD-094, CSD-095 | Devices & keys | **Me**, ID | the key roster (CSD-037) is the ID entry's; CSD-094's card and CSD-095's held changes are drawn on the page My devices opens on, CSD-133's (§2.11, "One card drawn on another card's page"), so approving a new device is under My devices (§2.5; §6.3, 12) |
 | MyDevices | CSD-133 | Devices & keys | **Me**, My devices | My devices opens on this card's page, "Add a device" on it (§2.11; §6.3, 12) |
+| Notifications | CSD-155 | none: a page added after the grid | **Me**, notifications | what CIRIS on this device may interrupt its person with is about the person. An entry only on a device that names `self:notifications` among its features (CSD-155 §2), never by a version |
 | OwnedAgents | CSD-132 | Devices & keys | **Me**, My devices | an agent you own runs on a node you own; each row is marked as an AI |
 | AgentSettings | CSD-022 | Devices & keys | **Me**, preferences; its agent half under **More**, the agent | language, place and sign out work on every build, and the agent's configuration does not (CSD-022 §1) |
 | ClientInterface | CSD-026 | Devices & keys, agent only | **Me**, preferences | a preference of this device that never leaves it (CSD-026 §1); still drawn only where an agent is attached |
@@ -526,9 +532,9 @@ fields:
     tag: "destination_*"
   - ceg: x_private:shell_more_row
     use: display-only
-    type: "enum[agent,device,rules,decisions,record,help]"
+    type: "enum[around,agent,device,rules,decisions,record,help]"
     example: "device"
-    renders: "More's six rows, each a list of its own (§2.2): the agent (only where an agent is attached), this device, rules, decisions, the record, help"
+    renders: "More's seven rows (§2.2): Around you, which opens its page, then the lists: the agent (only where an agent is attached), this device, rules, decisions, the record, help"
     tag: "nav_more_*"
   - ceg: x_private:shell_me_entry
     use: display-only
@@ -557,7 +563,7 @@ error:     {tag: "proposed:state_frame_list", renders: "a line saying what could
 ### 2.10 The frame as a function of its inputs (CSD/5)
 
 The three blocks below are the frame and nothing inside a list: the open
-destination, the top bar with the stop, the bar or rail, More's six rows, Me's
+destination, the top bar with the stop, the bar or rail, More's seven rows, Me's
 entries, and what the frame draws while the open destination's list is read
 or could not be. `packaging/check_csd5.py` walks every state they allow and
 checks the thirteen laws in each (`FSD/CSD5.md`); the same model is
@@ -665,7 +671,9 @@ acts:
   # The AI assistant's item (§2.2, `destination_assistant`): after the five, in every destination, only where an agent
   # is attached. It opens the assistant's conversation (CSD-010), which is that card's.
   - {id: assistant, present: "mode = agent", effect: [{leave: true}]}
-  # More's six rows (§2.2), each a list of its own. The agent's row only where an agent is attached.
+  # More's seven rows (§2.2). Around you opens its page (CSD-002); the others are a list each. The agent's row only where
+  # an agent is attached.
+  - {id: more_around, present: "destination = more", effect: [{leave: true}]}
   - {id: more_agent, present: "destination = more and mode = agent", effect: [{leave: true}]}
   - {id: more_device, present: "destination = more", effect: [{leave: true}]}
   - {id: more_rules, present: "destination = more", effect: [{leave: true}]}
@@ -707,6 +715,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | Me | `destination_me` | **Me** | drawn |
 | More | `destination_more` | **More** | drawn |
 | Bar and rail: the AI assistant | `destination_assistant` | Interact (CSD-010), the item after the five, only where an AI assistant is attached; a door to the conversation §2.7 places in Chats | drawn |
+| More: around you | `nav_more_around` | around you | drawn |
 | More: the agent | `nav_more_agent` | the agent | drawn |
 | More: this device | `nav_more_device` | this device | drawn |
 | More: rules | `nav_more_rules` | rules | drawn |
@@ -715,6 +724,7 @@ The same on `compact` and `wide` (§2.1, 3).
 | More: help | `nav_more_help` | help | drawn |
 | Me: ID | `nav_me_id` | ID | drawn |
 | Me: My devices | `nav_me_devices` | My devices | drawn |
+| Me: notifications | `nav_me_notifications` | notifications | drawn |
 | Me: sign-in and lock | `nav_me_sign_in` | sign-in and lock | proposed |
 | Me: age and safety | `nav_me_safety` | age and safety | drawn |
 | Me: privacy and consent | `nav_me_privacy` | "Privacy" (`mobile.chat_reason_privacy`); its page begins with Blocked people (CSD-152 §2.2) | drawn |

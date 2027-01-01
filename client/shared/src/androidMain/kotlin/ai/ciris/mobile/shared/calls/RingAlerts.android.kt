@@ -24,9 +24,14 @@ import kotlinx.coroutines.CoroutineScope
 internal class AndroidRingSound : RingSound {
     private var track: AudioTrack? = null
 
-    @Synchronized override fun start() {
+    @Synchronized override fun start() = ring(RingPattern.samples(0, RingPattern.SAMPLE_RATE * RingPattern.CYCLE_MS / 1000))
+
+    /** The ring the person chose (CSD-155): one cycle of it, looped as today's is. */
+    @Synchronized override fun start(sound: ai.ciris.mobile.shared.sounds.Sound) =
+        ring(sound.samples(0, (RingPattern.SAMPLE_RATE.toLong() * sound.lengthMs / 1000).toInt()))
+
+    private fun ring(pcm: ShortArray) {
         if (track != null) return
-        val pcm = RingPattern.samples(0, RingPattern.SAMPLE_RATE * RingPattern.CYCLE_MS / 1000)
         val made = AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()

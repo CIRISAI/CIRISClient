@@ -4,7 +4,7 @@
    csd:acts blocks; edit the card, not this file. The state is one record of
    strings: x_ context, l_ local values, r_ read outcomes, c_ what an answer
    carries, p_ previews, q_ the inputs an answer was taken over, and `sheet`.
-   The Python explorer reaches 1253 distinct states with this model; TLC
+   The Python explorer reaches 21713 distinct states with this model; TLC
    should report the same number. See formal/csd5/README.md. *)
 VARIABLE st
 
@@ -14,17 +14,22 @@ VARIABLE st
 Rel(q, c) == IF q = "-" THEN {"-"} ELSE IF q = "blank" THEN {"blank"}
              ELSE IF c = "blank" THEN {"diff"} ELSE {"same", "diff"}
 Close(s) == [s EXCEPT !.sheet = "none"]
-Ask_requests(s) == [s EXCEPT !.r_requests = "pending", !.c_requests_kind = "-", !.c_requests_waiting = "-", !.c_requests_ignored = "-", !.c_requests_ignorable = "-"]
+Ask_requests(s) == [s EXCEPT !.r_requests = "pending", !.c_requests_kind = "-", !.c_requests_waiting = "-", !.c_requests_ignored = "-", !.c_requests_ignorable = "-", !.c_requests_many = "-", !.c_requests_ignored_many = "-", !.c_requests_for_all = "-"]
 Ask_unproven(s) == [s EXCEPT !.r_unproven = "pending", !.c_unproven_waiting = "-"]
+Ask_who(s) == [s EXCEPT !.r_who = "pending", !.c_who_nobody = "-"]
 Open_request_accept(s) == [s EXCEPT !.sheet = "request_accept"]
 Open_unproven_accept(s) == [s EXCEPT !.sheet = "unproven_accept"]
 Set_result_accept_failed(s) == [s EXCEPT !.l_result = "accept_failed"]
 Set_result_accept_refused(s) == [s EXCEPT !.l_result = "accept_refused"]
 Set_result_accepted(s) == [s EXCEPT !.l_result = "accepted"]
+Set_result_all_failed(s) == [s EXCEPT !.l_result = "all_failed"]
+Set_result_all_refused(s) == [s EXCEPT !.l_result = "all_refused"]
+Set_result_brought_back(s) == [s EXCEPT !.l_result = "brought_back"]
 Set_result_held(s) == [s EXCEPT !.l_result = "held"]
 Set_result_ignore_failed(s) == [s EXCEPT !.l_result = "ignore_failed"]
 Set_result_ignore_refused(s) == [s EXCEPT !.l_result = "ignore_refused"]
 Set_result_ignored(s) == [s EXCEPT !.l_result = "ignored"]
+Set_result_ignored_all(s) == [s EXCEPT !.l_result = "ignored_all"]
 Set_result_none(s) == [s EXCEPT !.l_result = "none"]
 Set_result_unignore_failed(s) == [s EXCEPT !.l_result = "unignore_failed"]
 Set_result_unignore_refused(s) == [s EXCEPT !.l_result = "unignore_refused"]
@@ -36,6 +41,7 @@ Set_result_unproven_refused(s) == [s EXCEPT !.l_result = "unproven_refused"]
 Toggle_show_ignored(s) == [s EXCEPT !.l_show_ignored = IF @ = "true" THEN "false" ELSE "true"]
 Match_requests(s) == TRUE
 Match_unproven(s) == TRUE
+Match_who(s) == TRUE
 
 \* A value that lives only while its part of the screen is drawn returns to its
 \* start when it is not. Applied 1 time(s): the explorer never needed more.
@@ -52,16 +58,21 @@ Init == st =
          c_requests_waiting |-> "-",
          c_requests_ignored |-> "-",
          c_requests_ignorable |-> "-",
+         c_requests_many |-> "-",
+         c_requests_ignored_many |-> "-",
+         c_requests_for_all |-> "-",
          r_unproven |-> "idle",
          c_unproven_waiting |-> "-",
+         r_who |-> "idle",
+         c_who_nobody |-> "-",
          sheet |-> "none"]
 
-Answers_requests == {a \in [kind : {"listed", "refused", "not_served"}, waiting : {"false", "true"}, ignored : {"false", "true"}, ignorable : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.waiting = "true"))) /\ ((a.kind = "listed") \/ (~(a.ignored = "true"))) /\ ((a.waiting = "true") \/ (~(a.ignorable = "true")))}
+Answers_requests == {a \in [kind : {"listed", "refused", "not_served"}, waiting : {"false", "true"}, ignored : {"false", "true"}, ignorable : {"false", "true"}, many : {"false", "true"}, ignored_many : {"false", "true"}, for_all : {"false", "true"}] : ((a.kind = "listed") \/ (~(a.waiting = "true"))) /\ ((a.kind = "listed") \/ (~(a.ignored = "true"))) /\ ((a.waiting = "true") \/ (~(a.ignorable = "true"))) /\ ((a.waiting = "true") \/ (~(a.many = "true"))) /\ ((a.ignored = "true") \/ (~(a.ignored_many = "true"))) /\ ((a.kind = "listed") \/ (~(a.for_all = "true")))}
 
 Answer_requests ==
     /\ st.r_requests = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_requests = "failed"])
-       \/ \E a \in Answers_requests : st' = Norm([st EXCEPT !.r_requests = "ok", !.c_requests_kind = a.kind, !.c_requests_waiting = a.waiting, !.c_requests_ignored = a.ignored, !.c_requests_ignorable = a.ignorable])
+       \/ \E a \in Answers_requests : st' = Norm([st EXCEPT !.r_requests = "ok", !.c_requests_kind = a.kind, !.c_requests_waiting = a.waiting, !.c_requests_ignored = a.ignored, !.c_requests_ignorable = a.ignorable, !.c_requests_many = a.many, !.c_requests_ignored_many = a.ignored_many, !.c_requests_for_all = a.for_all])
 
 Answers_unproven == {a \in [waiting : {"false", "true"}] : TRUE}
 
@@ -69,6 +80,13 @@ Answer_unproven ==
     /\ st.r_unproven = "pending"
     /\ \/ st' = Norm([st EXCEPT !.r_unproven = "failed"])
        \/ \E a \in Answers_unproven : st' = Norm([st EXCEPT !.r_unproven = "ok", !.c_unproven_waiting = a.waiting])
+
+Answers_who == {a \in [nobody : {"false", "true"}] : TRUE}
+
+Answer_who ==
+    /\ st.r_who = "pending"
+    /\ \/ st' = Norm([st EXCEPT !.r_who = "failed"])
+       \/ \E a \in Answers_who : st' = Norm([st EXCEPT !.r_who = "ok", !.c_who_nobody = a.nobody])
 
 Confirm_unproven_accept ==
     /\ st.sheet = "unproven_accept"
@@ -90,13 +108,13 @@ Press_requests_load ==
     /\ st.sheet = "none"
     /\ (st.r_requests = "idle")
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_unproven(Ask_requests(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_who(Ask_unproven(Ask_requests(st)))}}
 
 Press_requests_poll ==
     /\ st.sheet = "none"
     /\ ((st.r_requests = "ok") \/ (st.r_requests = "failed"))
     /\ TRUE
-    /\ st' \in {Norm(t) : t \in {Ask_unproven(Ask_requests(st))}}
+    /\ st' \in {Norm(t) : t \in {Ask_who(Ask_unproven(Ask_requests(st)))}}
 
 Press_unproven_accept_open ==
     /\ st.sheet = "none"
@@ -122,6 +140,12 @@ Press_request_ignore ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_ignore_failed(st))} \cup {Ask_requests(Set_result_ignored(st))} \cup {Ask_requests(Set_result_ignore_refused(st))})}
 
+Press_request_more ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) /\ (st.c_requests_many = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_request_block ==
     /\ st.sheet = "none"
     /\ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true"))
@@ -140,6 +164,36 @@ Press_request_unignore ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_unignore_failed(st))} \cup {Ask_requests(Set_result_unignored(st))} \cup {Ask_requests(Set_result_unignore_refused(st))})}
 
+Press_request_ignored_more ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) /\ (st.c_requests_ignored_many = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
+Press_request_ignore_all ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) /\ (st.c_requests_many = "true")) /\ (st.c_requests_for_all = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_all_failed(st))} \cup {Ask_requests(Set_result_ignored_all(st))} \cup {Ask_requests(Set_result_all_refused(st))})}
+
+Press_request_bring_back ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) /\ (st.c_requests_for_all = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Set_result_all_failed(st))} \cup {Ask_requests(Set_result_brought_back(st))} \cup {Ask_requests(Set_result_all_refused(st))})}
+
+Press_request_who_nobody ==
+    /\ st.sheet = "none"
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.r_who = "ok")) /\ (~(st.c_who_nobody = "true"))) /\ ((st.c_requests_waiting = "true") \/ (st.c_requests_ignored = "true")))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Ask_who(Set_result_all_failed(st)))} \cup {Ask_requests(Ask_who(Set_result_none(st)))} \cup {Ask_requests(Ask_who(Set_result_all_refused(st)))})}
+
+Press_request_who_anyone ==
+    /\ st.sheet = "none"
+    /\ ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.r_who = "ok")) /\ (st.c_who_nobody = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in ({Ask_requests(Ask_who(Set_result_all_failed(st)))} \cup {Ask_requests(Ask_who(Set_result_none(st)))} \cup {Ask_requests(Ask_who(Set_result_all_refused(st)))})}
+
 Press_request_result_close ==
     /\ st.sheet = "none"
     /\ (st.l_result # "none")
@@ -149,6 +203,7 @@ Press_request_result_close ==
 Next ==
     \/ Answer_requests
     \/ Answer_unproven
+    \/ Answer_who
     \/ Confirm_unproven_accept
     \/ Cancel_unproven_accept
     \/ Confirm_request_accept
@@ -159,15 +214,22 @@ Next ==
     \/ Press_unproven_decline_open
     \/ Press_request_accept_open
     \/ Press_request_ignore
+    \/ Press_request_more
     \/ Press_request_block
     \/ Press_requests_ignored_toggle
     \/ Press_request_unignore
+    \/ Press_request_ignored_more
+    \/ Press_request_ignore_all
+    \/ Press_request_bring_back
+    \/ Press_request_who_nobody
+    \/ Press_request_who_anyone
     \/ Press_request_result_close
 Spec == Init /\ [][Next]_st
 
 Inv_L11_answer_is_about_its_question ==
     (st.r_requests # "idle" => Match_requests(st))
     /\ (st.r_unproven # "idle" => Match_unproven(st))
+    /\ (st.r_who # "idle" => Match_who(st))
 Inv_L2_requests_exactly_one_state ==
     TRUE =>
     /\ ((st.r_requests = "idle") \/ (st.r_requests = "pending") \/ (st.r_requests = "failed") \/ ((st.r_requests = "ok") /\ (st.c_requests_kind = "refused")) \/ ((st.r_requests = "ok") /\ (st.c_requests_kind = "not_served")) \/ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (~(st.c_requests_waiting = "true"))) \/ (((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")))
@@ -203,8 +265,11 @@ Inv_L3_requests_honest_zero ==
     /\ ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) => st.r_requests = "ok")
 Inv_L3_drawn_only_when_answered ==
     ((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) => st.r_requests = "ok")
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_waiting = "true")) /\ (st.c_requests_many = "true")) => st.r_requests = "ok")
     /\ (((st.r_unproven = "ok") /\ (st.c_unproven_waiting = "true")) => st.r_unproven = "ok")
     /\ (((st.r_unproven = "ok") /\ (st.c_unproven_waiting = "true")) => st.r_unproven = "ok")
     /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) => st.r_requests = "ok")
     /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) => st.r_requests = "ok")
+    /\ ((((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.c_requests_ignored = "true")) /\ (st.l_show_ignored = "true")) /\ (st.c_requests_for_all = "true")) => st.r_requests = "ok")
+    /\ (((((st.r_requests = "ok") /\ (st.c_requests_kind = "listed")) /\ (st.r_who = "ok")) /\ (st.c_who_nobody = "true")) => st.r_who = "ok")
 ================================================================

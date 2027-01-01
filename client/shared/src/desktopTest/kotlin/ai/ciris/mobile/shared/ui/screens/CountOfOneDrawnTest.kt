@@ -1,7 +1,5 @@
 package ai.ciris.mobile.shared.ui.screens
 
-import ai.ciris.mobile.shared.api.ContextEnrichmentResponse
-import ai.ciris.mobile.shared.api.EnrichmentCacheStatsData
 import ai.ciris.mobile.shared.api.ScheduledTaskData
 import ai.ciris.mobile.shared.api.ToolInfoData
 import ai.ciris.mobile.shared.api.ToolsResult
@@ -22,7 +20,6 @@ import ai.ciris.mobile.shared.ui.screens.federation.FederationStreamControlBar
 import ai.ciris.mobile.shared.ui.screens.federation.TransportList
 import ai.ciris.mobile.shared.ui.screens.federation.TrustGraphPage
 import ai.ciris.mobile.shared.viewmodels.AdaptersWizard
-import ai.ciris.mobile.shared.viewmodels.EnvironmentInfoScreenState
 import ai.ciris.mobile.shared.viewmodels.Reading
 import ai.ciris.mobile.shared.viewmodels.SchedulerScreenState
 import ai.ciris.mobile.shared.viewmodels.ToolsScreenState
@@ -87,16 +84,6 @@ class CountOfOneDrawnTest {
     fun tools_that_match() = says("1 tool", "2 tools") { n ->
         val tools = List(n) { ToolInfoData("tool_$it", "Reads a file", "FileService", "files", 0.0, "When a file is named", emptyList()) }
         ToolsScreen(ToolsScreenState(list = Reading.Answered(ToolsResult(tools, listOf("FileService"), 1, n))), tools, listOf("files"), listOf("FileService"), {}, {}, {}, {})
-    }
-
-    @Test
-    fun what_reports_to_the_environment_page() = says("Context Enrichment (1 source)", "Context Enrichment (2 sources)") { n ->
-        val counts = EnrichmentCacheStatsData(n, hits = null, misses = null, hitRatePct = null, startupPopulated = null)
-        val reports = ContextEnrichmentResponse(List(n) { "adapter_$it:status" to """{"count":1}""" }.toMap(), counts)
-        EnvironmentInfoScreen(
-            state = EnvironmentInfoScreenState(agentAttached = true, enrichment = reports), onRefresh = {}, onNavigateBack = {}, onCategorySelected = {},
-            onAddItem = {}, onCreateItem = { _, _, _, _, _ -> }, onDeleteItem = {}, onDismissAddDialog = {}, onRemoveAsked = {},
-        )
     }
 
     @Test

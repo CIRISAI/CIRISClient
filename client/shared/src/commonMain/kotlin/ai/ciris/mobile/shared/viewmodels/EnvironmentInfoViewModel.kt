@@ -4,7 +4,6 @@ import ai.ciris.mobile.shared.api.AnsweredError
 import ai.ciris.mobile.shared.api.CIRISApiClient
 import ai.ciris.mobile.shared.api.ContextEnrichmentResponse
 import ai.ciris.mobile.shared.api.EnvironmentGraphNodeData
-import ai.ciris.mobile.shared.api.LocationInfoData
 import ai.ciris.mobile.shared.api.RuntimeActionDeclined
 import ai.ciris.mobile.shared.api.brokeBecause
 import ai.ciris.mobile.shared.api.refusedBecause
@@ -22,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 
 /** What an add or a remove came to when it was not done. */
 sealed interface EnvironmentWrite {
@@ -41,10 +43,19 @@ internal fun environmentWriteOf(e: Throwable): EnvironmentWrite {
 }
 
 /**
- * State for the Environment Info screen.
+ * The entries that have something to show a person. Not one of them: nothing at all, a tool that only describes itself to
+ * the AI assistant (`_tool_highlight`), and the place itself, which stands under "Where you are" (CSD-002).
+ */
+internal fun sourcesToShow(entries: Map<String, Any>): Map<String, Any> = entries.filter { (key, value) ->
+    val report = runCatching { Json.parseToJsonElement(value.toString()) }.getOrNull()
+    val nothing = value.toString().isBlank() || report is JsonNull || (report as? JsonObject)?.isEmpty() == true
+    !nothing && (report as? JsonObject)?.containsKey("_tool_highlight") != true && !key.endsWith("navigation:my_location")
+}
+
+/**
+ * State for the list and for Now on "Around you".
  */
 data class EnvironmentInfoScreenState(
-    val location: LocationInfoData? = null,
     /** The items listed. Null until the list was read, and again while it is read anew: then nothing is known of it. */
     val items: List<EnvironmentGraphNodeData>? = null,
     /** The device may hold items that are not among [items]. */
@@ -53,10 +64,16 @@ data class EnvironmentInfoScreenState(
     val isLoading: Boolean = false,
     /** The items read failed — said, never drawn as "no items" (CSD-002, CSD/3 §2.2). */
     val itemsFailure: ReadFailure? = null,
-    /** What the AI assistant's adapters report, by source, and the cache's counts. Null until read, as [items]. */
+    /** What the AI assistant holds about the present, by source, where it has something to show. Null until read, as [items]. */
     val enrichment: ContextEnrichmentResponse? = null,
     val enrichmentReading: Boolean = false,
     val enrichmentFailure: ReadFailure? = null,
+    /** Whether the AI assistant's weather is off; null while that is not known. */
+    val weatherOff: Boolean? = null,
+    /** The AI assistant's directions are on, so the two volunteer services it asks are named with their links. */
+    val directionsOn: Boolean = false,
+    /** Which of the AI assistant's tools are on could not be read. */
+    val toolsUnread: Boolean = false,
     val selectedCategory: String? = null, // null = all categories
     val showAddDialog: Boolean = false,
     val isCreating: Boolean = false,
@@ -83,12 +100,8 @@ data class EnvironmentInfoScreenState(
 }
 
 /**
- * ViewModel for the Environment Info screen.
- *
- * Shows:
- * - User location from setup (lat/long, timezone, city)
- * - Environment items (shopping list style with categories)
- * - Context enrichment results from adapters (weather, HA entities, etc.)
+ * Two sections of "Around you" (CSD-002): Now, which is what the AI assistant holds about the present, and Here, the list
+ * of things. Where the person is is [AroundYouViewModel]'s.
  */
 class EnvironmentInfoViewModel(
     private val apiClient: CIRISApiClient
@@ -96,6 +109,10 @@ class EnvironmentInfoViewModel(
 
     companion object {
         private const val TAG = "EnvironmentInfoViewModel"
+
+        /** The type of the AI assistant's adapter for the weather. */
+        private const val WEATHER = "weather"
+        private const val DIRECTIONS = "navigation"
     }
 
     private fun log(level: String, method: String, message: String) {
@@ -119,6 +136,7 @@ class EnvironmentInfoViewModel(
     private var visited = false
     private var itemsJob: Job? = null
     private var enrichmentJob: Job? = null
+    private var toolsJob: Job? = null
 
     init {
         logInfo("init", "EnvironmentInfoViewModel initialized")
@@ -141,14 +159,12 @@ class EnvironmentInfoViewModel(
         readAll()
     }
 
-    /**
-     * Refresh all data.
-     */
+    /** The person's Refresh: the list again, and the AI assistant looks around again. */
     fun refresh() {
         val method = "refresh"
         logInfo(method, "Refreshing environment info")
         _state.update { it.copy(removeOutcome = null) }
-        readAll()
+        readAll(lookAgain = true)
     }
 
     /**
@@ -228,9 +244,37 @@ class EnvironmentInfoViewModel(
         environmentWriteOf(e)
     }
 
-    private fun readAll() {
+    /** Opening the page asks no outside service: only [lookAgain], the person's Refresh, does (CSD-002). */
+    private fun readAll(lookAgain: Boolean = false) {
         readItems()
-        readEnrichment()
+        readNow(lookAgain)
+    }
+
+    private fun readNow(lookAgain: Boolean) {
+        readEnrichment(lookAgain)
+        readTools()
+    }
+
+    /** A new place was kept, so what is around it is looked up. */
+    fun askNowAgain() = readNow(lookAgain = true)
+
+    /** Asks which of the AI assistant's tools run: what is off says nothing in the answer for Now. */
+    private fun readTools() {
+        toolsJob?.cancel()
+        _state.update { it.copy(weatherOff = null, directionsOn = false, toolsUnread = false) }
+        if (!_state.value.agentAttached) return
+        toolsJob = viewModelScope.launch {
+            try {
+                // By type: the id of an adapter changes with a restart.
+                val on = apiClient.listAdapters().adapters.filter { it.isRunning }.map { it.adapterType }
+                _state.update { it.copy(weatherOff = WEATHER !in on, directionsOn = DIRECTIONS in on) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logError("readTools", "Failed to read which tools are on: ${errorForLog(e)}")
+                _state.update { it.copy(toolsUnread = true) }
+            }
+        }
     }
 
     /** Asks for the list. The answer of an earlier ask goes at once, and one still out no longer counts. */
@@ -254,7 +298,7 @@ class EnvironmentInfoViewModel(
     }
 
     /** Asks what the AI assistant's adapters report. A bare node has none and is not asked (CSD-002). */
-    private fun readEnrichment() {
+    private fun readEnrichment(lookAgain: Boolean) {
         val method = "readEnrichment"
         enrichmentJob?.cancel()
         val asks = _state.value.agentAttached
@@ -262,8 +306,8 @@ class EnvironmentInfoViewModel(
         if (!asks) return
         enrichmentJob = viewModelScope.launch {
             try {
-                val answer = apiClient.getContextEnrichment()
-                _state.update { it.copy(enrichment = answer, enrichmentReading = false) }
+                val answer = apiClient.getContextEnrichment(refresh = lookAgain)
+                _state.update { it.copy(enrichment = ContextEnrichmentResponse(sourcesToShow(answer.entries)), enrichmentReading = false) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

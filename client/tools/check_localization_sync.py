@@ -835,6 +835,17 @@ def _server_message_texts_all(root: Path) -> Dict[str, List[str]]:
 # Empty at the 0.6 pin: every id that stood here (chat.community_shape_conflict, the dismissal split, mesh_config.refusal.*,
 # operator.store.*_not_measured, trust_root.*) is no longer emitted by the 0.6 server. The list can only shrink; a NEW uncovered id fails.
 KNOWN_UNLOCALIZED: Tuple[str, ...] = (
+    # 0.7.11 and 0.7.12: routes this app doesn't call, so no screen of it draws their refusals. An AI assistant that runs on
+    # several of its owner's devices is joined and ended by the assistant's own program (`/v1/self/agents/.../places`):
+    "agent_places.failed", "agent_places.first_place", "agent_places.has_places", "agent_places.itself_a_place",
+    "agent_places.keep_required", "agent_places.no_agent_here", "agent_places.not_a_place", "agent_places.not_counted",
+    "agent_places.not_yours", "agent_places.place_of_another", "agent_places.sign_elsewhere", "agent_places.waiting",
+    # The app offers nobody a second moderator yet (`rooms/moderators.rs`); when it does, its card brings these sentences:
+    "community.moderates_already", "community.no_moderators_in_a_chat", "community.no_such_offer",
+    "community.not_a_moderator", "community.offered_already",
+    # Only a body the app never sends: it passes on the cursor the device gave it, and one of the two words for who may ask.
+    # The server's text for them is not one sentence either (it says which member was wrong, or what the parser said):
+    "contacts.bad_page", "contacts.bad_request_settings",
     # 0.7.10. The last way in has the page's own sentence (mobile.signin_ways_last); a sign-in that is gone already is said as a
     # plain refusal and the list is read again; the app names no account and sends no list of what it shows that can't be read:
     "auth.oauth.link_last_way_in", "auth.oauth.link_unknown", "auth.remember.no_such_account", "call.bad_shows",

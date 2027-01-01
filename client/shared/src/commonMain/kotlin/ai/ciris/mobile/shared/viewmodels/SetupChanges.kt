@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared.viewmodels
 
+import ai.ciris.mobile.shared.api.LocationResultData
 import ai.ciris.mobile.shared.models.SetupOptions
 import ai.ciris.mobile.shared.models.SetupOptionsBody
 
@@ -38,6 +39,8 @@ data class SetupChanges(
     /** Who can find and reach you. Visible is ON and recommended (CC 4.5.13; Eric 2026-12-05). Not offered under 18. */
     val visibility: Visibility = Visibility.VISIBLE,
     val privacy: PrivacyAnswers = PrivacyAnswers(),
+    /** "Where are you?" Optional, and never an answer to whether it is shared ([PrivacyAnswers.localCommunity]). */
+    val place: PlaceAnswer = PlaceAnswer(),
     /** "Share its traces?" On the agent step, or under Private's Advanced on a build with no agent step. */
     val traces: TraceAnswers = TraceAnswers(),
 
@@ -76,7 +79,7 @@ data class SetupChanges(
     override fun toString(): String =
         "SetupChanges(path=$path, signIn=$signIn, name=${if (name.isBlank()) "<blank>" else "<set>"}, age=$age, " +
             "requireSignIn=$requireSignInEveryTime, deviceName=${if (deviceName.isBlank()) "<blank>" else "<set>"}, " +
-            "hardware=$useHardwareOrStoredIdentity/$hardware, visibility=$visibility, privacy=$privacy, traces=$traces, agent=$agent)"
+            "hardware=$useHardwareOrStoredIdentity/$hardware, visibility=$visibility, privacy=$privacy, place=$place, traces=$traces, agent=$agent)"
 }
 
 /** How the owner signs in to this device. */
@@ -181,6 +184,15 @@ data class PrivacyAnswers(
     val localCommunity: LocalCommunityIntent = LocalCommunityIntent.UNANSWERED,
 )
 
+/**
+ * "Where are you?" ([text] as it stands in the field). [found] is the place picked from the AI assistant's city list; typing
+ * again lets it go. On a device with no assistant there is no list, and [text] is all there is.
+ */
+data class PlaceAnswer(val text: String = "", val found: LocationResultData? = null) {
+    /** Never printed: it says where a person is. */
+    override fun toString(): String = if (found != null) "<picked>" else if (text.isBlank()) "<blank>" else "<typed>"
+}
+
 /** The traces question and, only after a Yes, "be scored". Both start unanswered (CC 4.5.13); unanswered sends nothing. */
 data class TraceAnswers(
     val share: Boolean? = null,
@@ -236,12 +248,30 @@ data class AgentAnswers(
     val templateId: String = DEFAULT_TEMPLATE_ID,
     /** Adapters to enable; `api` is always in the set. */
     val enabledAdapterIds: Set<String> = setOf("api"),
-    /** Navigation and weather tools; [publicApiEmail] goes in their User-Agent. */
-    val publicApiServices: Boolean = false,
-    val publicApiEmail: String = "support@ciris.ai",
+    /** The assistant's free tools as they are drawn; null until they were read. */
+    val freeTools: FreeToolList? = null,
+    /** What the person answered, by tool id; a tool that isn't in it stands as its list says. */
+    val toolAnswers: Map<String, Boolean> = emptyMap(),
     val preferredLanguage: String = "en",
 ) {
     val runWithoutAi: Boolean get() = wantsAssistant == false
+
+    /** Whether [tool] is on: the person's answer, else where it starts. */
+    fun isOn(tool: FreeTool): Boolean = toolAnswers[tool.id] ?: startsOn(tool)
+
+    /**
+     * Where the list starts it; web search only with CIRIS hosted AI (the owner, 2026-12-31: "web search is only on by
+     * default if they are using CIRIS provided services"). With a provider of their own it is there, and off.
+     */
+    private fun startsOn(tool: FreeTool): Boolean = tool.defaultOn && (tool.id != WEB_SEARCH || llm.mode == LlmMode.HOSTED)
+
+    /** Adapters with a switch of their own, or that the assistant listed as a free tool without a name here: never a chip. */
+    val askedApart: Set<String> get() = FREE_TOOL_TITLES.keys + freeTools?.unnamed.orEmpty()
+
+    /** What the assistant starts with: the chosen features, and of the free tools those that are drawn and on. */
+    val adapters: List<String>
+        get() = (enabledAdapterIds - askedApart).toList() +
+            (if (wantsAssistant == true) freeTools?.tools.orEmpty().filter(::isOn).map { it.id } else emptyList())
 }
 
 /** What the Private step sends, built from the node's options as read and the person's answers. Null = nothing to send. */

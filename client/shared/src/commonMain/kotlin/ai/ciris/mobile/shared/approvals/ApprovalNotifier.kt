@@ -276,7 +276,11 @@ interface ApprovalNotificationSink {
 object PlatformApprovalNotificationSink : ApprovalNotificationSink by PlatformNotificationSink(NotificationTarget.DECISIONS)
 
 /** The platform's own, for things whose page is [opens]: a press on the notification leads there ([NotificationTaps]). */
-class PlatformNotificationSink(private val opens: NotificationTarget) : ApprovalNotificationSink {
+class PlatformNotificationSink(
+    private val opens: NotificationTarget,
+    /** The system adds no sound of its own (CSD-155: a contact request is shown silently, and a sound is the app's to play). */
+    private val quiet: Boolean = false,
+) : ApprovalNotificationSink {
     override fun hasPermission(): Boolean =
         runCatching { ScheduledTaskNotifications.hasNotificationPermission() }.getOrDefault(false)
 
@@ -287,7 +291,7 @@ class PlatformNotificationSink(private val opens: NotificationTarget) : Approval
         // taskId doubles as the platform notification id, which is what gives
         // us one-notification-per-approval replacement semantics on Android
         // rather than a growing stack.
-        ScheduledTaskNotifications.showImmediateNotification(title, body, id, opens)
+        ScheduledTaskNotifications.showImmediateNotification(title, body, id, opens, quiet)
     }
 }
 

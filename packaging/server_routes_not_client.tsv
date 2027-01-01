@@ -105,3 +105,12 @@ POST	/v1/ceremony/pipeline/voice-draft	operator	the pipeline ceremony, on the no
 POST	/v1/ceremony/pipeline/acceptance-draft	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: the owner's acceptance of a held grant (ceremony_pipeline.rs)
 POST	/v1/ceremony/pipeline/statements	operator	the pipeline ceremony, on the node's own machine only, driven by ciris-server ceremony: keeps the signed rows of a ceremony (ceremony_pipeline.rs)
 GET	/v1/chat/{}/items/{}/moderation	not-client	one item of what GET /v1/chat/{}/flags says of the whole room; the app reads the list (CSD-153) and each message carries its own flag
+GET	/v1/self/agents	agent	an AI assistant that runs on several of its owner's devices (CIRISServer 0.7.11, CIRISAgent#840): the assistant's own program lists them; no screen of the app shows the list
+POST	/v1/self/agents/{}/places	agent	the assistant's own program joins a device to the assistant; the app has no press for it
+POST	/v1/self/agents/{}/places/{}/end	agent	the assistant's own program takes a device out; the app has no press for it
+GET	/v1/self/notifications/events	scan-blind	IncomingHost.kt:58 hands `apiClient.incomingTransport(nodeUrl)` to an IncomingWatcher, which calls the IncomingTransport it holds: IncomingWatcher.kt:48 `transport.stream`; implementation CIRISApiClient.kt:2636
+GET	/v1/self/notifications/push	scan-blind	CIRISApp.kt:1624 builds PushRegistrar(ClientNotificationsApi(apiClient), ..) and hands it to NotificationSettingsViewModel and PushHost; the registrar calls the NotificationsApi it holds: PushRegistrar.kt:41 `api.push(url)`; implementation CIRISApiClient.getPushStanding
+PUT	/v1/self/notifications/push	scan-blind	the same held PushRegistrar (CIRISApp.kt:1624): PushRegistrar.kt:50 `api.handOver(url, address)`; implementation CIRISApiClient.putPushAddress
+DELETE	/v1/self/notifications/push	scan-blind	the same held PushRegistrar (CIRISApp.kt:1624): PushRegistrar.kt:57 `api.forget(url)`; implementation CIRISApiClient.deletePushAddress
+POST	/v1/self/this-device/terms	operator	the node's own command `ciris-server identity add-device` (device_by_keyset.rs, 0.7.13), on this device only: asks what a keyset on a removable medium is to sign so that this device becomes one of its person's
+POST	/v1/self/this-device/seat	operator	the node's own command `ciris-server identity add-device` (device_by_keyset.rs, 0.7.13), on this device only: hands the signed row back

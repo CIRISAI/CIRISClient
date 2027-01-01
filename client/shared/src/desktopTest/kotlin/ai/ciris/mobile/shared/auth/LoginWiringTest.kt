@@ -70,10 +70,12 @@ class LoginWiringTest {
     }
 
     @Test
-    fun createComesBackToTheSignInScreen() {
-        // It took a person who is not signed in past the sign-in, to the chats.
-        val create = handler("onCreateFederationIdentity")
-        assertTrue("addFederationIdReturnScreen = Screen.Login" in create && "homeTarget()" !in create, create)
+    fun anErasedIphoneClosesAndAComputerStartsAgain() {
+        // An iPhone's node went on running over the erased files, said the device was still owned, and the sign-in came back.
+        val erase = handler("onResetSetup")
+        val phone = between(erase, "if (ai.ciris.mobile.shared.platform.isIOS()) {\n", "} else if")
+        assertTrue("closeAfterErase()" in phone && "startAgain" !in phone, phone)
+        assertTrue("startAgain(stillRunning)" in between(erase, "} else if (ai.ciris.mobile.shared.platform.isDesktop()) {", "} else {"), erase)
     }
 
     @Test

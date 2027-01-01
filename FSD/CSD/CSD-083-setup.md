@@ -91,8 +91,21 @@ What the person can do on each step:
   and the ID. A name reaches only those who share a chat or a group with the person, and nobody can search by it: CIRISServer,
   2026-12-27.) The second: "This device isn't listed publicly. Only somebody who has
   your code can reach it, directly or through a relay." (CIRISServer, 2026-12-27, for 0.7.10: a relay helps such a device too,
-  and a code that was passed on works as well, so the line says "has your code" and not "whom you added"). Under Advanced: hide
-  when I'm active (the node's own choices), rough location, help others connect, and on a node
+  and a code that was passed on works as well, so the line says "has your code" and not "whom you added"). Then two questions about
+  the place, in the open on every build (Eric, 2026-12-28: "we need to ask about location regardless for local
+  communities that require your location be shared"). **"Where are you?"** is optional and never holds Next. With an AI
+  assistant on this device it searches the assistant's own list of cities, offline, and the place is the city that was
+  picked; Apply hands it to the assistant (CSD-147 `complete`). With none there is no list (gap
+  `no-city-search-without-assistant`), so it is a name typed and kept on this device. The words under it say what it is for
+  and who gets it: the assistant is told it, so the AI provider sees it with the questions, and other services only when
+  something that needs it is used (Eric, 2026-12-31: "the assistant needs it"). Right under it, with an assistant on this
+  device, stands **what the place gets the person** (Eric, the same day: "enabled by default loudly underneath", "greyed
+  out underneath the location opt in to indicate what the opt in gets you"): the free tools that use a place and start
+  on, as grey words until a city is picked, then as their switches, on. They are the switches of Your agent, asked in both
+  places and answered once. **"Share your rough location with local communities?"** is
+  a question of its own, unanswered by default and never read from the place. Nothing is shared by either answer today and the
+  words say so (gap `location-sharing-not-served`). Under Advanced: hide
+  when I'm active (the node's own choices), help others connect, and on a node
   client the traces question.
 * **Your agent.** Say whether they want an assistant. With Yes: CIRIS hosted AI, offered only to a
   person who signed in with Apple or Google (anyone else reads one sentence saying why it is
@@ -100,7 +113,11 @@ What the person can do on each step:
   the wait is drawn with its bound and a way to stop waiting, and a key the provider rejects, an address
   that does not answer, a model it does not have, a rate limit, an exhausted quota or anything else is
   said at the step by its reason, with the provider's own words under it, and the step stays; turning
-  the assistant off stays the way through. Test runs the same check and moves nothing. The first provider
+  the assistant off stays the way through. With Yes, the assistant's **free
+  tools** follow in the open, one switch each, drawn from a list the assistant gives and naming the services each one asks
+  and what it sends them. An assistant that gives no list has Weather, on (NOAA and Open-Meteo), and Directions, off
+  (OpenStreetMap). Nothing goes to any of them before the person asks a question, and none waits for a place given here
+  (§2.7). Test runs the same check and moves nothing. The first provider
   offered is the device's own, and it is one of two different things, never both: where the device
   runs a model itself (a phone today), "On this device", with no key, no address and no model to
   type; anywhere else, "Ollama on this computer", a server the person runs, with an address and a
@@ -147,6 +164,60 @@ fields:
     example: true
     renders: "'Share reasoning traces?', unanswered until picked, on Your agent (or under Private's Advanced on a node client); asked only where the node's consent disclosure carries the replication grant, or could not be read"
     tag: opt_setup_agent_traces
+  - ceg: x_private:user_location
+    use: emit
+    type: string
+    example: "Paris, Ile-de-France, France"
+    renders: "'Where are you?' on Private, optional: a city searched in the assistant's list and picked (city, region, country, latitude, longitude, timezone go into its setup at Apply), or, on a device with no assistant, a typed name kept on this device only. No log carries it"
+    tag: input_setup_private_place
+  - ceg: x_private:user_location
+    use: display-only
+    type: "enum[searching,pick,none,failed]"
+    example: "pick"
+    renders: "one line under the field while the assistant's city list is asked: that it is out, that a city is to be picked, that none matches, or that the search failed"
+    tag: txt_setup_private_place_search
+  - ceg: x_private:user_location
+    use: display-only
+    type: string
+    example: "Paris, Ile-de-France, France"
+    renders: "one row per city found, its name and how many people live there; a press picks it and closes the list"
+    tag: btn_setup_private_place_found
+  - ceg: x_private:user_location
+    use: display-only
+    type: string
+    example: "Paris, Ile-de-France, France"
+    renders: "the city that was picked; typing again lets it go"
+    tag: txt_setup_private_place_picked
+  - ceg: x_private:free_tool
+    use: emit
+    type: bool
+    example: true
+    renders: "one yes/no per free tool of the assistant's list this app has a name for (Weather, Directions, Web search): the services it asks, as the assistant names them, and whether a question sends them the rough place, the exact place or the question. It starts where the list starts it, web search only with CIRIS hosted AI. No, or not drawn, leaves the adapter out"
+    tag: opt_setup_agent_tool
+  - ceg: x_private:free_tool
+    use: display-only
+    type: "enum[waiting,on]"
+    example: "waiting"
+    renders: "under 'Where are you?', only with an assistant on this device whose list has a tool that uses a place and starts on: 'What your place gets you, with an AI assistant'. waiting, until a city is picked: 'Give your place above, and these are on for you:'. on: 'These use your place and are on. Turn off any you don't want.'"
+    tag: state_setup_private_place_gets
+  - ceg: x_private:free_tool
+    use: display-only
+    type: string
+    example: "Weather"
+    renders: "while waiting: one such tool in grey, its name, the services it asks and what a question sends them; nothing to press"
+    tag: row_setup_private_place_gets
+  - ceg: x_private:free_tool
+    use: emit
+    type: bool
+    example: true
+    renders: "once a city is picked: the same tool's yes/no, on. The same answer as opt_setup_agent_tool on Your agent"
+    tag: opt_setup_private_place_tool
+  - ceg: x_private:free_tool
+    use: display-only
+    type: string
+    example: "The list of these services couldn't be read, so all of them are off. You can turn them on."
+    renders: "over the switches, only while the list could not be read"
+    tag: txt_setup_agent_tools_unread
   - ceg: x_private:setup_step
     use: display-only
     type: "enum[you,secure,private,agent,review]"
@@ -202,10 +273,54 @@ view:
 
 Tests: `SetupPreviousNameTest`, `NameBeforeLineTest`.
 
+**The place's list and the assistant's free tools** are held in a draft fence too. The field itself is in the model as one it
+does not follow, because no guard reads it: an empty one, a typed one and a picked one all leave Next as it is. Each switch
+would double the states of Your agent, which are most of this card's, against a bound of 3,000,000 (gap
+`free-tools-not-modelled`).
+
+```yaml csd5-draft
+view:
+  - {id: private_place_search, primitive: FieldRow, tag: txt_setup_private_place_search, present: "mode = agent and step = private and place != blank and not picked"}
+  - {id: private_place_picked, primitive: FieldRow, tag: txt_setup_private_place_picked, present: "mode = agent and step = private and picked"}
+  - {id: private_place_gets, primitive: StateBlock, tag: state_setup_private_place_gets, present: "mode = agent and step = private and tools = ok and tools.any(on and uses_place)"}
+  - {id: private_place_gets_row, per: tool, primitive: FieldRow, tag: row_setup_private_place_gets, present: "private_place_gets and not picked"}
+  - {id: private_place_tool, per: tool, primitive: Choice, starts: "tool.default_on", tag: opt_setup_private_place_tool, present: "private_place_gets and picked"}
+  - {id: agent_tools_unread, primitive: FieldRow, tag: txt_setup_agent_tools_unread, present: "mode = agent and step = agent and want = yes and tools = failed"}
+  - {id: agent_tool, per: tool, primitive: Choice, starts: "tool.default_on", tag: opt_setup_agent_tool, present: "mode = agent and step = agent and want = yes and tools != loading"}
+acts:
+  - {id: private_place_found, per: place, tag: btn_setup_private_place_found, present: "mode = agent and step = private and places = ok and places.any and not picked", effect: "keeps the place; sends nothing and answers no other question"}
+```
+
+Tests: `SetupPlaceTest`, `FreeToolsTest`, `WhereAreYouDrawnTest`.
+
 **Code gaps.** Where this card and the client code disagree today, each proven against the tree by
 `packaging/check_csd_code_gaps.py`. Closing one means deleting its entry in the same commit.
 
 ```yaml csd:code_gaps
+- id: location-sharing-not-served
+  card: 'a yes to "Share your rough location with local communities?" shares the rough place with them, and a no or a later no stops it'
+  code: 'the answer is kept on this device (LocalCommunityIntentStore) and sent nowhere: no node serves a route that shares, reads or stops a location (CIRISServer src/location.rs mints a proof and has no route). The words say that nothing is shared yet'
+  issue: 'CIRISServer#852'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupViewModel.kt
+  open_while: 'localCommunityIntentStore\?\.set'
+- id: no-city-search-without-assistant
+  card: '"Where are you?" is a city picked from a list on every build, so that a rough place can be worked out from it'
+  code: 'the list is the AI assistant''s (GET /v1/setup/location-search) and a node serves no location route, so without an assistant a name is typed and kept on this device (PlaceHereStore), with no coordinates'
+  issue: 'CIRISDepot#6'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/SetupApply.kt
+  open_while: 'fun placeKeptHere'
+- id: directions-start-off
+  card: 'Directions starts on, as Weather does: an assistant is useful from its first day, and nothing is sent before a question'
+  code: 'it starts off, while the assistant can only ask OpenStreetMap''s public server, whose limit all of its users share, with no other address, no cache and no attribution (§2.7). An assistant that gives its own list says for itself where Directions starts'
+  issue: 'CIRISAgent#1523'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/viewmodels/FreeTools.kt
+  open_while: 'FreeTool\("navigation", defaultOn = false'
+- id: free-tools-not-modelled
+  card: 'every question of a step is one the model follows'
+  code: 'the switches of the free tools are drawn once an assistant is wanted and are not followed, nor is the list of cities under "Where are you?": more two-way answers on Your agent do not fit the bound. Your agent as a card of its own would hold them'
+  issue: 'CIRISClient#615'
+  where: client/shared/src/commonMain/kotlin/ai/ciris/mobile/shared/ui/screens/setup/AgentStep.kt
+  open_while: 'fun FreeTools'
 - id: held-signin-lapse
   card: 'the model holds no clock: a held sign-in stays held until Apply'
   code: 'Apply does not start on a held sign-in with under five minutes of its thirty left (the node forgets it then); it returns to step 1, lets the sign-in go and says "sign in again" (`HOLD_APPLY_MARGIN_MS`)'
@@ -311,7 +426,8 @@ local:
   visibility: {type: enum, values: [visible, only_added]}
   private_open: {type: bool, lives_while: "step = private"}
   shaping:   {type: enum, values: [none, "off", offering, shaped_only], lives_while: "step = private and private_open and options = ok"}
-  location:  {type: enum, values: [unanswered, "yes", "no"], lives_while: "step = private and private_open"}
+  # An answer about sharing, never read from the place (`private_place` is not followed: no guard reads it).
+  location:  {type: enum, values: [unanswered, "yes", "no"], lives_while: "step = private"}
   relay:     {type: enum, values: ["yes", "no"], lives_while: "step = private and private_open and options = ok"}
   traces:    {type: enum, values: [unanswered, "yes", "no"]}
   scored:    {type: enum, values: [unanswered, "yes", "no"], lives_while: "traces = yes"}
@@ -476,7 +592,9 @@ instances:
   # ── Private
   - {id: private_visibility, primitive: Choice, var: visibility, slots: [cost], present: "step = private", was: opt_setup_private_visibility}
   - {id: private_shaping, primitive: Choice, var: shaping, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_shaping}
-  - {id: private_location, primitive: Choice, var: location, present: "step = private and private_open", was: opt_setup_private_location}
+  # "Where are you?": the city search with an assistant, a typed name without one. Optional; Next never waits for it.
+  - {id: private_place, primitive: Field, untracked: true, present: "step = private"}
+  - {id: private_location, primitive: Choice, var: location, present: "step = private", was: opt_setup_private_location}
   - {id: private_relay, primitive: Choice, var: relay, of: options, present: "step = private and private_open and options = ok", was: opt_setup_private_relay}
   - {id: private_traces, primitive: Choice, var: traces, present: "mode = node and step = private and private_open and trace_asked", was: opt_setup_private_traces}
   # "Have them scored too?" is not asked here: scoring is the assistant's, and a device without one refuses the consent (CSD-147).
@@ -875,6 +993,44 @@ again (CSD-022). Its signed-in owner then gets this wizard with two steps, Your 
 The base link's approval is not part of it: a later owner session looks for it once (CSD-147). The model does not follow
 this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 
+### 2.7 The place and the free tools
+
+* **The place is one answer and sharing it is another.** Giving a place says nothing about sharing it, and a yes to sharing
+  names no place. Review has a line for each (`place`, `share_place`).
+* **Both are changed later on Around you**, More's first row (CSD-002, CIRISClient#757), which asks with the same component
+  (`WhereAreYou.kt`). Settings has a row that opens it.
+* **Only a picked city goes to the assistant**, with its region, country, coordinates and time zone: a typed name could be
+  any of several cities. No log carries what is typed, found or picked.
+* **The free tools are a list, never fixed rows.** `GET /v1/setup/free-tools`, open during setup and after it, without a
+  sign-in, gives per tool an `id` (the adapter that goes into `enabled_adapters`), `default_on`, `asks` (the services, by
+  name) and `sends` (`place_rough`, `place_exact`, `question` or `nothing`). Stated by the Agent session 2026-12-28, not
+  observed on a released assistant (open below). It is read when Private opens with an assistant on this device, and when
+  Your agent opens with Yes.
+
+  | answered | drawn |
+  |---|---|
+  | a list | the tools this app has a name for (`weather`, `navigation`, `web_search`), each starting where `default_on` says; web search only with CIRIS hosted AI, and off with a provider of the person's own (Eric, 2026-12-31: "web search is only on by default if they are using CIRIS provided services"). Another id is not drawn and not sent |
+  | `404`: every assistant released today | `weather`, on, asks NOAA and Open-Meteo, sends the rough place; `navigation`, off, asks OpenStreetMap, sends the exact place; no web search |
+  | anything else, or a body that can't be read | the same two, both off, under a line that says the list could not be read. "On" is never guessed. The next visit to the step reads again |
+
+* **The words name nobody.** The services come from the list, one line each, at most 6 of at most 40 characters, so a tool that
+  asks others needs no new words in 29 languages. An empty `asks` that sends `nothing` reads "Asks nobody." A `sends` this app
+  doesn't know keeps the names, makes no claim about what is sent, and starts off.
+* **Only a tool that is drawn and on is sent.** The assistant's list of features may name the same adapters: they are never
+  drawn there as well, and never sent from there. Without an assistant none is sent.
+* **Directions starts off in the built-in list**, because today's assistant asks OpenStreetMap's public server, whose limit of
+  one request a second is shared by everybody who uses CIRIS, and it can't yet be given another address, keep answers or show
+  who made the map. An assistant that asks other services, or CIRIS's own, says so in its list, and nothing here changes.
+* **Next, not built here:** the same switches after setup. Pending (CIRISAgent, `free-tools/1`; stated by the Agent session
+  2026-12-29, in no released assistant), and gated on the answer, never on a version. On is `POST /v1/system/adapters/{id}`
+  with `{"config": {"adapter_type": "{id}", "enabled": true}, "auto_start": true, "persist": true}`, `persist` beside
+  `config` and not in it. Off is `DELETE /v1/system/adapters/{adapter_id}`, the id read from `GET /v1/system/adapters` by its
+  `adapter_type`, because it changes with a restart (`weather_bootstrap`, then `weather` or `weather_<8 hex>`).
+* **No switch for what is always on:** reminders, timers and reading a web page.
+
+**Open, and who decides.** The list of free tools: the Agent session (CIRISAgent). It stays open until a released assistant has
+answered it as stated above.
+
 ## 3. Contracts (who)
 
 | value | endpoint | owner | state |
@@ -884,6 +1040,9 @@ this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 | the privacy options | `GET /v1/setup/options` | CIRISServer `src/setup_options.rs` | live; the contract is CSD-088 §3.1 |
 | what sharing traces grants, in the node's words | `GET /v1/setup/consent-disclosure` | CIRISServer `src/auth/bootstrap.rs`; CIRISAgent `routes/setup/providers.py` on a with-agent install | live |
 | what the assistant can use | `GET /v1/setup/adapters`, `GET /v1/setup/tool-disclosure` | CIRISAgent | live |
+| a city by its name, for "Where are you?" | `GET /v1/setup/location-search?q=&limit=10` | CIRISAgent `routes/setup/location.py` | live, offline (its own list of cities of 15,000 people and more); asked after a 300 ms pause, from two letters on, and only with an assistant. A node serves none: CIRISDepot#6 plans the place service that will |
+| the assistant's free tools, for the switches on Your agent (§2.7) | `GET /v1/setup/free-tools` | CIRISAgent | stated by the Agent session 2026-12-28, not observed on a released assistant; `404` on every one released today, and then the built-in list |
+| sharing a rough location with local communities | none | CIRISServer | not served: CIRISServer#852 |
 | test the assistant's provider: what Next asks before it goes on | `POST /v1/setup/validate-llm` | CIRISAgent | live. `reason`, `detail`, `host` and the bound (10 s hosted, 30 s a server the person runs, no retries) are the contract agreed in CIRISClient#600; an agent without `reason` is read by `valid` and `error` alone |
 | the provider's models, after a valid key or a refused blank model | `POST /v1/setup/list-models` | CIRISAgent | live; `source` says whether the list is the provider's own |
 | whether this device runs a model itself (`device.on_device`) | no route: the platform (`onDeviceModelOffered`); reported to a runner on the test server's `GET /state` as `onDeviceModel` | CIRISClient | live: true on Android and iOS, false elsewhere |

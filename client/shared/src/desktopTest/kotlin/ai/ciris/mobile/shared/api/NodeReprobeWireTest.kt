@@ -7,7 +7,6 @@ import java.net.ServerSocket
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -51,56 +50,6 @@ class NodeReprobeWireTest {
     }
 
     @Test
-    fun anUnclaimedNodeThatBindsLateIsReachedAndOffersTheCreatePath() {
-        // The phone's case: a fresh node, waiting to be claimed. owned-nodes
-        // answers with no owner and there is no self key yet. That is "reached,
-        // no identity": the section that lets the owner claim it.
-        val port = freePort()
-        var node: Node? = null
-        val late = LateBind(bindAfter = 3) {
-            node = Node(port, mapOf("/v1/setup/owned-nodes" to (200 to """{"owner":null,"nodes":[]}""")))
-        }
-        val results = mutableListOf<FederationProbe>()
-        try {
-            val client = CIRISApiClient("http://127.0.0.1:1", null)
-            val final = runBlocking {
-                NodeReprobe.untilAnswered<FederationProbe>(
-                    answered = { it.reached },
-                    onResult = { results += it },
-                    sleep = late.sleep,
-                ) { client.probeFederationIdentity("http://127.0.0.1:$port") }
-            }
-            assertTrue(final.reached, "the probe must reach the node once it binds")
-            assertNull(final.keyId, "an unclaimed node has no owner identity")
-            assertEquals(listOf(false, false, false, true), results.map { it.reached }, "three refusals, then an answer")
-            assertEquals(listOf(2_000L, 4_000L, 8_000L), late.asked, "backoff between refusals")
-            assertTrue(node!!.hits.contains("/v1/setup/owned-nodes"))
-        } finally {
-            node?.server?.stop(0)
-        }
-    }
-
-    @Test
-    fun aClaimedNodeThatBindsLateOffersTheOwnersIdentity() {
-        val port = freePort()
-        var node: Node? = null
-        val late = LateBind(bindAfter = 1) {
-            node = Node(port, mapOf("/v1/setup/owned-nodes" to (200 to """{"owner":"wa-owner-1","nodes":[]}""")))
-        }
-        try {
-            val client = CIRISApiClient("http://127.0.0.1:1", null)
-            val final = runBlocking {
-                NodeReprobe.untilAnswered<FederationProbe>(answered = { it.reached }, sleep = late.sleep) {
-                    client.probeFederationIdentity("http://127.0.0.1:$port")
-                }
-            }
-            assertEquals(FederationProbe(reached = true, keyId = "wa-owner-1"), final)
-        } finally {
-            node?.server?.stop(0)
-        }
-    }
-
-    @Test
     fun capabilitiesGoFromUnreachableToDeclaredWithoutAnyoneAsking() {
         val port = freePort()
         var node: Node? = null
@@ -121,6 +70,7 @@ class NodeReprobeWireTest {
                 ) { client.getNodeCapabilities("http://127.0.0.1:$port") }
             }
             assertEquals(listOf(true, true, false), seen, "unreachable twice, then declared")
+            assertEquals(listOf(2_000L, 4_000L), late.asked, "backoff between refusals")
             assertFalse(final.unreachable)
             assertEquals(3, final.declared?.size)
         } finally {

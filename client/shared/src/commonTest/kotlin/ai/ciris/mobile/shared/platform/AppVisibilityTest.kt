@@ -47,6 +47,17 @@ class AppVisibilityTest {
         AgentRateGovernor.clock = { kotlinx.datetime.Clock.System.now().toEpochMilliseconds() }
     }
 
+    /** A wake starts the app's process with no screen: requests may go there, and yet nobody sees anything. */
+    @Test fun aProcessWithNoScreenIsNotOnScreen() {
+        AppVisibility.resetForTests()
+        assertTrue(AppVisibility.state.value.visible, "requests of a starting app go at once")
+        assertFalse(AppVisibility.isOnScreen(), "nobody said that a screen is there")
+        AppVisibility.reportForeground()
+        assertTrue(AppVisibility.isOnScreen())
+        AppVisibility.reportBackground()
+        assertFalse(AppVisibility.isOnScreen())
+    }
+
     /** A node that answers every request at once and counts it. */
     private class FakeNode(private val dispatcherOverride: CoroutineDispatcher) {
         val url = "http://fake-node.test:8080"

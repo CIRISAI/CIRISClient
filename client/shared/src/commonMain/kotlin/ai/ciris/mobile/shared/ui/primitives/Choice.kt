@@ -8,6 +8,7 @@ import ai.ciris.mobile.shared.ui.theme.CirisTheme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -144,6 +145,61 @@ private fun OptionCard(tag: String, option: ChoiceOption, selected: Boolean, mar
                     color = t.dim,
                     modifier = option.unavailableTag?.let { Modifier.testable(it, option.unavailable) } ?: Modifier,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * A question whose answer THE DEVICE holds (a setting saved at once), with the look of [Choice] and other tags, because
+ * it is no value the page keeps (CSD/5: a Choice binds a local). The answer that is held is a line of what the device
+ * said ([heldTag], a FieldRow: its text is the answer's label) and no control. Each other answer is an Action
+ * ([actTag] of its key) that asks the device to hold it; the mark moves when the device's answer does.
+ *
+ * [enabled] false takes no press and changes no look: the page says why in its own line. [onHeld] is a press on the
+ * held answer (hear a sound again); it is not an act of the card.
+ */
+@Composable
+fun HeldChoice(
+    heldTag: String,
+    /** The tag of the press that asks for an answer, by its key. */
+    actTag: (String) -> String,
+    question: String,
+    options: List<ChoiceOption>,
+    held: String,
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    help: String? = null,
+    enabled: Boolean = true,
+    onHeld: (() -> Unit)? = null,
+) {
+    require(options.map { it.key }.toSet().size == options.size) { "HeldChoice $heldTag has two options with one key" }
+    val t = CirisTheme.tokens
+    val type = CirisTheme.type
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(question, style = type.title, color = t.ink)
+        if (help != null) Text(help, style = type.body, color = t.dim)
+        Spacer(Modifier.height(2.dp))
+        options.forEach { o ->
+            val isHeld = o.key == held
+            val row = Modifier
+                .fillMaxWidth()
+                .clip(CirisShape.card)
+                .background(if (isHeld) t.sunken else t.raised)
+                .border(if (isHeld) 1.5.dp else CirisShape.hairlineWidth, if (isHeld) t.brand else t.hairlineStrong, CirisShape.card)
+            Row(
+                modifier = (
+                    if (isHeld) row.testable(heldTag, o.label).then(if (onHeld != null) Modifier.clickable(onClick = onHeld) else Modifier)
+                    else row.testableClickable(actTag(o.key), o.label, enabled = enabled) { onPick(o.key) }
+                    ).padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Dot(selected = isHeld, enabled = true, modifier = Modifier.padding(top = 2.dp))
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(o.label, style = type.body.copy(fontWeight = FontWeight.SemiBold), color = t.ink)
+                    if (o.cost != null) Text(o.cost, style = type.body, color = t.dim)
+                }
             }
         }
     }

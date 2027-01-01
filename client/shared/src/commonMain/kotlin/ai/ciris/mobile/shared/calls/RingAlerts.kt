@@ -17,6 +17,9 @@ import kotlin.math.sin
 interface RingSound {
     fun start()
     fun stop()
+
+    /** The ring the person chose (CSD-155). A platform that has only the one ring plays that. */
+    fun start(sound: ai.ciris.mobile.shared.sounds.Sound) = start()
 }
 
 /**
@@ -34,8 +37,8 @@ interface RingNotifier {
     }
 }
 
-/** A ring as the notice says it: the room, and the two lines in the person's language. */
-data class RingNotice(val room: String, val title: String, val text: String)
+/** A ring as the notice says it: the room, the two lines in the person's language, and what the device says it does here. */
+data class RingNotice(val room: String, val title: String, val text: String, val tell: Tell? = null)
 
 /**
  * What an incoming ring does beyond its banner. One rule, in one place:
@@ -44,7 +47,11 @@ data class RingNotice(val room: String, val title: String, val text: String)
  *    (there the banner alone says it), and stops when nothing rings any more:
  *    answered, declined, timed out, the caller gave up, answered on another device;
  *  * a ring that arrives while the app is not in front is also given to the system's
- *    notifier, once, and taken back when that ring ends.
+ *    notifier, once, and taken back when that ring ends;
+ *  * where the device says what a ring does here ([Tell], CSD-155), that is done: no sound
+ *    for a ring it says is silent, the sound it names for one that sounds, and no notice
+ *    of the system's for one it says is not shown. The banner in the app is the app's own
+ *    and stays. Without a [Tell] a ring does what it always did.
  *
  * [update] is called with what is ringing now; it starts and stops through the seams
  * and never twice in a row.
@@ -60,11 +67,16 @@ class RingAlerts(
     private val notified = mutableSetOf<String>()
 
     fun update(rings: List<RingNotice>, inCall: Boolean) {
-        val want = rings.isNotEmpty() && !inCall
+        // The first ring that sounds says with which sound; one that comes while it plays does not change it.
+        val heard = rings.firstNotNullOfOrNull { ring ->
+            val tell = ring.tell ?: return@firstNotNullOfOrNull ai.ciris.mobile.shared.sounds.Sounds.call(null)
+            if (tell.show && tell.sound != null) ai.ciris.mobile.shared.sounds.Sounds.call(tell.sound) else null
+        }
+        val want = heard != null && !inCall
         if (want != _sounding.value) {
             _sounding.value = want
-            PlatformLogger.i(TAG, "[ring] sound ${if (want) "start" else "stop"} rings=${rings.size} in_call=$inCall")
-            runCatching { if (want) sound.start() else sound.stop() }
+            PlatformLogger.i(TAG, "[ring] sound ${if (want) "start ${heard?.name}" else "stop"} rings=${rings.size} in_call=$inCall")
+            runCatching { if (heard != null && want) sound.start(heard) else sound.stop() }
                 .onFailure { PlatformLogger.w(TAG, "[ring] sound failed: ${it::class.simpleName}") }
         }
         val rooms = rings.map { it.room }.toSet()
@@ -78,7 +90,7 @@ class RingAlerts(
             // Decided once per ring, when it arrives: a notice is not sent late for a ring
             // the person has been looking at.
             notified.add(ring.room)
-            if (!front) {
+            if (!front && ring.tell?.show != false) {
                 PlatformLogger.i(TAG, "[ring] system notice room=${ring.room}")
                 runCatching { notifier.show(ring.room, ring.title, ring.text) }
                     .onFailure { PlatformLogger.w(TAG, "[ring] notice failed: ${it::class.simpleName}") }

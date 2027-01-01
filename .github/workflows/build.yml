@@ -414,6 +414,11 @@ jobs:
       - name: The glyph table is the design's path data, and it is current
         run: python3 client/tools/gen_glyphs.py --check
 
+      - name: The iPhone's wake has its words in every language, and its place in the app
+        run: |
+          python3 client/tools/gen_ios_push.py --self-test
+          python3 client/tools/gen_ios_push.py --check
+
       - name: Every CSD validates against the pinned registry
         # packaging/check_csd_v3.py existed but nothing ran it: there was no
         # registry in the tree to run it against. Now there is.
@@ -506,7 +511,9 @@ jobs:
     # 38m54s and then past 40, where it was cancelled. The model it ships has
     # 978,653, so that card costs about a third more than it did; 40 would have
     # left a few minutes for every card after it.
-    timeout-minutes: 60
+    # 90, was 60: 58 minutes on 2026-12-31 with CSD-155 in it, and over 60 on
+    # the next push of the same cards.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

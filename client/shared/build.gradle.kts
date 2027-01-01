@@ -367,6 +367,10 @@ kotlin {
                 implementation("com.google.android.gms:play-services-auth:20.7.0")
                 implementation("com.android.billingclient:billing-ktx:7.1.1")
                 implementation("com.google.android.play:integrity:1.4.0")
+                // Google's push service (CSD-155, step 2; platform/PushSource.android.kt). The AAR is a
+                // bare file, so a host must ship it too; one that does not has no push source and says
+                // that a closed phone is not told. 24.x: the newest line that builds with this Kotlin.
+                implementation("com.google.firebase:firebase-messaging:24.1.2")
 
                 // Chrome Custom Tabs
                 implementation("androidx.browser:browser:1.7.0")

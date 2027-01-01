@@ -109,6 +109,7 @@ expect object ScheduledTaskNotifications {
      * @param title Notification title
      * @param message Notification message
      * @param taskId Optional task ID for deep linking
+     * @param quiet The system adds no sound of its own: the app plays the one the person chose, or none (CSD-155)
      */
-    fun showImmediateNotification(title: String, message: String, taskId: String? = null, opens: NotificationTarget = NotificationTarget.SCHEDULER)
+    fun showImmediateNotification(title: String, message: String, taskId: String? = null, opens: NotificationTarget = NotificationTarget.SCHEDULER, quiet: Boolean = false)
 }

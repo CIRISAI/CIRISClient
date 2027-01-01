@@ -110,4 +110,4 @@ fun initLocalDataWipe(context: Context) {
     wipeContext = context.applicationContext
 }
 
-
+actual fun closeAfterErase() = Unit

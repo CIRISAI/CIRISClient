@@ -161,7 +161,7 @@ class WaysToSignInViewModel(
     /** The question's yes. A password goes by [setPassword]. */
     fun confirm() {
         when (val a = _ask.value) {
-            is WaysAsk.Remove -> change(emptyList()) { api.remove(a.way.id) }
+            is WaysAsk.Remove -> change(emptyList(), kept = "mobile.signin_ways_remove_others_kept") { api.remove(a.way.id) }
             WaysAsk.Everybody -> change(listOf("mobile.signin_ways_out_all_done")) { api.endOthers(everybody = true) }
             else -> Unit
         }

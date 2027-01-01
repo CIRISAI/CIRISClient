@@ -185,11 +185,13 @@ class TicketsScreenDrawnTest {
         val zone = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"))
         try {
-            val done = ticket("T-1", "completed").copy(deadline = "2026-12-30T16:00:00+00:00", lastUpdated = "2026-12-02T20:30:00.123456+00:00", completedAt = "2026-12-03T00:00:00Z")
+            // Every date here is long past: a time on the day the test runs is drawn without its date (`messageTime`),
+            // and a deadline of 30 December 2026 failed this test for the one day that was today in Tokyo.
+            val done = ticket("T-1", "completed").copy(deadline = "2026-11-30T16:00:00+00:00", lastUpdated = "2026-12-02T20:30:00.123456+00:00", completedAt = "2026-12-03T00:00:00Z")
             page(listed.copy(list = Reading.Answered(listOf(done)), selectedTicket = done)) {
                 assertEquals("Submitted: 2026-12-01 17:00", text("txt_tickets_ticket_submitted.T-1"))
                 assertEquals(
-                    listOf("2026-12-31 01:00", "2026-12-03 05:30", "2026-12-03 09:00"),
+                    listOf("2026-12-01 01:00", "2026-12-03 05:30", "2026-12-03 09:00"),
                     listOf("deadline", "updated", "completed").map { text("txt_tickets_ticket_$it.T-1") },
                 )
             }

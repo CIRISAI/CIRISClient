@@ -57,8 +57,6 @@ class LoginScreenDrawnTest {
         progress: LoginProgress? = null,
         offered: Boolean = true,
         newAccount: NewIdentityOutcome? = null,
-        identityRead: Boolean = false,
-        identity: String? = null,
         afterSetup: Boolean = false,
         notice: String? = null,
         elsewhere: ai.ciris.mobile.shared.ui.shell.InHand.Elsewhere? = null,
@@ -78,7 +76,6 @@ class LoginScreenDrawnTest {
                     onChooseDifferentAccount = onChooseDifferentAccount, onResetSetup = onResetSetup,
                     progress = progress, outcome = outcome, ownerSaid = owner, showLocalLoginForm = form, isFirstRun = false,
                     googleOAuthAvailable = offered, browserSignIns = browser, onBrowserSignIn = onBrowserSignIn, newIdentityOutcome = newAccount,
-                    federationProbed = identityRead, federationIdentityKeyId = identity,
                     justCompletedSetup = afterSetup, setupNoticeKey = notice, elsewhere = elsewhere,
                 )
             }
@@ -112,10 +109,10 @@ class LoginScreenDrawnTest {
             null, LoginOutcome.Refused(Words(NO_LOCAL_IDENTITY), NO_LOCAL_IDENTITY), LoginOutcome.Refused(Words("auth.login.invalid_credentials"), "auth.login.invalid_credentials"),
             LoginOutcome.NoAnswer(), LoginOutcome.NotLinked, LoginOutcome.ResetFailed(Words("mobile.login_erase_all_still_running", mapOf("address" to "x"))),
         )
-        val ofThisOne = listOf("btn_login_reset_device", "btn_reset_setup", "txt_login_start_over_hint", "card_observer_blocked", "txt_login_signin_outcome", "btn_federation_create", "txt_owner_hint")
+        val ofThisOne = listOf("btn_login_reset_device", "btn_reset_setup", "txt_login_start_over_hint", "card_observer_blocked", "txt_login_signin_outcome", "txt_owner_hint")
         for (outcome in outcomes) for (form in listOf(true, false)) for (owner in listOf(null, OwnerSaid(null), OwnerSaid(OwnerHint(first_name = "Ada")))) {
             var erased = 0
-            draw(outcome, owner = owner, form = form, elsewhere = study, newAccount = NewIdentityOutcome("refused"), identityRead = true, onResetSetup = { erased++ }) {
+            draw(outcome, owner = owner, form = form, elsewhere = study, newAccount = NewIdentityOutcome("refused"), onResetSetup = { erased++ }) {
                 val at = "$outcome, form=$form, $owner"
                 assertEquals(emptyList(), ofThisOne.filter(::drawn), at)
                 for (erase in listOf("btn_login_reset_device", "btn_reset_setup")) TestAutomation.triggerClick(erase)
@@ -124,7 +121,7 @@ class LoginScreenDrawnTest {
                 assertTrue(drawn("btn_login_this_device"), at)
             }
         }
-        draw(newAccount = NewIdentityOutcome("refused"), identityRead = true) {
+        draw(newAccount = NewIdentityOutcome("refused")) {
             assertEquals(listOf("btn_reset_setup", "card_observer_blocked"), ofThisOne.filterNot(::drawn), "at home, before a refusal")
             assertFalse(drawn("txt_login_device_whom"))
         }
@@ -361,15 +358,10 @@ class LoginScreenDrawnTest {
     fun aNodeThatDidNotSayWhatANewAccountWouldGetIsNotQuoted() =
         draw(newAccount = null) { assertFalse(drawn("txt_login_signin_outcome")) }
 
-    // csd-case: CSD-081 federation=ok
-    // csd-case: CSD-081 federation=failed
+    /** A new CIRIS ID is made in setup only: beside a sign-in it was offered after an erase, on a device that said it had an owner. */
     @Test
-    fun anIdentityIsOfferedOnlyWhereTheDeviceSaidThatItHasNone() {
-        for (form in listOf(true, false)) {
-            draw(form = form, identityRead = true) { assertTrue(drawn("btn_federation_create"), "form=$form") }
-            draw(form = form, identityRead = true, identity = "key-1") { assertFalse(drawn("btn_federation_create"), "form=$form") }
-            draw(form = form) { assertFalse(drawn("btn_federation_create"), "form=$form: nobody answered") }
-        }
+    fun theSignInScreenNeverOffersANewIdentity() {
+        for (form in listOf(true, false)) draw(form = form) { assertFalse(drawn("btn_federation_create"), "form=$form") }
     }
 
     @Test
@@ -392,7 +384,7 @@ class LoginScreenDrawnTest {
         draw { assertTrue(drawn(badge) && !drawn("txt_login_erasing")) }
         draw(progress = LoginProgress(false, Words("mobile.status_signing_in", mapOf("provider" to "Google")))) { assertTrue(drawn(badge)) }
         val erase = LoginProgress(false, Words("mobile.data_erasing_all"), erasing = true)
-        for (form in listOf(true, false)) draw(progress = erase, form = form, identityRead = true) {
+        for (form in listOf(true, false)) draw(progress = erase, form = form) {
             assertEquals("Erasing…", text("txt_login_erasing"))
             val rest = FirstRunKit.registered.keys.filter { it.startsWith("btn_") || it.startsWith("input_") || it.startsWith("txt_login_") }
             assertEquals(listOf("txt_login_erasing"), rest, "form=$form")

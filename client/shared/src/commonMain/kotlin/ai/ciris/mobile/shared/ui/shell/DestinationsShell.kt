@@ -635,6 +635,8 @@ internal fun DestinationPage(
     blockedPeople: @Composable () -> Unit = {},
     /** How many things wait on a card (§2.5): beside the card, and beside the entry that holds it. */
     waiting: Map<NavSurface, Int> = emptyMap(),
+    /** Whether this device names a feature word: an entry that needs one it does not name is no row ([ShellEntry.feature]). */
+    serves: (String) -> Boolean = { true },
 ) {
     if (entry != null) {
         SurfaceList(
@@ -656,7 +658,7 @@ internal fun DestinationPage(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (e in ShellEntry.of(destination, hasAgent)) {
+        for (e in ShellEntry.of(destination, hasAgent, serves)) {
             ItemRow(
                 glyph = GlyphName.CIRCLE,
                 glyphTint = t.dim,

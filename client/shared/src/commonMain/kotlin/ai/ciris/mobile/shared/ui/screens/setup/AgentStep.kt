@@ -32,6 +32,9 @@ import ai.ciris.mobile.shared.viewmodels.IdentityPath
 import ai.ciris.mobile.shared.viewmodels.LlmCheckReason
 import ai.ciris.mobile.shared.viewmodels.LlmMode
 import ai.ciris.mobile.shared.viewmodels.OTHER_PROVIDER_ID
+import ai.ciris.mobile.shared.viewmodels.FREE_TOOL_TITLES
+import ai.ciris.mobile.shared.viewmodels.FreeTool
+import ai.ciris.mobile.shared.viewmodels.ToolSends
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_INFERENCE_ENABLED
 import ai.ciris.mobile.shared.viewmodels.ON_DEVICE_NOT_YET
 import ai.ciris.mobile.shared.viewmodels.ReadStatus
@@ -188,10 +191,48 @@ internal fun AgentStep(s: SetupUiState, env: SetupEnv) {
                 StepNote(line, Modifier.testable(SetupTags.HOSTED_ABSENT, line))
             }
             if (agent.llm.mode == LlmMode.OWN || (!s.hostedAiOffered && agent.llm.mode == null)) OwnProvider(s, env)
+            FreeTools(s, env)
         }
         if (s.reads.traceQuestionOffered) TracesQuestions(s, env, onAgent = true)
         Disclosure(tag = SetupTags.AGENT_ADVANCED, summary = adaptersSummary(s)) { Adapters(s, env) }
     }
+}
+
+/** One switch per free tool of the assistant's list, each naming the services it asks and what it sends them. */
+@Composable
+private fun FreeTools(s: SetupUiState, env: SetupEnv) {
+    LaunchedEffect(env) { env.sources.freeTools?.let { env.vm.readFreeTools(it) } }
+    val list = s.changes.agent.freeTools ?: return StepNote(localizedString("mobile.setup_privacy_loading"))
+    if (!list.readable) {
+        val line = localizedString("mobile.setup_tools_unread")
+        StepNote(line, Modifier.testable(SetupTags.TOOLS_UNREAD, line))
+    }
+    list.tools.forEach { tool ->
+        ChoiceYesNo(
+            tag = SetupTags.tool(tool.id),
+            question = localizedString(FREE_TOOL_TITLES.getValue(tool.id)),
+            value = s.changes.agent.isOn(tool),
+            onChange = { v -> env.vm.answerTool(tool.id, v) },
+            detail = toolLine(tool),
+        )
+    }
+}
+
+/** Whom a tool asks and what it sends. One whose word for that this app doesn't know says only whom it asks. */
+@Composable
+internal fun toolLine(tool: FreeTool): String? {
+    val asks = when {
+        tool.asks.isNotEmpty() -> localizedString("mobile.setup_tool_asks", mapOf("services" to tool.asks.joinToString(", ")))
+        tool.sends == ToolSends.NOTHING -> localizedString("mobile.setup_tool_asks_nobody")
+        else -> null
+    }
+    val sends = when (tool.sends) {
+        ToolSends.PLACE_ROUGH -> localizedString("mobile.setup_tool_sends_place_rough")
+        ToolSends.PLACE_EXACT -> localizedString("mobile.setup_tool_sends_place_exact")
+        ToolSends.QUESTION -> localizedString("mobile.setup_tool_sends_question")
+        ToolSends.NOTHING, ToolSends.UNKNOWN -> null
+    }
+    return listOfNotNull(asks, sends).joinToString(" ").ifEmpty { null }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -386,7 +427,7 @@ private fun Adapters(s: SetupUiState, env: SetupEnv) {
         ReadStatus.IDLE, ReadStatus.LOADING -> StepNote(localizedString("mobile.setup_privacy_loading"))
         ReadStatus.FAILED -> StepNote(localizedString("mobile.setup_adapters_error"))
         ReadStatus.OK -> {
-            val offered = r.adapters.filter { it.id != "api" }
+            val offered = r.adapters.filter { it.id != "api" && it.id !in s.changes.agent.askedApart }
             if (offered.isEmpty()) return StepNote(localizedString("mobile.setup_adapters_empty"))
             Text(localizedString("mobile.setup_agent_adapters"), style = CirisTheme.type.body, color = CirisTheme.tokens.ink)
             StepNote(localizedString("mobile.setup_agent_adapters_detail"))
@@ -415,6 +456,6 @@ private fun Adapters(s: SetupUiState, env: SetupEnv) {
 
 @Composable
 private fun adaptersSummary(s: SetupUiState): String {
-    val on = s.reads.adapters.filter { it.id != "api" && it.id in s.changes.agent.enabledAdapterIds }.map { it.name }
+    val on = s.reads.adapters.filter { it.id != "api" && it.id !in s.changes.agent.askedApart && it.id in s.changes.agent.enabledAdapterIds }.map { it.name }
     return if (on.isEmpty()) localizedString("mobile.setup_agent_adapters_none") else on.joinToString(", ")
 }

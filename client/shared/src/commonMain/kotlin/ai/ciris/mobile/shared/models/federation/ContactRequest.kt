@@ -49,15 +49,51 @@ data class ContactRequest(
     val ignore: RequestRoute? = null,
     /** Present on an `ignored` entry. */
     @SerialName("ignore_id") val ignoreId: String? = null,
+    /** Its place in the device's list, from a device that names `contacts:requests_paged`: what "Ignore all" is sent up to. */
+    val cursor: String? = null,
 )
 
-/** `GET /v1/contacts/requests` → `{requests, total, ignored}`. */
+/**
+ * `GET /v1/contacts/requests` → `{requests, total, ignored}`. [total] is how many wait on the device, which may be more
+ * than [requests] holds: a device may send the newest only. [ignoredTotal] is the same for [ignored], where it is sent.
+ *
+ * A device that names `contacts:requests_paged` takes `?limit=` (1 to 200) and sends that many, the last to arrive
+ * first, with the numbers of both; the ignored ones only with `&ignored=true`. [next] is the cursor of the page after
+ * this one, which this app does not ask for: it keeps as many as it draws.
+ */
 @Serializable
 data class ContactRequestList(
     val requests: List<ContactRequest> = emptyList(),
     val total: Int = 0,
     val ignored: List<ContactRequest> = emptyList(),
+    @SerialName("ignored_total") val ignoredTotal: Int? = null,
+    val next: String? = null,
 )
+
+/**
+ * `POST /v1/contacts/requests/ignore-all {up_to}` → `{ignored, total, ignored_total}`, and `DELETE` on the same path →
+ * `{unignored, total, ignored_total}`: how many the answer moved, and how many wait and are ignored after it.
+ */
+@Serializable
+data class ContactRequestsForAll(
+    val ignored: Int = 0,
+    val unignored: Int = 0,
+    val total: Int = 0,
+    @SerialName("ignored_total") val ignoredTotal: Int = 0,
+)
+
+/**
+ * `GET` and `PUT /v1/contacts/requests/settings {who_may_ask}`, for this device. With [NOBODY] no request is shown or
+ * told and whoever asks learns nothing; what came meanwhile is there again with [ANYONE].
+ */
+enum class WhoMayAsk(val wire: String) {
+    ANYONE("anyone"), NOBODY("nobody");
+
+    companion object {
+        /** Null for a word this app does not know: then it offers nothing about it. */
+        fun of(s: String?): WhoMayAsk? = entries.firstOrNull { it.wire == s }
+    }
+}
 
 /**
  * `POST …/ignore` → `{state: "ignored", grant_attestation_id, ignore_id}`;

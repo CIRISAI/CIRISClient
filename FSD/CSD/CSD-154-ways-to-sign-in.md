@@ -126,7 +126,7 @@ acts:
 context: []
 local:
   # What the last change came to. `ended`: the other sign-ins to this device have ended.
-  # `kept`: the password is set, and the others couldn't be ended.
+  # `kept`: the password is set, or the way is removed, and the others couldn't be ended.
   result:   {type: enum, values: [none, ended, kept, refused, failed], keyed_on: reason_id}
   # The question for a password is open, with its fields.
   password_open: {type: bool, lives_while: here}
@@ -152,7 +152,7 @@ reads:
 writes:
   # Host-local, all of them: no row is signed and no peer sees one.
   # POST /v1/auth/oauth/unlink {"id"}: 409 auth.oauth.link_last_way_in for the only one.
-  remove:    {via: {verb: POST, path: /v1/auth/oauth/unlink}, sends: [], row: null, way_back: none, confirm: true, observed_by: ways.any}
+  remove:    {via: {verb: POST, path: /v1/auth/oauth/unlink}, sends: [], row: null, way_back: none, confirm: true, answers: [ended, kept], observed_by: ways.any}
   # POST /v1/auth/oauth/link {"provider", "hold" | "id_token"}
   add:       {via: {verb: POST, path: /v1/auth/oauth/link}, sends: [], row: null, confirm: false, observed_by: ways.any}
   # POST /v1/auth/owner/password {"password", "username"?}; `others_ended` in the answer.
@@ -197,7 +197,9 @@ instances:
     was: {root: sheet_signin_ways_ask, fact_1: txt_signin_ways_ask, confirm: btn_signin_ways_ask_yes, cancel: btn_signin_ways_ask_no}
     confirm:
       - issue: remove
-        on_ok:      [{set: {result: none}}, {ask: ways}]
+        on_ok:
+          ended: [{set: {result: ended}}, {ask: ways}]
+          kept:  [{set: {result: kept}}, {ask: ways}]
         on_refused: [{set: {result: refused}}, {ask: ways}]
         on_fail:    [{set: {result: failed}}, {ask: ways}]
   - id: ask_everybody
@@ -284,7 +286,7 @@ was observed on a running server yet**. All on the device itself (loopback) with
 | who may set a password, and which browser sign-ins can be held | `GET /v1/auth/signin-state` → `owner_signin.owner_password`, `web_hold` | CIRISServer | |
 | the ways | `GET /v1/auth/oauth/links` → `{links: [{id, provider, account, linked_at}], password}` | CIRISServer | `account` is masked, or null; `linked_at` may be null |
 | add one | `GET /v1/auth/oauth/{provider}/login?app_nonce=…&intent=hold`, `GET /v1/auth/oauth/handoff`, then `POST /v1/auth/oauth/link {provider, hold \| id_token}` | CIRISServer | `auth.oauth.link_taken` where that account is somebody else's here; `auth.oauth.cancelled` where it was given up at the provider |
-| remove one | `POST /v1/auth/oauth/unlink {id}` | CIRISServer | 409 `auth.oauth.link_last_way_in`; 404 `auth.oauth.link_unknown`, said as a plain refusal, and the list is read again. It ends the account's other sessions and kept sign-ins |
+| remove one | `POST /v1/auth/oauth/unlink {id}` | CIRISServer | 409 `auth.oauth.link_last_way_in`; 404 `auth.oauth.link_unknown`, said as a plain refusal, and the list is read again. It ends the account's other sessions and kept sign-ins, and `others_ended` in the answer says whether it did; `false` is said, with "Sign out everywhere else" beside it |
 | the password | `POST /v1/auth/owner/password {password, username?}` → `{password_set, wa_id, others_ended}` | CIRISServer | since 0.6.11; `others_ended` from 0.7.10. At least 8 characters. The first one goes with a name to sign in with, because an owner by Google or Apple has an internal one nobody would type; a change leaves it out. `others_ended: false`: the password is set and the others stayed. 409 `auth.owner_password.username_taken`, 400 `.too_short`, 403 `.not_owner` |
 | end the other sign-ins | `POST /v1/auth/sessions/end {keep_this: true}`; everybody's: `POST /v1/auth/sessions/end-all {keep_this: true}` | CIRISServer | each by its own word (first row). After `sessions/end` the session it was asked with goes on and the answer brings none; `sessions/end-all` brings a new `session`, which the app uses from then on |
 | whose session it is | `GET /v1/auth/me` → `wa_id` | CIRISServer | whose memory of seen ways it is |

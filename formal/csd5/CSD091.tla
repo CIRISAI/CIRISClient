@@ -222,6 +222,12 @@ Press_more_close ==
     /\ TRUE
     /\ st' \in {Norm(t) : t \in {Set_menu_open_false(st)}}
 
+Press_notifications ==
+    /\ st.sheet = "none"
+    /\ ((st.r_room = "ok") /\ (st.l_menu_open = "true"))
+    /\ TRUE
+    /\ st' \in {Norm(t) : t \in {st}}
+
 Press_flagged ==
     /\ st.sheet = "none"
     /\ ((st.r_room = "ok") /\ (st.l_menu_open = "true"))
@@ -381,6 +387,7 @@ Next ==
     \/ Press_blocked_show
     \/ Press_more
     \/ Press_more_close
+    \/ Press_notifications
     \/ Press_flagged
     \/ Press_block
     \/ Press_attach

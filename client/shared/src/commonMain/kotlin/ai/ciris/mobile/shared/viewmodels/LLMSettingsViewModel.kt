@@ -52,6 +52,21 @@ sealed interface LlmRead<out T> {
 /** What was answered; null before it, while the read is out, and after it failed. */
 fun <T> LlmRead<T>.answer(): T? = (this as? LlmRead.Ok)?.value
 
+/**
+ * What [read] was answered, or why there is no answer. Let go by the next question it ends without a word; a time limit
+ * inside the call is a cancellation too, and is no answer. [failed] is told the error's kind and never its message: a
+ * place search's names the place.
+ */
+internal suspend fun <T> llmAnswerOf(failed: (String?) -> Unit, read: suspend () -> T): LlmRead<T> = try {
+    LlmRead.Ok(read())
+} catch (e: kotlinx.coroutines.CancellationException) {
+    if (!currentCoroutineContext().isActive) throw e
+    LlmRead.Failed(ReadFailure.Failed(null))
+} catch (e: Exception) {
+    failed(e::class.simpleName)
+    LlmRead.Failed(ReadFailure.of(e).servedEverywhere())
+}
+
 /** The word of the block's state tag. A list that ANSWERED with nothing is `empty`, and no other. */
 fun LlmRead<*>.stateWord(): String = when (this) {
     LlmRead.Idle -> "idle"

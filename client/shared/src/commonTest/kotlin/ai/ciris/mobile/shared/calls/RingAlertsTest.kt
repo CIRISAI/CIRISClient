@@ -21,6 +21,8 @@ import kotlin.test.assertTrue
 class RingAlertsTest {
 
     private class Sound : RingSound {
+        /** Today's ring is "start", as before there was a choice; another says its name. */
+        override fun start(sound: ai.ciris.mobile.shared.sounds.Sound) { calls += if (sound.name == ai.ciris.mobile.shared.sounds.Sounds.DEFAULT) "start" else "start ${sound.name}" }
         val calls = mutableListOf<String>()
         override fun start() { calls += "start" }
         override fun stop() { calls += "stop" }
@@ -196,6 +198,81 @@ class RingAlertsTest {
         alerts.update(listOf(RingNotice("a", "t", "x")), inCall = false)
         alerts.update(emptyList(), inCall = false)
         assertFalse(alerts.sounding.value)
+    }
+
+    // ── What the device says a ring does here (CSD-155) ──
+
+    private fun told(room: String, tell: Tell?) = RingNotice(room, "Ada is calling", "Open CIRIS to answer or decline.", tell)
+
+    @Test fun aRingTheDeviceSaysNothingAboutRingsAsItAlwaysDid() {
+        val sound = Sound(); val notices = Notices()
+        RingAlerts(sound, notices) { false }.update(listOf(told("a", null)), inCall = false)
+        assertEquals(listOf("start"), sound.calls)
+        assertEquals(1, notices.calls.size)
+    }
+
+    @Test fun theSoundIsTheOneTheDeviceNames() {
+        val sound = Sound()
+        val alerts = RingAlerts(sound)
+        alerts.update(listOf(told("a", Tell(show = true, sound = "bell", vibrate = true))), inCall = false)
+        assertEquals(listOf("start bell"), sound.calls)
+        // Another ring while it plays does not change the sound, and nothing starts twice.
+        alerts.update(listOf(told("a", Tell(true, "bell")), told("b", Tell(true, "pulse"))), inCall = false)
+        assertEquals(listOf("start bell"), sound.calls)
+    }
+
+    @Test fun aNameThisAppDoesNotKnowPlaysTheDefault() {
+        val sound = Sound()
+        RingAlerts(sound).update(listOf(told("a", Tell(true, "from-a-newer-app"))), inCall = false)
+        assertEquals(listOf("start"), sound.calls)
+    }
+
+    @Test fun aSilentRingIsShownAndMakesNoSound() {
+        val sound = Sound(); val notices = Notices()
+        val alerts = RingAlerts(sound, notices) { false }
+        alerts.update(listOf(told("a", Tell(show = true, sound = null))), inCall = false)
+        assertEquals(emptyList(), sound.calls)
+        assertFalse(alerts.sounding.value)
+        assertEquals(1, notices.calls.size, "the system's notice is still given: ${notices.calls}")
+    }
+
+    @Test fun vibrationOnlyMakesNoSound() {
+        val sound = Sound()
+        RingAlerts(sound).update(listOf(told("a", Tell(show = true, sound = "none", vibrate = true))), inCall = false)
+        assertEquals(emptyList(), sound.calls)
+    }
+
+    @Test fun aRingTheDeviceSaysIsNotShownMakesNoSoundAndNoNotice() {
+        val sound = Sound(); val notices = Notices()
+        RingAlerts(sound, notices) { false }.update(listOf(told("a", Tell(show = false, sound = "bell"))), inCall = false)
+        assertEquals(emptyList(), sound.calls)
+        assertEquals(emptyList(), notices.calls)
+    }
+
+    @Test fun aSilencedRingDoesNotSilenceTheOneBesideIt() {
+        val sound = Sound()
+        val alerts = RingAlerts(sound)
+        alerts.update(listOf(told("quiet", Tell(true, null)), told("loud", Tell(true, "pulse"))), inCall = false)
+        assertEquals(listOf("start pulse"), sound.calls)
+        alerts.update(listOf(told("quiet", Tell(true, null))), inCall = false)
+        assertEquals(listOf("start pulse", "stop"), sound.calls, "the one that sounded has ended")
+    }
+
+    @Test fun inACallTheDevicesSoundIsStillNotPlayed() {
+        val sound = Sound()
+        RingAlerts(sound).update(listOf(told("a", Tell(true, "bell", throughDnd = true))), inCall = true)
+        assertEquals(emptyList(), sound.calls, "the app only ever takes away")
+    }
+
+    @Test fun whatTheDeviceSaysIsReadFromARingAndAnUnreadableOneIsAsNone() {
+        fun ring(tell: String) = IncomingRing.parse(kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"room":"r","call_id":"c","by":{"member":"n","person":"p"},"video":false$tell}""") as kotlinx.serialization.json.JsonObject)
+        assertEquals(Tell(true, "bell", vibrate = true, throughDnd = true), ring(""","tell":{"show":true,"sound":"bell","vibrate":true,"through_dnd":true}""")?.tell)
+        assertEquals(Tell(true, null), ring(""","tell":{"show":true,"sound":null,"vibrate":false,"through_dnd":false}""")?.tell)
+        assertEquals(Tell(false), ring(""","tell":{"show":false}""")?.tell)
+        assertEquals(null, ring("")?.tell, "a device that sends none")
+        assertEquals(null, ring(""","tell":{"sound":"bell"}""")?.tell, "no `show`: not one this app can read, so it does as before")
+        assertEquals(null, ring(""","tell":"ring"""")?.tell)
     }
 
     @Test fun theTestRunnersSoundIsSilentAndStillReported() {

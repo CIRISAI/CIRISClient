@@ -139,6 +139,10 @@ the code, and no sentence about this device's data uses them.
 6. Start over is offered only to the signed-in owner. It keeps the key, so
    offered on the sign-in screen it would leave the owner's key to someone who
    has not proved who they are, and setup could then claim with it.
+7. **Each door says whose the device is afterwards**: nobody's, and then whoever's
+   sets it up next (`mobile.data_no_owner_after`; on this page where the node ends
+   the ownership). Neither act keeps the device for the person who pressed it: the
+   owner's word of 2026-12-31 was to make whichever way it is clear.
 
 **The way back after Start over, in this order** (server 0.7.7): the other person
 leaves the old chat first, then the two add each other again. Adding each other
@@ -166,8 +170,7 @@ holds ends in one step at every door (`AppSession.kt`, `forgetEndedSession`):
   contacts and the requests still being sent, calls, trust, approvals, the
   session. The next session of the app begins on the startup screen, once, and
   the wizard on its first step. On Android the restart of the process does this,
-  on an iPhone the app's next opening (or, from the sign-in screen, the app
-  without closing), and on a computer the app does it without closing;
+  on an iPhone the app's next opening, and on a computer the app does it without closing;
 * *kept on the device by this app*: the session and remember tokens, how the
   person signed in, whether sign-in is asked every time, their name, the AI
   provider's key and choices, the approvals already announced, the servers
@@ -185,7 +188,7 @@ answer to either act (CIRISServer `src/system_data.rs`, `exit_after_response`).
 |---|---|---|
 | an iPhone, this page | the node runs in the app, so the app closes, and nothing opens it again | "CIRIS closes afterwards. Open it again to set it up." (`mobile.data_closes_iphone`, in the second fact of both confirms, `closesAfterwards`) |
 | Android, this page | the app goes too and opens again by itself: a tenth of a second after the answer it asks the system to start it and ends its process (`AppRestarter`). From the code; not measured on a phone | nothing |
-| a phone, the sign-in screen's Erase everything | the app erases, not the node. An iPhone stays in the app and goes to Startup; Android opens itself again. From the code; not measured on a phone | nothing |
+| a phone, the sign-in screen's Erase everything | the app erases, not the node. An iPhone's app then closes: its node runs in the app and can't start twice in one process (CIRISAgent#1152). It used to stay, and on 2026-12-31 its node answered over the erased files that the device was still owned, so the sign-in came back instead of setup. Android opens itself again; from the code | on an iPhone the same sentence, at the end |
 | a computer | the window stays; the node is started again | nothing |
 
 Since server 0.7.10 both answers carry `data.process_ends`. A node that does not

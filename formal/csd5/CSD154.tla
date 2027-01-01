@@ -59,7 +59,7 @@ Answer_ways ==
 
 Confirm_ask_remove ==
     /\ st.sheet = "ask_remove"
-    /\ st' \in {Norm(t) : t \in ({Ask_ways(Set_result_failed(Close(st)))} \cup {Ask_ways(Set_result_none(Close(st)))} \cup {Ask_ways(Set_result_refused(Close(st)))})}
+    /\ st' \in {Norm(t) : t \in ({Ask_ways(Set_result_failed(Close(st)))} \cup {Ask_ways(Set_result_ended(Close(st)))} \cup {Ask_ways(Set_result_kept(Close(st)))} \cup {Ask_ways(Set_result_refused(Close(st)))})}
 
 Cancel_ask_remove ==
     /\ st.sheet = "ask_remove"

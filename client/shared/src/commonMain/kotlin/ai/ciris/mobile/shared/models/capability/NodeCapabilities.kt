@@ -169,6 +169,15 @@ object Capability {
      * A FEATURE, as [CHAT_CALL]. Without it `blocked` is a mark on this device, and the app says no more of it.
      */
     const val PEER_BLOCK = "peer:block"
+    /** The device keeps notification settings and says what each ring, message and request does here (CSD-155). */
+    const val SELF_NOTIFICATIONS = "self:notifications"
+
+    /**
+     * However many ask to be a contact (CSD-109 section 2.3): `GET /v1/contacts/requests?limit=` with the true numbers,
+     * `POST` and `DELETE /v1/contacts/requests/ignore-all`, and `GET` and `PUT /v1/contacts/requests/settings`, always
+     * together. A FEATURE, as [CHAT_CALL]. Without it the page reads the device's whole list and answers one at a time.
+     */
+    const val CONTACTS_REQUESTS_PAGED = "contacts:requests_paged"
 
     /**
      * The owner's own sign-ins: the list of them, removing one, and ending the others (CSD-154), always together. The one place this

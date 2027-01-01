@@ -148,8 +148,11 @@ def facts(device: str, drv) -> dict:
     app's form cannot reach raises here, so the run fails before any step, naming it."""
     state = drv.state()
     # The provider answer is Your agent's, which a node client never draws (CSD-083 `mode = node`): the app's probed mode
-    # (`clientMode`, NODE or AGENT, "unset" while it probes) says which it is, and so may the leg (HARNESS_CARD_MODE).
-    node = "node" in (str(state.get("clientMode") or "").lower(), os.environ.get("HARNESS_CARD_MODE", "").strip().lower())
+    # (`clientMode`, NODE or AGENT, "unset" while it probes) says which it is, unless the leg does (HARNESS_CARD_MODE).
+    # The leg's word wins: an app that has only just started can still say NODE beside an assistant, and the plan then
+    # lost the provider and chose a server of the person's own (the film of 2026-12-28, one run in two).
+    mode = os.environ.get("HARNESS_CARD_MODE", "").strip().lower() or str(state.get("clientMode") or "").lower()
+    node = mode == "node"
     out = {} if node else ai_answers(os.environ.get("HARNESS_MODEL", ""))
     for name, member in STATE_FACTS.items():
         if member not in state:

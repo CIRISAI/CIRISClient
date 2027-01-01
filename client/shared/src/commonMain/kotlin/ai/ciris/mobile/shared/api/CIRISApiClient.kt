@@ -2588,49 +2588,65 @@ class CIRISApiClient internal constructor(
      */
     fun ringTransport(nodeUrl: String): ai.ciris.mobile.shared.calls.RingTransport = NodeRingTransport(nodeUrl)
 
-    private inner class NodeRingTransport(private val nodeUrl: String) : ai.ciris.mobile.shared.calls.RingTransport {
-        override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.calls.RingEvent) -> Unit) {
-            // Open-ended: the stream lives as long as the session. A socket quiet for
-            // RING_STREAM_QUIET_MS is reopened, and its opening frame says what is ringing.
-            val client = federationHttpClient(requestTimeoutMillis = Long.MAX_VALUE)
-            try {
-                client.prepareGet("$nodeUrl/v1/calls/events") {
-                    authHeader()?.let { header("Authorization", it) }
-                    header("Accept", "text/event-stream")
-                    timeout { socketTimeoutMillis = RING_STREAM_QUIET_MS }
-                }.execute { response ->
-                    if (!response.status.isSuccess()) {
-                        // 404: a node before 0.5.255 has no ring stream. Retried slowly by the watcher.
-                        throw IllegalStateException("ring stream HTTP ${response.status.value}")
-                    }
-                    logInfo("ringStream", "open on $nodeUrl")
-                    val body = response.bodyAsChannel()
-                    var event: String? = null
-                    val data = StringBuilder()
-                    while (!body.isClosedForRead) {
-                        val line = body.readUTF8Line() ?: break
-                        when {
-                            line.isEmpty() -> {
-                                if (data.isNotEmpty()) {
-                                    val o = runCatching { jsonConfig.parseToJsonElement(data.toString()) as? JsonObject }.getOrNull()
-                                    o?.let { ai.ciris.mobile.shared.calls.RingEvent.parse(event, it) }?.let { onEvent(it) }
-                                }
-                                event = null
-                                data.clear()
+    /**
+     * One of the device's event streams (SSE), for as long as it lasts: each frame's event name and its data as an
+     * object go to [onFrame]. Open-ended: the stream lives as long as the session. A socket quiet for
+     * RING_STREAM_QUIET_MS is given up (the device says a comment every 15 seconds), and whoever reads opens it again.
+     * A device that does not have the stream answers no 2xx, and that is thrown: the reader tries again slowly.
+     */
+    private suspend fun eventStream(url: String, what: String, onFrame: suspend (event: String?, data: JsonObject) -> Unit) {
+        val client = federationHttpClient(requestTimeoutMillis = Long.MAX_VALUE)
+        try {
+            client.prepareGet(url) {
+                authHeader()?.let { header("Authorization", it) }
+                header("Accept", "text/event-stream")
+                timeout { socketTimeoutMillis = RING_STREAM_QUIET_MS }
+            }.execute { response ->
+                if (!response.status.isSuccess()) throw IllegalStateException("$what stream HTTP ${response.status.value}")
+                logInfo("${what}Stream", "open on ${url.substringBefore("/v1/")}")
+                val body = response.bodyAsChannel()
+                var event: String? = null
+                val data = StringBuilder()
+                while (!body.isClosedForRead) {
+                    val line = body.readUTF8Line() ?: break
+                    when {
+                        line.isEmpty() -> {
+                            if (data.isNotEmpty()) {
+                                val o = runCatching { jsonConfig.parseToJsonElement(data.toString()) as? JsonObject }.getOrNull()
+                                if (o != null) onFrame(event, o)
                             }
-                            line.startsWith(":") -> Unit
-                            line.startsWith("event:") -> event = line.substring(6).trim()
-                            line.startsWith("data:") -> {
-                                if (data.isNotEmpty()) data.append('\n')
-                                data.append(line.substring(5).trim())
-                            }
+                            event = null
+                            data.clear()
+                        }
+                        line.startsWith(":") -> Unit
+                        line.startsWith("event:") -> event = line.substring(6).trim()
+                        line.startsWith("data:") -> {
+                            if (data.isNotEmpty()) data.append('\n')
+                            data.append(line.substring(5).trim())
                         }
                     }
                 }
-            } finally {
-                client.close()
             }
+        } finally {
+            client.close()
         }
+    }
+
+    /** What comes in on [nodeUrl] (CSD-155): `GET /v1/self/notifications/events`, the owner's session. */
+    fun incomingTransport(nodeUrl: String): ai.ciris.mobile.shared.notifications.IncomingTransport =
+        object : ai.ciris.mobile.shared.notifications.IncomingTransport {
+            override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.models.notifications.IncomingEvent) -> Unit) =
+                eventStream("$nodeUrl/v1/self/notifications/events", "incoming") { event, o ->
+                    ai.ciris.mobile.shared.models.notifications.IncomingEvent.parse(event, o)?.let { onEvent(it) }
+                }
+        }
+
+    private inner class NodeRingTransport(private val nodeUrl: String) : ai.ciris.mobile.shared.calls.RingTransport {
+        // Its opening frame says what is ringing. 404: a node before 0.5.255 has no ring stream.
+        override suspend fun stream(onEvent: suspend (ai.ciris.mobile.shared.calls.RingEvent) -> Unit) =
+            eventStream("$nodeUrl/v1/calls/events", "ring") { event, o ->
+                ai.ciris.mobile.shared.calls.RingEvent.parse(event, o)?.let { onEvent(it) }
+            }
 
         // Each room's `call` on the room list (CIRISServer 0.7.1). A node that lists none answers
         // an empty list here, which is the truth as far as it says.
@@ -14071,9 +14087,9 @@ class CIRISApiClient internal constructor(
 
     // ===== Environment API =====
 
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse {
+    override suspend fun getContextEnrichment(refresh: Boolean): ContextEnrichmentResponse {
         val method = "getContextEnrichment"
-        logInfo(method, "Fetching context enrichment cache")
+        logInfo(method, "Fetching context enrichment, refresh=$refresh")
 
         return try {
             val client = agentHttpClient {
@@ -14082,7 +14098,7 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=true") {
+            val response = client.get("$baseUrl/v1/system/adapters/context-enrichment?refresh=$refresh") {
                 authHeader()?.let { header("Authorization", it) }
             }
 
@@ -14110,18 +14126,8 @@ class CIRISApiClient internal constructor(
                 }
             }
 
-            // Parse stats
-            val statsObj = data["stats"]?.jsonObject
-            val stats = EnrichmentCacheStatsData(
-                entries = statsObj?.get("entry_count")?.jsonPrimitive?.intOrNull,
-                hits = statsObj?.get("hits")?.jsonPrimitive?.intOrNull,
-                misses = statsObj?.get("misses")?.jsonPrimitive?.intOrNull,
-                hitRatePct = statsObj?.get("hit_rate_pct")?.jsonPrimitive?.doubleOrNull,
-                startupPopulated = statsObj?.get("startup_populated")?.jsonPrimitive?.booleanOrNull
-            )
-
-            logInfo(method, "Context enrichment fetched: ${entries.size} entries, hitRate=${stats.hitRatePct}%")
-            ContextEnrichmentResponse(entries = entries, stats = stats)
+            logInfo(method, "Context enrichment fetched: ${entries.size} entries")
+            ContextEnrichmentResponse(entries = entries)
         } catch (e: Exception) {
             logException(method, e)
             throw e
@@ -16297,6 +16303,33 @@ class CIRISApiClient internal constructor(
     // ===== Location Search API =====
 
     /**
+     * The AI assistant's free tools (`GET /v1/setup/free-tools`), open without a sign-in. The answer's shape was stated by
+     * the assistant's owners on 2026-12-28 and no released assistant has shown it. Never throws for a failure: what can't be
+     * read is a list with every tool off.
+     */
+    suspend fun getFreeTools(): ai.ciris.mobile.shared.viewmodels.FreeToolList {
+        val method = "getFreeTools"
+        val client = agentHttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 10000
+                connectTimeoutMillis = 5000
+            }
+        }
+        return try {
+            val response = client.get("$baseUrl/v1/setup/free-tools")
+            ai.ciris.mobile.shared.viewmodels.freeToolsAnswered(response.status.value, response.bodyAsText())
+                .also { logInfo(method, "status=${response.status.value}, shown=${it.tools.size}, readable=${it.readable}, without a name=${it.unnamed.size}") }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logWarn(method, "Free tools not read: ${e::class.simpleName}")
+            ai.ciris.mobile.shared.viewmodels.toolsThatCouldNotBeRead()
+        } finally {
+            client.close()
+        }
+    }
+
+    /**
      * Search for cities by name (typeahead autocomplete).
      * Uses GeoNames cities15000 data (33K+ cities with population > 15,000).
      *
@@ -16333,6 +16366,8 @@ class CIRISApiClient internal constructor(
             if (!response.status.isSuccess()) throw answered(response, "Location search failed: ${response.status}")
 
             val body = response.body<LocationSearchApiResponse>()
+            // No list is no answer about the city: said as a search that did not work, never as "no such place".
+            if (!body.available) throw IllegalStateException("this AI assistant has no list of cities")
             logDebug(method, "Found ${body.count} places")
 
             LocationSearchResponse(
@@ -17218,6 +17253,42 @@ class CIRISApiClient internal constructor(
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
     }
 
+    /**
+     * `GET /v1/contacts/requests?limit=` (and `&ignored=true`): the last [limit] to arrive, with the number of those
+     * that wait and of the ignored ones. Only for a device that names `contacts:requests_paged`: an older one answers
+     * the query with its whole list.
+     */
+    suspend fun pageContactRequests(limit: Int, ignored: Boolean, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestList {
+        val query = buildMap { put("limit", limit.coerceIn(1, 200).toString()); if (ignored) put("ignored", "true") }
+        val raw = familyCall("pageContactRequests", HttpMethod.Get, nodeUrl, "/v1/contacts/requests", query = query)
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestList.serializer(), raw)
+    }
+
+    /** `POST /v1/contacts/requests/ignore-all {up_to}`: every request up to that one is put away, privately. */
+    suspend fun ignoreAllContactRequests(upTo: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+        val raw = familyCall("ignoreAllContactRequests", HttpMethod.Post, nodeUrl, "/v1/contacts/requests/ignore-all", buildJsonObject { put("up_to", upTo) })
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestsForAll.serializer(), raw)
+    }
+
+    /** `DELETE /v1/contacts/requests/ignore-all`: they come back. Who was ignored by itself stays so. */
+    suspend fun unignoreAllContactRequests(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll {
+        val raw = familyCall("unignoreAllContactRequests", HttpMethod.Delete, nodeUrl, "/v1/contacts/requests/ignore-all")
+        return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.federation.ContactRequestsForAll.serializer(), raw)
+    }
+
+    private fun whoMayAskOf(raw: String): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        ai.ciris.mobile.shared.models.federation.WhoMayAsk.of(
+            ((runCatching { jsonConfig.parseToJsonElement(raw) }.getOrNull() as? JsonObject)?.get("who_may_ask") as? JsonPrimitive)?.contentOrNull,
+        )
+
+    /** `GET /v1/contacts/requests/settings` → `{who_may_ask}`, for this device. */
+    suspend fun getWhoMayAsk(nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        whoMayAskOf(familyCall("getWhoMayAsk", HttpMethod.Get, nodeUrl, "/v1/contacts/requests/settings"))
+
+    /** `PUT /v1/contacts/requests/settings {who_may_ask}`: answers what the device holds. */
+    suspend fun putWhoMayAsk(who: ai.ciris.mobile.shared.models.federation.WhoMayAsk, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        whoMayAskOf(familyCall("putWhoMayAsk", HttpMethod.Put, nodeUrl, "/v1/contacts/requests/settings", buildJsonObject { put("who_may_ask", who.wire) }))
+
     /** `POST /v1/contacts/requests/{grant_attestation_id}/ignore` — private: the requester is never told. */
     suspend fun ignoreContactRequest(grantAttestationId: String, nodeUrl: String = baseUrl): ai.ciris.mobile.shared.models.federation.ContactRequestIgnoreAnswer {
         val raw = familyCall(
@@ -17389,6 +17460,47 @@ class CIRISApiClient internal constructor(
         }
         return jsonConfig.decodeFromString(ai.ciris.mobile.shared.models.PortMapping.serializer(), raw)
     }
+
+    // ─── Notifications (CSD-155) ─────────────────────────────────────────────
+
+    /** `GET {nodeUrl}/v1/self/notifications`, the owner's: this device's settings, and whether do not disturb is on now. */
+    suspend fun getNotificationSettings(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer {
+        val raw = familyCall("getNotificationSettings", HttpMethod.Get, nodeUrl, "/v1/self/notifications")
+        return ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("getNotificationSettings: an answer with no settings")
+    }
+
+    /**
+     * `PUT {nodeUrl}/v1/self/notifications`: the whole document, with the `revision` that was read. Answers as the read
+     * does. Refused with 409 and the present document when another window was quicker, and with 400 for a member the
+     * device does not know.
+     */
+    suspend fun putNotificationSettings(settings: ai.ciris.mobile.shared.models.notifications.NotificationSettings, nodeUrl: String): ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer {
+        val raw = familyCall("putNotificationSettings", HttpMethod.Put, nodeUrl, "/v1/self/notifications", settings.doc)
+        return ai.ciris.mobile.shared.models.notifications.NotificationSettingsAnswer.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("putNotificationSettings: an answer with no settings")
+    }
+
+    /** `GET {nodeUrl}/v1/self/notifications/push`: how it stands with waking this device while CIRIS is closed. */
+    suspend fun getPushStanding(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("getPushStanding", familyCall("getPushStanding", HttpMethod.Get, nodeUrl, "/v1/self/notifications/push"))
+
+    /**
+     * `PUT {nodeUrl}/v1/self/notifications/push`: the app hands its own device the way its push service reaches it, at
+     * every start and for every new token. The device may wait a few seconds for a gateway before it answers. What is
+     * sent is a secret of this device and goes into no log: [familyCall] logs the path, never a body. Refused with 400
+     * `notifications.not_a_push_address` for an address no service would take.
+     */
+    suspend fun putPushAddress(address: ai.ciris.mobile.shared.models.notifications.PushAddress, nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("putPushAddress", familyCall("putPushAddress", HttpMethod.Put, nodeUrl, "/v1/self/notifications/push", address.body()))
+
+    /** `DELETE {nodeUrl}/v1/self/notifications/push`: the address is forgotten, here and at the gateways. */
+    suspend fun deletePushAddress(nodeUrl: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        pushStanding("deletePushAddress", familyCall("deletePushAddress", HttpMethod.Delete, nodeUrl, "/v1/self/notifications/push"))
+
+    private fun pushStanding(method: String, raw: String): ai.ciris.mobile.shared.models.notifications.PushStanding =
+        ai.ciris.mobile.shared.models.notifications.PushStanding.parse(runCatching { jsonConfig.parseToJsonElement(raw) as? JsonObject }.getOrNull())
+            ?: throw IllegalStateException("$method: an answer with no state")
 
     // ─── Communities and affiliations (CSD-102, CSD-103) ─────────────────────
     //
@@ -18867,7 +18979,9 @@ data class WipeSigningKeyApiData(
 data class LocationSearchApiResponse(
     val results: List<LocationResultApiData> = emptyList(),
     val query: String,
-    val count: Int
+    val count: Int,
+    /** False where the AI assistant has no list of cities to look in; absent from one that does not say. */
+    val available: Boolean = true,
 )
 
 /**

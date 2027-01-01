@@ -1,5 +1,6 @@
 package ai.ciris.mobile.shared
 
+import ai.ciris.mobile.shared.models.capability.Capability
 import ai.ciris.mobile.shared.models.capability.NodeEdition
 import ai.ciris.mobile.shared.ui.nav.NavSurface
 import ai.ciris.mobile.shared.ui.nav.servesCommons
@@ -47,7 +48,9 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     // your data.
     Screen.IdentityManagement, Screen.MyDevices, is Screen.RemoteNode, Screen.OwnedAgents,
     Screen.Settings, Screen.VizSettings, Screen.ChildSafety, Screen.ManageConsent, Screen.Consent,
-    Screen.Delegations, Screen.Billing, Screen.DataManagement,
+    Screen.Delegations, Screen.Billing, Screen.DataManagement, Screen.Notifications,
+    // One person's or one chat's notifications: Me's page by its kind, wherever it was opened from (back returns there).
+    is Screen.NotificationsOwn,
     // Me's own rows and an entry's list (CIRISClient#543).
     is Screen.MePage,
     -> ShellDestination.ME
@@ -64,8 +67,10 @@ internal fun destinationOf(screen: Screen): ShellDestination? = when (screen) {
     Screen.GraphMemory, Screen.NodeSelfStanding,
     // More, rules.
     Screen.Accord, Screen.TrustRoot, Screen.Constitutional,
+    // More, around you.
+    Screen.EnvironmentInfo,
     // More, decisions; the record; help.
-    Screen.HealthReputation, Screen.EnvironmentInfo, Screen.Commons, Screen.WiseAuthority,
+    Screen.HealthReputation, Screen.Commons, Screen.WiseAuthority,
     Screen.Audit, Screen.Help,
     // More's own rows and a row's list (CIRISClient#543).
     is Screen.MorePage,
@@ -99,9 +104,15 @@ internal enum class ShellEntry(
     val agentOnly: Set<NavSurface>? = emptySet(),
     /** Its page draws something besides the rows (who is blocked, on Privacy), so it is opened also where it holds one card. */
     val pageOfItsOwn: Boolean = false,
+    /**
+     * The feature word a device names when it serves this entry's routes (`features` of the conformance answer). Where it
+     * is not named the entry is no row: a row that opens onto nothing is not drawn (CSD-155 section 2). Never a version.
+     */
+    val feature: String? = null,
 ) {
     ME_ID(ShellDestination.ME, "nav_me_id", "nav.surface.identity_management", listOf(NavSurface.IdentityManagement)),
     ME_DEVICES(ShellDestination.ME, "nav_me_devices", "nav.surface.my_devices", listOf(NavSurface.MyDevices, NavSurface.OwnedAgents), opensOn = NavSurface.MyDevices),
+    ME_NOTIFICATIONS(ShellDestination.ME, "nav_me_notifications", "nav.surface.notifications", listOf(NavSurface.Notifications), feature = Capability.SELF_NOTIFICATIONS),
     // "sign-in and lock" (nav_me_sign_in): §2.7 places no card under it, so it is not drawn (the client lead, 2026-12-19).
     ME_SAFETY(ShellDestination.ME, "nav_me_safety", "nav.tab.safety", listOf(NavSurface.ChildSafety)),
     ME_PRIVACY(ShellDestination.ME, "nav_me_privacy", "mobile.chat_reason_privacy", listOf(NavSurface.ManageConsent, NavSurface.Consent), agentOnly = setOf(NavSurface.Consent), pageOfItsOwn = true),
@@ -109,6 +120,8 @@ internal enum class ShellEntry(
     ME_DELEGATIONS(ShellDestination.ME, "nav_me_delegations", "nav.surface.delegations", listOf(NavSurface.Delegations)),
     ME_BILLING(ShellDestination.ME, "nav_me_billing", "nav.surface.billing", listOf(NavSurface.Billing)),
     ME_PREFERENCES(ShellDestination.ME, "nav_me_preferences", "mobile.settings_preferences", listOf(NavSurface.AgentSettings, NavSurface.ClientInterface), agentOnly = setOf(NavSurface.ClientInterface)),
+    /** Where the person is and what is around them (CSD-002, CIRISClient#757): the first row, and one press opens the page. */
+    MORE_AROUND(ShellDestination.MORE, "nav_more_around", "mobile.around_title", listOf(NavSurface.EnvironmentGraph)),
     MORE_AGENT(
         ShellDestination.MORE, "nav_more_agent", "nav.instrument.this_agent",
         listOf(NavSurface.LLMSettings, NavSurface.Adapters, NavSurface.Services, NavSurface.Telemetry, NavSurface.Runtime, NavSurface.Sessions, NavSurface.Tickets, NavSurface.Scheduler, NavSurface.Tools, NavSurface.Skills),
@@ -122,7 +135,7 @@ internal enum class ShellEntry(
         ),
     ),
     MORE_RULES(ShellDestination.MORE, "nav_more_rules", "nav.tab.rules", listOf(NavSurface.Accord, NavSurface.Constitutional)),
-    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.EnvironmentGraph, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
+    MORE_DECISIONS(ShellDestination.MORE, "nav_more_decisions", "nav.tab.decisions", listOf(NavSurface.HealthReputation, NavSurface.Commons, NavSurface.WiseAuthority), agentOnly = setOf(NavSurface.WiseAuthority)),
     MORE_RECORD(ShellDestination.MORE, "nav_more_record", "nav.tab.record", listOf(NavSurface.Audit)),
     MORE_HELP(ShellDestination.MORE, "nav_more_help", "nav.instrument.help", listOf(NavSurface.Help));
 
@@ -140,9 +153,12 @@ internal enum class ShellEntry(
     fun isAgentOnly(surface: NavSurface): Boolean = surface in surfaces && (agentOnly == null || surface in agentOnly)
 
     companion object {
-        /** The entries drawn on this build, in order: an entry that holds no card on it is not drawn. */
-        fun of(destination: ShellDestination, hasAgent: Boolean): List<ShellEntry> =
-            entries.filter { it.destination == destination && it.cards(hasAgent).isNotEmpty() }
+        /**
+         * The entries drawn on this build, in order: an entry that holds no card on it is not drawn, and neither is one
+         * whose [feature] this device does not name ([serves]).
+         */
+        fun of(destination: ShellDestination, hasAgent: Boolean, serves: (String) -> Boolean = { true }): List<ShellEntry> =
+            entries.filter { it.destination == destination && it.cards(hasAgent).isNotEmpty() && (it.feature == null || serves(it.feature)) }
 
         fun byId(destination: ShellDestination, id: String?): ShellEntry? =
             entries.firstOrNull { it.destination == destination && it.id == id }

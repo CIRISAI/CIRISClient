@@ -543,6 +543,8 @@ class FakeCIRISApiClientForBilling(
     var getCreditsException: Exception? = null,
     /** How long the answer takes, on the test's clock. */
     var answersAfterMs: Long = 0,
+    /** The assistant's city list, for the setup tests: what a search finds, or the throw it ends in. */
+    var cities: (String) -> List<LocationResultData> = { emptyList() },
 ) : CIRISApiClientProtocol {
 
     var getCreditsCallCount = 0
@@ -603,14 +605,7 @@ class FakeCIRISApiClientForBilling(
         RuntimeControlResponse(processorState = "RUNNING", message = "ok")
     override suspend fun singleStepProcessor(): SingleStepResponse =
         SingleStepResponse(stepPoint = "test", message = "ok", processingTimeMs = 0L, tokensUsed = 0)
-    override suspend fun getContextEnrichment(): ContextEnrichmentResponse =
-        ContextEnrichmentResponse(
-            entries = emptyMap(),
-            stats = EnrichmentCacheStatsData(
-                entries = 0, hits = 0, misses = 0,
-                hitRatePct = 0.0, startupPopulated = false,
-            ),
-        )
+    override suspend fun getContextEnrichment(refresh: Boolean) = ContextEnrichmentResponse(entries = emptyMap())
     override suspend fun queryEnvironmentItems() = EnvironmentItems(emptyList())
     override suspend fun createEnvironmentItem(
         name: String,
@@ -625,7 +620,7 @@ class FakeCIRISApiClientForBilling(
     override suspend fun searchLocations(
         query: String, countryCode: String?, limit: Int,
     ): LocationSearchResponse =
-        LocationSearchResponse(results = emptyList(), query = query, count = 0)
+        cities(query).let { LocationSearchResponse(results = it, query = query, count = it.size) }
     override suspend fun updateUserLocation(location: LocationResultData): UpdateLocationResult =
         UpdateLocationResult(success = true, message = "ok", locationDisplay = "")
     override suspend fun getCurrentLocation(): CurrentLocationData =

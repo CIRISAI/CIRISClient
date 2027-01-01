@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class NotificationTarget(val id: String) {
     /** People, where a contact request is answered (CSD-109). */
     PEOPLE("people"),
+    /** Chats, where what is new is marked (CSD-110; the notice of CSD-155). */
+    CHATS("chats"),
     /** What waits for the person's decision (CSD-041). */
     DECISIONS("decisions"),
     SCHEDULER("scheduler");

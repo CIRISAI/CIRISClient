@@ -86,4 +86,4 @@ actual fun wipeLocalData(declaredNodeHome: String?): Boolean {
     return ok
 }
 
-
+actual fun closeAfterErase() { platform.posix.exit(0) }

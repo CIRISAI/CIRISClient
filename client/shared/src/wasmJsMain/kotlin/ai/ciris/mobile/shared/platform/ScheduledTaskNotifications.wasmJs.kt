@@ -54,7 +54,7 @@ actual object ScheduledTaskNotifications {
         // No-op for browser
     }
 
-    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget) {
+    actual fun showImmediateNotification(title: String, message: String, taskId: String?, opens: NotificationTarget, quiet: Boolean) {
         // Would use Notification API in JS if permission granted
         // For now, just log
         console.log("A notification that this page can't show")

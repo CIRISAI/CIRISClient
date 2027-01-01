@@ -49,8 +49,6 @@ class SettingsPageTest {
     private val mode = "GET /v1/system/agent-mode"
     private val setMode = "PUT /v1/system/agent-mode"
     private val place = "GET /v1/setup/location"
-    private val setPlace = "POST /v1/setup/location"
-    private val search = "GET /v1/setup/location-search"
 
     private val meta = """"metadata":{"timestamp":"2026-12-24T08:00:00Z","request_id":"r","duration_ms":1}"""
     private fun data(json: String) = """{"data":$json,$meta}"""
@@ -61,13 +59,9 @@ class SettingsPageTest {
         """{"mode":"$current","available_disk_bytes":${freeGiB * gib},"server_minimum_disk_bytes":${256 * gib},"server_eligible":${freeGiB >= 256},"data_dir":"/tmp/x"}"""
     private fun stored(current: String) = """{"data":${status(current)},"requires_restart":true}"""
 
-    private val paris = """{"city":"Paris","region":"Île-de-France","country":"France","country_code":"FR","latitude":48.85341,"longitude":2.3488,
-        "population":2138551,"timezone":"Europe/Paris","display_name":"Paris, Île-de-France, France"}"""
-    private val parisItem = "mi_agent_settings_pick_place.48.85341_2.3488"
     private fun held(name: String) =
         """{"configured":true,"city":"$name","region":null,"country":"France","latitude":48.85341,"longitude":2.3488,"timezone":"Europe/Paris","display_name":"$name, France"}"""
     private val noPlace = """{"configured":false,"city":null,"region":null,"country":null,"latitude":null,"longitude":null,"timezone":null,"display_name":null}"""
-    private fun found(vararg rows: String) = """{"results":[${rows.joinToString()}],"query":"par","count":${rows.size}}"""
 
     /** The person's own provider answers, the mode is Proxy with too little room for Server, and the person is in Lyon. */
     private fun healthy() {
@@ -75,7 +69,6 @@ class SettingsPageTest {
         agent.answer(hosted, data("""{"disabled":false,"message":"CIRIS hosted services"}"""))
         agent.answer(mode, data(status("proxy")))
         agent.answer(place, held("Lyon"))
-        agent.answer(search, found(paris))
     }
 
     private inner class Page(val scene: FirstRunKit.Scene) {
@@ -108,17 +101,18 @@ class SettingsPageTest {
     }
 
     private val api by lazy { CIRISApiClient(agent.url, "tok") }
-    private val storage by lazy { SecureStorage(home, home) { prefs } }
+    private var storeAway = false
+    private val storage by lazy { SecureStorage(home, home) { if (storeAway) error("the store is away") else prefs } }
     private val settings by lazy { SettingsViewModel(storage, api, EnvFileUpdater(home)).also { made += it } }
 
     /** One visit of the page; the view model stays, as it is the app's. */
-    private fun visit(hasAgent: Boolean = true, signedIn: Boolean = true, onResetSetup: () -> Unit = {}, check: Page.() -> Unit) {
+    private fun visit(hasAgent: Boolean = true, signedIn: Boolean = true, onResetSetup: () -> Unit = {}, onOpenAroundYou: () -> Unit = {}, check: Page.() -> Unit) {
         FirstRunKit.registered.clear()
         FirstRunKit.Scene(520, 4200, 1f) {
             FirstRunKit.Themed {
                 SettingsScreen(
                     settings, api, storage, onNavigateBack = {}, onLogout = {}, onResetSetup = onResetSetup, hasAgent = hasAgent,
-                    signedIn = signedIn,
+                    signedIn = signedIn, onOpenAroundYou = onOpenAroundYou,
                 )
             }
         }.use { Page(it).check() }
@@ -135,7 +129,7 @@ class SettingsPageTest {
             untilText("state_agent_settings_ai_config", "loading")
             until("the reading line") { "settings_loading" in this }
             for (tag in listOf("settings_loaded", "dropdown_language", "btn_logout", "btn_data_management", "btn_consent", "btn_llm_settings",
-                "input_agent_settings_search", "chip_brightness_system", "card_agent_settings_app_info")) {
+                "btn_agent_settings_where", "chip_brightness_system", "card_agent_settings_app_info")) {
                 assertTrue(tag in this, "$tag waits for the configuration")
             }
             assertEquals(CLIENT_VERSION, this["txt_agent_settings_app_version"])
@@ -183,11 +177,11 @@ class SettingsPageTest {
 
     @Test
     fun withNoAssistantNothingIsAskedOfOneOrDrawnFromIt() = visit(hasAgent = false) {
-        until("why the place can't be set") { "txt_settings_location_needs_agent" in this }
+        untilText("txt_agent_settings_where", "Not set")
         scene.frames(30); Thread.sleep(300); scene.frames(10)
         assertEquals(emptyList(), agent.asked.map { it.what })
         for (tag in listOf("btn_refresh", "state_agent_settings_ai_config", "state_agent_settings_mode_state", "state_agent_settings_place_state",
-            "input_agent_settings_search", "txt_agent_settings_app_mode", "btn_rerun_setup", "btn_viz_settings")) {
+            "txt_agent_settings_app_mode", "btn_rerun_setup", "btn_viz_settings")) {
             assertFalse(tag in this, "$tag is the AI assistant's")
         }
         for (tag in listOf("dropdown_language", "btn_logout", "txt_agent_settings_app_version")) assertTrue(tag in this, "$tag is this device's own")
@@ -339,16 +333,15 @@ class SettingsPageTest {
         agent.answer(place, noPlace, held = out)
         visit {
             untilText("state_agent_settings_place_state", "loading")
-            assertTrue("state_agent_settings_place_state__loading" in this)
-            assertFalse("state_agent_settings_place_state__empty" in this)
+            assertTrue(this["txt_agent_settings_where"].orEmpty().startsWith("Loading"))
             out.countDown()
             untilText("state_agent_settings_place_state", "empty")
-            assertEquals("Where you are isn't set yet. Search for your city below.", this["state_agent_settings_place_state__empty"])
+            assertEquals("Not set", this["txt_agent_settings_where"])
         }
         agent.answer(place, held("Lyon"))
         visit {
             untilText("state_agent_settings_place_state", "populated")
-            assertEquals("Lyon, France", this["state_agent_settings_place_state__populated"])
+            assertEquals("Lyon, France", this["txt_agent_settings_where"])
         }
     }
 
@@ -358,82 +351,30 @@ class SettingsPageTest {
         agent.answer(place, """{"detail":"AI service unavailable."}""", status = 503)
         visit {
             untilText("state_agent_settings_place_state", "error")
-            assertTrue("Couldn't read where you are." in this["state_agent_settings_place_state__error"].orEmpty())
-            assertFalse("state_agent_settings_place_state__empty" in this)
-            agent.answer(place, held("Lyon"))
-            press("btn_agent_settings_place_retry")
-            untilText("state_agent_settings_place_state__populated", "Lyon, France")
+            assertEquals("Couldn't read where you are.", this["txt_agent_settings_where"])
         }
     }
 
-    // csd-case: CSD-022 places=ok
-    // csd-case: CSD-022 set_place=done
+    // csd-case: CSD-022 place_kept=failed
     @Test
-    fun aFoundPlaceIsPickedOnceAndWhereYouAreIsReadAgain() = visit {
-        settled()
-        val out = CountDownLatch(1)
-        agent.answer(search, found(paris), held = out)
-        type("input_agent_settings_search", "Par")
-        untilText("state_agent_settings_places_state", "loading")
-        out.countDown()
-        until("the place found") { parisItem in this }
-        assertEquals("populated", this["state_agent_settings_places_state"])
+    fun aStoreThatCannotBeReadIsNotAPlaceNeverSet() {
+        storage; storeAway = true
+        visit(hasAgent = false) { untilText("txt_agent_settings_where", "Couldn't read where you are.") }
+    }
 
-        agent.answer(setPlace, """{"success":true,"message":"Location updated successfully","location_display":"Paris, Île-de-France, France"}""")
-        // Its yes is no reading: what it holds is what it answers when it is asked.
-        agent.answer(place, held("Paris"))
-        press(parisItem)
-        untilText("state_agent_settings_place_state__populated", "Paris, France")
-        assertEquals(listOf(setPlace), agent.writes())
-        assertTrue("\"Paris\"" in agent.bodies(setPlace).single())
-        assertEquals(2, agent.asked.count { it.what == place })
-        for (tag in listOf("state_agent_settings_places_state", parisItem, "txt_agent_settings_place_not_saved", "txt_agent_settings_place_unknown")) {
-            assertFalse(tag in this, "$tag after a pick that was saved")
+    // csd-case: CSD-022 place_kept=ok
+    /** The place was managed here and nowhere else; now it is one row, and Around you is where it is changed (CIRISClient#757). */
+    @Test
+    fun whereYouAreIsOneRowThatOpensAroundYou() {
+        var opened = 0
+        visit(onOpenAroundYou = { opened++ }) {
+            untilText("txt_agent_settings_where", "Lyon, France")
+            assertTrue(FirstRunKit.registered.keys.none { it.startsWith("input_") }, "${FirstRunKit.registered.keys}")
+            press("btn_agent_settings_where")
+            assertEquals(1, opened)
         }
-    }
-
-    // csd-case: CSD-022 places=failed
-    @Test
-    fun aSearchThatFailedAndOneThatFoundNothingAreTwoThingsToSee() = visit {
-        settled()
-        agent.answer(search, found())
-        type("input_agent_settings_search", "zzzz")
-        untilText("state_agent_settings_places_state", "empty")
-        assertEquals("No city matches what you typed.", this["state_agent_settings_places_state__empty"])
-
-        agent.answer(search, """{"detail":"boom"}""", status = 500)
-        type("input_agent_settings_search", "zzz")
-        untilText("state_agent_settings_places_state", "error")
-        assertTrue("The search didn't work." in this["state_agent_settings_places_state__error"].orEmpty(), "${this["state_agent_settings_places_state__error"]}")
-        assertFalse("state_agent_settings_places_state__empty" in this)
-
-        press("btn_agent_settings_clear_search")
-        until("no search") { "state_agent_settings_places_state" !in this }
-        assertEquals("", this["input_agent_settings_search"])
-    }
-
-    // csd-case: CSD-022 set_place=refused
-    // csd-case: CSD-022 place_result=not_saved
-    // csd-case: CSD-022 set_place=failed
-    // csd-case: CSD-022 place_result=unknown
-    @Test
-    fun aPickThatWasNotSavedIsSaidUntilTheNextAndNoAnswerIsNotANo() = visit {
-        settled()
-        agent.answer(setPlace, """{"success":false,"message":"Failed to update location: [Errno 13] Permission denied","location_display":""}""")
-        type("input_agent_settings_search", "Par")
-        press(parisItem)
-        untilText("txt_agent_settings_place_not_saved", "The AI assistant didn't save Paris, Île-de-France, France.")
-        assertFalse("txt_agent_settings_place_unknown" in this)
-        untilAsked(place, 2)
-        untilText("state_agent_settings_place_state__populated", "Lyon, France")
-
-        agent.answer(setPlace, """{"detail":"Internal Server Error"}""", status = 500)
-        type("input_agent_settings_search", "Pari")
-        press(parisItem)
-        untilText("txt_agent_settings_place_unknown", "No answer came back, so it isn't known whether Paris, Île-de-France, France was saved.")
-        assertFalse("txt_agent_settings_place_not_saved" in this)
-        untilAsked(place, 3)
-        assertEquals(2, agent.writes().size)
+        kotlinx.coroutines.runBlocking { ai.ciris.mobile.shared.viewmodels.PlaceHereStore.stored(storage).set("Bern") }
+        visit(hasAgent = false) { untilText("txt_agent_settings_where", "Bern") }
     }
 
     // ── One visit and the next ───────────────────────────────────────────────
@@ -445,23 +386,16 @@ class SettingsPageTest {
             agent.answer(setMode, """{"detail":"x"}""", status = 500)
             press("btn_mode_client"); press("btn_mode_confirm")
             until("an outcome") { "txt_agent_settings_mode_unknown" in this }
-            agent.answer(setPlace, """{"success":false,"message":"no","location_display":""}""")
-            type("input_agent_settings_search", "Par")
-            press(parisItem)
-            until("another outcome") { "txt_agent_settings_place_not_saved" in this }
-            type("input_agent_settings_search", "Pari")
-            until("the places") { parisItem in this }
         }
         val modes = agent.asked.count { it.what == mode }
         agent.answer(mode, data(status("client")))
         agent.answer(place, held("Nice"))
         visit {
             untilText("txt_agent_settings_mode_now", "The AI assistant is set to: Client")
-            untilText("state_agent_settings_place_state__populated", "Nice, France")
-            for (tag in listOf("txt_agent_settings_mode_unknown", "txt_agent_settings_place_not_saved", "state_agent_settings_places_state", parisItem)) {
+            untilText("txt_agent_settings_where", "Nice, France")
+            for (tag in listOf("txt_agent_settings_mode_unknown")) {
                 assertFalse(tag in this, "$tag of the last visit")
             }
-            assertEquals("", this["input_agent_settings_search"])
             assertEquals(modes + 1, agent.asked.count { it.what == mode })
         }
     }

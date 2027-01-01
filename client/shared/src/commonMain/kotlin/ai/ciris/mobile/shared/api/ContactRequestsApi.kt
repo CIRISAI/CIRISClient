@@ -41,6 +41,26 @@ interface ContactRequestsApi {
 
     /** `DELETE {nodeUrl}/v1/contacts/requests/{grant_attestation_id}/ignore`. */
     suspend fun unignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer
+
+    // ── However many ask (CSD-109 section 2.3): only on a device that names `contacts:requests_paged` ──
+
+    /** `GET {nodeUrl}/v1/contacts/requests?limit=`, with `&ignored=true` for the ignored ones: the last [limit] to arrive. */
+    suspend fun page(nodeUrl: String, limit: Int, ignored: Boolean = false): ContactRequestList = list(nodeUrl)
+
+    /** `POST {nodeUrl}/v1/contacts/requests/ignore-all {up_to}`: every request up to that one. One that came after it stays. */
+    suspend fun ignoreAll(nodeUrl: String, upTo: String): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll =
+        throw UnsupportedOperationException("ignore-all is not served")
+
+    /** `DELETE {nodeUrl}/v1/contacts/requests/ignore-all`: those come back. Who was ignored by itself stays ignored. */
+    suspend fun unignoreAll(nodeUrl: String): ai.ciris.mobile.shared.models.federation.ContactRequestsForAll =
+        throw UnsupportedOperationException("ignore-all is not served")
+
+    /** `GET {nodeUrl}/v1/contacts/requests/settings`. Null for a word this app does not know. */
+    suspend fun whoMayAsk(nodeUrl: String): ai.ciris.mobile.shared.models.federation.WhoMayAsk? = null
+
+    /** `PUT {nodeUrl}/v1/contacts/requests/settings {who_may_ask}`: what the device holds after it. */
+    suspend fun setWhoMayAsk(nodeUrl: String, who: ai.ciris.mobile.shared.models.federation.WhoMayAsk): ai.ciris.mobile.shared.models.federation.WhoMayAsk? =
+        throw UnsupportedOperationException("the setting is not served")
 }
 
 /** The add route an `accept` may name. Anything else is refused locally, never sent. */
@@ -88,4 +108,10 @@ class ClientContactRequestsApi(private val client: CIRISApiClient) : ContactRequ
 
     override suspend fun unignore(nodeUrl: String, grantAttestationId: String): ContactRequestIgnoreAnswer =
         client.unignoreContactRequest(grantAttestationId, nodeUrl)
+
+    override suspend fun page(nodeUrl: String, limit: Int, ignored: Boolean) = client.pageContactRequests(limit, ignored, nodeUrl)
+    override suspend fun ignoreAll(nodeUrl: String, upTo: String) = client.ignoreAllContactRequests(upTo, nodeUrl)
+    override suspend fun unignoreAll(nodeUrl: String) = client.unignoreAllContactRequests(nodeUrl)
+    override suspend fun whoMayAsk(nodeUrl: String) = client.getWhoMayAsk(nodeUrl)
+    override suspend fun setWhoMayAsk(nodeUrl: String, who: ai.ciris.mobile.shared.models.federation.WhoMayAsk) = client.putWhoMayAsk(who, nodeUrl)
 }
