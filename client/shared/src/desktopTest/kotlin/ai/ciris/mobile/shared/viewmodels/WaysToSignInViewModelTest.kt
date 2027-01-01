@@ -151,7 +151,8 @@ class WaysToSignInViewModelTest {
     }
 
     /** Each change with each of its ends: what goes out, what is said, that no question stays open, and that the list is read again. */
-    // csd-case: CSD-154 remove=done
+    // csd-case: CSD-154 remove=done:ended
+    // csd-case: CSD-154 remove=done:kept
     // csd-case: CSD-154 remove=refused
     // csd-case: CSD-154 remove=failed
     // csd-case: CSD-154 add=done
@@ -178,19 +179,19 @@ class WaysToSignInViewModelTest {
     @Test
     fun everyChangeEndsInWhatTheDeviceSaid() {
         val done = "mobile.signin_ways_out_else_done"
-        class Change(val sends: String, val ended: List<String>, val kept: Boolean, val password: Boolean = false, val press: (WaysToSignInViewModel) -> Unit)
+        class Change(val sends: String, val ended: List<String>, val kept: String?, val password: Boolean = false, val press: (WaysToSignInViewModel) -> Unit)
         for (c in listOf(
-            Change("remove g1", listOf(done), kept = false) { it.askRemove(FakeWays.GOOGLE); it.confirm() },
-            Change("add apple hold=null token=t", listOf(done), kept = false) { it.addWithToken("apple", "t") },
-            Change("end everybody=false", listOf(done), kept = false) { it.endOthers() },
-            Change("end everybody=true", listOf("mobile.signin_ways_out_all_done", done), kept = false) { it.askEverybody(); it.confirm() },
-            Change("password for eric", listOf(done), kept = true) { it.askPassword(); it.setPassword("long enough", "eric") },
-            Change("password for null", listOf(done), kept = true, password = true) { it.askPassword(); it.setPassword("another one", null) },
+            Change("remove g1", listOf(done), kept = "remove") { it.askRemove(FakeWays.GOOGLE); it.confirm() },
+            Change("add apple hold=null token=t", listOf(done), kept = null) { it.addWithToken("apple", "t") },
+            Change("end everybody=false", listOf(done), kept = null) { it.endOthers() },
+            Change("end everybody=true", listOf("mobile.signin_ways_out_all_done", done), kept = null) { it.askEverybody(); it.confirm() },
+            Change("password for eric", listOf(done), kept = "password") { it.askPassword(); it.setPassword("long enough", "eric") },
+            Change("password for null", listOf(done), kept = "password", password = true) { it.askPassword(); it.setPassword("another one", null) },
         )) for ((answer, said) in listOfNotNull(
             WaysAnswer.Done(othersEnded = true) to WaysSaid(c.ended),
-            (WaysAnswer.Done(othersEnded = false) to WaysSaid(listOf("mobile.signin_ways_password_others_kept"), wrong = true, othersKept = true)).takeIf { c.kept },
+            (WaysAnswer.Done(othersEnded = false) to WaysSaid(listOf("mobile.signin_ways_${c.kept}_others_kept"), wrong = true, othersKept = true)).takeIf { c.kept != null },
             // A device that doesn't say what became of the others: nothing is said of them.
-            (WaysAnswer.Done(othersEnded = null) to null).takeIf { c.kept },
+            (WaysAnswer.Done(othersEnded = null) to null).takeIf { c.kept != null },
             WaysAnswer.Refused("auth.loopback_only") to WaysSaid(reasonId = "auth.loopback_only", wrong = true),
             WaysAnswer.NoAnswer to WaysSaid(listOf("mobile.invites_no_answer"), wrong = true),
         )) {

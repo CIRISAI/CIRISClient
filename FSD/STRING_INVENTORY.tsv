@@ -5312,6 +5312,9 @@ mobile.setup_path_locked	client	client	literal	-	-	-	-
 mobile.setup_path_new	client	client	dynamic	-	-	-	-
 mobile.setup_path_new_desc	client	client	dynamic	-	-	-	-
 mobile.setup_path_title	client	client	dynamic	-	-	-	-
+mobile.setup_place_gets_after	client	client	literal	-	-	-	-
+mobile.setup_place_gets_before	client	client	literal	-	-	-	-
+mobile.setup_place_gets_title	client	client	literal	-	-	-	-
 mobile.setup_place_kept_here	client	client	literal	-	-	-	-
 mobile.setup_privacy_anon_costs	client	client	dynamic	-	-	-	-
 mobile.setup_privacy_anon_counts	client	client	dynamic	-	-	-	-
@@ -5527,6 +5530,7 @@ mobile.signin_ways_password_others_kept	client	client	literal	-	-	-	-
 mobile.signin_ways_password_set	client	client	literal	-	-	-	-
 mobile.signin_ways_remove	client	client	literal	-	101	differs:14	-
 mobile.signin_ways_remove_ends	client	client	literal	-	-	-	-
+mobile.signin_ways_remove_others_kept	client	client	literal	-	-	-	-
 mobile.signin_ways_remove_title	client	client	literal	-	-	-	-
 mobile.signin_ways_remove_what	client	client	literal	-	-	-	-
 mobile.signin_ways_title	client	client	literal	-	-	-	-

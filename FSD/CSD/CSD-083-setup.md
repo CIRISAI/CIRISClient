@@ -97,7 +97,12 @@ What the person can do on each step:
   assistant on this device it searches the assistant's own list of cities, offline, and the place is the city that was
   picked; Apply hands it to the assistant (CSD-147 `complete`). With none there is no list (gap
   `no-city-search-without-assistant`), so it is a name typed and kept on this device. The words under it say what it is for
-  and that it stays here until something that needs it is used. **"Share your rough location with local communities?"** is
+  and who gets it: the assistant is told it, so the AI provider sees it with the questions, and other services only when
+  something that needs it is used (Eric, 2026-12-31: "the assistant needs it"). Right under it, with an assistant on this
+  device, stands **what the place gets the person** (Eric, the same day: "enabled by default loudly underneath", "greyed
+  out underneath the location opt in to indicate what the opt in gets you"): the free tools that use a place and start
+  on, as grey words until a city is picked, then as their switches, on. They are the switches of Your agent, asked in both
+  places and answered once. **"Share your rough location with local communities?"** is
   a question of its own, unanswered by default and never read from the place. Nothing is shared by either answer today and the
   words say so (gap `location-sharing-not-served`). Under Advanced: hide
   when I'm active (the node's own choices), help others connect, and on a node
@@ -187,8 +192,26 @@ fields:
     use: emit
     type: bool
     example: true
-    renders: "one yes/no per free tool of the assistant's list this app has a name for (Weather, Directions, Web search): the services it asks, as the assistant names them, and whether a question sends them the rough place, the exact place or the question. It starts where the list starts it. No, or not drawn, leaves the adapter out"
+    renders: "one yes/no per free tool of the assistant's list this app has a name for (Weather, Directions, Web search): the services it asks, as the assistant names them, and whether a question sends them the rough place, the exact place or the question. It starts where the list starts it, web search only with CIRIS hosted AI. No, or not drawn, leaves the adapter out"
     tag: opt_setup_agent_tool
+  - ceg: x_private:free_tool
+    use: display-only
+    type: "enum[waiting,on]"
+    example: "waiting"
+    renders: "under 'Where are you?', only with an assistant on this device whose list has a tool that uses a place and starts on: 'What your place gets you, with an AI assistant'. waiting, until a city is picked: 'Give your place above, and these are on for you:'. on: 'These use your place and are on. Turn off any you don't want.'"
+    tag: state_setup_private_place_gets
+  - ceg: x_private:free_tool
+    use: display-only
+    type: string
+    example: "Weather"
+    renders: "while waiting: one such tool in grey, its name, the services it asks and what a question sends them; nothing to press"
+    tag: row_setup_private_place_gets
+  - ceg: x_private:free_tool
+    use: emit
+    type: bool
+    example: true
+    renders: "once a city is picked: the same tool's yes/no, on. The same answer as opt_setup_agent_tool on Your agent"
+    tag: opt_setup_private_place_tool
   - ceg: x_private:free_tool
     use: display-only
     type: string
@@ -259,6 +282,9 @@ would double the states of Your agent, which are most of this card's, against a 
 view:
   - {id: private_place_search, primitive: FieldRow, tag: txt_setup_private_place_search, present: "mode = agent and step = private and place != blank and not picked"}
   - {id: private_place_picked, primitive: FieldRow, tag: txt_setup_private_place_picked, present: "mode = agent and step = private and picked"}
+  - {id: private_place_gets, primitive: StateBlock, tag: state_setup_private_place_gets, present: "mode = agent and step = private and tools = ok and tools.any(on and uses_place)"}
+  - {id: private_place_gets_row, per: tool, primitive: FieldRow, tag: row_setup_private_place_gets, present: "private_place_gets and not picked"}
+  - {id: private_place_tool, per: tool, primitive: Choice, starts: "tool.default_on", tag: opt_setup_private_place_tool, present: "private_place_gets and picked"}
   - {id: agent_tools_unread, primitive: FieldRow, tag: txt_setup_agent_tools_unread, present: "mode = agent and step = agent and want = yes and tools = failed"}
   - {id: agent_tool, per: tool, primitive: Choice, starts: "tool.default_on", tag: opt_setup_agent_tool, present: "mode = agent and step = agent and want = yes and tools != loading"}
 acts:
@@ -978,11 +1004,12 @@ this way in (gap `owner-steps-not-modelled`); `AssistantForOwnerTest` holds it.
 * **The free tools are a list, never fixed rows.** `GET /v1/setup/free-tools`, open during setup and after it, without a
   sign-in, gives per tool an `id` (the adapter that goes into `enabled_adapters`), `default_on`, `asks` (the services, by
   name) and `sends` (`place_rough`, `place_exact`, `question` or `nothing`). Stated by the Agent session 2026-12-28, not
-  observed on a released assistant (open below). It is read when Your agent opens with Yes.
+  observed on a released assistant (open below). It is read when Private opens with an assistant on this device, and when
+  Your agent opens with Yes.
 
   | answered | drawn |
   |---|---|
-  | a list | the tools this app has a name for (`weather`, `navigation`, `web_search`), each starting where `default_on` says. Another id is not drawn and not sent |
+  | a list | the tools this app has a name for (`weather`, `navigation`, `web_search`), each starting where `default_on` says; web search only with CIRIS hosted AI, and off with a provider of the person's own (Eric, 2026-12-31: "web search is only on by default if they are using CIRIS provided services"). Another id is not drawn and not sent |
   | `404`: every assistant released today | `weather`, on, asks NOAA and Open-Meteo, sends the rough place; `navigation`, off, asks OpenStreetMap, sends the exact place; no web search |
   | anything else, or a body that can't be read | the same two, both off, under a line that says the list could not be read. "On" is never guessed. The next visit to the step reads again |
 

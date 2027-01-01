@@ -15,10 +15,10 @@ class FreeToolsTest {
 
     private fun one(entry: String) = freeToolsAnswered(200, """{"data":{"free_tools":[$entry]}}""")
 
-    private fun sent(list: FreeToolList?, answers: Map<String, Boolean> = emptyMap(), chips: Set<String> = setOf("api"), wants: Boolean? = true) =
+    private fun sent(list: FreeToolList?, answers: Map<String, Boolean> = emptyMap(), chips: Set<String> = setOf("api"), wants: Boolean? = true, mode: LlmMode? = LlmMode.HOSTED) =
         completeSetupRequest(
             SetupBuild(hasAgent = true, signInAlwaysRequired = false, nativeProviderSignIn = false),
-            SetupChanges(agent = AgentAnswers(wantsAssistant = wants, enabledAdapterIds = chips, freeTools = list, toolAnswers = answers)),
+            SetupChanges(agent = AgentAnswers(wantsAssistant = wants, llm = LlmAnswers(mode = mode), enabledAdapterIds = chips, freeTools = list, toolAnswers = answers)),
             "pw",
         )
 
@@ -35,6 +35,16 @@ class FreeToolsTest {
             l.tools,
         )
         assertEquals(listOf("api", "weather", "navigation", "web_search"), sent(l).enabled_adapters)
+    }
+
+    @Test
+    fun webSearchStartsOnOnlyWithCirisHostedAi() {
+        val l = freeToolsAnswered(200, stated)
+        for (mode in listOf(LlmMode.OWN, null)) {
+            assertEquals(listOf("api", "weather", "navigation"), sent(l, mode = mode).enabled_adapters, "$mode")
+            assertEquals(listOf("api", "weather", "navigation", "web_search"), sent(l, mapOf("web_search" to true), mode = mode).enabled_adapters, "the person's own yes")
+        }
+        assertEquals(listOf("api", "weather", "navigation"), sent(l, mapOf("web_search" to false)).enabled_adapters, "the person's own no")
     }
 
     @Test

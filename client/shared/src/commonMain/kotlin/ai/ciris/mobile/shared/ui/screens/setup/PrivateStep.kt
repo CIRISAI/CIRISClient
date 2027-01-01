@@ -7,6 +7,7 @@ import ai.ciris.mobile.shared.ui.primitives.Choice
 import ai.ciris.mobile.shared.ui.primitives.ChoiceOption
 import ai.ciris.mobile.shared.ui.primitives.ChoiceYesNo
 import ai.ciris.mobile.shared.ui.primitives.Disclosure
+import ai.ciris.mobile.shared.viewmodels.FREE_TOOL_TITLES
 import ai.ciris.mobile.shared.viewmodels.LocalCommunityIntent
 import ai.ciris.mobile.shared.viewmodels.PrivacyFigures
 import ai.ciris.mobile.shared.viewmodels.PrivacyRead
@@ -14,13 +15,18 @@ import ai.ciris.mobile.shared.viewmodels.SetupUiState
 import ai.ciris.mobile.shared.viewmodels.TraceAnswers
 import ai.ciris.mobile.shared.viewmodels.Visibility
 import ai.ciris.mobile.shared.viewmodels.answer
+import ai.ciris.mobile.shared.viewmodels.forAPlace
 import ai.ciris.mobile.shared.platform.testable
 import ai.ciris.mobile.shared.ui.components.WhereAreYou
 import ai.ciris.mobile.shared.ui.primitives.Text
 import ai.ciris.mobile.shared.ui.theme.CirisTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 
 /**
  * Step 3, Private: who can find and reach you, where you are, and whether local communities may know it. Visible is on
@@ -58,6 +64,7 @@ internal fun PrivateStep(s: SetupUiState, env: SetupEnv) {
             )
         }
         PlaceQuestion(s, env)
+        if (s.build.hasAgent) WhatAPlaceGets(s, env)
         ChoiceYesNo(
             tag = SetupTags.LOCATION,
             question = localizedString("mobile.setup_private_location"),
@@ -116,6 +123,48 @@ private fun PlaceQuestion(s: SetupUiState, env: SetupEnv) {
             }
         },
     )
+}
+
+/**
+ * Right under the place: what giving it gets the person (the owner, 2026-12-31: "enabled by default loudly underneath",
+ * and "greyed out underneath the location opt in to indicate what the opt in gets you"). Grey words until a place is
+ * given, then the tools' own switches, on. They are the switches of Your agent, and an answer here is one there.
+ */
+@Composable
+private fun WhatAPlaceGets(s: SetupUiState, env: SetupEnv) {
+    LaunchedEffect(env) { env.sources.freeTools?.let { env.vm.readFreeTools(it) } }
+    val tools = s.changes.agent.freeTools?.forAPlace.orEmpty()
+    if (tools.isEmpty()) return
+    val given = s.changes.place.found != null
+    val t = CirisTheme.tokens
+    Column(
+        Modifier.testable(SetupTags.PLACE_GETS, if (given) "on" else "waiting"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            localizedString("mobile.setup_place_gets_title"),
+            style = CirisTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
+            color = if (given) t.ink else t.dim,
+        )
+        StepNote(localizedString(if (given) "mobile.setup_place_gets_after" else "mobile.setup_place_gets_before"))
+        tools.forEach { tool ->
+            val name = localizedString(FREE_TOOL_TITLES.getValue(tool.id))
+            if (given) {
+                ChoiceYesNo(
+                    tag = SetupTags.placeTool(tool.id),
+                    question = name,
+                    value = s.changes.agent.isOn(tool),
+                    onChange = { v -> env.vm.answerTool(tool.id, v) },
+                    detail = toolLine(tool),
+                )
+            } else {
+                Column(Modifier.testable(SetupTags.placeGets(tool.id), name), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = CirisTheme.type.body.copy(fontWeight = FontWeight.SemiBold), color = t.dim)
+                    toolLine(tool)?.let { StepNote(it) }
+                }
+            }
+        }
+    }
 }
 
 /** "Hide when I'm active": the node's positions for this device, its suggestion marked. Nothing is drawn as an answer the node did not send. */

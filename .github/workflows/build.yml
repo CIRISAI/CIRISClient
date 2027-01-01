@@ -511,7 +511,9 @@ jobs:
     # 38m54s and then past 40, where it was cancelled. The model it ships has
     # 978,653, so that card costs about a third more than it did; 40 would have
     # left a few minutes for every card after it.
-    timeout-minutes: 60
+    # 90, was 60: 58 minutes on 2026-12-31 with CSD-155 in it, and over 60 on
+    # the next push of the same cards.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

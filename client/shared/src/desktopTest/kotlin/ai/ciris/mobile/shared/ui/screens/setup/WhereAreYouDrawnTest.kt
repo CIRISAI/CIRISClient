@@ -55,6 +55,45 @@ class WhereAreYouDrawnTest {
     private val ten = (1..10).map { city("Par$it", it.toDouble()) }
 
     @Test
+    fun whatAPlaceGetsIsGreyUntilItIsGivenAndThenOn() {
+        val list = """{"data":{"free_tools":[
+            {"id":"weather","default_on":true,"asks":["NOAA"],"sends":"place_rough"},
+            {"id":"navigation","default_on":true,"asks":["OpenStreetMap"],"sends":"place_exact"},
+            {"id":"web_search","default_on":true,"asks":["A search service"],"sends":"question"}]}}"""
+        SetupRig(hasAgent = true, nativeProvider = false, cities = { ten }, freeTools = { freeToolsAnswered(200, list) }).use { r ->
+            r.scene().use { s ->
+                s.frames(30)
+                r.vm.goTo(WizardStep.PRIVATE)
+                until(s, "what a place gets") { SetupTags.PLACE_GETS in seen }
+                assertEquals("waiting", seen[SetupTags.PLACE_GETS]?.text)
+                assertEquals("Weather", seen[SetupTags.placeGets("weather")]?.text)
+                assertNotNull(seen[SetupTags.placeGets("navigation")])
+                assertNull(seen[SetupTags.placeGets("web_search")], "it does not use the place")
+                assertNull(seen[SetupTags.placeTool("weather")], "nothing to press before a place is given")
+
+                type(s, SetupTags.PLACE, "Par")
+                val second = SetupTags.placeFound("2.0_2.5")
+                until(s, "the cities") { second in seen }
+                click(s, second)
+                assertEquals("on", seen[SetupTags.PLACE_GETS]?.text)
+                assertEquals("yes", seen[SetupTags.placeTool("weather")]?.text)
+                assertEquals("yes", seen[SetupTags.placeTool("navigation")]?.text)
+
+                click(s, "${SetupTags.placeTool("navigation")}.no")
+                assertEquals("no", seen[SetupTags.placeTool("navigation")]?.text)
+                assertEquals(mapOf("navigation" to false), r.vm.state.value.changes.agent.toolAnswers, "the one answer, for Your agent too")
+            }
+        }
+        // No assistant on this device: nothing here uses the place, and nothing is promised.
+        SetupRig(hasAgent = false, nativeProvider = false).use { r ->
+            r.scene().use { s ->
+                s.frames(30); r.vm.goTo(WizardStep.PRIVATE); s.frames(30)
+                assertNotNull(seen[SetupTags.PLACE]); assertNull(seen[SetupTags.PLACE_GETS])
+            }
+        }
+    }
+
+    @Test
     fun aCityIsSearchedPickedAndReviewedAndSharingStaysAnotherQuestion() {
         val asked = mutableListOf<String>()
         SetupRig(hasAgent = true, nativeProvider = false, cities = { asked += it; ten }).use { r ->
@@ -178,6 +217,9 @@ class WhereAreYouDrawnTest {
                 r.vm.goTo(WizardStep.PRIVATE); s.frames(20)
                 r.vm.goTo(WizardStep.AGENT); s.frames(20)
                 until(s, "web search") { SEARCH in seen }
+                // A local sign-in has a provider of its own, never CIRIS hosted AI, so web search waits for the person's yes.
+                assertEquals("no", seen[SEARCH]?.text)
+                click(s, "$SEARCH.yes")
                 assertEquals("yes", seen[SEARCH]?.text)
                 assertNull(seen[DIRECTIONS], "the assistant has none"); assertNull(seen[SetupTags.TOOLS_UNREAD])
                 r.vm.goTo(WizardStep.REVIEW); s.frames(20)

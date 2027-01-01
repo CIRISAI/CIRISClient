@@ -22,11 +22,17 @@ data class FreeTool(val id: String, val defaultOn: Boolean, val asks: List<Strin
  */
 data class FreeToolList(val tools: List<FreeTool>, val readable: Boolean = true, val unnamed: Set<String> = emptySet())
 
+/** The tools that use the person's place and are on by themselves: what giving a place gets them (CSD-083 §2.7). */
+val FreeToolList.forAPlace: List<FreeTool>
+    get() = tools.filter { it.defaultOn && (it.sends == ToolSends.PLACE_ROUGH || it.sends == ToolSends.PLACE_EXACT) }
+
+const val WEB_SEARCH = "web_search"
+
 /** The tools this app has a name for, by the key of its title. An id that isn't here is not shown and not sent. */
 val FREE_TOOL_TITLES: Map<String, String> = mapOf(
     "weather" to "mobile.setup_agent_weather",
     "navigation" to "mobile.setup_agent_directions",
-    "web_search" to "mobile.setup_agent_web_search",
+    WEB_SEARCH to "mobile.setup_agent_web_search",
 )
 
 /**

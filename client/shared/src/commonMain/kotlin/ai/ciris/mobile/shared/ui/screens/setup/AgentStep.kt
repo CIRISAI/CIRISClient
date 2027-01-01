@@ -220,7 +220,7 @@ private fun FreeTools(s: SetupUiState, env: SetupEnv) {
 
 /** Whom a tool asks and what it sends. One whose word for that this app doesn't know says only whom it asks. */
 @Composable
-private fun toolLine(tool: FreeTool): String? {
+internal fun toolLine(tool: FreeTool): String? {
     val asks = when {
         tool.asks.isNotEmpty() -> localizedString("mobile.setup_tool_asks", mapOf("services" to tool.asks.joinToString(", ")))
         tool.sends == ToolSends.NOTHING -> localizedString("mobile.setup_tool_asks_nobody")

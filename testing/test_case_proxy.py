@@ -679,8 +679,8 @@ class BeforeSignIn(unittest.TestCase):
         self.assertEqual(cf._elsewhere("Files", {**hops, "Files": ["destination_files"]}), "Notes")
 
     def test_a_read_the_app_makes_as_it_starts(self) -> None:
-        # the owner's key is asked for once, by the app's start: the case arms the answer and starts the app again
-        case = self.login["CSD-081 federation=failed"]
+        # what the device is, is asked once, by the app's start: the case arms the answer and starts the app again
+        case = written("CSD-080", (cf.OVERLAYS / "CSD-080.yaml").read_text(encoding="utf-8"))["CSD-080 setup=failed"]
         self.assertEqual(act_of(case)["act"]["do"], "restart")
         self.assertEqual(case["armed"]["before"], "act")
 

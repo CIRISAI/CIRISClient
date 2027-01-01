@@ -89,7 +89,7 @@
   "CSD-150": 20,
   "CSD-152": 15,
   "CSD-153": 8,
-  "CSD-154": 26,
+  "CSD-154": 27,
   "CSD-155": 28
  },
  "cases": [
@@ -19855,11 +19855,20 @@
    "view_tags": []
   },
   {
-   "id": "CSD-154 remove=done",
+   "id": "CSD-154 remove=done:ended",
    "card": "CSD-154",
    "member": "remove",
    "kind": "write",
-   "outcome": "done",
+   "outcome": "done:ended",
+   "confirm_before": true,
+   "view_tags": []
+  },
+  {
+   "id": "CSD-154 remove=done:kept",
+   "card": "CSD-154",
+   "member": "remove",
+   "kind": "write",
+   "outcome": "done:kept",
    "confirm_before": true,
    "view_tags": []
   },

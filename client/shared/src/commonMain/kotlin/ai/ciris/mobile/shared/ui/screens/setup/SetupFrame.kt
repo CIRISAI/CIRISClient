@@ -87,6 +87,10 @@ object SetupTags {
     const val PLACE_SEARCH = "txt_setup_private_place_search"
     fun placeFound(at: String) = "btn_setup_private_place_found.$at"
     const val PLACE_PICKED = "txt_setup_private_place_picked"
+    /** What a place gets the person: "waiting" until one is given, then "on". */
+    const val PLACE_GETS = "state_setup_private_place_gets"
+    fun placeGets(id: String) = "row_setup_private_place_gets.$id"
+    fun placeTool(id: String) = "opt_setup_private_place_tool.$id"
     const val LOCATION = "opt_setup_private_location"
     const val RELAY = "opt_setup_private_relay"
 

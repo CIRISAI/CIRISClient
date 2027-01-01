@@ -256,8 +256,14 @@ data class AgentAnswers(
 ) {
     val runWithoutAi: Boolean get() = wantsAssistant == false
 
-    /** Whether [tool] is on: the person's answer, else where the list starts it. */
-    fun isOn(tool: FreeTool): Boolean = toolAnswers[tool.id] ?: tool.defaultOn
+    /** Whether [tool] is on: the person's answer, else where it starts. */
+    fun isOn(tool: FreeTool): Boolean = toolAnswers[tool.id] ?: startsOn(tool)
+
+    /**
+     * Where the list starts it; web search only with CIRIS hosted AI (the owner, 2026-12-31: "web search is only on by
+     * default if they are using CIRIS provided services"). With a provider of their own it is there, and off.
+     */
+    private fun startsOn(tool: FreeTool): Boolean = tool.defaultOn && (tool.id != WEB_SEARCH || llm.mode == LlmMode.HOSTED)
 
     /** Adapters with a switch of their own, or that the assistant listed as a free tool without a name here: never a chip. */
     val askedApart: Set<String> get() = FREE_TOOL_TITLES.keys + freeTools?.unnamed.orEmpty()
